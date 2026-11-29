@@ -16,4 +16,5 @@ Always follow the engineering rules established in docs/sdlc/sdlc-config.json:
 11. **Proportional Complexity:** Stay as simple as the goal requires; check drift against the PRD, recommend simplification with evidence, respect the intentional-complexity register.
 12. **Staged Delivery, Nothing Missed:** Map broad work into a closed inventory and verified stages with a tracker.
 13. **Evidence Before Claims (Completion Gate):** No "done/fixed/passing" without running the check now and showing its output; mark unrun checks "belum diverifikasi". Verify the evidence itself (current commit, negative control, screenshots checked) before reporting.
+14. **Production-Grade Architecture:** Every SaaS / PaaS / enterprise design and every infra change must address PITR, LTR, Failover, Redundancy, Fault Tolerant, IaC, CI/CD, Observability, Containerization, Secret Management, DR plan, DR Exercise, WAF, Anti Malware, Security Test, and Zero Trust; record each as met, partial, or gap with evidence in docs/sdlc/02-PRODUCTION-ARCHITECTURE-CHECKLIST.md, and never mark a keyword met without proof.
 <!-- sdlc-promax:end -->
