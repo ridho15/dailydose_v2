@@ -148,6 +148,9 @@ const formatRupiahSingkat = (n: number) => `Rp${n.toLocaleString('id-ID')}`;
 export const BATAS_HARI_PERPANJANG = 14;
 
 /** Tautan checkout paket perpanjangan dengan paket member ini sudah terpilih sebagai target. */
+/** Awalan id paket hasil migrasi V1 (sama dengan AWALAN_PAKET_V1 di API). */
+export const AWALAN_PAKET_V1 = '50000000-0000-4000-8000-';
+
 export function hrefPerpanjang(
   item: { id: string; expiryAt: Date | string },
   perpanjangan: Pick<PublicPackage, 'id' | 'branchId'> | null | undefined,
@@ -325,9 +328,11 @@ export function CustomerPackagesView({
 
   const aktif = (paket ?? []).filter((item) => item.status === 'ACTIVE' && !isExpiredPackage(item));
   // Paket berakhir yang masih bersisa sesi milik member sendiri: bisa diaktifkan lagi dengan perpanjangan berbayar.
+  // Paket migrasi V1 tidak termasuk: sisa sesinya diverifikasi admin dulu (sesi di V1 bisa belum terpotong).
   const bisaAktifLagi = (paket ?? []).filter(
     (item) =>
       isExpiredPackage(item) &&
+      !item.id.startsWith(AWALAN_PAKET_V1) &&
       item.status !== 'FROZEN' &&
       (item.ledgerBalance ?? item.available) > 0 &&
       (!item.customer?.id || item.customer.id === currentUserId),

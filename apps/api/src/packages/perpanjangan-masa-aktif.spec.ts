@@ -162,6 +162,19 @@ describe('perpanjangan masa aktif: aturan inti', () => {
     expect(pilihan[0]).toMatchObject({ customerPackageId: targetId, hampirBerakhir: false });
   });
 
+  it('paket migrasi V1 yang sudah berakhir: tidak ditawarkan dan ditolak untuk member, staf tetap bisa', async () => {
+    const idV1 = '50000000-0000-4000-8000-000000017176';
+    const v1 = fakeDb({ target: { id: idV1, validUntil: new Date(now.getTime() - 70 * HARI), status: 'EXPIRED', remainingSessions: 7, totalSessions: 7 } });
+    expect(await pilihanTargetPerpanjangan(v1.db, memberId, now)).toEqual([]);
+    await expect(periksaTargetPerpanjangan(v1.db, idV1, memberId, now)).rejects.toMatchObject({ code: 'PACKAGE_EXTENSION_NEEDS_STAFF' });
+    expect(await pilihanTargetPerpanjangan(v1.db, memberId, now, { staf: true })).toHaveLength(1);
+    await expect(periksaTargetPerpanjangan(v1.db, idV1, memberId, now, { staf: true })).resolves.toMatchObject({ id: idV1 });
+
+    // Paket V1 yang masih aktif tetap boleh diperpanjang member (sisa sesinya masih dipakai sehari-hari).
+    const aktifV1 = fakeDb({ target: { id: idV1 } });
+    await expect(periksaTargetPerpanjangan(aktifV1.db, idV1, memberId, now)).resolves.toMatchObject({ id: idV1 });
+  });
+
   it('paket target tanpa sisa sesi, beku, atau milik member lain ditolak saat pesanan dibuat', async () => {
     for (const target of [
       { validUntil: new Date(now.getTime() - 1000), remainingSessions: 0 },

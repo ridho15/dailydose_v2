@@ -1,3 +1,4 @@
+import { AWALAN_PAKET_V1 } from '../packages/perpanjangan-masa-aktif';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { penjualanMinuman } from '../packages/stok-minuman.service';
 import { PurchaseStatus } from '@prisma/client';
@@ -219,6 +220,8 @@ export class DashboardService {
             userId: principal.userId,
             remainingSessions: { gt: 0 },
             OR: [{ status: 'EXPIRED' }, { status: 'ACTIVE', validUntil: { lte: now } }],
+            // Paket migrasi V1 yang berakhir: sisa sesinya belum tentu benar, diverifikasi staf dulu.
+            NOT: { id: { startsWith: AWALAN_PAKET_V1 } },
           },
           include: { package: { select: { name: true } } },
           orderBy: { validUntil: 'desc' },

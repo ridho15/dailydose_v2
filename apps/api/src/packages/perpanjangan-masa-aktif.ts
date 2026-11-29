@@ -142,6 +142,15 @@ export function paketMasihAktif(cp: Pick<PaketTarget, 'status' | 'validUntil' | 
  * boleh diperpanjang berbayar lewat staf, wajib bukti pembayaran saat disetujui. Paket beku atau
  * habis sesinya tidak termasuk.
  */
+/**
+ * Paket hasil migrasi V1 (id `50000000-0000-4000-8000-<id order V1>`, lihat prisma/migrate-*.ts). Saldonya
+ * diambil dari kolom `sisa` V1 saat diimpor dan sinkronisasi susulan tidak memperbaruinya, jadi sesi yang
+ * dipakai di V1 sesudah impor tidak terpotong. Paket seperti ini yang sudah berakhir tidak boleh
+ * diaktifkan lagi sendiri oleh member; staf memverifikasi sisa sesinya dulu (laporan 29 November 2026).
+ */
+export const AWALAN_PAKET_V1 = '50000000-0000-4000-8000-';
+export const paketMigrasiV1 = (id: string) => id.startsWith(AWALAN_PAKET_V1);
+
 export function paketKedaluwarsaBersisa(cp: Pick<PaketTarget, 'status' | 'validUntil' | 'remainingSessions'>, now: Date) {
   if (cp.remainingSessions <= 0) return false;
   return cp.status === 'EXPIRED' || (cp.status === 'ACTIVE' && cp.validUntil.getTime() <= now.getTime());
@@ -212,24 +221,26 @@ export async function pilihanTargetPerpanjangan(
       take: 50,
     });
   const angka = await hitungPerpanjangan(db, paket.map((p) => p.id));
-  return paket.map((p) => {
-    const { terpakai, menunggu } = angka.get(p.id) ?? { terpakai: 0, menunggu: 0 };
-    const kedaluwarsa = paketKedaluwarsaBersisa(p, now);
-    return {
-      customerPackageId: p.id,
-      packageName: p.package?.name ?? 'Paket',
-      remainingSessions: p.remainingSessions,
-      totalSessions: p.totalSessions,
-      validUntil: p.validUntil,
-      /** Sudah lewat masa berlaku: perpanjangan wajib bukti bayar dan dihitung dari hari disetujui. */
-      kedaluwarsa,
-      hampirBerakhir: !kedaluwarsa && dalamJendelaPerpanjangan(p, now),
-      validUntilAfterExtension: masaBerlakuSetelahPerpanjangan(p, opsi.hari ?? HARI_PERPANJANGAN, now),
-      extensionsUsed: terpakai,
-      extensionsPending: menunggu,
-      extensionsLeft: Math.max(0, MAKS_PERPANJANGAN - terpakai - menunggu),
-    };
-  });
+  return paket
+    .filter((p) => opsi.staf || !(paketMigrasiV1(p.id) && paketKedaluwarsaBersisa(p, now)))
+    .map((p) => {
+      const { terpakai, menunggu } = angka.get(p.id) ?? { terpakai: 0, menunggu: 0 };
+      const kedaluwarsa = paketKedaluwarsaBersisa(p, now);
+      return {
+        customerPackageId: p.id,
+        packageName: p.package?.name ?? 'Paket',
+        remainingSessions: p.remainingSessions,
+        totalSessions: p.totalSessions,
+        validUntil: p.validUntil,
+        /** Sudah lewat masa berlaku: perpanjangan wajib bukti bayar dan dihitung dari hari disetujui. */
+        kedaluwarsa,
+        hampirBerakhir: !kedaluwarsa && dalamJendelaPerpanjangan(p, now),
+        validUntilAfterExtension: masaBerlakuSetelahPerpanjangan(p, opsi.hari ?? HARI_PERPANJANGAN, now),
+        extensionsUsed: terpakai,
+        extensionsPending: menunggu,
+        extensionsLeft: Math.max(0, MAKS_PERPANJANGAN - terpakai - menunggu),
+      };
+    });
 }
 
 /**
@@ -241,7 +252,7 @@ export async function periksaTargetPerpanjangan(
   targetId: unknown,
   userId: string,
   now: Date,
-  _opsi: { staf?: boolean } = {},
+  opsi: { staf?: boolean } = {},
 ): Promise<PaketTarget> {
   if (typeof targetId !== 'string' || !ENTITY_ID_REGEX.test(targetId))
     throw new ApiProblem('PACKAGE_EXTENSION_TARGET_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, false, [
@@ -256,6 +267,8 @@ export async function periksaTargetPerpanjangan(
   const kedaluwarsa = paketKedaluwarsaBersisa(cp, now);
   if (!paketMasihAktif(cp, now) && !kedaluwarsa)
     throw new ApiProblem('PACKAGE_EXTENSION_TARGET_EXPIRED', HttpStatus.CONFLICT);
+  if (kedaluwarsa && !opsi.staf && paketMigrasiV1(cp.id))
+    throw new ApiProblem('PACKAGE_EXTENSION_NEEDS_STAFF', HttpStatus.CONFLICT);
   const { terpakai, menunggu } = (await hitungPerpanjangan(tx, [cp.id])).get(cp.id)!;
   if (terpakai >= MAKS_PERPANJANGAN)
     throw new ApiProblem('PACKAGE_EXTENSION_LIMIT_REACHED', HttpStatus.CONFLICT);

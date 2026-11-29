@@ -610,6 +610,8 @@ export const EXTENSION_ERROR_LABELS: Record<string, string> = {
   PACKAGE_EXTENSION_TARGET_REQUIRED: 'Pilih paket yang ingin diperpanjang terlebih dahulu.',
   PACKAGE_EXTENSION_TARGET_NOT_FOUND:
     'Paket yang dipilih tidak ditemukan atau bukan milik member ini. Muat ulang halaman lalu pilih paket lagi.',
+  PACKAGE_EXTENSION_NEEDS_STAFF:
+    'Sisa sesi paket ini perlu dicek dulu oleh admin studio sebelum bisa diaktifkan lagi. Hubungi studio lewat WhatsApp.',
   PACKAGE_EXTENSION_TARGET_EXPIRED:
     'Paket yang dipilih sudah tidak bisa diperpanjang (sesinya habis, sedang dibekukan, atau sudah kedaluwarsa; paket kedaluwarsa hanya bisa diperpanjang oleh admin studio dengan bukti bayar). Beli paket baru atau hubungi studio.',
   PACKAGE_EXTENSION_PROOF_REQUIRED:

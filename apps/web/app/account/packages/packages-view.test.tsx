@@ -188,6 +188,36 @@ describe('Paket Saya: paket berakhir yang masih bersisa sesi', () => {
     );
   });
 
+  it('paket hasil migrasi V1 yang sudah berakhir tidak ditawarkan Aktifkan lagi (sisa sesinya diverifikasi admin)', async () => {
+    const katalog = {
+      list: vi.fn().mockResolvedValue({
+        items: [{ id: 'pkg-ext', branchId: 'branch-1', priceRp: 150_000, validityDays: 30, perpanjanganMasaAktif: true }],
+      }),
+    };
+    const ledger = {
+      list: vi.fn().mockResolvedValue({
+        items: [paket({ id: '50000000-0000-4000-8000-000000017176', packageName: 'Independence Day 5 + 2', expiryAt: new Date('2026-09-18'), status: 'EXPIRED', ledgerBalance: 7, available: 7 })],
+        summary: { packageCount: 1, ledgerBalance: 7, reserved: 0, available: 7 },
+        nextCursor: null,
+      }),
+    };
+    render(
+      <CustomerPackagesView
+        ledger={ledger as never}
+        orders={{ list: vi.fn().mockResolvedValue({ items: [], nextCursor: null }) } as never}
+        bookings={{ list: vi.fn().mockResolvedValue({ items: [], nextCursor: null }) } as never}
+        katalog={katalog as never}
+        now={new Date('2026-11-29T05:00:00Z').getTime()}
+      />,
+    );
+    // Tunggu daftar paket dan katalog perpanjangan selesai dimuat sebelum memeriksa bagian yang tidak boleh ada.
+    expect((await screen.findAllByText('Independence Day 5 + 2')).length).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(katalog.list).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('region', { name: 'Paket berakhir, sesi masih ada' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Aktifkan lagi' })).toBeNull();
+  });
+
   it('paket aktif > 14 hari di cabang lain tetap menawarkan Perpanjang masa aktif', async () => {
     const katalog = {
       list: vi.fn((branchId: string) =>
