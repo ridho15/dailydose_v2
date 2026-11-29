@@ -79,7 +79,7 @@ export function WhatsAppOtomatis({ client = browserWaTertautClient }: { client?:
   const status = info?.status ?? 'BELUM_TERSAMBUNG';
 
   return (
-    <section id="whatsapp" aria-labelledby="wa-otomatis-title" className="space-y-4 rounded-dd-xl border border-dd-line bg-white p-6">
+    <section id="whatsapp" aria-labelledby="wa-otomatis-title" className="flex flex-col gap-4 rounded-dd-xl border border-dd-line bg-white p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="wa-otomatis-title" className="m-0 flex items-center gap-2 text-lg font-semibold text-dd-ink">
           <MessageCircle className="size-5" aria-hidden="true" />
@@ -116,7 +116,7 @@ export function WhatsAppOtomatis({ client = browserWaTertautClient }: { client?:
           ) : (
             <p className="m-0 text-sm text-dd-muted">Menyiapkan QR…</p>
           )}
-          <ol className="m-0 space-y-1 pl-5 text-[15px] text-dd-ink">
+          <ol className="m-0 list-decimal space-y-1 pl-5 text-[15px] text-dd-ink">
             <li>Buka WhatsApp di HP Anda.</li>
             <li>Klik menu titik tiga (Android) atau Pengaturan (iPhone), lalu Perangkat tertaut.</li>
             <li>Pilih Tautkan perangkat, lalu arahkan kamera ke QR ini.</li>
