@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { AutoCancelService } from '../classes/auto-cancel.service';
 import { PesanOtomatisMemberService } from '../notifications/pesan-otomatis-member.service';
+import { InstrukturTerlambatService } from '../notifications/instruktur-terlambat.service';
 import { ClassSlotService } from '../classes/slot-kelas.service';
 import { PrismaService } from '../database/prisma.service';
 import { KirimQrService } from '../notifications/kirim-qr.service';
@@ -14,7 +15,8 @@ export type SchedulerJobName =
   | 'complete-classes'
   | 'reminders'
   | 'check-in-qr'
-  | 'member-whatsapp';
+  | 'member-whatsapp'
+  | 'instructor-late';
 
 export interface SchedulerJobStatus {
   name: SchedulerJobName;
@@ -66,6 +68,7 @@ export class SchedulerService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly kirimQr: KirimQrService,
     private readonly kelas: ClassSlotService,
     private readonly pesanMember: PesanOtomatisMemberService,
+    private readonly instrukturTerlambat: InstrukturTerlambatService,
   ) {
     this.jobs = [
       {
@@ -136,6 +139,12 @@ export class SchedulerService implements OnApplicationBootstrap, OnModuleDestroy
         label: 'WhatsApp otomatis ke member (akun baru, terima kasih beli, pengingat kelas H-24)',
         intervalMs: 15 * MINUTE,
         run: async () => ({ ...(await this.pesanMember.jalankan()) }),
+      },
+      {
+        name: 'instructor-late',
+        label: 'Beri tahu Super Owner: instruktur belum check-in 10 menit setelah kelas mulai',
+        intervalMs: 5 * MINUTE,
+        run: async () => ({ kelas: await this.instrukturTerlambat.periksaBelumHadir() }),
       },
     ];
     for (const job of this.jobs)

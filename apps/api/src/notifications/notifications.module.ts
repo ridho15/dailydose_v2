@@ -16,6 +16,7 @@ import { KirimQrService } from './kirim-qr.service';
 import { WaTertautController } from './wa-tertaut.controller';
 import { WaTertautService } from './wa-tertaut.service';
 import { PesanOtomatisMemberService } from './pesan-otomatis-member.service';
+import { InstrukturTerlambatService } from './instruktur-terlambat.service';
 
 @Global()
 @Module({
@@ -37,8 +38,10 @@ import { PesanOtomatisMemberService } from './pesan-otomatis-member.service';
     KirimQrService,
     WaTertautService,
     PesanOtomatisMemberService,
+    InstrukturTerlambatService,
   ],
   exports: [
+    InstrukturTerlambatService,
     WaTertautService,
     PesanOtomatisMemberService,
     KirimQrService,

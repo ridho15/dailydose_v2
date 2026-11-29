@@ -417,7 +417,7 @@ export function CheckInPassView() {
                   )}
                   <p className="text-sm text-ed-muted">
                     {instruktur
-                      ? 'QR ini sama untuk semua kelas yang Anda ajar. Presensi tercatat bila staf memindainya mulai 45 menit sebelum kelas sampai 10 menit setelah kelas mulai. Lewat dari itu, presensi dicatat manual oleh admin.'
+                      ? 'QR ini sama untuk semua kelas yang Anda ajar. Presensi tercatat bila staf memindainya mulai 45 menit sebelum kelas sampai 10 menit setelah kelas mulai. Lewat dari itu, staf meja check-in mencatatnya manual dan Super Owner diberi tahu.'
                       : 'QR ini sama untuk semua kelas Anda. Kehadiran tercatat bila Anda punya kelas di studio itu, mulai 45 menit sebelum kelas sampai kelas selesai.'}
                   </p>
                 </>

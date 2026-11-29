@@ -4,6 +4,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
 import { isWithinGeofence } from '../foundation/geofence.util';
 import { AuditService } from '../foundation/audit.service';
+import { InstrukturTerlambatService } from '../notifications/instruktur-terlambat.service';
 import { alamatFotoMeja } from './check-in-desk.service';
 import { IdempotencyService } from '../foundation/idempotency.service';
 import type { SessionPrincipal } from '../identity/identity.service';
@@ -94,6 +95,7 @@ export class AttendanceService {
     private readonly policy: PolicyService,
     private readonly idempotency: IdempotencyService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly terlambat?: InstrukturTerlambatService,
   ) {}
 
   private requireBranch(principal: SessionPrincipal, branchId: string, capability: string) {
@@ -920,7 +922,9 @@ export class AttendanceService {
     body: { notes?: string },
     now = new Date(),
   ) {
-    this.policy.requireCapability(principal.capabilities, 'attendance:manage');
+    // Petugas Check-in (OB) juga boleh mencatat instruktur hadir (keputusan pemilik 29 November 2026),
+    // dengan alasan wajib karena langsung menjadi honor; nama pencatat ikut tersimpan.
+    this.policy.requireAnyCapability(principal.capabilities, ['attendance:manage', 'attendance:desk']);
     if (!UUID.test(classSlotId))
       throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
     const notes = body?.notes?.trim() || null;
@@ -939,8 +943,13 @@ export class AttendanceService {
         instructorAttendance: { select: { checkedInAt: true, method: true } },
       },
     });
-    if (!slot || !this.policy.hasCapability(principal, 'attendance:manage', slot.branchId))
-      throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+    const kelola = Boolean(slot && this.policy.hasCapability(principal, 'attendance:manage', slot.branchId));
+    const meja = Boolean(slot && this.policy.hasCapability(principal, 'attendance:desk', slot.branchId));
+    if (!slot || (!kelola && !meja)) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+    if (!kelola && (notes?.length ?? 0) < 5)
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'notes', issue: 'REQUIRED' },
+      ]);
     if (!slot.instructorId || !['PUBLISHED', 'CONFIRMED', 'COMPLETED'].includes(slot.status))
       throw new ApiProblem('INVALID_STATE_TRANSITION', HttpStatus.CONFLICT);
     if (checkInWindowState(slot.startAt, slot.endAt, now) === 'TOO_EARLY')
@@ -983,6 +992,10 @@ export class AttendanceService {
       reason: notes,
       afterMasked: { method: created.method, checkedInAt: created.checkedInAt.toISOString() },
     });
+    // Lewat dari jam mulai + 10 menit: Super Owner diberi tahu (tidak menggagalkan pencatatan).
+    await this.terlambat
+      ?.catatHadir(slot.id, created.checkedInAt, principal.userId || null)
+      .catch(() => undefined);
     return {
       classSlotId: slot.id,
       checkedInAt: created.checkedInAt.toISOString(),

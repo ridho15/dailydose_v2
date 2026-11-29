@@ -31,6 +31,8 @@ export interface KelasMeja {
   namaKelas: string;
   namaStudio: string | null;
   namaInstruktur: string | null;
+  /** Kelas punya instruktur yang belum tercatat hadir (bisa dicatat manual di meja). */
+  instrukturBelumHadir: boolean;
   status: string;
   /** Versi kelas, dipakai saat membatalkan agar tidak menimpa perubahan staf lain. */
   version: number;
@@ -175,6 +177,7 @@ export class CheckInDeskService {
         namaKelas: slot.classType?.name ?? 'Kelas',
         namaStudio: slot.studio?.name ?? null,
         namaInstruktur: slot.instructor?.displayName ?? null,
+        instrukturBelumHadir: Boolean(slot.instructor) && !slot.instructorAttendance,
         status: slot.status,
         version: slot.version,
         kapasitas: slot.capacity,

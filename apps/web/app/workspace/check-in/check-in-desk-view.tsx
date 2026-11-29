@@ -70,7 +70,7 @@ export function CheckInDeskView({
   branchIdOverride,
 }: {
   client?: CheckInDeskClient;
-  classClient?: Pick<ClassSlotClient, 'cancel' | 'completionControl' | 'complete'>;
+  classClient?: Pick<ClassSlotClient, 'cancel' | 'completionControl' | 'complete' | 'verifyInstructorAttendance'>;
   bookingClient?: Pick<BookingClient, 'list' | 'backfillAttendance'>;
   branchIdOverride?: string;
 }) {
@@ -322,6 +322,19 @@ export function CheckInDeskView({
             className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5"
             aria-labelledby="ci-log"
           >
+            {classClient.verifyInstructorAttendance && (
+              <InstrukturBelumHadir
+                kelas={meja.kelas}
+                now={now}
+                timezone={tz}
+                wajibAlasan={!bolehKelola}
+                tandai={classClient.verifyInstructorAttendance.bind(classClient)}
+                onDone={(nama) => {
+                  setMessage(`Kehadiran instruktur ${nama} dicatat.`);
+                  void muat();
+                }}
+              />
+            )}
             <h2 id="ci-log" className="m-0 text-[22px] font-semibold text-dd-ink">
               Tercatat hari ini
             </h2>
@@ -858,5 +871,114 @@ function CatatManual({
         )}
       </div>
     </Drawer>
+  );
+}
+
+/** Pindai QR instruktur dibuka 45 menit sebelum kelas; manual boleh sampai 2 jam setelah selesai. */
+const BUKA_INSTRUKTUR_MS = 45 * 60_000;
+const TUTUP_MANUAL_MS = 2 * 3_600_000;
+const TOLERANSI_INSTRUKTUR_MS = 10 * 60_000;
+
+/**
+ * Instruktur yang belum tercatat hadir di kelas hari ini; staf meja (termasuk Petugas Check-in)
+ * bisa menandainya hadir. Lewat jam mulai + 10 menit, Super Owner diberi tahu oleh server.
+ */
+export function InstrukturBelumHadir({
+  kelas,
+  now,
+  timezone,
+  wajibAlasan,
+  tandai,
+  onDone,
+}: {
+  kelas: KelasMeja[];
+  now: number;
+  timezone: string;
+  wajibAlasan: boolean;
+  tandai(id: string, notes?: string): Promise<unknown>;
+  onDone(nama: string): void;
+}) {
+  const [pilih, setPilih] = useState<string | null>(null);
+  const [alasan, setAlasan] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState('');
+  const daftar = kelas.filter((k) => {
+    const mulai = new Date(k.startAt).getTime();
+    return (
+      k.instrukturBelumHadir &&
+      !['CANCELLED', 'AUTO_CANCELLED'].includes(k.status) &&
+      now >= mulai - BUKA_INSTRUKTUR_MS &&
+      now <= new Date(k.endAt).getTime() + TUTUP_MANUAL_MS
+    );
+  });
+  if (daftar.length === 0) return null;
+
+  const simpan = async (k: KelasMeja) => {
+    if (wajibAlasan && alasan.trim().length < 5) {
+      setGalat('Tulis alasan minimal 5 karakter, misalnya "QR instruktur tidak terbaca".');
+      return;
+    }
+    setSibuk(true);
+    setGalat('');
+    try {
+      await tandai(k.id, alasan.trim() || undefined);
+      setPilih(null);
+      setAlasan('');
+      onDone(k.namaInstruktur ?? 'instruktur');
+    } catch {
+      setGalat('Gagal mencatat. Pastikan kelas sudah dimulai (paling cepat 45 menit sebelumnya) dan belum lewat 2 jam setelah selesai.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  return (
+    <div className="rounded-dd-md border border-dd-warning-line/60 bg-dd-warning-soft p-5">
+      <h3 className="m-0 font-sans text-lg font-bold text-dd-ink">Instruktur belum tercatat</h3>
+      <ul className="m-0 mt-2 list-none p-0">
+        {daftar.map((k) => {
+          const telat = now > new Date(k.startAt).getTime() + TOLERANSI_INSTRUKTUR_MS;
+          return (
+            <li key={k.id} className="border-b border-dd-line/50 py-2.5 last:border-b-0">
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block text-base font-bold text-dd-ink">{k.namaInstruktur}</span>
+                  <span className="block text-sm text-dd-muted">
+                    {jam(k.startAt, timezone)} · {k.namaKelas}
+                    {telat ? ' · lewat 10 menit, Super Owner diberi tahu' : ''}
+                  </span>
+                </span>
+                {pilih !== k.id && (
+                  <Button variant="secondary" size="sm" onClick={() => { setPilih(k.id); setGalat(''); }}>
+                    Tandai hadir
+                  </Button>
+                )}
+              </div>
+              {pilih === k.id && (
+                <div className="mt-2 flex flex-col gap-2">
+                  <Textarea
+                    label={wajibAlasan ? 'Alasan dicatat manual (wajib)' : 'Catatan (opsional)'}
+                    value={alasan}
+                    onChange={(e) => setAlasan(e.target.value)}
+                    rows={2}
+                    maxLength={255}
+                    placeholder="Contoh: QR instruktur tidak terbaca"
+                  />
+                  {galat && <Feedback kind="error" onDismiss={() => setGalat('')}>{galat}</Feedback>}
+                  <div className="flex gap-2">
+                    <Button size="sm" loading={sibuk} onClick={() => void simpan(k)}>
+                      Simpan hadir
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={sibuk} onClick={() => { setPilih(null); setAlasan(''); setGalat(''); }}>
+                      Batal
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

@@ -34,6 +34,8 @@ describe('Peran Petugas Check-in', () => {
     ok('GET', '/api/v1/attendance/desk/members/abc/photo');
     ok('POST', '/api/v1/check-ins/customers/backfill');
     ok('GET', '/api/v1/bookings', { classSlotId: 'slot-1' });
+    ok('POST', '/api/v1/class-slots/slot-1/instructor-attendance');
+    tolak('POST', '/api/v1/class-slots/slot-1/instructor-attendance/correction');
     tolak('GET', '/api/v1/bookings');
     tolak('GET', '/api/v1/customers');
     tolak('POST', '/api/v1/purchases/assisted');

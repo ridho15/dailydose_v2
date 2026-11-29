@@ -188,6 +188,31 @@ describe('AttendanceService.verifyInstructorAttendance (manual)', () => {
     ).rejects.toMatchObject({ code: 'ADMIN_BACKFILL_WINDOW_CLOSED' });
   });
 
+  it('Petugas Check-in (OB) boleh menandai instruktur hadir dengan alasan wajib', async () => {
+    const { db, service } = build();
+    const ob = { sessionId: 's3', userId: '00000000-0000-4000-8000-000000000003', roles: [{ role: 'CHECKIN_STAFF' as const, branchId }], capabilities: ['attendance:desk'], branchIds: [branchId] };
+    db.slotKelas.findUnique.mockResolvedValue(slotRow());
+    db.kehadiranInstruktur.upsert.mockResolvedValue({ checkedInAt: NOW, method: 'MANUAL_FRONTDESK' });
+    await expect(service.verifyInstructorAttendance(ob, slotId, {}, NOW)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(service.verifyInstructorAttendance(ob, slotId, { notes: 'QR tidak terbaca' }, NOW)).resolves.toMatchObject({
+      alreadyRecorded: false,
+    });
+    expect(db.kehadiranInstruktur.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ create: expect.objectContaining({ recordedById: ob.userId, notes: 'QR tidak terbaca' }) }),
+    );
+  });
+
+  it('setiap pencatatan baru diteruskan ke pemeriksa keterlambatan (Super Owner diberi tahu bila lewat +10 menit)', async () => {
+    const { db } = build();
+    const terlambat = { catatHadir: jest.fn().mockResolvedValue(true) };
+    const service = new AttendanceService(db as never, new PolicyService(), {} as never, undefined, terlambat as never);
+    db.slotKelas.findUnique.mockResolvedValue(slotRow());
+    const pada = new Date(inWindowSlot.startAt.getTime() + 25 * 60_000);
+    db.kehadiranInstruktur.upsert.mockResolvedValue({ checkedInAt: pada, method: 'MANUAL_FRONTDESK' });
+    await service.verifyInstructorAttendance(admin, slotId, {}, pada);
+    expect(terlambat.catatHadir).toHaveBeenCalledWith(slotId, pada, admin.userId);
+  });
+
   it('denies principals without attendance:manage (instructors cannot verify themselves this way)', async () => {
     const { db, service } = build();
     await expect(

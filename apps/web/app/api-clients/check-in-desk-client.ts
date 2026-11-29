@@ -9,6 +9,8 @@ export interface KelasMeja {
   namaKelas: string;
   namaStudio: string | null;
   namaInstruktur: string | null;
+  /** Instruktur kelas ini belum tercatat hadir (bisa ditandai manual di meja). */
+  instrukturBelumHadir?: boolean;
   status: string;
   version: number;
   kapasitas: number;

@@ -19,6 +19,8 @@ const RUTE: Array<[method: string, pola: RegExp]> = [
   ['POST', /^\/attendance\/desk\/scan$/],
   ['GET', /^\/attendance\/desk\/members\/[^/]+\/photo$/],
   ['POST', /^\/check-ins\/customers\/backfill$/],
+  // Tandai instruktur hadir secara manual (alasan wajib, diperiksa di layanan kehadiran).
+  ['POST', /^\/class-slots\/[^/]+\/instructor-attendance$/],
   // Peserta satu kelas untuk "Catat kehadiran manual" (classSlotId wajib, diperiksa di bawah).
   ['GET', /^\/bookings$/],
 ];
