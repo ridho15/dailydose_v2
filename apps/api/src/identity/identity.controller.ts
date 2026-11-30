@@ -43,17 +43,27 @@ interface MemoryUpload {
 
 const multipartLimits = { fileSize: 8_000_000, files: 2 };
 
-/** Cookie sesi web (HttpOnly) dari `issueSession`; token tidak ikut di body respons. */
+/**
+ * Cookie sesi web (HttpOnly) dari `issueSession`; token tidak ikut di body respons.
+ *
+ * "Ingat saya" selalu aktif (keputusan pemilik 30 November 2026): kedua cookie bertahan sampai refresh
+ * token habis (`AUTH_REFRESH_TTL_SECONDS`), bukan hilang saat browser/aplikasi ditutup. Setiap refresh
+ * memperpanjang masa itu, jadi member yang membuka aplikasi minimal sekali dalam periode tersebut tetap
+ * masuk. Token akses tetap pendek; server memvalidasi keduanya.
+ */
 export function pasangCookieSesi(
   response: Response,
   session: Awaited<ReturnType<IdentityService['issueSession']>>,
 ) {
+  const sisa = Date.parse(session.refreshExpiresAt) - Date.now();
+  const maxAge = Number.isFinite(sisa) && sisa > 0 ? sisa : undefined;
   if (session.webCookieToken)
     response.cookie('dd_session', session.webCookieToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV !== 'development',
       sameSite: 'lax',
       path: '/',
+      ...(maxAge ? { maxAge } : {}),
     });
   if (session.webRefreshToken)
     response.cookie('dd_refresh', session.webRefreshToken, {
@@ -61,6 +71,7 @@ export function pasangCookieSesi(
       secure: process.env.NODE_ENV !== 'development',
       sameSite: 'lax',
       path: '/api/v1/auth',
+      ...(maxAge ? { maxAge } : {}),
     });
   const { webCookieToken: _private, webRefreshToken: _privateRefresh, ...body } = session;
   return body;
@@ -477,15 +488,23 @@ export class IdentityController {
     return this.identities.meForSession(request.principal);
   }
 
-  @SelfService()
-  @UseGuards(AuthGuard)
+  /**
+   * Logout tetap berhasil walau token akses sudah kedaluwarsa (sesi diingat lama): sesi dicari dari
+   * cookie akses atau refresh, seluruh keluarganya dicabut, dan kedua cookie selalu dihapus.
+   */
+  @Public()
   @Post('auth/logout')
   @HttpCode(204)
   async logout(
     @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    await this.identities.logout(request.principal.sessionId, request.correlationId ?? 'unknown');
+    const cookies = request.header('cookie') ?? '';
+    const bearer = /^Bearer ([A-Za-z0-9_-]+)$/.exec(request.header('authorization') ?? '')?.[1];
+    await this.identities.logoutDariToken({
+      access: bearer ?? /(?:^|;\s*)dd_session=([A-Za-z0-9_-]+)/.exec(cookies)?.[1],
+      refresh: /(?:^|;\s*)dd_refresh=([A-Za-z0-9_-]+)/.exec(cookies)?.[1],
+    });
     response.clearCookie('dd_session', { path: '/' });
     response.clearCookie('dd_refresh', { path: '/api/v1/auth' });
   }

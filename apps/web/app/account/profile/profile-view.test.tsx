@@ -14,7 +14,8 @@ vi.mock('../../session-context', () => ({
   useSessionContext: () => ({ session, refresh: vi.fn() }),
 }));
 
-vi.mock('../../components/app-feedback', () => ({
+vi.mock('../../components/app-feedback', async (original) => ({
+  ...(await original<typeof import('../../components/app-feedback')>()),
   useAppFeedback: () => ({ showToast: vi.fn(), showAlert: vi.fn() }),
   messageForApiError: (err: unknown) => ({ message: String(err) }),
 }));

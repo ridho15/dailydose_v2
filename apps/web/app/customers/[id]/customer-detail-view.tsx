@@ -34,6 +34,7 @@ import { SearchSelect, TextInput } from '../../components/forms';
 import { useSessionContext } from '../../session-context';
 import { Feedback, Skeleton, StatusBadge } from '../../ui';
 import { AdminPageHeader } from '../../components/admin/admin-page-header';
+import { alamatFotoPengguna, FotoProfil } from '../../components/foto-profil';
 import { KirimQrWhatsApp } from '../../components/kirim-qr-whatsapp';
 import { AssistedSaleDrawer } from '../../purchases/assisted-sale-drawer';
 import { Badge, DataTable } from '../../components/admin/admin-ui';
@@ -503,6 +504,10 @@ export function CustomerDetailView({ id }: { id: string }) {
       </Link>
 
       {/* Profile Header Banner */}
+      <div className="flex items-center gap-3">
+        <FotoProfil src={alamatFotoPengguna(customer.id)} ukuran={64} alt={`Foto profil ${customer.displayName}`} />
+        <p className="m-0 text-sm text-dd-muted">Foto profil dari member; ikon tampil bila member belum mengunggah.</p>
+      </div>
       <AdminPageHeader
         title={customer.displayName}
         description={`${customer.email ?? 'Email belum tersedia'} · ${customer.phoneE164 ?? 'Telepon belum tersedia'}`}

@@ -58,6 +58,8 @@ const auditActionLabels: Record<string, string> = {
   'payroll.honor_paid': 'Transfer honor instruktur dicatat (bukti diunggah)',
   'member.reported': 'Member melaporkan member lain (fitur teman)',
   'member.report_handled': 'Laporan member ditandai selesai',
+  'profile.photo_updated': 'Foto profil diunggah atau diganti',
+  'profile.photo_removed': 'Foto profil dihapus',
   'customer_package.refunded': 'Paket member direfund',
   'class_slot.instructor_assigned': 'Instruktur kelas ditetapkan',
   'master.branch_created': 'Cabang dibuat',

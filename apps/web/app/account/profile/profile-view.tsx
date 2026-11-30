@@ -20,6 +20,7 @@ import { accountClient, type MyProfile } from '@/api-clients/account-client';
 import { internalStaffRoles, isCustomerOnlySession } from '@/lib/session-audience';
 import { useSessionContext } from '../../session-context';
 import { WhatsAppOtomatis } from './whatsapp-otomatis';
+import { FotoProfilEditor } from './foto-profil-editor';
 import { useCustomerBadges } from '../../components/customer/use-customer-badges';
 import { messageForApiError, useAppFeedback } from '../../components/app-feedback';
 import { Button, ButtonLink } from '../../components/actions';
@@ -65,15 +66,6 @@ export function ProfileView() {
       </main>
     );
   }
-
-  const initials = profile.displayName
-    ? profile.displayName
-        .split(' ')
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase())
-        .join('')
-    : 'U';
 
   const isVerified = session?.identityVerificationStatus === 'APPROVED';
   const isReviewer = Boolean(session?.capabilities.includes('identity-verification:read'));
@@ -124,10 +116,15 @@ export function ProfileView() {
       {/* Profile Identity Card */}
       <section className="rounded-dd-xl border border-dd-line bg-white p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-dd-forest text-xl font-bold tracking-wider text-white shadow-sm">
-              {initials}
-            </div>
+          <div className="flex flex-col gap-4">
+            <FotoProfilEditor
+              versi={session?.fotoProfil}
+              nama={profile.displayName}
+              onBerubah={async () => {
+                // Muat ulang sesi supaya foto di header dan di sini memakai versi terbaru.
+                await sessionContext?.refresh({ quiet: true });
+              }}
+            />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-bold text-dd-ink">{profile.displayName}</h2>

@@ -684,6 +684,13 @@ CREATE TABLE `laporan_member` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+Ingat saya dan foto profil (30 November 2026): tidak ada SQL. Foto profil memakai kolom
+`profil_pengguna.avatarUrl` yang sudah ada dan penyimpanan privat (`profile-photos/<userId>/...`).
+Sesi web sekarang memakai cookie dengan masa berlaku (tidak hilang saat browser ditutup) sepanjang
+`AUTH_REFRESH_TTL_SECONDS`, dan diperpanjang setiap kali aplikasi dibuka. Supaya member praktis selalu
+masuk, ubah env produksi menjadi `AUTH_REFRESH_TTL_SECONDS=31536000` (1 tahun sejak terakhir dibuka;
+nilai lama 30 hari) lalu buat ulang container API. `AUTH_ACCESS_TTL_SECONDS` tetap 900.
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

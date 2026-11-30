@@ -1,3 +1,5 @@
+import { FotoProfilController } from './foto-profil.controller';
+import { FotoProfilService } from './foto-profil.service';
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { DatabaseModule } from '../database/database.module';
@@ -44,6 +46,7 @@ import { PetugasCheckinService } from './petugas-checkin.service';
     InstructorManagementController,
     HrGroupController,
     PetugasCheckinController,
+    FotoProfilController,
   ],
   providers: [
     RoleAliasMigrationService,
@@ -60,6 +63,7 @@ import { PetugasCheckinService } from './petugas-checkin.service';
     IdentityDocumentWorkflowService,
     UserAdministrationService,
     PetugasCheckinService,
+    FotoProfilService,
     AccessManagementService,
     CustomerManagementService,
     InstructorManagementService,

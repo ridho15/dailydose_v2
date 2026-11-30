@@ -1,4 +1,5 @@
 import { appLoading } from '../components/app-loading';
+import { refreshSesiSekali } from '../lib/refresh-sesi';
 
 export type SessionStatus =
   'loading' | 'authenticated' | 'unauthenticated' | 'expired' | 'dependency-error';
@@ -36,6 +37,8 @@ export interface WebSession {
   /** Member belum menyetujui versi Syarat & Ketentuan yang berlaku. */
   termsRequired?: boolean;
   termsVersion?: string;
+  /** Penanda versi foto profil (null = belum ada); dipakai sebagai cache-buster gambar avatar. */
+  fotoProfil?: string | null;
 }
 
 export interface SessionClient {
@@ -131,13 +134,11 @@ export const browserSessionClient: SessionClient = {
         throw error;
       }
 
-      try {
-        await appLoading.track(sessionFetch<void>('/auth/refresh', { method: 'POST' }), {
-          label: 'Memperbarui sesi…',
-        });
-      } catch (refreshError) {
+      // Satu refresh bersama dengan apiFetch, supaya dua refresh bersamaan tidak saling membatalkan.
+      const diperpanjang = await appLoading.track(refreshSesiSekali(), { label: 'Memperbarui sesi…' });
+      if (!diperpanjang) {
         clearSessionHint();
-        throw refreshError;
+        throw error;
       }
 
       value = (await fetchMe()) as unknown as typeof value;

@@ -194,6 +194,14 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     10 per menit) menyimpan 20 pesan terakhir, otomatis memblokir, dan memberi tahu Manager dan Owner
     cabang tempat mereka sekelas serta Super Owner; halaman Laporan member hanya untuk Manager, Owner,
     dan Super Owner (izin member-report:manage), tandai selesai wajib catatan tindakan.
+27. Ingat saya selalu aktif (30 November 2026): login web tidak hilang saat browser atau aplikasi
+    ditutup; sesi diperpanjang otomatis setiap kali aplikasi dibuka, sampai AUTH_REFRESH_TTL_SECONDS
+    sejak terakhir dibuka (produksi 1 tahun). Token akses tetap 15 menit dan diperpanjang di latar
+    belakang. Logout mencabut seluruh sesi perangkat itu walau token akses sudah habis.
+28. Foto profil (30 November 2026): setiap akun bisa mengunggah foto muka (kamera depan atau galeri;
+    JPG/PNG/WEBP, minimal 160 x 160 piksel, maksimal 8 MB) sebagai foto profil. Terlihat oleh pemiliknya
+    dan staf dengan izin data member/pengguna (untuk mengenali member di studio); tidak pernah oleh member
+    lain. Foto profil tidak mengubah status verifikasi selfie.
 22. Persetujuan otomatis transfer dari foto bukti (23 November 2026, keputusan pemilik setelah
     diberi tahu risikonya: foto bisa diedit). Disetujui otomatis hanya bila semua terpenuhi: transfer bank
     dengan nominal unik; foto (bukan PDF) belum pernah dipakai pesanan lain; teks foto (OCR lokal) memuat

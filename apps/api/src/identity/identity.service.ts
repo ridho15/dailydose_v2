@@ -6,6 +6,7 @@ export type SessionChannel = 'WEB' | 'MOBILE' | string;
 import { PrismaService } from '../database/prisma.service';
 import { alasanPenolakanSelfie, statusSelfie } from './verifikasi-selfie';
 import { AuditService } from '../foundation/audit.service';
+import { versiFoto } from './foto-profil.service';
 import { IdempotencyService } from '../foundation/idempotency.service';
 import { RuntimeConfigService } from '../configuration/runtime-config.service';
 import { PRIVATE_FILE_STORAGE, type PrivateFileStorage } from './private-file-storage';
@@ -82,6 +83,9 @@ export function mapUserToEffectiveRoles(
       return [{ role: 'CUSTOMER', branchId: user.preferredBranchId ?? null }];
   }
 }
+
+/** Jendela toleransi refresh bersamaan dari beberapa tab (lihat `refreshBersamaan`). */
+const REFRESH_BERSAMAAN_MS = 30_000;
 
 @Injectable()
 export class IdentityService {
@@ -200,8 +204,17 @@ export class IdentityService {
       termsRequired = !(await sudahSetujuVersiIni(this.db as never, userId));
     }
 
+    // Penanda versi foto profil (null = belum ada) untuk avatar di header; bukan kunci berkasnya.
+    const foto =
+      typeof (this.db as any).profilPengguna?.findUnique === 'function'
+        ? await (this.db as any).profilPengguna
+            .findUnique({ where: { userId }, select: { avatarUrl: true } })
+            .catch(() => null)
+        : null;
+
     return {
       ...projection,
+      fotoProfil: versiFoto(foto?.avatarUrl?.startsWith('profile-photos/') ? foto.avatarUrl : null),
       identityVerificationStatus,
       phoneRequired,
       termsRequired,
@@ -389,7 +402,11 @@ export class IdentityService {
     if (!session || session.refreshExpiresAt === null || session.refreshExpiresAt <= new Date())
       throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
 
+    if (session.user.status !== 'ACTIVE')
+      throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
+
     if (session.revokedAt) {
+      if (await this.refreshBersamaan(session)) return this.issueSession(session.userId, session.channel as SessionChannel, session.tokenFamilyHash);
       await this.db.userSession.updateMany({
         where: { tokenFamilyHash: session.tokenFamilyHash, revokedAt: null },
         data: { revokedAt: new Date(), revocationReason: 'REFRESH_REUSE_DETECTED' },
@@ -397,15 +414,15 @@ export class IdentityService {
       throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
     }
 
-    if (session.user.status !== 'ACTIVE')
-      throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
-
     const claimed = await this.db.userSession.updateMany({
       where: { id: session.id, revokedAt: null },
       data: { revokedAt: new Date(), revocationReason: 'ROTATED', rotatedAt: new Date() },
     });
 
     if (claimed.count !== 1) {
+      const terbaru = await this.db.userSession.findUnique({ where: { id: session.id } });
+      if (terbaru && (await this.refreshBersamaan(terbaru)))
+        return this.issueSession(session.userId, session.channel as SessionChannel, session.tokenFamilyHash);
       await this.db.userSession.updateMany({
         where: { tokenFamilyHash: session.tokenFamilyHash, revokedAt: null },
         data: { revokedAt: new Date(), revocationReason: 'REFRESH_REUSE_DETECTED' },
@@ -414,6 +431,50 @@ export class IdentityService {
     }
 
     return this.issueSession(session.userId, session.channel as SessionChannel, session.tokenFamilyHash);
+  }
+
+  /**
+   * Dua tab (atau tab + aplikasi) memakai refresh token yang sama hampir bersamaan: yang kedua melihat
+   * token sudah diputar. Bila itu terjadi dalam 30 detik dan keluarga sesinya belum pernah dicabut
+   * (logout, cabut semua sesi, pencurian), anggap wajar dan terbitkan sesi baru di keluarga yang sama, alih-alih
+   * mencabut seluruh keluarga dan membuat member ter-logout. Di luar itu tetap dianggap pencurian token.
+   */
+  private async refreshBersamaan(session: {
+    tokenFamilyHash: string;
+    revocationReason: string | null;
+    rotatedAt: Date | null;
+  }): Promise<boolean> {
+    if (session.revocationReason !== 'ROTATED' || !session.rotatedAt) return false;
+    if (Date.now() - session.rotatedAt.getTime() > REFRESH_BERSAMAAN_MS) return false;
+    // Tab lain yang menang bisa saja belum selesai menyimpan sesi barunya, jadi jangan mensyaratkan ada
+    // sesi aktif. Yang menolak toleransi: keluarga ini pernah dicabut karena hal lain (logout, cabut
+    // semua sesi, atau terdeteksi pencurian).
+    const dimatikan = await this.db.userSession.count({
+      where: {
+        tokenFamilyHash: session.tokenFamilyHash,
+        revokedAt: { not: null },
+        NOT: { revocationReason: 'ROTATED' },
+      },
+    });
+    return dimatikan === 0;
+  }
+
+  /**
+   * Logout dari cookie, tanpa mewajibkan token akses yang masih berlaku (sesi diingat lama, token akses
+   * hanya 15 menit). Seluruh keluarga sesi perangkat ini dicabut supaya refresh token tidak bisa dipakai lagi.
+   */
+  async logoutDariToken(tokens: { access?: string | null; refresh?: string | null }): Promise<void> {
+    const or = [
+      ...(tokens.access ? [{ accessTokenHash: digest(tokens.access) }] : []),
+      ...(tokens.refresh ? [{ refreshTokenHash: digest(tokens.refresh) }] : []),
+    ];
+    if (!or.length) return;
+    const sesi = await this.db.userSession.findFirst({ where: { OR: or }, select: { tokenFamilyHash: true } });
+    if (!sesi) return;
+    await this.db.userSession.updateMany({
+      where: { tokenFamilyHash: sesi.tokenFamilyHash, revokedAt: null },
+      data: { revokedAt: new Date(), revocationReason: 'LOGOUT' },
+    });
   }
 
   async authenticateBearer(raw: string): Promise<SessionPrincipal> {

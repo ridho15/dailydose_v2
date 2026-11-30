@@ -37,6 +37,7 @@ import { useCustomerBadges } from './components/customer/use-customer-badges';
 import { MobileBottomNavigation } from './components/mobile-bottom-navigation';
 import { useQueueCounts } from './components/use-queue-counts';
 import { useJumlahTeman } from './components/customer/use-jumlah-teman';
+import { alamatFotoSaya, FotoProfil } from './components/foto-profil';
 import { BrandMark } from './components/public/brand-mark';
 import {
   isCustomerCatalogPath,
@@ -329,9 +330,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                   }}
                   className="rounded-dd-md border-dd-line bg-white text-dd-ink shadow-none"
                 >
-                  <span className="grid size-8 place-items-center rounded-dd-md bg-dd-ink text-white">
-                    <UserRound className="size-4" />
-                  </span>
+                  <FotoProfil src={session?.fotoProfil ? alamatFotoSaya(session.fotoProfil) : null} ukuran={32} />
                 </IconButton>
                 {profileOpen && (
                   <div
@@ -584,7 +583,11 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                   }}
                   className="rounded-dd-sm border-transparent bg-transparent text-dd-muted shadow-none hover:bg-black/5"
                 >
-                  <UserRound className="size-[18px]" />
+                  {session?.fotoProfil ? (
+                    <FotoProfil src={alamatFotoSaya(session.fotoProfil)} ukuran={30} />
+                  ) : (
+                    <UserRound className="size-[18px]" />
+                  )}
                 </IconButton>
                 {profileOpen && (
                   <div

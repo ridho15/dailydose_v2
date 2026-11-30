@@ -1,4 +1,5 @@
 import { foregroundFetch } from '../components/app-loading';
+import { bukanUntukRefresh, refreshSesiSekali } from './refresh-sesi';
 
 export type ApiFetchOptions = RequestInit & {
   label?: string;
@@ -114,15 +115,21 @@ export async function apiFetch<T>(
     requestHeaders['idempotency-key'] = crypto.randomUUID();
   }
 
-  const response = await foregroundFetch(
-    url,
-    {
-      credentials: 'include',
-      headers: requestHeaders,
-      ...rest,
-    },
-    label,
-  );
+  const kirim = () =>
+    foregroundFetch(
+      url,
+      {
+        credentials: 'include',
+        headers: requestHeaders,
+        ...rest,
+      },
+      label,
+    );
+  let response = await kirim();
+  // Token akses kedaluwarsa (sesi diingat lama): perpanjang sekali lewat cookie refresh lalu ulangi.
+  if (response.status === 401 && !bukanUntukRefresh(url) && (await refreshSesiSekali())) {
+    response = await kirim();
+  }
 
   if (!response.ok) {
     let errorData: unknown = null;
