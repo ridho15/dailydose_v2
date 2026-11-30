@@ -16,4 +16,15 @@ allowBuilds:
 confirmModulesPurge: false
 overrides:
   postcss: ^8.5.12
-  sharp: ^0.35.0
+  # Versi tetap: patch keamanan dari audit 30 November 2026 (pnpm audit --prod), semua dirilis >= 2 minggu.
+  sharp: 0.35.5
+  proxy-addr: 2.0.8
+  body-parser@^2: 2.4.0
+  multer: 2.5.0
+  brace-expansion@^1: 1.1.22
+  brace-expansion@^5: 5.0.12
+  js-yaml@^4: 4.3.2
+  nanoid@^3: 3.3.20
+  source-map-js: 1.2.2
+  deepmerge-ts: 8.0.2
+  effect: 3.22.4

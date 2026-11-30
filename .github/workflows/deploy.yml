@@ -44,6 +44,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: Audit dependensi produksi
+        run: pnpm audit --prod --audit-level=high
       - name: Buat berkas environment untuk CLI Node
         run: cp .env.example .env
       - name: Generate Prisma Client

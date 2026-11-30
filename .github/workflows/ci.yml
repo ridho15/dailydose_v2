@@ -44,6 +44,9 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # Security Test (aturan 14): dependensi produksi tanpa kerentanan high/critical.
+      - name: Audit dependensi produksi
+        run: pnpm audit --prod --audit-level=high
       - name: Pastikan .env.production memuat konfigurasi booking
         run: bash tools/check-env.sh .env.production
       - name: Create local environment file for Node CLI
