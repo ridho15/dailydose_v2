@@ -26,33 +26,34 @@ berubah, dengan tanggal dan buktinya.
 | Security Test | Pengujian keamanan | Tes otorisasi otomatis, audit dependensi/SAST di CI, dan uji penetrasi berkala |
 | Zero Trust | Tidak ada akses yang dipercaya otomatis | Setiap permintaan diautentikasi dan diotorisasi; akses server/DB minimum dan tercatat; MFA untuk akun berhak tinggi |
 
-## Status Daily Dose Pilates (29 November 2026)
+## Status Daily Dose Pilates (diperbarui 30 November 2026)
 
 Dinilai dari isi repo. Hal yang ada di luar repo (pengaturan hosting, CDN, server) belum diverifikasi.
 
 | Kata kunci | Status | Bukti | Gap / tindak lanjut |
 |---|---|---|---|
-| PITR | Sebagian | Binlog ROW, retensi 3 hari (`docker-compose.yml`: `--binlog-expire-logs-seconds=259200`); backup harian `mysqldump` (`docs/PANDUAN_OPERASIONAL_PRODUKSI.md` bagian Backup) | Binlog dan backup ada di server yang sama dengan DB; prosedur replay binlog belum tertulis dan belum diuji |
-| LTR | Belum | Backup harian dihapus setelah 30 hari (`find ... -mtime +30 -delete`) di `/var/backups` server yang sama | Salinan offsite terenkripsi dengan retensi bulanan/tahunan |
+| PITR | Sebagian | Binlog ROW + GTID, retensi 3 hari (`docker-compose.yml`); `scripts/ops/backup-offsite.sh binlog` mengirim binlog terenkripsi ke offsite; `scripts/ops/pulih-titik-waktu.sh` teruji 30 Nov 2026 di lingkungan uji (mengembalikan data ke detik sebelum penghapusan) | Pasang cron dan bucket di server produksi; RPO = jarak pengiriman binlog (usulan 1 jam) |
+| LTR | Sebagian | `backup-offsite.sh full` menyalin dump terenkripsi ke `daily/` dan, tiap tanggal 1, ke `monthly/`; retensi lewat lifecycle bucket (35 hari / 3 tahun), lihat `docs/sdlc/03-DR-RUNBOOK.md` | Bucket offsite dan cron belum dipasang di produksi |
 | Failover | Belum | Satu server; API wajib satu instance (penjadwal dan sesi WhatsApp tertaut di memori, `docs/DEPLOY.md`) | Server/DB cadangan dan prosedur pindah |
 | Redundancy | Belum | MySQL tunggal, API tunggal | Replika DB; bila API ingin lebih dari satu instance, penjadwal dan sesi WhatsApp perlu dipisah dulu |
 | Fault Tolerant | Sebagian | Tabel tambahan opsional (`bacaOpsional`) tidak menjatuhkan aplikasi; kegagalan WhatsApp/notifikasi tidak menggagalkan transaksi; tiap job penjadwal terisolasi | Server tunggal tetap titik gagal tunggal |
 | IaC | Sebagian | `Dockerfile`, `docker-compose.yml`, `docker-compose.staging.yml`, `infra/` | Provisioning server, firewall, DNS belum dalam kode |
 | CI/CD | Ada | `.github/workflows/ci.yml` (typecheck, tes, OpenAPI drift, migrasi, seed, Playwright), `.github/workflows/deploy.yml` (tes, build image ke GHCR, deploy) | Prosedur rollback belum tertulis; status hijau pipeline terakhir belum diverifikasi |
-| Observability | Sebagian | Endpoint health (`apps/api/src/health`), status penjadwal di halaman Kesehatan Sistem, audit log | Log terpusat, metrik, dan alert ke petugas |
+| Observability | Sebagian | Health (`apps/api/src/health`), status penjadwal di Kesehatan Sistem, audit log; job penjadwal gagal 3x berturut-turut memberi tahu Super Owner (aplikasi + WhatsApp); `.github/workflows/pantau-produksi.yml` mengecek web dan API produksi tiap 30 menit | Log terpusat dan metrik; pemantau produksi belum dijalankan dari GitHub (belum diverifikasi) |
 | Containerization | Ada | `Dockerfile` multi-stage `node:24-bookworm-slim`, berjalan sebagai user non-root `dailydose` (`USER dailydose`) | - |
 | Secret Management | Sebagian | Rahasia di env server dan GitHub Secrets; repo hanya berisi `.env*.example` berisi placeholder; sesi WhatsApp dienkripsi (`WA_SESSION_KEY`) | Secret store/vault dan prosedur rotasi |
-| DR plan | Sebagian | Prosedur backup dan restore (`docs/PANDUAN_OPERASIONAL_PRODUKSI.md`, `docs/HANDOFF.md`) | RTO/RPO, langkah saat server hilang, penanggung jawab |
-| DR Exercise | Belum | Tidak ada catatan latihan restore | Latihan restore pertama, catat waktu dan hasilnya |
+| DR plan | Sebagian | `docs/sdlc/03-DR-RUNBOOK.md`: RPO 1 jam / RTO 4 jam (usulan), prosedur restore penuh dan PITR, langkah pemasangan | Target RPO/RTO perlu disetujui pemilik; penanggung jawab dan kontak darurat belum diisi |
+| DR Exercise | Sebagian | `scripts/ops/uji-restore.sh`; latihan pertama 30 Nov 2026 di lingkungan uji tercatat di runbook (menemukan dan memperbaiki `mysqlbinlog` yang tidak ada di image MySQL) | Latihan dengan backup produksi sungguhan belum dilakukan |
 | WAF | Belum diverifikasi | Tidak ada konfigurasi WAF di repo | Pastikan WAF aktif di CDN/reverse proxy domain produksi |
 | Anti Malware | Sebagian | Bukti bayar dipindai ClamAV di produksi (`apps/api/src/packages/proof-providers.ts`) dan dicek jenis berkasnya dari magic bytes | Pemindaian unggahan lain (nota pengeluaran, selfie, bukti koreksi) belum diverifikasi |
-| Security Test | Sebagian | Tes otorisasi default-deny semua rute (`apps/api/src/identity/route-access.spec.ts`), tes rute Petugas Check-in, checklist SEC-01..SEC-10 | Audit dependensi/SAST belum ada di CI; uji penetrasi belum ada |
+| Security Test | Sebagian | Tes otorisasi default-deny (`apps/api/src/identity/route-access.spec.ts`), tes rute Petugas Check-in, checklist SEC-01..SEC-10; `pnpm audit --prod --audit-level=high` di CI dan deploy (30 Nov 2026: 0 high, 0 critical, 5 moderate) | SAST dan uji penetrasi belum ada |
 | Zero Trust | Sebagian | Semua rute wajib sesi kecuali `@Public()`; kapabilitas dicek per cabang di server; cookie sesi HttpOnly | Akses SSH/DB minimum dan tercatat; MFA untuk Super Owner/Owner belum ada |
 
 ## Prioritas yang disarankan
 
-1. **DR Exercise + LTR**: salin backup harian ke lokasi lain (offsite, terenkripsi), lalu lakukan satu latihan restore ke server kosong dan catat waktunya. Ini yang paling murah dan paling besar dampaknya bila server hilang.
-2. **PITR**: kirim binlog ke lokasi yang sama dengan backup, tulis prosedur replay, dan uji sekali.
-3. **Observability**: alert bila health check gagal atau job penjadwal gagal berturut-turut.
-4. **Security Test**: tambahkan audit dependensi ke CI.
-5. **WAF**: pastikan aktif di depan domain produksi.
+1. **Pasang backup offsite di server produksi** (bucket, `/etc/dailydose/backup.env`, cron) sesuai
+   `docs/sdlc/03-DR-RUNBOOK.md`, lalu jalankan `scripts/ops/uji-restore.sh` dengan backup produksi dan catat hasilnya.
+2. **Jalankan pemantau produksi** sekali lewat Actions > Pantau produksi > Run workflow, pastikan hijau.
+3. **WAF**: pastikan aktif di depan domain produksi.
+4. **Zero Trust**: MFA untuk Super Owner/Owner, akses SSH/DB minimum.
+5. **Failover/Redundancy**: replika DB; pisahkan penjadwal dan sesi WhatsApp bila API ingin lebih dari satu instance.
