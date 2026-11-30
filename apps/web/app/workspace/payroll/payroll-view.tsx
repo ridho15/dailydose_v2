@@ -45,6 +45,7 @@ function KartuKelas({ baris }: { baris: BarisPayroll }) {
         <p className="m-0 text-sm text-dd-muted">
           {waktuKelas(baris.mulai)}
           {baris.namaCabang ? ` · ${baris.namaCabang}` : ''} · {jamTeks(baris.jam)}
+          {baris.peserta !== undefined ? ` · ${baris.peserta} peserta` : ''}
         </p>
         {baris.terverifikasi ? (
           <p className="m-0 mt-1 flex items-center gap-1 text-[13px] font-semibold text-dd-forest">

@@ -1,3 +1,4 @@
+import * as tabelOpsional from '../foundation/tabel-opsional';
 import { PolicyService } from '../identity/policy.service';
 import { EffectiveSettingsService } from './konfigurasi-efektif.service';
 import { MasterAccessService } from './master-access.service';
@@ -87,6 +88,42 @@ describe('creating a fee or rate', () => {
     const { service, created } = setup();
     await service.create(finance, feeInput(), 'c');
     expect(created[0]).toMatchObject({ instructorId: instructor, feePerJamRp: 180_000 });
+  });
+});
+
+describe('tarif honor bertingkat', () => {
+  const bertingkat = (o: Record<string, unknown> = {}) => feeInput({ batasPeserta: 3, feeRpAtas: 200_000, ...o });
+
+  it('menyimpan aturan bertingkat bersama versi tarifnya', async () => {
+    const { service, db } = setup();
+    (db as any).tarifHonorBertingkat = { create: jest.fn().mockResolvedValue({}) };
+    const hasil = await service.create(finance, bertingkat(), 'c');
+    expect((db as any).tarifHonorBertingkat.create).toHaveBeenCalledWith({
+      data: { feeId: rowId, batasPeserta: 3, feePerJamAtasRp: 200_000 },
+    });
+    expect(hasil).toMatchObject({ feePerJamRp: 180_000, batasPeserta: 3, feePerJamAtasRp: 200_000 });
+  });
+
+  it('batas dan tarif atas wajib diisi bersama dan masuk akal', async () => {
+    const { service, db } = setup();
+    for (const o of [{ feeRpAtas: null }, { batasPeserta: null }, { batasPeserta: 0 }, { batasPeserta: 2.5 }, { feeRpAtas: 0 }])
+      await expect(service.create(finance, bertingkat(o), 'c')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(db.instructorFee.create).not.toHaveBeenCalled();
+  });
+
+  it('tabel belum dibuat: ditolak sebelum versi tarif tersimpan', async () => {
+    const { service, db } = setup();
+    const spy = jest.spyOn(tabelOpsional, 'tabelOpsionalAda').mockResolvedValue(false);
+    await expect(service.create(finance, bertingkat(), 'c')).rejects.toMatchObject({ code: 'FEE_TIER_UNAVAILABLE' });
+    expect(db.instructorFee.create).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('aturan gagal disimpan: versi tarifnya dibatalkan supaya tidak membayar rata diam-diam', async () => {
+    const { service, db } = setup();
+    (db as any).tarifHonorBertingkat = { create: jest.fn().mockRejectedValue(new Error('db')) };
+    await expect(service.create(finance, bertingkat(), 'c')).rejects.toThrow('db');
+    expect(db.instructorFee.delete).toHaveBeenCalledWith({ where: { id: rowId } });
   });
 });
 

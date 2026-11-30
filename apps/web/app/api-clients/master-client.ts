@@ -65,6 +65,9 @@ export interface MasterSettingInput {
   instructorUserId?: string;
   value: number;
   capacity?: number;
+  /** Honor bertingkat: customer hadir di atas batasPeserta memakai feeRpAtas. Keduanya kosong = tarif rata. */
+  batasPeserta?: number | null;
+  feeRpAtas?: number | null;
   effectiveFrom: string;
   reason?: string;
 }
@@ -359,7 +362,7 @@ export const browserMasterClient: MasterClient = {
         businessKey: row.id,
         branchId: row.branchId,
         classTypeId: row.classTypeId,
-        value: { feeRp: row.feePerJamRp },
+        value: { feeRp: row.feePerJamRp, batasPeserta: row.batasPeserta ?? null, feeRpAtas: row.feePerJamAtasRp ?? null },
         effectiveFrom: asDate(row.effectiveDate),
         effectiveUntil: null,
         version: 1,
@@ -417,6 +420,9 @@ export const browserMasterClient: MasterClient = {
           classTypeId: input.classTypeId,
           instructorUserId: input.instructorUserId!,
           feeRp: input.value,
+          ...(input.batasPeserta != null && input.feeRpAtas != null
+            ? { batasPeserta: input.batasPeserta, feeRpAtas: input.feeRpAtas }
+            : {}),
           reason: input.reason,
         }),
       });

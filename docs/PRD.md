@@ -166,6 +166,11 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     unik) ÷ total sesi × sisa sesi. Diproses Admin, Manager, Owner, atau Super Owner di cabang pembelian,
     wajib bank, nomor dan nama rekening, alasan, dan bukti transfer; paket dinolkan; surat konfirmasi bisa
     dicetak (12 November 2026).
+23. Honor instruktur bertingkat (30 November 2026): satu versi tarif instruktur (instruktur x cabang x tipe
+    kelas x tanggal berlaku) boleh punya batas peserta. Customer hadir sampai batas itu memakai honor per jam
+    biasa, di atas batas memakai honor per jam kedua. Customer hadir = booking yang hadir, ditambah kursi
+    teman bila member pemiliknya hadir. Tanpa batas, honor tetap rata. Berlaku di semua perhitungan honor
+    (payroll instruktur, ekspor KlikBCA, ringkasan Owner, laporan keuangan, kas payroll, koreksi jam).
 22. Persetujuan otomatis transfer dari foto bukti (23 November 2026, keputusan pemilik setelah
     diberi tahu risikonya: foto bisa diedit). Disetujui otomatis hanya bila semua terpenuhi: transfer bank
     dengan nominal unik; foto (bukan PDF) belum pernah dipakai pesanan lain; teks foto (OCR lokal) memuat

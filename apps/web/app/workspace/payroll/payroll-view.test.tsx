@@ -26,6 +26,7 @@ const data: PayrollSaya = {
       honorRp: 200_000,
       terverifikasi: true,
       hadirPada: '2026-10-20T01:55:00.000Z',
+      peserta: 4,
     },
     {
       classSlotId: 's2',
@@ -63,6 +64,7 @@ describe('PayrollView', () => {
     expect(client.milikSaya).toHaveBeenCalledWith('2026-10');
     expect(screen.getByText(/1 kelas selesai belum ada check-in Anda/)).toBeInTheDocument();
     expect(screen.getByText('Check-in terverifikasi')).toBeInTheDocument();
+    expect(screen.getByText(/1 jam · 4 peserta/)).toBeInTheDocument();
     expect(screen.getByText('QR tidak terpindai')).toBeInTheDocument();
     expect((await axe(container)).violations).toHaveLength(0);
   });

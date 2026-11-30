@@ -11,6 +11,8 @@ export interface BarisPayroll {
   honorRp: number;
   terverifikasi: boolean;
   hadirPada: string | null;
+  /** Customer hadir (termasuk kursi teman); menentukan tarif bila honornya bertingkat. */
+  peserta?: number;
 }
 
 export interface KoreksiPayroll {

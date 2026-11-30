@@ -7,6 +7,7 @@ import { PolicyService } from '../identity/policy.service';
 import { PRIVATE_FILE_STORAGE, type PrivateFileStorage } from '../identity/private-file-storage';
 import { ApiProblem } from '../identity/security';
 import { calculateSlotFee, sortFeesNewestFirst } from './instructor-fee-calculator';
+import { lengkapiTarifBertingkat, pesertaHadirPerKelas } from './tarif-bertingkat';
 import { kenaliBukti, MIN_ALASAN_PENYESUAIAN } from './penyesuaian-bukti.service';
 
 /**
@@ -267,10 +268,11 @@ export class KoreksiJamService {
       ]);
     }
 
-    const fees = await this.db.instructorFee.findMany({ where: { instructorId } });
+    const fees = await lengkapiTarifBertingkat(this.db, await this.db.instructorFee.findMany({ where: { instructorId } }));
     const tarif = calculateSlotFee(sortFeesNewestFirst(fees), {
       ...slot,
       instructorId,
+      jumlahPeserta: (await pesertaHadirPerKelas(this.db, [slot.id])).get(slot.id) ?? 0,
       // Honor manual milik instruktur asal; instruktur pengganti dinilai dengan tarifnya sendiri.
       isManualFee: instructorId === slot.instructorId ? slot.isManualFee : false,
     });

@@ -10,6 +10,12 @@ export type InstructorFeeRow = {
   /** Tie-break bila dua versi fee punya effectiveDate yang sama. */
   createdAt?: Date;
   id?: string;
+  /**
+   * Honor bertingkat (tabel `tarif_honor_bertingkat`, lihat tarif-bertingkat.ts): peserta hadir di atas
+   * batasPeserta memakai feePerJamAtasRp; sampai batas itu memakai feePerJamRp.
+   */
+  batasPeserta?: number | null;
+  feePerJamAtasRp?: number | null;
 };
 
 type PresensiInstruktur = { instructorId?: string | null; [kunci: string]: unknown };
@@ -24,6 +30,8 @@ export type FeeableSlot = {
   instructorAttendance?: PresensiInstruktur | null;
   instructorFeeRp?: number | null;
   isManualFee?: boolean;
+  /** Customer hadir di kelas ini (termasuk kursi teman); dipakai untuk honor bertingkat. */
+  jumlahPeserta?: number;
 };
 
 export type InstructorFeeSummary = {
@@ -102,7 +110,7 @@ export function calculateSlotFee(
   sortedFees: readonly InstructorFeeRow[],
   slot: Pick<
     FeeableSlot,
-    'startAt' | 'endAt' | 'branchId' | 'classTypeId' | 'instructorFeeRp' | 'isManualFee'
+    'startAt' | 'endAt' | 'branchId' | 'classTypeId' | 'instructorFeeRp' | 'isManualFee' | 'jumlahPeserta'
   > & { instructorId: string },
 ) {
   const hours = teachingHours(slot);
@@ -113,13 +121,20 @@ export function calculateSlotFee(
     f.branchId === slot.branchId &&
     berlakuPadaKelas(f.effectiveDate, slot.startAt);
   const matched = sortedFees.find(applicable);
-  const feePerJamRp = matched?.feePerJamRp ?? DEFAULT_INSTRUCTOR_FEE_PER_HOUR_RP;
+  const bertingkat =
+    matched?.batasPeserta != null && matched.feePerJamAtasRp != null && slot.jumlahPeserta !== undefined;
+  const atas = bertingkat && slot.jumlahPeserta! > matched!.batasPeserta!;
+  const feePerJamRp = atas
+    ? matched!.feePerJamAtasRp!
+    : (matched?.feePerJamRp ?? DEFAULT_INSTRUCTOR_FEE_PER_HOUR_RP);
   return {
     hours,
     feePerJamRp,
     feeRp: hours * feePerJamRp,
     configured: Boolean(matched),
     isManual: false,
+    /** Null bila tarif tidak bertingkat; selain itu tingkat yang dipakai kelas ini. */
+    tingkat: bertingkat ? (atas ? ('ATAS' as const) : ('DASAR' as const)) : null,
   };
 }
 

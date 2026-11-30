@@ -3,13 +3,14 @@ import type { SessionPrincipal } from '../identity/identity.service';
 import { ApiProblem, ENTITY_ID_REGEX } from '../identity/security';
 import { MasterAccessService } from './master-access.service';
 import { PrismaService } from '../database/prisma.service';
-import { bacaOpsional } from '../foundation/tabel-opsional';
+import { bacaOpsional, tabelOpsionalAda } from '../foundation/tabel-opsional';
 import { HITUNG_TERISI, terisi } from '../classes/terisi';
 import {
   calculateSlotFee,
   sortFeesNewestFirst,
   type InstructorFeeRow,
 } from '../packages/instructor-fee-calculator';
+import { lengkapiTarifBertingkat, siapkanHonorBertingkat } from '../packages/tarif-bertingkat';
 
 /** Hanya Super Owner: menghapus versi tarif yang sudah berlaku karena salah input. */
 export const CAP_KOREKSI_TARIF = 'instructor-fee:correct';
@@ -31,6 +32,9 @@ export type SettingInput = {
   classTypeId: string;
   instructorUserId?: string;
   feeRp?: number;
+  /** Honor bertingkat: peserta hadir di atas batasPeserta memakai feeRpAtas (keduanya diisi atau keduanya kosong). */
+  batasPeserta?: number | null;
+  feeRpAtas?: number | null;
   rateRp?: number;
   minimumQuota?: number;
   cutoffHours?: number;
@@ -52,6 +56,19 @@ function requireAmount(value: unknown, field: string) {
       { field, issue: 'REQUIRED_POSITIVE_INTEGER' },
     ]);
   return value;
+}
+
+/** Aturan bertingkat dari form tarif: null bila tidak dipakai; keduanya wajib diisi bersama. */
+function tingkatDariInput(input: SettingInput): { batasPeserta: number; feePerJamAtasRp: number } | null {
+  const adaBatas = input.batasPeserta !== undefined && input.batasPeserta !== null;
+  const adaAtas = input.feeRpAtas !== undefined && input.feeRpAtas !== null;
+  if (!adaBatas && !adaAtas) return null;
+  const batas = input.batasPeserta;
+  if (!adaBatas || typeof batas !== 'number' || !Number.isInteger(batas) || batas < 1 || batas > 50)
+    throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+      { field: 'batasPeserta', issue: 'OUT_OF_RANGE' },
+    ]);
+  return { batasPeserta: batas, feePerJamAtasRp: requireAmount(input.feeRpAtas, 'feeRpAtas') };
 }
 
 function requireEffectiveDate(value: unknown) {
@@ -122,23 +139,27 @@ export class EffectiveSettingsService {
       } else if (!principal.capabilities.includes('branch:all')) {
         scopeWhere.branchId = { in: principal.branchIds };
       }
-      const rows = await this.db.instructorFee.findMany({
-        where: scopeWhere,
-        include: {
-          instructor: { select: { id: true, displayName: true, email: true } },
-          branch: { select: { id: true, code: true, name: true } },
-          classType: { select: { id: true, name: true } },
-        },
-        orderBy: [{ effectiveDate: 'desc' }, { createdAt: 'desc' }],
-      });
+      const rows = await lengkapiTarifBertingkat(
+        this.db,
+        await this.db.instructorFee.findMany({
+          where: scopeWhere,
+          include: {
+            instructor: { select: { id: true, displayName: true, email: true } },
+            branch: { select: { id: true, code: true, name: true } },
+            classType: { select: { id: true, name: true } },
+          },
+          orderBy: [{ effectiveDate: 'desc' }, { createdAt: 'desc' }],
+        }),
+      );
       // Versi yang nilainya sama dengan versi sebelumnya (instruktur, cabang, tipe kelas sama) tidak
       // mengubah honor apa pun; ditandai supaya mudah dirapikan.
       const duplikat = new Set<string>();
-      const terakhir = new Map<string, number>();
+      const terakhir = new Map<string, string>();
       for (const r of [...rows].reverse()) {
         const kunci = `${r.instructorId}|${r.branchId}|${r.classTypeId}`;
-        if (terakhir.get(kunci) === r.feePerJamRp) duplikat.add(r.id);
-        terakhir.set(kunci, r.feePerJamRp);
+        const nilai = `${r.feePerJamRp}|${r.batasPeserta ?? ''}|${r.feePerJamAtasRp ?? ''}`;
+        if (terakhir.get(kunci) === nilai) duplikat.add(r.id);
+        terakhir.set(kunci, nilai);
       }
       return {
         items: rows.map((r) => ({
@@ -150,6 +171,8 @@ export class EffectiveSettingsService {
           classTypeId: r.classTypeId,
           classType: r.classType,
           feePerJamRp: r.feePerJamRp,
+          batasPeserta: r.batasPeserta ?? null,
+          feePerJamAtasRp: r.feePerJamAtasRp ?? null,
           effectiveDate: dateKey(r.effectiveDate),
           deletable: dateKey(r.effectiveDate) > todayKey(),
           duplikat: duplikat.has(r.id),
@@ -264,7 +287,10 @@ export class EffectiveSettingsService {
 
     if (input.kind === 'INSTRUCTOR_FEE') {
       const feePerJamRp = requireAmount(input.feeRp, 'feeRp');
+      const tingkat = tingkatDariInput(input);
       const effectiveDate = requireEffectiveDate(input.effectiveFrom);
+      if (tingkat && !(await tabelOpsionalAda(this.db, 'tarif_honor_bertingkat')))
+        throw new ApiProblem('FEE_TIER_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE);
       if (!input.instructorUserId || !ENTITY_ID_REGEX.test(input.instructorUserId))
         throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
           { field: 'instructorUserId', issue: 'REQUIRED' },
@@ -279,7 +305,7 @@ export class EffectiveSettingsService {
         });
         if (kembar)
           throw new ApiProblem(
-            kembar.feePerJamRp === feePerJamRp ? 'RATE_DUPLICATE' : 'RATE_SAME_DATE_EXISTS',
+            kembar.feePerJamRp === feePerJamRp && !tingkat ? 'RATE_DUPLICATE' : 'RATE_SAME_DATE_EXISTS',
             HttpStatus.CONFLICT,
           );
       }
@@ -297,6 +323,13 @@ export class EffectiveSettingsService {
           classType: { select: { id: true, name: true } },
         },
       });
+      if (tingkat) {
+        // Tanpa aturannya, versi tarif ini akan membayar rata: batalkan versinya bila aturan gagal disimpan.
+        await this.db.tarifHonorBertingkat.create({ data: { feeId: row.id, ...tingkat } }).catch(async (error: unknown) => {
+          await this.db.instructorFee.delete({ where: { id: row.id } }).catch(() => undefined);
+          throw error;
+        });
+      }
       await this.access.audit(
         this.db,
         principal,
@@ -310,6 +343,7 @@ export class EffectiveSettingsService {
           instructorId: row.instructorId,
           classTypeId: row.classTypeId,
           feePerJamRp: row.feePerJamRp,
+          ...(tingkat ? tingkat : {}),
           effectiveDate: dateKey(row.effectiveDate),
         },
       );
@@ -322,6 +356,8 @@ export class EffectiveSettingsService {
         classTypeId: row.classTypeId,
         classType: row.classType,
         feePerJamRp: row.feePerJamRp,
+        batasPeserta: tingkat?.batasPeserta ?? null,
+        feePerJamAtasRp: tingkat?.feePerJamAtasRp ?? null,
         effectiveDate: row.effectiveDate.toISOString().slice(0, 10),
         createdAt: row.createdAt.toISOString(),
       };
@@ -355,7 +391,7 @@ export class EffectiveSettingsService {
     db: Pick<PrismaService, 'instructorFee' | 'slotKelas'>,
     row: InstructorFeeRow & { id: string },
   ): Promise<DampakHapusTarif> {
-    const [tarif, slots] = await Promise.all([
+    const [tarifMentah, slotsMentah] = await Promise.all([
       db.instructorFee.findMany({
         where: { instructorId: row.instructorId, classTypeId: row.classTypeId },
       }),
@@ -367,6 +403,7 @@ export class EffectiveSettingsService {
           startAt: { gte: row.effectiveDate },
         },
         select: {
+          id: true,
           startAt: true,
           endAt: true,
           branchId: true,
@@ -376,6 +413,7 @@ export class EffectiveSettingsService {
         },
       }),
     ]);
+    const { fees: tarif, slots } = await siapkanHonorBertingkat(db, tarifMentah, slotsMentah);
     const sekarang = sortFeesNewestFirst(tarif);
     const tanpa = sortFeesNewestFirst(tarif.filter((t) => t.id !== row.id));
     let kelasTerdampak = 0;
@@ -465,6 +503,8 @@ export class EffectiveSettingsService {
         dampak = await this.hitungDampak(tx as never, row);
       }
 
+      if (typeof tx.tarifHonorBertingkat?.deleteMany === 'function' && (await tabelOpsionalAda(tx, 'tarif_honor_bertingkat')))
+        await tx.tarifHonorBertingkat.deleteMany({ where: { feeId: id } });
       await tx.instructorFee.delete({ where: { id } });
 
       await this.access.audit(

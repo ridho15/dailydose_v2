@@ -8,6 +8,7 @@ import { PolicyService } from '../identity/policy.service';
 import { ApiProblem } from '../identity/security';
 import { financeRange, otherCostDay, otherCostInRange } from './finance-range';
 import { summarizeInstructorFees } from './instructor-fee-calculator';
+import { siapkanHonorBertingkat } from './tarif-bertingkat';
 import { koreksiHonorDalamRentang } from './koreksi-jam.service';
 import { hitungModalSesi, MULAI_MODAL_PAKET, type MetodeModal } from './modal-sesi.service';
 
@@ -286,7 +287,7 @@ export class RingkasanKeuanganService {
   /** Payroll instruktur per cabang dalam rentang: honor kelas selesai (tarif cabang itu) + koreksi jam. */
   private async payrollPerCabang(ids: string[], range: { fromDate: Date; untilExclusive: Date }) {
     const lingkup = { branchId: { in: ids } };
-    const [kelas, tarif, koreksi] = await Promise.all([
+    const [kelasMentah, tarifMentah, koreksi] = await Promise.all([
       this.db.slotKelas.findMany({
         where: {
           ...lingkup,
@@ -309,6 +310,9 @@ export class RingkasanKeuanganService {
         untilExclusive: range.untilExclusive,
       }),
     ]);
+    const honor = await siapkanHonorBertingkat(this.db, tarifMentah, kelasMentah);
+    const kelas = honor.slots;
+    const tarif = honor.fees;
     const perCabang = new Map<string, number>();
     const kelasPerCabang = new Map<string, number>();
     let tarifBelumDipasang = 0;

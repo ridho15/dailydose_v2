@@ -487,7 +487,7 @@ describe('MasterView tarif list', () => {
 
     // Edit modal opens
     expect(screen.getByRole('heading', { name: /Versi baru Honor Instruktur/i })).toBeVisible();
-    const input = screen.getByLabelText(/Honor per sesi/i);
+    const input = screen.getByLabelText(/Honor per jam \(Rp\)/i);
     expect(input).toHaveValue(150_000);
 
     // Modify fee amount and save
@@ -510,6 +510,57 @@ describe('MasterView tarif list', () => {
     expect(await screen.findByText('Konfigurasi berhasil diperbarui.')).toBeVisible();
   });
 
+
+  it('honor bertingkat: tampil di daftar, terisi di versi baru, dan dikirim bersama honor dasar', async () => {
+    const client = fakeMasterClient({
+      listSettings: vi.fn().mockResolvedValue([
+        fee({ id: 'fee-1', value: { feeRp: 150_000, batasPeserta: 3, feeRpAtas: 200_000 } }),
+      ]),
+      createSetting: vi.fn().mockResolvedValue(undefined),
+    });
+    const user = userEvent.setup();
+    render(
+      <AppFeedbackProvider>
+        <MasterView client={client} activeTab="fees" access={{ canManage: true, canFinance: true }} />
+      </AppFeedbackProvider>,
+    );
+    await user.click(screen.getByRole('tab', { name: /Honor/i }));
+    await user.click(screen.getByRole('button', { name: 'Muat master data' }));
+    expect(screen.getByText('Rp 150.000 (1-3 orang) · Rp 200.000 (di atas 3)')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Versi baru' }));
+    expect(screen.getByLabelText('Batas peserta')).toHaveValue(3);
+    const atas = screen.getByLabelText(/Honor per jam di atas batas/);
+    expect(atas).toHaveValue(200_000);
+    await user.clear(atas);
+    await user.type(atas, '225000');
+    await user.type(screen.getByLabelText(/Alasan perubahan/i), 'Naik untuk kelas ramai');
+    await user.click(screen.getByRole('button', { name: 'Simpan versi baru' }));
+    expect(client.createSetting).toHaveBeenCalledWith(
+      expect.objectContaining({ value: 150_000, batasPeserta: 3, feeRpAtas: 225_000 }),
+    );
+  });
+
+  it('honor bertingkat setengah terisi ditolak sebelum dikirim', async () => {
+    const client = fakeMasterClient({
+      listSettings: vi.fn().mockResolvedValue([fee({ id: 'fee-1', value: { feeRp: 150_000 } })]),
+      createSetting: vi.fn().mockResolvedValue(undefined),
+    });
+    const user = userEvent.setup();
+    render(
+      <AppFeedbackProvider>
+        <MasterView client={client} activeTab="fees" access={{ canManage: true, canFinance: true }} />
+      </AppFeedbackProvider>,
+    );
+    await user.click(screen.getByRole('tab', { name: /Honor/i }));
+    await user.click(screen.getByRole('button', { name: 'Muat master data' }));
+    await user.click(screen.getByRole('button', { name: 'Versi baru' }));
+    await user.type(screen.getByLabelText('Batas peserta'), '3');
+    await user.type(screen.getByLabelText(/Alasan perubahan/i), 'Coba honor bertingkat');
+    await user.click(screen.getByRole('button', { name: 'Simpan versi baru' }));
+    expect(client.createSetting).not.toHaveBeenCalled();
+    expect(await screen.findByText(/isi batas peserta .* dan honor di atas batas/)).toBeVisible();
+  });
 
   const openClassTypeMenu = async (client: MasterClient, itemName: RegExp) => {
     const user = userEvent.setup();

@@ -12,6 +12,7 @@ import {
   sortFeesNewestFirst,
   summarizeInstructorFees,
 } from '../packages/instructor-fee-calculator';
+import { pesertaHadirPerKelas, siapkanHonorBertingkat } from '../packages/tarif-bertingkat';
 
 @Injectable()
 export class InstructorManagementService {
@@ -62,8 +63,9 @@ export class InstructorManagementService {
       }),
       this.db.instructorFee.findMany({ where: { instructorId: { in: instructorIds } } }),
     ]);
-    const byInstructor = new Map(summarizeInstructorFees(slots, fees).map((row) => [row.instructorId, row]));
-    return { period, byInstructor, fees };
+    const honor = await siapkanHonorBertingkat(this.db, fees, slots);
+    const byInstructor = new Map(summarizeInstructorFees(honor.slots, honor.fees).map((row) => [row.instructorId, row]));
+    return { period, byInstructor, fees: honor.fees };
   }
 
   async list(
@@ -222,6 +224,10 @@ export class InstructorManagementService {
     );
     const honor = byInstructor.get(id);
     const sortedFees = sortFeesNewestFirst(fees);
+    const pesertaKelas = await pesertaHadirPerKelas(
+      this.db,
+      instructor.instructedClassSlots.map((s: { id: string }) => s.id),
+    );
 
     let bankInfo = {
       bankName: '',
@@ -295,6 +301,7 @@ export class InstructorManagementService {
                     branchId,
                     classTypeId,
                     instructorId: id,
+                    jumlahPeserta: pesertaKelas.get(slot.id) ?? 0,
                   }).feeRp,
                 }
               : null,

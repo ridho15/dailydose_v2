@@ -1564,3 +1564,15 @@ model WaTertautSesi {
   @@index([branchId, status])
   @@map("wa_tertaut_sesi")
 }
+
+/// Honor instruktur bertingkat menurut jumlah peserta hadir (28-30 November 2026). Menempel ke satu versi
+/// tarif `instructor_fee`: peserta hadir <= batasPeserta memakai `instructor_fee.feePerJamRp`, di atasnya
+/// memakai feePerJamAtasRp. Tabel tambahan tanpa relasi.
+model TarifHonorBertingkat {
+  feeId           String   @id @db.Char(36)
+  batasPeserta    Int
+  feePerJamAtasRp Int
+  createdAt       DateTime @default(now())
+
+  @@map("tarif_honor_bertingkat")
+}

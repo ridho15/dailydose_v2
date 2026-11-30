@@ -9,6 +9,7 @@ import { ApiProblem } from '../identity/security';
 import { dateInTimeZone, startOfLocalDateUtc } from '../identity/assignment-boundary';
 import { catatanKeputusan, evaluasiKuota, type EvaluasiKuota } from '../classes/kuota-minimum';
 import { calculateSlotFee, sortFeesNewestFirst } from '../packages/instructor-fee-calculator';
+import { lengkapiTarifBertingkat, pesertaHadirPerKelas } from '../packages/tarif-bertingkat';
 
 /**
  * Layar check-in meja depan: kelas hari ini di satu cabang, siapa yang sudah tercatat, dan kelas
@@ -340,9 +341,16 @@ export class CheckInDeskService {
     const honor = slot.instructorId
       ? calculateSlotFee(
           sortFeesNewestFirst(
-            await this.db.instructorFee.findMany({ where: { instructorId: slot.instructorId } }),
+            await lengkapiTarifBertingkat(
+              this.db,
+              await this.db.instructorFee.findMany({ where: { instructorId: slot.instructorId } }),
+            ),
           ),
-          { ...slot, instructorId: slot.instructorId },
+          {
+            ...slot,
+            instructorId: slot.instructorId,
+            jumlahPeserta: (await pesertaHadirPerKelas(this.db, [slot.id])).get(slot.id) ?? 0,
+          },
         )
       : null;
     const honorInstrukturRp = honor?.configured ? honor.feeRp : 0;

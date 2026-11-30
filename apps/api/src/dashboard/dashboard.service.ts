@@ -1,3 +1,4 @@
+import { siapkanHonorBertingkat } from '../packages/tarif-bertingkat';
 import { AWALAN_PAKET_V1 } from '../packages/perpanjangan-masa-aktif';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { penjualanMinuman } from '../packages/stok-minuman.service';
@@ -316,7 +317,7 @@ export class DashboardService {
     const fromDate = new Date(`${params.from}T00:00:00Z`);
     const untilDate = new Date(`${params.until}T23:59:59.999Z`);
 
-    const [purchases, otherCosts, completedSlots, fees] = await Promise.all([
+    const [purchases, otherCosts, slotsMentah, feesMentah] = await Promise.all([
       this.db.pembelian.findMany({
         where: {
           branchId: { in: params.branchIds },
@@ -379,6 +380,7 @@ export class DashboardService {
         : Promise.resolve([]),
     ]);
 
+    const { slots: completedSlots, fees } = await siapkanHonorBertingkat(this.db, feesMentah, slotsMentah);
     // Tarif honor belum diisi sama sekali padahal ada kelas selesai: biaya instruktur tampil Rp 0 dan laba = omzet.
     const instructorFeeMissing = completedSlots.length > 0 && fees.length === 0;
 
@@ -467,6 +469,7 @@ export class DashboardService {
         instructorId: s.instructorId,
         instructorFeeRp: (s as any).instructorFeeRp,
         isManualFee: (s as any).isManualFee,
+        jumlahPeserta: s.jumlahPeserta,
       });
       const dKey = s.startAt.toISOString().slice(0, 10);
       const tEntry = trendMap.get(dKey);

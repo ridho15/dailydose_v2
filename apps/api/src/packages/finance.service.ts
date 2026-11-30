@@ -18,6 +18,7 @@ import {
   sortFeesNewestFirst,
   summarizeInstructorFees,
 } from './instructor-fee-calculator';
+import { siapkanHonorBertingkat } from './tarif-bertingkat';
 import { hitungModalSesi } from './modal-sesi.service';
 import { koreksiHonorDalamRentang } from './koreksi-jam.service';
 import {
@@ -197,7 +198,7 @@ export class FinanceService {
       ? {}
       : { branchId: { in: principal.branchIds } };
 
-    const slots = await this.db.slotKelas.findMany({
+    const slotsMentah = await this.db.slotKelas.findMany({
       where: {
         ...branchFilter,
         startAt: { gte: range.fromDate, lt: range.untilExclusive },
@@ -222,10 +223,11 @@ export class FinanceService {
       orderBy: { startAt: 'asc' },
     });
 
-    const fees = await this.db.instructorFee.findMany({
+    const feesMentah = await this.db.instructorFee.findMany({
       where: input.branchId ? { branchId: input.branchId } : {},
       orderBy: { effectiveDate: 'desc' },
     });
+    const { fees, slots } = await siapkanHonorBertingkat(this.db, feesMentah, slotsMentah);
     // Kelas yang jamnya sudah lewat tetapi belum Selesai tidak masuk honor maupun sesi terpakai.
     // Angkanya ditampilkan supaya laporan Rp0 tidak terbaca sebagai normal.
     const kelasBelumSelesai =
@@ -276,6 +278,7 @@ export class FinanceService {
             instructorId: s.instructorId,
             instructorFeeRp: slotAny.instructorFeeRp,
             isManualFee: slotAny.isManualFee,
+            jumlahPeserta: s.jumlahPeserta,
           })
         : { hours: 0, feePerJamRp: 0, feeRp: 0, configured: false, isManual: false };
 
@@ -1234,7 +1237,8 @@ export class FinanceService {
       orderBy: { effectiveDate: 'desc' },
     });
 
-    const instructorBreakdown = summarizeInstructorFees(slots, fees);
+    const honor = await siapkanHonorBertingkat(this.db, fees, slots);
+    const instructorBreakdown = summarizeInstructorFees(honor.slots, honor.fees);
     const koreksi = await koreksiHonorDalamRentang(this.db, {
       branchFilter: { branchId: targetBranchId },
       fromDate: range.fromDate,

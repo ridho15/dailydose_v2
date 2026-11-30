@@ -4,6 +4,7 @@ import type { SessionPrincipal } from '../identity/identity.service';
 import { PolicyService } from '../identity/policy.service';
 import { financeRange } from './finance-range';
 import { calculateSlotFee, presensiMilikInstruktur, sortFeesNewestFirst } from './instructor-fee-calculator';
+import { siapkanHonorBertingkat } from './tarif-bertingkat';
 import { AKSI_KOREKSI_JAM } from './koreksi-jam.service';
 
 /**
@@ -29,6 +30,8 @@ export interface BarisPayroll {
   terverifikasi: boolean;
   /** Jam presensi tercatat, bila ada. */
   hadirPada: string | null;
+  /** Customer hadir (termasuk kursi teman); menentukan tarif bila honornya bertingkat. */
+  peserta: number;
 }
 
 export interface KoreksiPayroll {
@@ -127,8 +130,9 @@ export class PayrollInstrukturService {
       }),
     ]);
 
-    const tarif = sortFeesNewestFirst(fees);
-    const kelas: BarisPayroll[] = slots.map((s) => {
+    const honor = await siapkanHonorBertingkat(this.db, fees, slots);
+    const tarif = sortFeesNewestFirst(honor.fees);
+    const kelas: BarisPayroll[] = honor.slots.map((s) => {
       const hitung = calculateSlotFee(tarif, { ...s, instructorId });
       const sah = presensiMilikInstruktur(s, instructorId);
       return {
@@ -143,6 +147,7 @@ export class PayrollInstrukturService {
         honorRp: sah ? hitung.feeRp : 0,
         terverifikasi: sah,
         hadirPada: sah ? (s.instructorAttendance?.checkedInAt.toISOString() ?? null) : null,
+        peserta: s.jumlahPeserta,
       };
     });
 

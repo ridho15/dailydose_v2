@@ -549,6 +549,21 @@ CREATE TABLE `wa_tertaut_sesi` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+`tarif_honor_bertingkat` (honor instruktur bertingkat menurut jumlah customer hadir, 30 November 2026).
+Menempel ke satu versi tarif `instructor_fee`: customer hadir sampai `batasPeserta` memakai tarif biasa,
+di atasnya memakai `feePerJamAtasRp`. Customer hadir = booking yang hadir, ditambah kursi teman bila member
+pemiliknya hadir. Tanpa tabel ini semua tarif tetap rata dan form Data Master menolak tarif bertingkat.
+
+```sql
+CREATE TABLE `tarif_honor_bertingkat` (
+    `feeId` CHAR(36) NOT NULL,
+    `batasPeserta` INTEGER NOT NULL,
+    `feePerJamAtasRp` INTEGER NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (`feeId`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

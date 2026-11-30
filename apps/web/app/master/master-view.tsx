@@ -55,7 +55,60 @@ function settingValue(item: MasterSetting) {
   if (item.kind === 'QUOTA_CAPACITY')
     return `Minimum ${value.minimumQuota ?? '—'} · kapasitas ${value.defaultCapacity ?? '—'}`;
   const amount = Number(item.kind === 'INSTRUCTOR_FEE' ? value.feeRp : value.rateRp);
-  return Number.isFinite(amount) ? formatRupiah(amount) : '—';
+  if (!Number.isFinite(amount)) return '—';
+  if (item.kind === 'INSTRUCTOR_FEE' && value.batasPeserta != null && value.feeRpAtas != null)
+    return `${formatRupiah(amount)} (1-${value.batasPeserta} orang) · ${formatRupiah(Number(value.feeRpAtas))} (di atas ${value.batasPeserta})`;
+  return formatRupiah(amount);
+}
+
+/** Honor bertingkat dari dua isian form: keduanya kosong = tarif rata; hanya satu terisi = tidak sah. */
+export function bacaTarifBertingkat(batas: string, atas: string): { batasPeserta: number | null; feeRpAtas: number | null } | 'TIDAK_LENGKAP' {
+  const b = batas.trim();
+  const a = atas.trim();
+  if (!b && !a) return { batasPeserta: null, feeRpAtas: null };
+  const nb = Number(b);
+  const na = Number(a);
+  if (!b || !a || !Number.isInteger(nb) || nb < 1 || !Number.isInteger(na) || na < 1) return 'TIDAK_LENGKAP';
+  return { batasPeserta: nb, feeRpAtas: na };
+}
+
+const PESAN_TARIF_BERTINGKAT =
+  'Honor bertingkat: isi batas peserta (angka bulat, minimal 1) dan honor di atas batas, atau kosongkan keduanya untuk honor rata.';
+
+function KolomTarifBertingkat(props: {
+  batas?: string;
+  atas?: string;
+  onBatas?: (v: string) => void;
+  onAtas?: (v: string) => void;
+}) {
+  const terkendali = props.onBatas !== undefined;
+  return (
+    <fieldset className="m-0 rounded-dd-md border border-dd-line p-3">
+      <legend className="px-1 text-sm font-semibold text-dd-ink">Honor bertingkat (opsional)</legend>
+      <p className="m-0 mb-3 text-xs text-dd-muted">
+        Untuk honor yang berbeda menurut jumlah customer hadir (termasuk kursi teman). Contoh batas 3: kelas
+        dengan 1-3 customer memakai honor di atas, 4 customer atau lebih memakai honor di bawah ini.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextInput
+          label="Batas peserta"
+          name="batasPeserta"
+          type="number"
+          min={1}
+          placeholder="Contoh: 3"
+          {...(terkendali ? { value: props.batas ?? '', onChange: (e) => props.onBatas!(e.target.value) } : {})}
+        />
+        <TextInput
+          label="Honor per jam di atas batas (Rp)"
+          name="feeRpAtas"
+          type="number"
+          min={1}
+          placeholder="Contoh: 200000"
+          {...(terkendali ? { value: props.atas ?? '', onChange: (e) => props.onAtas!(e.target.value) } : {})}
+        />
+      </div>
+    </fieldset>
+  );
 }
 
 const allTabItems: { id: MasterTab; label: string; kind?: MasterKind }[] = [
@@ -138,6 +191,8 @@ export function MasterView({
   const [isCreateSettingModalOpen, setIsCreateSettingModalOpen] = useState(false);
   const [editingSetting, setEditingSetting] = useState<MasterSetting | null>(null);
   const [editingSettingValue, setEditingSettingValue] = useState('');
+  const [editingBatas, setEditingBatas] = useState('');
+  const [editingAtas, setEditingAtas] = useState('');
   const [editingSettingCapacity, setEditingSettingCapacity] = useState('');
   const [editingSettingEffectiveDate, setEditingSettingEffectiveDate] = useState('');
   const [editingSettingReason, setEditingSettingReason] = useState('');
@@ -210,6 +265,14 @@ export function MasterView({
       setFailure('Alasan perubahan wajib diisi (minimal 3 karakter).');
       return;
     }
+    const tingkat =
+      editingSetting.kind === 'INSTRUCTOR_FEE'
+        ? bacaTarifBertingkat(editingBatas, editingAtas)
+        : { batasPeserta: null, feeRpAtas: null };
+    if (tingkat === 'TIDAK_LENGKAP') {
+      setFailure(PESAN_TARIF_BERTINGKAT);
+      return;
+    }
     setSettingSubmitting(true);
     void run(async () => {
       try {
@@ -223,6 +286,7 @@ export function MasterView({
           value: Number(editingSettingValue),
           capacity:
             editingSetting.kind === 'QUOTA_CAPACITY' ? Number(editingSettingCapacity) : undefined,
+          ...tingkat,
           effectiveFrom: effDate,
           reason,
         });
@@ -932,6 +996,8 @@ export function MasterView({
                                   const val = item.value as Record<string, unknown>;
                                   if (item.kind === 'INSTRUCTOR_FEE') {
                                     setEditingSettingValue(String(val.feeRp ?? ''));
+                                    setEditingBatas(val.batasPeserta != null ? String(val.batasPeserta) : '');
+                                    setEditingAtas(val.feeRpAtas != null ? String(val.feeRpAtas) : '');
                                   } else {
                                     setEditingSettingValue(String(val.minimumQuota ?? '1'));
                                     setEditingSettingCapacity(
@@ -1032,6 +1098,14 @@ export function MasterView({
                 event.preventDefault();
                 const form = event.currentTarget;
                 const data = new FormData(form);
+                const tingkat =
+                  kind === 'INSTRUCTOR_FEE'
+                    ? bacaTarifBertingkat(String(data.get('batasPeserta') ?? ''), String(data.get('feeRpAtas') ?? ''))
+                    : { batasPeserta: null, feeRpAtas: null };
+                if (tingkat === 'TIDAK_LENGKAP') {
+                  setFailure(PESAN_TARIF_BERTINGKAT);
+                  return;
+                }
                 setSettingSubmitting(true);
                 void run(async () => {
                   try {
@@ -1046,6 +1120,7 @@ export function MasterView({
                       instructorUserId: instructor?.id,
                       value: Number(data.get('value')),
                       capacity: data.get('capacity') ? Number(data.get('capacity')) : undefined,
+                      ...tingkat,
                       effectiveFrom: effectiveDate,
                       reason: auditReason,
                     });
@@ -1141,6 +1216,7 @@ export function MasterView({
                   />
                 )}
               </div>
+              {kind === 'INSTRUCTOR_FEE' && <KolomTarifBertingkat />}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <DateInput
@@ -1235,14 +1311,22 @@ export function MasterView({
                     />
                   </div>
                 ) : (
-                  <TextInput
-                    label="Honor per sesi (Rp)"
-                    type="number"
-                    min={0}
-                    value={editingSettingValue}
-                    onChange={(e) => setEditingSettingValue(e.target.value)}
-                    required
-                  />
+                  <>
+                    <TextInput
+                      label="Honor per jam (Rp)"
+                      type="number"
+                      min={0}
+                      value={editingSettingValue}
+                      onChange={(e) => setEditingSettingValue(e.target.value)}
+                      required
+                    />
+                    <KolomTarifBertingkat
+                      batas={editingBatas}
+                      atas={editingAtas}
+                      onBatas={setEditingBatas}
+                      onAtas={setEditingAtas}
+                    />
+                  </>
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-2">

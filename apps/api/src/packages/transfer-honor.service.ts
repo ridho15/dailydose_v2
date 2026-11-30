@@ -5,6 +5,7 @@ import { PolicyService } from '../identity/policy.service';
 import { ApiProblem } from '../identity/security';
 import { financeRange, type FinanceRange } from './finance-range';
 import { calculateSlotFee, presensiMilikInstruktur, sortFeesNewestFirst } from './instructor-fee-calculator';
+import { siapkanHonorBertingkat } from './tarif-bertingkat';
 import { AKSI_KOREKSI_JAM, detailKoreksi } from './koreksi-jam.service';
 import { buatXlsx, type Sel } from './xlsx-sederhana';
 
@@ -136,6 +137,7 @@ export class TransferHonorService {
           startAt: { gte: range.fromDate, lt: range.untilExclusive },
         },
         select: {
+          id: true,
           instructorId: true,
           branchId: true,
           classTypeId: true,
@@ -159,7 +161,8 @@ export class TransferHonorService {
       this.db.rekeningInstruktur.findMany(),
     ]);
 
-    const tarif = sortFeesNewestFirst(fees);
+    const honor = await siapkanHonorBertingkat(this.db, fees, slots);
+    const tarif = sortFeesNewestFirst(honor.fees);
     const per = new Map<string, Omit<BarisTransfer, 'nama' | 'rekening' | 'totalRp'>>();
     const ambil = (instructorId: string) => {
       let b = per.get(instructorId);
@@ -177,7 +180,7 @@ export class TransferHonorService {
       return b;
     };
 
-    for (const s of slots) {
+    for (const s of honor.slots) {
       if (!s.instructorId) continue;
       const { feeRp } = calculateSlotFee(tarif, { ...s, instructorId: s.instructorId });
       const b = ambil(s.instructorId);
