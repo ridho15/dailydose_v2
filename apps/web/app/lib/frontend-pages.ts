@@ -135,6 +135,20 @@ export const frontendPages: FrontendPageDefinition[] = [
     isAdvanced: true,
   },
   {
+    href: '/workspace/laporan-member',
+    label: 'Laporan member',
+    shortLabel: 'Laporan member',
+    description:
+      'Laporan gangguan dari fitur teman dan chat member: alasan, pesan terakhir, dan catatan tindakan.',
+    group: 'Member & Pelanggan',
+    capabilities: ['member-report:manage'],
+    priority: 8,
+    branchScope: 'global',
+    accent: 'warning',
+    icon: 'message-square',
+    roleRelevance: ['SUPER_OWNER', 'OWNER', 'MANAGER'],
+  },
+  {
     href: '/workspace/ulasan',
     label: 'Ulasan instruktur',
     shortLabel: 'Ulasan',

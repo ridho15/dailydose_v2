@@ -608,6 +608,82 @@ CREATE TABLE `pembayaran_honor_cabang` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+Fitur teman dan chat member (30 November 2026): `sosial_member` (pilihan "Tampilkan saya ke member
+lain"), `pertemanan`, `pesan_member`, `blokir_member`, dan `laporan_member`. Kelima tabel baru, tanpa
+foreign key, dan tidak mengubah tabel lain. Tanpa tabel ini halaman Teman menampilkan "belum aktif" dan
+halaman Laporan member kosong; fitur lain tidak terpengaruh. Rollback: `DROP TABLE` kelimanya (data
+pertemanan, pesan, dan laporan ikut hilang, jadi cadangkan dulu bila sudah dipakai).
+
+```sql
+CREATE TABLE `sosial_member` (
+    `userId` CHAR(36) NOT NULL,
+    `tampil` BOOLEAN NOT NULL DEFAULT false,
+    `diubahPada` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    PRIMARY KEY (`userId`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `pertemanan` (
+    `id` CHAR(36) NOT NULL,
+    `pengajakId` CHAR(36) NOT NULL,
+    `diajakId` CHAR(36) NOT NULL,
+    `status` VARCHAR(16) NOT NULL,
+    `branchId` CHAR(36) NULL,
+    `classSlotId` CHAR(36) NULL,
+    `diajakPada` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `dijawabPada` DATETIME(3) NULL,
+    `dibatalkanPada` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `pertemanan_diajakId_status_idx`(`diajakId`, `status`),
+    INDEX `pertemanan_pengajakId_diajakPada_idx`(`pengajakId`, `diajakPada`),
+    UNIQUE INDEX `pertemanan_pengajakId_diajakId_key`(`pengajakId`, `diajakId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `pesan_member` (
+    `id` CHAR(36) NOT NULL,
+    `pengirimId` CHAR(36) NOT NULL,
+    `penerimaId` CHAR(36) NOT NULL,
+    `isi` TEXT NOT NULL,
+    `dibacaPada` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `pesan_member_penerimaId_dibacaPada_idx`(`penerimaId`, `dibacaPada`),
+    INDEX `pesan_member_pengirimId_penerimaId_createdAt_idx`(`pengirimId`, `penerimaId`, `createdAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `blokir_member` (
+    `id` CHAR(36) NOT NULL,
+    `pemblokirId` CHAR(36) NOT NULL,
+    `diblokirId` CHAR(36) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `blokir_member_diblokirId_idx`(`diblokirId`),
+    UNIQUE INDEX `blokir_member_pemblokirId_diblokirId_key`(`pemblokirId`, `diblokirId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `laporan_member` (
+    `id` CHAR(36) NOT NULL,
+    `pelaporId` CHAR(36) NOT NULL,
+    `dilaporId` CHAR(36) NOT NULL,
+    `branchId` CHAR(36) NULL,
+    `alasan` VARCHAR(500) NOT NULL,
+    `pesanTerakhir` JSON NOT NULL,
+    `status` VARCHAR(16) NOT NULL DEFAULT 'OPEN',
+    `ditanganiOleh` CHAR(36) NULL,
+    `ditanganiPada` DATETIME(3) NULL,
+    `catatan` VARCHAR(500) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `laporan_member_status_branchId_idx`(`status`, `branchId`),
+    INDEX `laporan_member_pelaporId_createdAt_idx`(`pelaporId`, `createdAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

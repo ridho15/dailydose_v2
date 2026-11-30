@@ -1612,3 +1612,79 @@ model PembayaranHonorCabang {
   @@index([periode])
   @@map("pembayaran_honor_cabang")
 }
+
+/// Fitur teman member (30 November 2026). Semua tabel tanpa relasi Prisma; dibuat lewat SQL di
+/// docs/DEPLOY.md. `tampil` = "Tampilkan saya ke member lain" (opt-in, bawaan mati).
+model SosialMember {
+  userId     String   @id @db.Char(36)
+  tampil     Boolean  @default(false)
+  diubahPada DateTime @default(now()) @updatedAt
+
+  @@map("sosial_member")
+}
+
+/// Ajakan berteman / pertemanan. status: PENDING | ACCEPTED | DECLINED. Penolakan tidak diberitahukan:
+/// pengajak tetap melihat "Menunggu" dan ajakan ulang diabaikan 30 hari sejak `dijawabPada`.
+model Pertemanan {
+  id             String    @id @db.Char(36)
+  pengajakId     String    @db.Char(36)
+  diajakId       String    @db.Char(36)
+  status         String    @db.VarChar(16)
+  /// Cabang dan kelas tempat keduanya sekelas saat ajakan dikirim.
+  branchId       String?   @db.Char(36)
+  classSlotId    String?   @db.Char(36)
+  diajakPada     DateTime  @default(now())
+  dijawabPada    DateTime?
+  /// Pengajak membatalkan ajakan yang diam-diam ditolak: hilang dari daftarnya, jeda 30 hari tetap berlaku.
+  dibatalkanPada DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([pengajakId, diajakId])
+  @@index([diajakId, status])
+  @@index([pengajakId, diajakPada])
+  @@map("pertemanan")
+}
+
+/// Pesan teks antar member yang berteman.
+model PesanMember {
+  id         String    @id @db.Char(36)
+  pengirimId String    @db.Char(36)
+  penerimaId String    @db.Char(36)
+  isi        String    @db.Text
+  dibacaPada DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([penerimaId, dibacaPada])
+  @@index([pengirimId, penerimaId, createdAt])
+  @@map("pesan_member")
+}
+
+model BlokirMember {
+  id          String   @id @db.Char(36)
+  pemblokirId String   @db.Char(36)
+  diblokirId  String   @db.Char(36)
+  createdAt   DateTime @default(now())
+
+  @@unique([pemblokirId, diblokirId])
+  @@index([diblokirId])
+  @@map("blokir_member")
+}
+
+/// Laporan member ke manajemen. status: OPEN | HANDLED. `pesanTerakhir`: 20 pesan terakhir sebagai bukti.
+model LaporanMember {
+  id            String    @id @db.Char(36)
+  pelaporId     String    @db.Char(36)
+  dilaporId     String    @db.Char(36)
+  branchId      String?   @db.Char(36)
+  alasan        String    @db.VarChar(500)
+  pesanTerakhir Json
+  status        String    @default("OPEN") @db.VarChar(16)
+  ditanganiOleh String?   @db.Char(36)
+  ditanganiPada DateTime?
+  catatan       String?   @db.VarChar(500)
+  createdAt     DateTime  @default(now())
+
+  @@index([status, branchId])
+  @@index([pelaporId, createdAt])
+  @@map("laporan_member")
+}

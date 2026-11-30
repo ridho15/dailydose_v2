@@ -36,6 +36,7 @@ import {
 import { useCustomerBadges } from './components/customer/use-customer-badges';
 import { MobileBottomNavigation } from './components/mobile-bottom-navigation';
 import { useQueueCounts } from './components/use-queue-counts';
+import { useJumlahTeman } from './components/customer/use-jumlah-teman';
 import { BrandMark } from './components/public/brand-mark';
 import {
   isCustomerCatalogPath,
@@ -176,6 +177,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
     };
   }, [profileOpen]);
   const customerBadges = useCustomerBadges();
+  const jumlahTeman = useJumlahTeman();
   const customerCatalog = customerOnly && isCustomerCatalogPath(pathname);
   // Instruktur tidak berhak atas ringkasan antrean (API menjawab 403), jadi tidak diminta.
   const queueCounts = useQueueCounts(
@@ -242,6 +244,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                     item.href === '/orders' && customerBadges.actionableOrdersCount > 0;
                   const showBookingBadge =
                     item.href === '/bookings' && customerBadges.upcomingBookingsCount > 0;
+                  const showTemanBadge = item.href === '/account/teman' && jumlahTeman > 0;
                   return (
                     <Link
                       key={item.href}
@@ -263,6 +266,14 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                       {showBookingBadge && (
                         <span className="rounded-full bg-dd-success px-1.5 py-0.5 text-xs font-bold text-white leading-none">
                           {customerBadges.upcomingBookingsCount}
+                        </span>
+                      )}
+                      {showTemanBadge && (
+                        <span
+                          className="rounded-full bg-dd-brass px-1.5 py-0.5 text-xs font-bold text-white leading-none"
+                          aria-label={`${jumlahTeman} ajakan atau pesan baru`}
+                        >
+                          {jumlahTeman}
                         </span>
                       )}
                     </Link>

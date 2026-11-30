@@ -79,14 +79,14 @@ describe('MobileBottomNavigation (staf: empat menu utama peran)', () => {
 });
 
 describe('MobileBottomNavigation (customer - Tiket T-03)', () => {
-  it('renders three big customer tabs: Beranda, Jadwal, Paket Saya', () => {
+  it('renders four big customer tabs: Beranda, Jadwal, Paket Saya, Teman', () => {
     pathname = '/account';
     render(<MobileBottomNavigation customerOnly approved={false} />);
     const nav = screen.getByRole('navigation', { name: 'Navigasi Bawah Mobile' });
     const links = within(nav).getAllByRole('link');
 
-    expect(links.map((l) => l.textContent?.trim())).toEqual(['Beranda', 'Jadwal', 'Paket Saya']);
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/account', '/classes', '/account/packages']);
+    expect(links.map((l) => l.textContent?.trim())).toEqual(['Beranda', 'Jadwal', 'Paket Saya', 'Teman']);
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/account', '/classes', '/account/packages', '/account/teman']);
     // Label 14 px dan tinggi 72 px untuk member senior.
     expect(links[0]?.className).toContain('text-sm');
     expect(nav.querySelector('div.grid')?.className).toContain('h-[72px]');

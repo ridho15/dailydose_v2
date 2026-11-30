@@ -184,6 +184,16 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     ditransfer = payroll bulan itu − transfer untuk honor bulan itu, apa pun tanggal transfernya.
     Transfer yang tercatat sebelum rincian per cabang ada tidak mengurangi apa pun dan ditampilkan
     sebagai peringatan. Matriks verifikasi data: docs/sdlc/plans/2026-11-30-honor-ditransfer-kas-dana.md.
+26. Teman dan chat member (30 November 2026, mengikuti fitur Limitless Fitness): member bisa mengajak
+    berteman member lain yang check-in di kelas yang sama dalam 7 hari terakhir. "Tampilkan saya ke
+    member lain" opt-in (bawaan mati) dan timbal balik; yang terlihat hanya nama, inisial, dan tahun
+    bergabung (tanpa foto, nomor HP, email); staf tidak pernah tampil. Maksimal 30 ajakan per hari;
+    saling mengajak langsung berteman; penolakan tidak diberitahukan dan ajakan ulang diabaikan 30 hari.
+    Pesan teks (maksimal 1.000 karakter, 60 per menit) hanya antar teman; riwayat tetap bisa dibaca
+    setelah berhenti berteman. Blokir menyembunyikan dua arah. Laporan (alasan 5 sampai 500 karakter,
+    10 per menit) menyimpan 20 pesan terakhir, otomatis memblokir, dan memberi tahu Manager dan Owner
+    cabang tempat mereka sekelas serta Super Owner; halaman Laporan member hanya untuk Manager, Owner,
+    dan Super Owner (izin member-report:manage), tandai selesai wajib catatan tindakan.
 22. Persetujuan otomatis transfer dari foto bukti (23 November 2026, keputusan pemilik setelah
     diberi tahu risikonya: foto bisa diedit). Disetujui otomatis hanya bila semua terpenuhi: transfer bank
     dengan nominal unik; foto (bukan PDF) belum pernah dipakai pesanan lain; teks foto (OCR lokal) memuat

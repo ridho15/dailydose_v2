@@ -15,6 +15,8 @@ const SUPER_OWNER_CAPABILITIES: readonly string[] = [
     // Membuat dan menonaktifkan akun Petugas Check-in (Manager juga, untuk cabangnya).
     'checkin-staff:manage',
     'attendance:desk',
+    // Laporan member (gangguan di fitur teman/chat): baca dan tandai selesai.
+    'member-report:manage',
     // Stok minuman: lihat, catat masuk/keluar, kelola master barang.
     'inventory:read',
     'inventory:record',
@@ -197,6 +199,7 @@ export const ROLE_CAPABILITIES: Record<ApplicationRole, readonly string[]> = {
     // Delegasi verifikasi dokumen KYC pelanggan cabang ke Manager (Fase 4)
     'identity-verification:read',
     'identity-verification:decide',
+    'member-report:manage',
   ],
   OWNER: [
     'automation:read',
@@ -218,6 +221,7 @@ export const ROLE_CAPABILITIES: Record<ApplicationRole, readonly string[]> = {
     'instructor-review:read',
     'booking:late-cancel:decide',
     'inventory:read',
+    'member-report:manage',
   ],
   SUPER_OWNER: SUPER_OWNER_CAPABILITIES,
   // Hanya layar meja check-in: pindai QR, foto member hari itu, dan catat kehadiran manual.

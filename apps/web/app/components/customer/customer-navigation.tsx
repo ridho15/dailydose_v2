@@ -9,6 +9,7 @@ import {
   PackageCheck,
   ShieldCheck,
   UserRound,
+  Users,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -29,11 +30,12 @@ export type CustomerNavigationItem = {
   requiresApproval?: boolean;
 };
 
-/** Tiga tujuan utama member; booking, pesanan, dan QR semuanya dibuka dari Beranda. */
+/** Tujuan utama member; booking, pesanan, dan QR semuanya dibuka dari Beranda. */
 export const CUSTOMER_PRIMARY_NAVIGATION: CustomerNavigationItem[] = [
   { href: '/account', label: 'Beranda', icon: House },
   { href: '/classes', label: 'Jadwal', icon: CalendarDays },
   { href: '/account/packages', label: 'Paket Saya', icon: PackageCheck },
+  { href: '/account/teman', label: 'Teman', icon: Users },
 ];
 
 export const CUSTOMER_ACCOUNT_NAVIGATION: CustomerNavigationItem[] = [

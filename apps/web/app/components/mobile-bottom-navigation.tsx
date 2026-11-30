@@ -9,6 +9,7 @@ import {
   ListChecks,
   Menu,
   UserRound,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -17,6 +18,7 @@ import { iconForPage } from '../lib/page-icons';
 import { isInstructorOnlySession } from '@/lib/session-audience';
 import { useSessionContext } from '../session-context';
 import { useCustomerBadges } from './customer/use-customer-badges';
+import { useJumlahTeman } from './customer/use-jumlah-teman';
 import { isCustomerTabActive } from './customer/customer-navigation';
 
 /** Tab staf di ponsel: empat menu utama peran, sisanya di tombol Menu. */
@@ -37,10 +39,11 @@ export function MobileBottomNavigation({
 }: MobileBottomNavigationProps) {
   const pathname = usePathname();
   const customerBadges = useCustomerBadges();
+  const jumlahTeman = useJumlahTeman();
   const context = useSessionContext();
 
   if (customerOnly) {
-    // Tiga tab besar untuk member (banyak yang lebih senior): label 14 px, tinggi 72 px.
+    // Empat tab besar untuk member (banyak yang lebih senior): label 14 px, tinggi 72 px.
     const tabs = [
       {
         href: '/account',
@@ -57,6 +60,7 @@ export function MobileBottomNavigation({
         badge: customerBadges.actionableOrdersCount,
         dot: false,
       },
+      { href: '/account/teman', label: 'Teman', icon: Users, badge: jumlahTeman, dot: false },
     ];
 
     return (
@@ -64,7 +68,7 @@ export function MobileBottomNavigation({
         aria-label="Navigasi Bawah Mobile"
         className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-dd-line/80 bg-white/95 backdrop-blur-xl shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-3 items-stretch h-[72px] max-w-lg mx-auto px-1">
+        <div className="grid grid-cols-4 items-stretch h-[72px] max-w-lg mx-auto px-1">
           {tabs.map((tab) => {
             const active = isCustomerTabActive(pathname, tab.href);
             const Icon = tab.icon;
