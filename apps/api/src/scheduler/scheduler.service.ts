@@ -1,7 +1,8 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { AutoCancelService } from '../classes/auto-cancel.service';
 import { PesanOtomatisMemberService } from '../notifications/pesan-otomatis-member.service';
 import { InstrukturTerlambatService } from '../notifications/instruktur-terlambat.service';
+import { PemberitahuanSuperOwnerService } from '../notifications/pemberitahuan-super-owner.service';
 import { ClassSlotService } from '../classes/slot-kelas.service';
 import { PrismaService } from '../database/prisma.service';
 import { KirimQrService } from '../notifications/kirim-qr.service';
@@ -44,6 +45,8 @@ interface Job {
 const MINUTE = 60_000;
 /** Tunda putaran pertama setelah API hidup agar restart (mis. dev watch) tidak langsung menjalankan pekerjaan. */
 const FIRST_RUN_DELAY_MS = 30_000;
+/** Gagal sekian kali berturut-turut: Super Owner diberi tahu (Observability, aturan 14). */
+export const BATAS_GAGAL_BERUNTUN = 3;
 
 /**
  * Penjadwal kecil di dalam proses API: menggantikan `apps/worker`. Tanpa Redis dan tanpa proses tambahan.
@@ -58,6 +61,8 @@ export class SchedulerService implements OnApplicationBootstrap, OnModuleDestroy
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly state = new Map<SchedulerJobName, SchedulerJobStatus>();
   private bootedAt: number | null = null;
+  /** Gagal beruntun per job dan kapan rentetan itu mulai (kunci pemberitahuan per rentetan). */
+  private readonly gagalBeruntun = new Map<SchedulerJobName, { jumlah: number; sejak: string; dilaporkan: boolean }>();
   private readonly jobs: Job[];
 
   constructor(
@@ -69,6 +74,7 @@ export class SchedulerService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly kelas: ClassSlotService,
     private readonly pesanMember: PesanOtomatisMemberService,
     private readonly instrukturTerlambat: InstrukturTerlambatService,
+    @Optional() private readonly superOwner?: PemberitahuanSuperOwnerService,
   ) {
     this.jobs = [
       {
@@ -209,11 +215,13 @@ export class SchedulerService implements OnApplicationBootstrap, OnModuleDestroy
       status.lastResult = await job.run();
       status.lastOk = true;
       status.lastError = null;
+      await this.catatPulih(job);
     } catch (error) {
       status.lastOk = false;
       status.failCount += 1;
       status.lastError = error instanceof Error ? error.constructor.name : 'UNKNOWN_ERROR';
       this.logger.error(`Pekerjaan ${name} gagal (${status.lastError}).`);
+      await this.catatGagal(job, status.lastError);
     } finally {
       status.running = false;
       status.runCount += 1;
@@ -221,6 +229,40 @@ export class SchedulerService implements OnApplicationBootstrap, OnModuleDestroy
       status.lastDurationMs = Date.now() - started;
     }
     return status;
+  }
+
+  private async catatGagal(job: Job, galat: string) {
+    const r = this.gagalBeruntun.get(job.name) ?? { jumlah: 0, sejak: new Date().toISOString(), dilaporkan: false };
+    r.jumlah += 1;
+    this.gagalBeruntun.set(job.name, r);
+    if (r.dilaporkan || r.jumlah < BATAS_GAGAL_BERUNTUN || !this.superOwner) return;
+    r.dilaporkan = true;
+    await this.superOwner
+      .kirim({
+        kunci: `JOB_GAGAL:${job.name}:${r.sejak}`,
+        judul: 'Pekerjaan otomatis gagal',
+        isi: `"${job.label}" gagal ${r.jumlah} kali berturut-turut (galat ${galat}). Cek halaman Kesehatan Sistem dan log server; hubungi pengembang bila berlanjut.`,
+        kategori: 'SYSTEM',
+        href: '/workspace',
+        payload: { job: job.name, galat },
+      })
+      .catch(() => undefined);
+  }
+
+  private async catatPulih(job: Job) {
+    const r = this.gagalBeruntun.get(job.name);
+    this.gagalBeruntun.delete(job.name);
+    if (!r?.dilaporkan || !this.superOwner) return;
+    await this.superOwner
+      .kirim({
+        kunci: `JOB_PULIH:${job.name}:${r.sejak}`,
+        judul: 'Pekerjaan otomatis pulih',
+        isi: `"${job.label}" berjalan normal lagi setelah gagal ${r.jumlah} kali berturut-turut.`,
+        kategori: 'SYSTEM',
+        href: '/workspace',
+        payload: { job: job.name },
+      })
+      .catch(() => undefined);
   }
 
   status(): { enabled: boolean; jobs: SchedulerJobStatus[] } {

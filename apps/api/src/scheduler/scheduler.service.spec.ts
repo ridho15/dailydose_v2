@@ -31,6 +31,7 @@ function build(
   const kirimQr = {
     kirimOtomatis: jest.fn().mockResolvedValue({ dikirim: 0, gagal: 0, dilewati: 0 }),
   };
+  const superOwner = { kirim: jest.fn().mockResolvedValue(1) };
   const service = new SchedulerService(
     db as never,
     orders as never,
@@ -40,8 +41,9 @@ function build(
     { selesaikanOtomatis: jest.fn().mockResolvedValue({ diperiksa: 0, selesai: 0, gagal: 0 }) } as never,
     { jalankan: jest.fn().mockResolvedValue({ dilewati: false, akun: 0, pembelian: 0, pengingat: 0 }) } as never,
     { periksaBelumHadir: jest.fn().mockResolvedValue(0) } as never,
+    superOwner as never,
   );
-  return { service, db, orders, autoCancel, reminders, kirimQr };
+  return { service, db, orders, autoCancel, reminders, kirimQr, superOwner };
 }
 
 describe('SchedulerService', () => {
@@ -94,6 +96,38 @@ describe('SchedulerService', () => {
     expect(JSON.stringify(failed)).not.toContain('secret');
     const recovered = await service.runJob('expire-orders');
     expect(recovered).toMatchObject({ lastOk: true, failCount: 1, runCount: 2, lastError: null });
+  });
+
+  it('gagal 3 kali berturut-turut: Super Owner diberi tahu sekali, lalu sekali lagi saat pulih', async () => {
+    const orders = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('db'))
+      .mockRejectedValueOnce(new Error('db'))
+      .mockRejectedValueOnce(new Error('db'))
+      .mockRejectedValueOnce(new Error('db'))
+      .mockResolvedValue({ expiredCount: 0 });
+    const { service, superOwner } = build({ orders });
+    await service.runJob('expire-orders');
+    await service.runJob('expire-orders');
+    expect(superOwner.kirim).not.toHaveBeenCalled();
+    await service.runJob('expire-orders');
+    await service.runJob('expire-orders');
+    expect(superOwner.kirim).toHaveBeenCalledTimes(1);
+    expect(superOwner.kirim).toHaveBeenLastCalledWith(
+      expect.objectContaining({ judul: 'Pekerjaan otomatis gagal', kunci: expect.stringMatching(/^JOB_GAGAL:expire-orders:/) }),
+    );
+    expect(superOwner.kirim.mock.calls[0][0].isi).toContain('gagal 3 kali berturut-turut');
+    await service.runJob('expire-orders');
+    expect(superOwner.kirim).toHaveBeenCalledTimes(2);
+    expect(superOwner.kirim).toHaveBeenLastCalledWith(expect.objectContaining({ judul: 'Pekerjaan otomatis pulih' }));
+  });
+
+  it('gagal sekali lalu berhasil: tidak ada pemberitahuan', async () => {
+    const orders = jest.fn().mockRejectedValueOnce(new Error('db')).mockResolvedValue({ expiredCount: 0 });
+    const { service, superOwner } = build({ orders });
+    await service.runJob('expire-orders');
+    await service.runJob('expire-orders');
+    expect(superOwner.kirim).not.toHaveBeenCalled();
   });
 
   it('never runs the same job twice at once', async () => {

@@ -17,6 +17,7 @@ import { WaTertautController } from './wa-tertaut.controller';
 import { WaTertautService } from './wa-tertaut.service';
 import { PesanOtomatisMemberService } from './pesan-otomatis-member.service';
 import { InstrukturTerlambatService } from './instruktur-terlambat.service';
+import { PemberitahuanSuperOwnerService } from './pemberitahuan-super-owner.service';
 
 @Global()
 @Module({
@@ -39,9 +40,11 @@ import { InstrukturTerlambatService } from './instruktur-terlambat.service';
     WaTertautService,
     PesanOtomatisMemberService,
     InstrukturTerlambatService,
+    PemberitahuanSuperOwnerService,
   ],
   exports: [
     InstrukturTerlambatService,
+    PemberitahuanSuperOwnerService,
     WaTertautService,
     PesanOtomatisMemberService,
     KirimQrService,

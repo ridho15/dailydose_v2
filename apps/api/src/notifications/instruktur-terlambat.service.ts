@@ -1,8 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { TOLERANSI_INSTRUKTUR_MENIT } from '../attendance/check-in-pass';
 import { PrismaService } from '../database/prisma.service';
-import { NotificationWriterService } from './notification-writer.service';
-import { WhatsAppGatewayService } from './whatsapp-gateway.service';
+import { PemberitahuanSuperOwnerService } from './pemberitahuan-super-owner.service';
 
 /**
  * Pemberitahuan ke Super Owner bila instruktur lewat dari jam mulai kelas + 10 menit (keputusan pemilik
@@ -27,12 +26,9 @@ export const batasHadirInstruktur = (startAt: Date) => new Date(startAt.getTime(
 
 @Injectable()
 export class InstrukturTerlambatService {
-  private readonly logger = new Logger('InstrukturTerlambat');
-
   constructor(
     private readonly db: PrismaService,
-    private readonly notif: NotificationWriterService,
-    private readonly wa: WhatsAppGatewayService,
+    private readonly superOwner: PemberitahuanSuperOwnerService,
   ) {}
 
   private jam(d: Date, zona: string) {
@@ -41,38 +37,16 @@ export class InstrukturTerlambatService {
       .replace(':', '.');
   }
 
-  private async kirimKeSuperOwner(kelas: Kelas, jenis: 'BELUM_HADIR' | 'TERLAMBAT', judul: string, isi: string) {
-    const penerima: Array<{ id: string; phone: string | null }> = await this.db.user.findMany({
-      where: { role: 'SUPER_OWNER', status: 'ACTIVE', stoppedAt: null },
-      select: { id: true, phone: true },
+  private kirimKeSuperOwner(kelas: Kelas, jenis: 'BELUM_HADIR' | 'TERLAMBAT', judul: string, isi: string) {
+    return this.superOwner.kirim({
+      kunci: `INSTRUKTUR_${jenis}:${kelas.id}`,
+      judul,
+      isi,
+      kategori: 'SCHEDULE',
+      href: '/workspace/classes',
+      branchId: kelas.branchId,
+      payload: { classSlotId: kelas.id },
     });
-    for (const so of penerima) {
-      await this.notif
-        .writeForUser(this.db, {
-          userId: so.id,
-          branchId: kelas.branchId,
-          eventKey: `instruktur.${jenis.toLowerCase()}:${kelas.id}`,
-          category: 'SCHEDULE',
-          tone: 'WARNING',
-          title: judul,
-          message: isi,
-          href: '/workspace/classes',
-        })
-        .catch((e) => this.logger.warn(`Notifikasi ${kelas.id} gagal: ${(e as Error).message}`));
-      if (so.phone)
-        await this.wa
-          .sendMessage({
-            to: so.phone,
-            text: `*${judul}*\n${isi}`,
-            recipientType: 'OWNER',
-            reminderType: `INSTRUKTUR_${jenis}:${kelas.id}`,
-            branchId: kelas.branchId,
-            dedupWindowMs: 7 * 86_400_000,
-            payload: { classSlotId: kelas.id },
-          })
-          .catch((e) => this.logger.warn(`WhatsApp ${kelas.id} gagal: ${(e as Error).message}`));
-    }
-    return penerima.length;
   }
 
   private ringkas(kelas: Kelas) {

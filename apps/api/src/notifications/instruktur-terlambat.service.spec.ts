@@ -1,4 +1,5 @@
 import { InstrukturTerlambatService } from './instruktur-terlambat.service';
+import { PemberitahuanSuperOwnerService } from './pemberitahuan-super-owner.service';
 
 const MULAI = new Date('2026-11-29T03:00:00Z'); // 10.00 WIB
 const kelas = {
@@ -20,7 +21,8 @@ function setup() {
   };
   const notif = { writeForUser: jest.fn(async () => ({})) };
   const wa = { sendMessage: jest.fn(async () => ({ status: 'SENT' })) };
-  return { service: new InstrukturTerlambatService(db, notif as never, wa as never), db, notif, wa };
+  const superOwner = new PemberitahuanSuperOwnerService(db, notif as never, wa as never);
+  return { service: new InstrukturTerlambatService(db, superOwner), db, notif, wa };
 }
 
 describe('InstrukturTerlambatService', () => {
@@ -36,7 +38,7 @@ describe('InstrukturTerlambatService', () => {
     expect(await service.catatHadir('slot-1', new Date(MULAI.getTime() + 25 * 60_000), 'ob-1')).toBe(true);
     expect(notif.writeForUser).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ userId: 'so-1', eventKey: 'instruktur.terlambat:slot-1', title: 'Instruktur dicatat hadir terlambat' }),
+      expect.objectContaining({ userId: 'so-1', eventKey: 'INSTRUKTUR_TERLAMBAT:slot-1', title: 'Instruktur dicatat hadir terlambat' }),
     );
     const teks = (wa.sendMessage.mock.calls[0] as any[])[0];
     expect(teks).toMatchObject({ to: '081200000001', branchId: 'gg', reminderType: 'INSTRUKTUR_TERLAMBAT:slot-1' });
@@ -52,7 +54,7 @@ describe('InstrukturTerlambatService', () => {
     expect(where.startAt.lte).toEqual(new Date(now.getTime() - 10 * 60_000));
     expect(notif.writeForUser).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ eventKey: 'instruktur.belum_hadir:slot-1', title: 'Instruktur belum check-in' }),
+      expect.objectContaining({ eventKey: 'INSTRUKTUR_BELUM_HADIR:slot-1', title: 'Instruktur belum check-in' }),
     );
   });
 });
