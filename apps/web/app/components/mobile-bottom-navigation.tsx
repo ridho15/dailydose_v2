@@ -19,6 +19,7 @@ import { isInstructorOnlySession } from '@/lib/session-audience';
 import { useSessionContext } from '../session-context';
 import { useCustomerBadges } from './customer/use-customer-badges';
 import { useJumlahTeman } from './customer/use-jumlah-teman';
+import { useBahasa } from '../lib/bahasa';
 import { isCustomerTabActive } from './customer/customer-navigation';
 
 /** Tab staf di ponsel: empat menu utama peran, sisanya di tombol Menu. */
@@ -40,6 +41,7 @@ export function MobileBottomNavigation({
   const pathname = usePathname();
   const customerBadges = useCustomerBadges();
   const jumlahTeman = useJumlahTeman();
+  const { t } = useBahasa();
   const context = useSessionContext();
 
   if (customerOnly) {
@@ -65,7 +67,7 @@ export function MobileBottomNavigation({
 
     return (
       <nav
-        aria-label="Navigasi Bawah Mobile"
+        aria-label={t('Navigasi Bawah Mobile')}
         className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-dd-line/80 bg-white/95 backdrop-blur-xl shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-4 items-stretch h-[72px] max-w-lg mx-auto px-1">
@@ -98,11 +100,11 @@ export function MobileBottomNavigation({
                   ) : tab.dot ? (
                     <span
                       className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-dd-brass ring-2 ring-white"
-                      aria-label="Perlu tindakan"
+                      aria-label={t('Perlu tindakan')}
                     />
                   ) : null}
                 </span>
-                <span className="truncate max-w-full text-center leading-none">{tab.label}</span>
+                <span className="truncate max-w-full text-center leading-none">{t(tab.label)}</span>
               </Link>
             );
           })}

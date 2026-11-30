@@ -20,6 +20,13 @@ import { AppFeedbackProvider } from '@/components/app-feedback';
 import type { AccessClient } from '@/api-clients/access-client';
 import type { LedgerClient } from '@/api-clients/ledger-client';
 
+// Tes ini memeriksa salinan berbahasa Inggris: render dalam bahasa EN (bawaan aplikasi bahasa Indonesia).
+vi.mock('../lib/bahasa', async (asli) => {
+  const m = await asli<typeof import('../lib/bahasa')>();
+  return { ...m, useBahasa: () => ({ bahasa: 'en' as const, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan('en', x, v) }) };
+});
+
+
 const client = (overrides: Partial<IdentityClient> = {}): IdentityClient => ({
   signIn: vi.fn().mockResolvedValue(undefined),
   signInWithPassword: vi.fn().mockResolvedValue(undefined),

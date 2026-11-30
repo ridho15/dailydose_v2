@@ -9,17 +9,19 @@ import { Button, IconButton } from '../../../components/actions';
 import { Modal } from '../../../components/app-feedback';
 import { Feedback, Skeleton } from '../../../ui';
 import { Avatar } from '../teman-view';
+import { localeIntl, useBahasa } from '../../../lib/bahasa';
 
 const JEDA_MUAT_MS = 5_000;
 const MAKS = 1000;
-const jam = (iso: string) =>
-  new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+const jam = (iso: string, locale = 'id-ID') =>
+  new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
 
 type Konfirmasi = 'hapus' | 'blokir' | 'lapor' | null;
 
 /** Chat dengan satu teman: pesan teks, "Dibaca", dan menu Hapus dari teman / Blokir / Laporkan. */
 export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: string; client?: SosialClient }) {
   const router = useRouter();
+  const { t, bahasa } = useBahasa();
   const [data, setData] = useState<Percakapan | null>(null);
   const [gagal, setGagal] = useState('');
   const [teks, setTeks] = useState('');
@@ -39,7 +41,7 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
       setData(await client.percakapan(lawanId));
       setGagal('');
     } catch (error) {
-      setGagal(sosialFailure(error, 'Percakapan belum dapat dimuat. Muat ulang halaman.'));
+      setGagal(t(sosialFailure(error, 'Percakapan belum dapat dimuat. Muat ulang halaman.')));
     }
   }, [client, lawanId]);
 
@@ -81,7 +83,7 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
     const isi = teks.trim();
     if (!isi || kirim) return;
     if (isi.length > MAKS) {
-      setGagal('Pesan paling banyak 1.000 karakter. Persingkat pesan Anda.');
+      setGagal(t('Pesan paling banyak 1.000 karakter. Persingkat pesan Anda.'));
       return;
     }
     setKirim(true);
@@ -91,7 +93,7 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
       setData((d) => (d ? { ...d, pesan: [...d.pesan, baru] } : d));
       setGagal('');
     } catch (error) {
-      setGagal(sosialFailure(error, 'Pesan belum terkirim. Coba lagi.'));
+      setGagal(t(sosialFailure(error, 'Pesan belum terkirim. Coba lagi.')));
     } finally {
       setKirim(false);
     }
@@ -107,7 +109,7 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
   const jalankan = async () => {
     if (sibukDialog || !konfirmasi) return;
     if (konfirmasi === 'lapor' && (alasan.trim().length < 5 || alasan.trim().length > 500)) {
-      setGalatDialog('Tulis alasan laporan 5 sampai 500 karakter.');
+      setGalatDialog(t('Tulis alasan laporan 5 sampai 500 karakter.'));
       return;
     }
     setSibukDialog(true);
@@ -119,19 +121,19 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
       setKonfirmasi(null);
       router.push('/account/teman?tab=teman');
     } catch (error) {
-      setGalatDialog(sosialFailure(error, 'Belum berhasil. Coba lagi.'));
+      setGalatDialog(t(sosialFailure(error, 'Belum berhasil. Coba lagi.')));
     } finally {
       setSibukDialog(false);
     }
   };
 
   const terakhirMilikSaya = data ? [...data.pesan].reverse().find((p) => p.dariSaya) : undefined;
-  const nama = data?.lawan.nama ?? 'Teman';
+  const nama = data?.lawan.nama ?? t('Teman');
 
   return (
     <section aria-labelledby="chat-title" className="mx-auto flex min-h-[70dvh] max-w-2xl flex-col font-sans">
       <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-dd-line bg-white px-2 py-2">
-        <Link href="/account/teman?tab=teman" aria-label="Kembali ke daftar teman" className="inline-flex size-11 items-center justify-center rounded-dd-md text-dd-forest hover:bg-dd-surface-muted">
+        <Link href="/account/teman?tab=teman" aria-label={t('Kembali ke daftar teman')} className="inline-flex size-11 items-center justify-center rounded-dd-md text-dd-forest hover:bg-dd-surface-muted">
           <ArrowLeft className="size-5" aria-hidden="true" />
         </Link>
         {data && <Avatar m={data.lawan} />}
@@ -141,7 +143,7 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
         <div className="relative">
           <IconButton
             ref={tombolMenu}
-            label="Pilihan percakapan"
+            label={t('Pilihan percakapan')}
             variant="ghost"
             aria-haspopup="menu"
             aria-expanded={menu}
@@ -153,14 +155,14 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
             <div ref={panelMenu} role="menu" className="absolute right-0 z-20 mt-1 w-60 rounded-dd-lg border border-dd-line bg-white p-1 shadow-dd-float">
               {data?.bisaKirim && (
                 <button role="menuitem" type="button" className="flex min-h-11 w-full items-center rounded-dd-md px-3 text-left text-sm font-semibold text-dd-ink hover:bg-dd-surface-muted" onClick={() => { setMenu(false); setKonfirmasi('hapus'); }}>
-                  Hapus dari teman
+                  {t('Hapus dari teman')}
                 </button>
               )}
               <button role="menuitem" type="button" className="flex min-h-11 w-full items-center rounded-dd-md px-3 text-left text-sm font-semibold text-dd-ink hover:bg-dd-surface-muted" onClick={() => { setMenu(false); setKonfirmasi('blokir'); }}>
-                Blokir
+                {t('Blokir')}
               </button>
               <button role="menuitem" type="button" className="flex min-h-11 w-full items-center rounded-dd-md px-3 text-left text-sm font-semibold text-dd-danger hover:bg-dd-danger-soft" onClick={() => { setMenu(false); setAlasan(''); setKonfirmasi('lapor'); }}>
-                Laporkan ke manajemen
+                {t('Laporkan ke manajemen')}
               </button>
             </div>
           )}
@@ -169,9 +171,9 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
 
       <div className="flex-1 bg-dd-canvas px-3 py-4" aria-live="polite" aria-relevant="additions">
         {gagal && <div className="mb-3"><Feedback kind="error" onDismiss={() => setGagal('')}>{gagal}</Feedback></div>}
-        {!data && !gagal && <Skeleton label="Memuat pesan" />}
+        {!data && !gagal && <Skeleton label={t('Memuat pesan')} />}
         {data && data.pesan.length === 0 && (
-          <p className="m-0 mt-8 text-center text-[15px] text-dd-muted">Belum ada pesan. Sapa {nama} duluan.</p>
+          <p className="m-0 mt-8 text-center text-[15px] text-dd-muted">{t('Belum ada pesan. Sapa {nama} duluan.', { nama })}</p>
         )}
         {data && (
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -183,9 +185,9 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
                   {p.isi}
                 </span>
                 <span className="mt-0.5 text-xs text-dd-muted">
-                  <span className="sr-only">{p.dariSaya ? 'Anda, ' : `${nama}, `}</span>
-                  {jam(p.dikirimPada)}
-                  {p.id === terakhirMilikSaya?.id && p.dibacaPada ? ' · Dibaca' : ''}
+                  <span className="sr-only">{p.dariSaya ? t('Anda, ') : `${nama}, `}</span>
+                  {jam(p.dikirimPada, localeIntl(bahasa))}
+                  {p.id === terakhirMilikSaya?.id && p.dibacaPada ? ` · ${t('Dibaca')}` : ''}
                 </span>
               </li>
             ))}
@@ -196,7 +198,7 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
 
       {data && !data.bisaKirim ? (
         <p className="sticky bottom-[var(--dd-nav-bawah,0px)] m-0 border-t border-dd-line bg-white px-4 py-3 text-sm text-dd-muted">
-          Kalian tidak lagi berteman. Riwayat tetap ada, tetapi pesan baru hanya bisa dikirim setelah berteman lagi.
+          {t('Kalian tidak lagi berteman. Riwayat tetap ada, tetapi pesan baru hanya bisa dikirim setelah berteman lagi.')}
         </p>
       ) : (
         <form
@@ -207,7 +209,7 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
           }}
         >
           <label htmlFor="isi-pesan" className="sr-only">
-            Tulis pesan untuk {nama}
+            {t('Tulis pesan untuk {nama}', { nama })}
           </label>
           <textarea
             id="isi-pesan"
@@ -221,11 +223,11 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
                 void kirimPesan();
               }
             }}
-            placeholder="Tulis pesan"
+            placeholder={t('Tulis pesan')}
             className="max-h-32 min-h-11 flex-1 resize-none rounded-dd-md border border-dd-border-interactive bg-white px-3 py-2.5 text-[15px] text-dd-ink"
           />
-          <Button type="submit" loading={kirim} loadingLabel="Mengirim..." disabled={!teks.trim()} leadingIcon={<SendHorizontal className="size-4" aria-hidden="true" />}>
-            Kirim
+          <Button type="submit" loading={kirim} loadingLabel={t('Mengirim...')} disabled={!teks.trim()} leadingIcon={<SendHorizontal className="size-4" aria-hidden="true" />}>
+            {t('Kirim')}
           </Button>
         </form>
       )}
@@ -234,19 +236,19 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
         open={konfirmasi !== null}
         busy={sibukDialog}
         onClose={tutupDialog}
-        title={konfirmasi === 'hapus' ? `Hapus ${nama} dari teman?` : konfirmasi === 'blokir' ? `Blokir ${nama}?` : `Laporkan ${nama} ke manajemen?`}
+        title={konfirmasi === 'hapus' ? t('Hapus {nama} dari teman?', { nama }) : konfirmasi === 'blokir' ? t('Blokir {nama}?', { nama }) : t('Laporkan {nama} ke manajemen?', { nama })}
         description={
           konfirmasi === 'hapus'
-            ? 'Riwayat pesan tetap ada, tetapi kalian tidak bisa saling kirim pesan sampai berteman lagi.'
+            ? t('Riwayat pesan tetap ada, tetapi kalian tidak bisa saling kirim pesan sampai berteman lagi.')
             : konfirmasi === 'blokir'
-              ? 'Kalian tidak akan saling terlihat, tidak bisa saling mengajak berteman, dan tidak bisa saling kirim pesan. Bisa dibuka lagi dari daftar Diblokir.'
-              : 'Manajemen studio menerima laporan ini beserta 20 pesan terakhir kalian. Member ini juga otomatis diblokir.'
+              ? t('Kalian tidak akan saling terlihat, tidak bisa saling mengajak berteman, dan tidak bisa saling kirim pesan. Bisa dibuka lagi dari daftar Diblokir.')
+              : t('Manajemen studio menerima laporan ini beserta 20 pesan terakhir kalian. Member ini juga otomatis diblokir.')
         }
       >
         <div className="flex flex-col gap-4">
           {konfirmasi === 'lapor' && (
             <label className="text-sm font-medium text-dd-ink">
-              Apa yang terjadi? (wajib, 5 sampai 500 karakter)
+              {t('Apa yang terjadi? (wajib, 5 sampai 500 karakter)')}
               <textarea
                 value={alasan}
                 onChange={(e) => setAlasan(e.target.value)}
@@ -262,15 +264,15 @@ export function ChatView({ lawanId, client = browserSosialClient }: { lawanId: s
           {galatDialog && <Feedback kind="error" onDismiss={() => setGalatDialog('')}>{galatDialog}</Feedback>}
           <div className="flex flex-wrap justify-end gap-3">
             <Button variant="ghost" disabled={sibukDialog} onClick={tutupDialog}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               variant={konfirmasi === 'hapus' ? 'primary' : 'danger'}
               loading={sibukDialog}
-              loadingLabel={konfirmasi === 'lapor' ? 'Mengirim laporan...' : 'Memproses...'}
+              loadingLabel={konfirmasi === 'lapor' ? t('Mengirim laporan...') : t('Memproses...')}
               onClick={() => void jalankan()}
             >
-              {konfirmasi === 'hapus' ? 'Hapus dari teman' : konfirmasi === 'blokir' ? 'Blokir' : 'Kirim laporan'}
+              {konfirmasi === 'hapus' ? t('Hapus dari teman') : konfirmasi === 'blokir' ? t('Blokir') : t('Kirim laporan')}
             </Button>
           </div>
         </div>

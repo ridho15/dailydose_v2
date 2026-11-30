@@ -690,6 +690,8 @@ Sesi web sekarang memakai cookie dengan masa berlaku (tidak hilang saat browser 
 `AUTH_REFRESH_TTL_SECONDS`, dan diperpanjang setiap kali aplikasi dibuka. Supaya member praktis selalu
 masuk, ubah env produksi menjadi `AUTH_REFRESH_TTL_SECONDS=31536000` (1 tahun sejak terakhir dibuka;
 nilai lama 30 hari) lalu buat ulang container API. `AUTH_ACCESS_TTL_SECONDS` tetap 900.
+Hanya member yang diingat. Staf wajib login lagi: cookie sesi browser, dan sesinya berakhir paling lama
+`AUTH_STAFF_SESSION_SECONDS` sejak login (bawaan 43200 = 12 jam; tidak wajib diisi).
 
 ## Akun HR Group (SSO)
 

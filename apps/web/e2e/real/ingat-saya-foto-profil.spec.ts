@@ -58,9 +58,9 @@ function png(w: number, h: number): Buffer {
 
 async function masuk(page: import('@playwright/test').Page, email: string) {
   await page.goto('/sign-in');
-  await page.getByLabel(/Email, username, or WhatsApp/i).fill(email);
+  await page.getByLabel(/Email, username, atau WhatsApp/i).fill(email);
   await page.getByLabel(/^Password/i).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await page.waitForURL((u) => !u.pathname.includes('/sign-in'), { timeout: 20_000 });
 }
 

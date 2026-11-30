@@ -7,6 +7,7 @@ import { Button } from '../../components/actions';
 import { Modal } from '../../components/app-feedback';
 import { alamatFotoSaya, FotoProfil } from '../../components/foto-profil';
 import { Feedback } from '../../ui';
+import { useBahasa } from '../../lib/bahasa';
 
 const MAKS_BYTE = 8_000_000;
 const JENIS = ['image/jpeg', 'image/png', 'image/webp'];
@@ -54,6 +55,7 @@ export function FotoProfilEditor({
   onBerubah: (versi: string | null) => void | Promise<void>;
   client?: FotoProfilClient;
 }) {
+  const { t } = useBahasa();
   const kamera = useRef<HTMLInputElement>(null);
   const galeri = useRef<HTMLInputElement>(null);
   const [sibuk, setSibuk] = useState(false);
@@ -64,11 +66,11 @@ export function FotoProfilEditor({
   const pilih = async (berkas: File | undefined) => {
     if (!berkas || sibuk) return;
     if (!JENIS.includes(berkas.type)) {
-      setGalat('Pilih foto JPG, PNG, atau WEBP.');
+      setGalat(t('Pilih foto JPG, PNG, atau WEBP.'));
       return;
     }
     if (berkas.size > MAKS_BYTE) {
-      setGalat('Foto lebih dari 8 MB. Pilih foto lain atau perkecil dulu.');
+      setGalat(t('Foto lebih dari 8 MB. Pilih foto lain atau perkecil dulu.'));
       return;
     }
     setSibuk(true);
@@ -77,9 +79,9 @@ export function FotoProfilEditor({
     try {
       const hasil = await client.unggah(berkas);
       await onBerubah(hasil.fotoProfil);
-      setPesan('Foto profil tersimpan.');
+      setPesan(t('Foto profil tersimpan.'));
     } catch (error) {
-      setGalat(fotoProfilFailure(error));
+      setGalat(t(fotoProfilFailure(error)));
     } finally {
       setSibuk(false);
       if (kamera.current) kamera.current.value = '';
@@ -95,9 +97,9 @@ export function FotoProfilEditor({
       await client.hapus();
       await onBerubah(null);
       setKonfirmasi(false);
-      setPesan('Foto profil dihapus.');
+      setPesan(t('Foto profil dihapus.'));
     } catch (error) {
-      setGalat(fotoProfilFailure(error));
+      setGalat(t(fotoProfilFailure(error)));
     } finally {
       setSibuk(false);
     }
@@ -106,42 +108,42 @@ export function FotoProfilEditor({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-4">
-        <FotoProfil src={versi ? alamatFotoSaya(versi) : null} ukuran={80} alt={versi ? `Foto profil ${nama}` : `${nama} belum punya foto profil`} />
+        <FotoProfil src={versi ? alamatFotoSaya(versi) : null} ukuran={80} alt={versi ? t('Foto profil {nama}', { nama }) : t('{nama} belum punya foto profil', { nama })} />
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             loading={sibuk}
-            loadingLabel="Menyimpan..."
+            loadingLabel={t('Menyimpan...')}
             leadingIcon={<Camera className="size-4" aria-hidden="true" />}
             onClick={() => kamera.current?.click()}
           >
-            {versi ? 'Foto ulang' : 'Ambil foto muka'}
+            {versi ? t('Foto ulang') : t('Ambil foto muka')}
           </Button>
           <Button size="sm" variant="secondary" disabled={sibuk} leadingIcon={<ImagePlus className="size-4" aria-hidden="true" />} onClick={() => galeri.current?.click()}>
-            Pilih dari galeri
+            {t('Pilih dari galeri')}
           </Button>
           {versi && (
             <Button size="sm" variant="ghost" disabled={sibuk} onClick={() => setKonfirmasi(true)}>
-              Hapus foto
+              {t('Hapus foto')}
             </Button>
           )}
         </div>
       </div>
       <p className="m-0 text-xs text-dd-muted">
-        Foto muka yang jelas membantu staf mengenali Anda di studio. Hanya Anda dan staf studio yang bisa melihatnya.
+        {t('Foto muka yang jelas membantu staf mengenali Anda di studio. Hanya Anda dan staf studio yang bisa melihatnya.')}
       </p>
       {/* Dua input: kamera depan langsung di HP, atau galeri. */}
-      <input ref={kamera} type="file" accept={JENIS.join(',')} capture="user" className="sr-only" tabIndex={-1} aria-label="Ambil foto muka dengan kamera" onChange={(e) => void pilih(e.target.files?.[0])} />
-      <input ref={galeri} type="file" accept={JENIS.join(',')} className="sr-only" tabIndex={-1} aria-label="Pilih foto profil dari galeri" onChange={(e) => void pilih(e.target.files?.[0])} />
+      <input ref={kamera} type="file" accept={JENIS.join(',')} capture="user" className="sr-only" tabIndex={-1} aria-label={t('Ambil foto muka dengan kamera')} onChange={(e) => void pilih(e.target.files?.[0])} />
+      <input ref={galeri} type="file" accept={JENIS.join(',')} className="sr-only" tabIndex={-1} aria-label={t('Pilih foto profil dari galeri')} onChange={(e) => void pilih(e.target.files?.[0])} />
       {galat && <Feedback kind="error" onDismiss={() => setGalat('')}>{galat}</Feedback>}
       {pesan && <Feedback kind="status" onDismiss={() => setPesan('')}>{pesan}</Feedback>}
-      <Modal open={konfirmasi} busy={sibuk} onClose={() => !sibuk && setKonfirmasi(false)} title="Hapus foto profil?" description="Foto dihapus dari penyimpanan studio. Anda bisa mengunggah foto baru kapan saja.">
+      <Modal open={konfirmasi} busy={sibuk} onClose={() => !sibuk && setKonfirmasi(false)} title={t('Hapus foto profil?')} description={t('Foto dihapus dari penyimpanan studio. Anda bisa mengunggah foto baru kapan saja.')}>
         <div className="flex justify-end gap-3">
           <Button variant="ghost" disabled={sibuk} onClick={() => setKonfirmasi(false)}>
-            Batal
+            {t('Batal')}
           </Button>
-          <Button variant="danger" loading={sibuk} loadingLabel="Menghapus..." onClick={() => void hapus()}>
-            Hapus foto
+          <Button variant="danger" loading={sibuk} loadingLabel={t('Menghapus...')} onClick={() => void hapus()}>
+            {t('Hapus foto')}
           </Button>
         </div>
       </Modal>

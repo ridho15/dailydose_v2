@@ -38,6 +38,8 @@ import { MobileBottomNavigation } from './components/mobile-bottom-navigation';
 import { useQueueCounts } from './components/use-queue-counts';
 import { useJumlahTeman } from './components/customer/use-jumlah-teman';
 import { alamatFotoSaya, FotoProfil } from './components/foto-profil';
+import { PilihBahasa } from './components/pilih-bahasa';
+import { useBahasa } from './lib/bahasa';
 import { BrandMark } from './components/public/brand-mark';
 import {
   isCustomerCatalogPath,
@@ -179,6 +181,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
   }, [profileOpen]);
   const customerBadges = useCustomerBadges();
   const jumlahTeman = useJumlahTeman();
+  const { t } = useBahasa();
   const customerCatalog = customerOnly && isCustomerCatalogPath(pathname);
   // Instruktur tidak berhak atas ringkasan antrean (API menjawab 403), jadi tidak diminta.
   const queueCounts = useQueueCounts(
@@ -215,7 +218,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
           <div className="mx-auto flex min-h-16 w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:min-h-[72px] lg:px-8">
             <div className="flex items-center gap-3">
               <IconButton
-                label="Buka navigasi akun"
+                label={t('Buka navigasi akun')}
                 variant="secondary"
                 aria-controls="customer-navigation"
                 onClick={() => {
@@ -231,11 +234,11 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               <BrandMark
                 href="/"
                 priority
-                className="w-32 shrink-0 sm:w-40 xl:w-44"
+                className="w-[104px] min-w-0 shrink sm:w-40 xl:w-44"
                 ariaLabel="Daily Dose Pilates — Kembali ke situs utama"
               />
               <nav
-                aria-label="Navigasi customer"
+                aria-label={t('Navigasi customer')}
                 className="hidden min-w-0 items-center gap-1 lg:flex xl:ml-3"
               >
                 {CUSTOMER_PRIMARY_NAVIGATION.map((item) => {
@@ -251,14 +254,14 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                       key={item.href}
                       href={href}
                       aria-current={!mobileOpen && selected ? 'page' : undefined}
-                      aria-label={item.label}
+                      aria-label={t(item.label)}
                       className={`inline-flex min-h-11 items-center gap-1.5 rounded-dd-md px-3 text-xs font-semibold no-underline xl:text-sm ${
                         selected
                           ? 'bg-dd-forest text-white shadow-dd-soft'
                           : 'text-dd-muted hover:bg-dd-surface-muted hover:text-dd-forest'
                       }`}
                     >
-                      {item.label}
+                      {t(item.label)}
                       {showOrderBadge && (
                         <span className="rounded-full bg-dd-brass px-1.5 py-0.5 text-xs font-bold text-white leading-none">
                           {customerBadges.actionableOrdersCount}
@@ -272,7 +275,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                       {showTemanBadge && (
                         <span
                           className="rounded-full bg-dd-brass px-1.5 py-0.5 text-xs font-bold text-white leading-none"
-                          aria-label={`${jumlahTeman} ajakan atau pesan baru`}
+                          aria-label={t('{n} ajakan atau pesan baru', { n: jumlahTeman })}
                         >
                           {jumlahTeman}
                         </span>
@@ -283,6 +286,8 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               </nav>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-2">
+              {/* HP: tombol bahasa ada di baris "Studio utama" di bawah header supaya header muat 320 px. */}
+              <PilihBahasa className="hidden sm:inline-flex" />
               {session?.preferredBranch && (
                 <button
                   type="button"
@@ -295,8 +300,8 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               )}
               <Link
                 href="/contact"
-                aria-label="Bantuan customer"
-                className="grid size-11 place-items-center rounded-dd-md border border-dd-line bg-white text-dd-muted no-underline"
+                aria-label={t('Bantuan customer')}
+                className="hidden size-11 place-items-center rounded-dd-md border border-dd-line bg-white text-dd-muted no-underline sm:grid"
               >
                 <CircleHelp className="size-[18px]" />
               </Link>
@@ -319,7 +324,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               <div className="relative" ref={profileRoot}>
                 <IconButton
                   ref={profileTrigger}
-                  label={`Menu profil ${session?.displayName ?? 'customer'}`}
+                  label={t('Menu profil {nama}', { nama: session?.displayName ?? 'customer' })}
                   variant="secondary"
                   aria-expanded={profileOpen}
                   aria-controls="customer-profile-menu"
@@ -336,15 +341,15 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                   <div
                     id="customer-profile-menu"
                     role="region"
-                    aria-label="Menu akun customer"
+                    aria-label={t('Menu akun customer')}
                     className="absolute right-0 z-[90] mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-dd-lg border border-dd-line bg-white p-2 shadow-dd-float"
                   >
                     <div className="mb-2 border-b border-dd-line px-3 py-3">
                       <strong className="block truncate text-sm">
-                        {session?.displayName ?? 'Akun customer'}
+                        {session?.displayName ?? t('Akun customer')}
                       </strong>
                       <span className="mt-1 block text-xs text-dd-muted">
-                        Customer · {session?.preferredBranch?.name ?? 'Studio belum dipilih'}
+                        {t('Customer')} · {session?.preferredBranch?.name ?? t('Studio belum dipilih')}
                       </span>
                     </div>
                     {CUSTOMER_ACCOUNT_NAVIGATION.map((item) => {
@@ -354,11 +359,11 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                           key={item.href}
                           href={item.href}
                           onClick={() => setProfileOpen(false)}
-                          aria-label={item.label}
+                          aria-label={t(item.label)}
                           className="flex min-h-11 items-center gap-2 rounded-dd-md px-3 text-sm font-semibold text-dd-ink no-underline hover:bg-dd-surface-muted"
                         >
                           <Icon className="size-4" aria-hidden="true" />
-                          <span className="flex-1">{item.label}</span>
+                          <span className="flex-1">{t(item.label)}</span>
                         </Link>
                       );
                     })}
@@ -371,7 +376,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                       className="flex min-h-11 w-full items-center gap-2 rounded-dd-md border-0 bg-transparent px-3 text-left text-sm font-semibold text-dd-ink hover:bg-dd-surface-muted"
                     >
                       <MapPin className="size-4" aria-hidden="true" />
-                      Ganti studio
+                      {t('Ganti studio')}
                     </button>
                     <div className="mt-1 border-t border-dd-line pt-1">
                       <Link
@@ -380,32 +385,37 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                         className="flex min-h-11 items-center gap-2 rounded-dd-md px-3 text-sm font-semibold text-dd-ink no-underline hover:bg-dd-surface-muted"
                       >
                         <House className="size-4" aria-hidden="true" />
-                        Kunjungi situs utama
+                        {t('Kunjungi situs utama')}
                       </Link>
                     </div>
                     <button
                       className="mt-1 flex min-h-11 w-full items-center rounded-dd-md border-0 bg-transparent px-3 text-sm font-semibold text-dd-danger hover:bg-dd-danger-soft"
                       onClick={() => void context?.logout()}
                     >
-                      Keluar
+                      {t('Keluar')}
                     </button>
                   </div>
                 )}
               </div>
             </div>
           </div>
-          {session?.preferredBranch && (
-            <button
-              type="button"
-              onClick={() => studioPreference?.openStudioPreference()}
-              className="flex min-h-11 w-full items-center gap-1.5 rounded-none border-x-0 border-b-0 border-t border-dd-line bg-transparent px-4 py-2 text-left text-xs text-dd-muted sm:px-6 xl:hidden"
-            >
-              <MapPin className="size-3.5 shrink-0 text-dd-forest" aria-hidden="true" />
-              Studio utama:{' '}
-              <strong className="truncate text-dd-ink">{session.preferredBranch.name}</strong>
-              <span className="ml-auto font-semibold text-dd-forest">Ganti</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2 border-t border-dd-line pr-3 sm:pr-0 xl:hidden">
+            {session?.preferredBranch ? (
+              <button
+                type="button"
+                onClick={() => studioPreference?.openStudioPreference()}
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-none border-0 bg-transparent px-4 py-2 text-left text-xs text-dd-muted sm:px-6"
+              >
+                <MapPin className="size-3.5 shrink-0 text-dd-forest" aria-hidden="true" />
+                {t('Studio utama:')}{' '}
+                <strong className="truncate text-dd-ink">{session.preferredBranch.name}</strong>
+                <span className="ml-auto font-semibold text-dd-forest">{t('Ganti')}</span>
+              </button>
+            ) : (
+              <span className="flex-1" />
+            )}
+            <PilihBahasa className="inline-flex sm:hidden" />
+          </div>
         </header>
         <div
           className={
@@ -534,6 +544,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               >
                 {zonaWaktu(context?.activeBranch?.timezone ?? session?.branches[0]?.timezone)}
               </span>
+              <PilihBahasa />
               <IconButton
                 label="Cari halaman"
                 variant="ghost"

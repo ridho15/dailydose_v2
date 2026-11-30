@@ -2,6 +2,7 @@ import './tailwind.css';
 import './globals.css';
 import { ApplicationShell } from './application-shell';
 import { SessionProvider } from './session-context';
+import { BahasaProvider } from './lib/bahasa';
 import { AppFeedbackProvider } from './components/app-feedback';
 import { AppLoadingProvider } from './components/app-loading';
 import { PublicExperience } from './components/public/public-experience';
@@ -77,9 +78,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppLoadingProvider>
           <AppFeedbackProvider>
             <SessionProvider>
-              <PublicExperience>
-                <ApplicationShell>{children}</ApplicationShell>
-              </PublicExperience>
+              <BahasaProvider>
+                <PublicExperience>
+                  <ApplicationShell>{children}</ApplicationShell>
+                </PublicExperience>
+              </BahasaProvider>
             </SessionProvider>
           </AppFeedbackProvider>
         </AppLoadingProvider>

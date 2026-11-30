@@ -19,18 +19,20 @@ import { BrandMark } from '../components/public/brand-mark';
 import { GoogleIdentityButton } from '../components/auth/google-identity-button';
 import { googleClientId } from '../lib/google-client-id';
 import { hrGroupErrorMessage, hrGroupStartHref } from '../lib/hr-group';
+import { useBahasa } from '../lib/bahasa';
+import { PilihBahasa } from '../components/pilih-bahasa';
 
 const messages: Record<UiFailure, string> = {
-  AUTHENTICATION_REQUIRED: "That email, username, or WhatsApp number and password don't match. Please try again.",
-  CONFIGURATION_REQUIRED: 'Sign-in is unavailable right now. Please try again in a little while.',
-  INTERNAL_ERROR: 'Something went wrong on our side. Please try again in a moment.',
-  RATE_LIMITED: 'Too many attempts. Take a short breather, then try again.',
-  SERVICE_UNAVAILABLE: 'Sign-in is unavailable right now. Please try again in a little while.',
-  FORBIDDEN: "This account doesn't have access here.",
-  IDENTITY_CONFLICT: 'We need to check this account with you. Please message the studio on WhatsApp.',
-  STALE_VERSION: 'Something changed in the meantime. Refresh the page and try again.',
-  SESSION_REVOKED: 'Your session has ended. Please sign in again.',
-  NOT_IMPLEMENTED: "This isn't available yet.",
+  AUTHENTICATION_REQUIRED: 'Email, username, atau nomor WhatsApp dan password tidak cocok. Coba lagi.',
+  CONFIGURATION_REQUIRED: 'Login sedang tidak tersedia. Coba lagi beberapa saat lagi.',
+  INTERNAL_ERROR: 'Ada kendala di sistem kami. Coba lagi sebentar lagi.',
+  RATE_LIMITED: 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.',
+  SERVICE_UNAVAILABLE: 'Login sedang tidak tersedia. Coba lagi beberapa saat lagi.',
+  FORBIDDEN: 'Akun ini tidak punya akses ke sini.',
+  IDENTITY_CONFLICT: 'Akun ini perlu kami periksa bersama Anda. Silakan hubungi studio lewat WhatsApp.',
+  STALE_VERSION: 'Ada perubahan sementara itu. Muat ulang halaman lalu coba lagi.',
+  SESSION_REVOKED: 'Sesi Anda sudah berakhir. Silakan login lagi.',
+  NOT_IMPLEMENTED: 'Fitur ini belum tersedia.',
 };
 
 type AuthState = 'idle' | 'loading' | 'success' | 'invalid' | UiFailure;
@@ -42,6 +44,7 @@ export function SignInView({
   client?: IdentityClient;
   hrGroupEnabled?: boolean;
 }) {
+  const { t } = useBahasa();
   const [state, setState] = useState<AuthState>('idle');
   const [reference, setReference] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -83,7 +86,7 @@ export function SignInView({
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-ed-forest focus:text-white focus:text-[13px] focus:font-bold focus: focus: focus:shadow-lg focus:outline-none focus:rounded-none"
         href="#auth-form"
       >
-        Skip to sign-in form
+        {t('Langsung ke formulir login')}
       </a>
 
       {/* Left Visual Panel */}
@@ -105,24 +108,24 @@ export function SignInView({
 
         {/* Top Brand Tag */}
         <div className="flex items-center gap-2 text-white/90">
-          <span className="text-[13px] font-bold text-ed-mint">Daily Dose Portal</span>
+          <span className="text-[13px] font-bold text-ed-mint">{t('Portal Daily Dose')}</span>
         </div>
 
         {/* Bottom Editorial Copy */}
         <div className="space-y-5 text-white max-w-lg">
           <div className="space-y-3">
-            <p className="ed-eyebrow text-ed-mint tracking-[0.18em]">Move better, live better</p>
+            <p className="ed-eyebrow text-ed-mint tracking-[0.18em]">{t('Bergerak lebih baik, hidup lebih baik')}</p>
             <h1 className="ed-display text-4xl xl:text-5xl font-normal leading-[1.02] tracking-[-0.04em] text-ed-cream">
-              Welcome back to <span className="ed-serif italic text-ed-mint">your Daily Dose.</span>
+              {t('Selamat datang kembali di')} <span className="ed-serif italic text-ed-mint">{t('Daily Dose Anda.')}</span>
             </h1>
             <blockquote className="border-l border-ed-mint/60 pl-4 ed-serif text-lg italic text-ed-cream/90">
-              “Stronger body. Calmer mind.”
+              “{t('Tubuh lebih kuat. Pikiran lebih tenang.')}”
             </blockquote>
           </div>
           <div className="flex items-center gap-4 text-xs font-medium text-ed-cream/75 pt-3 border-t border-white/10">
-            <span>Reformer &amp; mat classes</span>
+            <span>{t('Kelas reformer & mat')}</span>
             <span>•</span>
-            <span>Certified instructors</span>
+            <span>{t('Instruktur bersertifikat')}</span>
           </div>
         </div>
       </section>
@@ -144,22 +147,25 @@ export function SignInView({
               href="/"
             >
               <ArrowLeft className="size-3.5 shrink-0" />
-              <span>Back to home</span>
+              <span>{t('Kembali ke beranda')}</span>
             </Link>
+          </div>
+          <div className="-mt-3 mb-5 flex justify-end sm:-mt-5">
+            <PilihBahasa />
           </div>
 
           <div className="space-y-2">
-            <p className="ed-eyebrow text-ed-green">Members</p>
+            <p className="ed-eyebrow text-ed-green">{t('Member')}</p>
             <h2
               className="ed-display text-2xl sm:text-3xl font-normal tracking-[-0.04em] text-ed-ink"
               id="sign-in-title"
             >
-              Sign in to Daily Dose
+              {t('Masuk ke Daily Dose')}
             </h2>
             <p className="text-sm leading-relaxed text-ed-muted">
               {googleEnabled
-                ? 'Use the email, username, or WhatsApp number on your account, or continue with Google.'
-                : 'Use the email, username, or WhatsApp number on your account, plus your password.'}
+                ? t('Gunakan email, username, atau nomor WhatsApp akun Anda, atau lanjutkan dengan Google.')
+                : t('Gunakan email, username, atau nomor WhatsApp akun Anda, beserta password.')}
             </p>
           </div>
 
@@ -179,22 +185,22 @@ export function SignInView({
             }}
           >
             <label className="block space-y-1.5 text-[13px] font-bold text-ed-ink">
-              <span>Email, username, or WhatsApp</span>
+              <span>{t('Email, username, atau WhatsApp')}</span>
               <div className="relative flex items-center">
                 <input
-                  aria-label="Email, username, or WhatsApp"
+                  aria-label={t('Email, username, atau WhatsApp')}
                   className="w-full min-h-12 rounded-none border border-ed-border-ui bg-white px-4 py-2.5 text-sm text-ed-ink transition-colors focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
                   name="email"
                   type="text"
                   autoComplete="username"
-                  placeholder="you@email.com or 0812…"
+                  placeholder={t('nama@email.com atau 0812…')}
                   required
                 />
               </div>
             </label>
 
             <label className="block space-y-1.5 text-[13px] font-bold text-ed-ink">
-              <span>Password</span>
+              <span>{t('Password')}</span>
               <div className="relative flex items-center">
                 <input
                   className="w-full min-h-12 rounded-none border border-ed-border-ui bg-white px-4 pr-24 py-2.5 text-sm text-ed-ink transition-colors focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
@@ -203,7 +209,7 @@ export function SignInView({
                   autoComplete="current-password"
                   minLength={8}
                   maxLength={128}
-                  placeholder="Your password"
+                  placeholder={t('Password Anda')}
                   required
                 />
                 <button
@@ -212,14 +218,14 @@ export function SignInView({
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? t('Sembunyikan') : t('Tampilkan')}
                 </button>
               </div>
             </label>
 
             <div className="flex items-center justify-between gap-4 pt-1 text-xs">
               <Link className="font-bold text-ed-forest hover:underline" href="/forgot-password">
-                Forgot password?
+                {t('Lupa password?')}
               </Link>
             </div>
 
@@ -228,7 +234,7 @@ export function SignInView({
               disabled={state === 'loading' || !hydrated}
               type="submit"
             >
-              {state === 'loading' ? 'Signing you in…' : 'Sign in'}
+              {state === 'loading' ? t('Sedang masuk…') : t('Masuk')}
             </button>
           </form>
 
@@ -240,16 +246,16 @@ export function SignInView({
           {state === 'invalid' && (
             <div className="mt-4">
               <Feedback kind="error">
-                That email, username, or WhatsApp number and password don&apos;t match. Please try again.
+                {t(messages.AUTHENTICATION_REQUIRED)}
               </Feedback>
             </div>
           )}
           {state in messages && (
             <div className="mt-4">
               <Feedback kind="error">
-                {messages[state as UiFailure]}
+                {t(messages[state as UiFailure])}
                 {reference && (state === 'INTERNAL_ERROR' || state === 'SERVICE_UNAVAILABLE')
-                  ? ` Reference: ${reference}.`
+                  ? ` ${t('Referensi: {ref}.', { ref: reference })}`
                   : ''}
               </Feedback>
             </div>
@@ -257,35 +263,35 @@ export function SignInView({
 
           <div className="mt-6 border-t border-ed-line pt-4 text-center space-y-2">
             <p className="text-xs text-ed-muted">
-              New to Daily Dose?{' '}
+              {t('Baru di Daily Dose?')}{' '}
               <Link
                 className="font-bold text-ed-forest hover:underline"
                 href={withReturnTo('/register')}
               >
-                Create an account
+                {t('Buat akun')}
               </Link>
             </p>
             <p className="text-xs text-ed-muted">
-              Need a hand?{' '}
+              {t('Butuh bantuan?')}{' '}
               <a
                 href="https://wa.me/62895329736127"
                 target="_blank"
                 rel="noreferrer"
                 className="font-bold text-ed-forest hover:underline"
               >
-                Message the studio on WhatsApp
+                {t('Kirim pesan ke studio lewat WhatsApp')}
               </a>
             </p>
           </div>
           {state === 'success' && (
             <div className="mt-4">
-              <Feedback kind="status">You&apos;re in. Taking you there now…</Feedback>
+              <Feedback kind="status">{t('Berhasil masuk. Membuka halaman Anda…')}</Feedback>
             </div>
           )}
 
           {(googleEnabled || hrGroupEnabled) && (
             <div className="my-6 flex items-center gap-4 text-[13px] font-bold text-ed-muted before:h-px before:flex-1 before:bg-ed-line after:h-px after:flex-1 after:bg-ed-line">
-              or
+              {t('atau')}
             </div>
           )}
           {googleEnabled && (
@@ -297,13 +303,13 @@ export function SignInView({
               href={hrGroupStartHref(returnTo)}
             >
               <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-ed-forest" />
-              Sign in with HR Group
+              {t('Masuk dengan HR Group')}
             </a>
           )}
 
           <div className="mt-6 border-t border-ed-line pt-4 text-xs leading-relaxed text-ed-muted">
-            <strong className="block font-semibold text-ed-ink">Your account is private</strong>
-            Your details are encrypted, and staff only see what their role at your studio needs.
+            <strong className="block font-semibold text-ed-ink">{t('Akun Anda privat')}</strong>
+            {t('Data Anda dienkripsi, dan staf hanya melihat yang dibutuhkan perannya di studio Anda.')}
           </div>
         </div>
       </section>

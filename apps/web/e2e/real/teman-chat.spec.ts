@@ -37,9 +37,9 @@ async function masuk(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto('/sign-in');
-  await page.getByLabel(/Email, username, or WhatsApp/i).fill(email);
+  await page.getByLabel(/Email, username, atau WhatsApp/i).fill(email);
   await page.getByLabel(/^Password/i).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await page.waitForURL((u) => !u.pathname.includes('/sign-in'), { timeout: 20_000 });
   return page;
 }

@@ -84,6 +84,15 @@ export function mapUserToEffectiveRoles(
   }
 }
 
+/**
+ * Batas sesi staf sejak login (bawaan 12 jam, satu hari kerja). Setelah itu staf wajib login lagi walau
+ * browser belum ditutup. Bisa diubah lewat `AUTH_STAFF_SESSION_SECONDS`.
+ */
+export function batasSesiStafMs(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.AUTH_STAFF_SESSION_SECONDS);
+  return (Number.isInteger(n) && n > 0 ? n : 43_200) * 1000;
+}
+
 /** Jendela toleransi refresh bersamaan dari beberapa tab (lihat `refreshBersamaan`). */
 const REFRESH_BERSAMAAN_MS = 30_000;
 
@@ -404,6 +413,22 @@ export class IdentityService {
 
     if (session.user.status !== 'ACTIVE')
       throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
+
+    // Staf wajib login lagi: sesinya tidak diperpanjang melewati batas sejak login pertama keluarga ini.
+    if (canonicalRole(session.user.role) !== 'CUSTOMER') {
+      const awal = await this.db.userSession.findFirst({
+        where: { tokenFamilyHash: session.tokenFamilyHash },
+        orderBy: { createdAt: 'asc' },
+        select: { createdAt: true },
+      });
+      if (awal && Date.now() - awal.createdAt.getTime() > batasSesiStafMs()) {
+        await this.db.userSession.updateMany({
+          where: { tokenFamilyHash: session.tokenFamilyHash, revokedAt: null },
+          data: { revokedAt: new Date(), revocationReason: 'STAFF_SESSION_LIMIT' },
+        });
+        throw new ApiProblem('SESSION_EXPIRED', HttpStatus.UNAUTHORIZED);
+      }
+    }
 
     if (session.revokedAt) {
       if (await this.refreshBersamaan(session)) return this.issueSession(session.userId, session.channel as SessionChannel, session.tokenFamilyHash);

@@ -5,6 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { SignInView } from './sign-in-view';
 import type { IdentityClient } from '@/api-clients/identity-client';
 
+// Tes ini memeriksa salinan berbahasa Inggris: render dalam bahasa EN (bawaan aplikasi bahasa Indonesia).
+vi.mock('../lib/bahasa', async (asli) => {
+  const m = await asli<typeof import('../lib/bahasa')>();
+  return { ...m, useBahasa: () => ({ bahasa: 'en' as const, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan('en', x, v) }) };
+});
+
+
 function createMockClient(): IdentityClient {
   return {
     signIn: vi.fn(),

@@ -22,6 +22,7 @@ import { BrandMark } from '../public/brand-mark';
 import { useStudioPreference } from '../public/public-experience';
 
 import { useCustomerBadges } from './use-customer-badges';
+import { useBahasa } from '../../lib/bahasa';
 
 export type CustomerNavigationItem = {
   href: string;
@@ -89,6 +90,7 @@ export function CustomerNavigation({
   const pathname = usePathname();
   const studioPreference = useStudioPreference();
   const badges = useCustomerBadges();
+  const { t } = useBahasa();
   const panel = useRef<HTMLElement>(null);
   useOverlayInteraction({ open, onClose, panelRef: panel });
   const visible = phase === 'open';
@@ -105,7 +107,7 @@ export function CustomerNavigation({
       <nav
         ref={panel}
         id="customer-navigation"
-        aria-label="Navigasi akun"
+        aria-label={t('Navigasi akun')}
         aria-hidden={!rendered}
         aria-modal={rendered ? 'true' : undefined}
         inert={!rendered}
@@ -122,7 +124,7 @@ export function CustomerNavigation({
             ariaLabel="Daily Dose Pilates — Kembali ke situs utama"
           />
           <IconButton
-            label="Tutup navigasi akun"
+            label={t('Tutup navigasi akun')}
             variant="secondary"
             onClick={onClose}
             className="rounded-dd-md border-dd-line bg-white text-dd-ink shadow-none hover:bg-dd-surface-muted"
@@ -134,7 +136,7 @@ export function CustomerNavigation({
           {[['Akun', CUSTOMER_ACCOUNT_NAVIGATION]].map(([group, items]) => (
             <div key={group as string}>
               <p className="mb-2 px-3 text-[13px] font-bold text-dd-forest/80">
-                {group as string}
+                {t(group as string)}
               </p>
               <div className="space-y-1">
                 {(items as CustomerNavigationItem[]).map((item) => {
@@ -155,7 +157,7 @@ export function CustomerNavigation({
                       key={item.href}
                       href={navigationHref(item, approved)}
                       aria-current={open && selected ? 'page' : undefined}
-                      aria-label={locked ? `${item.label}, memerlukan verifikasi` : item.label}
+                      aria-label={locked ? t('{nama}, memerlukan verifikasi', { nama: t(item.label) }) : t(item.label)}
                       onClick={onClose}
                       className={`flex min-h-11 items-center gap-3 rounded-dd-md px-3 text-sm font-semibold no-underline transition ${
                         selected
@@ -164,7 +166,7 @@ export function CustomerNavigation({
                       }`}
                     >
                       <Icon className="size-[18px] shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 flex-1">{item.label}</span>
+                      <span className="min-w-0 flex-1">{t(item.label)}</span>
                       {showOrderBadge && (
                         <span className="rounded-full bg-dd-brass px-2 py-0.5 text-[13px] font-bold text-white shadow-xs">
                           {badges.actionableOrdersCount}
@@ -178,13 +180,13 @@ export function CustomerNavigation({
                       {showVerificationDot && (
                         <span
                           className="size-2.5 rounded-full bg-dd-brass ring-2 ring-white"
-                          title="Perlu perbaikan dokumen"
+                          title={t('Perlu perbaikan dokumen')}
                         />
                       )}
                       {showPackageDot && (
                         <span
                           className="size-2.5 rounded-full bg-dd-brass ring-2 ring-white"
-                          title="Segera kedaluwarsa atau kuota sisa 1 sesi"
+                          title={t('Segera kedaluwarsa atau kuota sisa 1 sesi')}
                         />
                       )}
                       {locked && (
@@ -202,7 +204,7 @@ export function CustomerNavigation({
         </div>
         {!approved && (
           <div className="mt-5 rounded-dd-lg border border-dd-line bg-dd-surface-muted p-3 text-xs leading-5 text-dd-muted">
-            Selesaikan verifikasi untuk membuka booking dan transaksi.
+            {t('Selesaikan verifikasi untuk membuka booking dan transaksi.')}
           </div>
         )}
         <div className="mt-5 grid gap-1 border-t border-dd-line pt-4">
@@ -215,7 +217,7 @@ export function CustomerNavigation({
             className="flex min-h-11 w-full items-center gap-3 rounded-dd-md border-0 bg-transparent px-3 text-left text-sm font-semibold text-dd-ink hover:bg-dd-surface-muted"
           >
             <MapPin className="size-[18px] shrink-0 text-dd-forest" aria-hidden="true" />
-            Ganti studio
+            {t('Ganti studio')}
           </button>
           <Link
             href="/"
@@ -223,7 +225,7 @@ export function CustomerNavigation({
             className="flex min-h-11 items-center gap-3 rounded-dd-md px-3 text-sm font-semibold text-dd-ink no-underline hover:bg-dd-surface-muted"
           >
             <House className="size-[18px] shrink-0 text-dd-forest" aria-hidden="true" />
-            Kunjungi situs utama
+            {t('Kunjungi situs utama')}
           </Link>
           <button
             type="button"
@@ -234,7 +236,7 @@ export function CustomerNavigation({
             className="flex min-h-11 w-full items-center gap-3 rounded-dd-md border-0 bg-transparent px-3 text-left text-sm font-semibold text-dd-danger hover:bg-dd-danger-soft"
           >
             <LogOut className="size-[18px] shrink-0" aria-hidden="true" />
-            Keluar
+            {t('Keluar')}
           </button>
         </div>
       </nav>

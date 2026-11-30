@@ -1,5 +1,8 @@
+'use client';
+
 import Link from 'next/link';
 import { ChevronRight, Heart, Mail, MapPin, MessageCircle } from 'lucide-react';
+import { useBahasa } from '../../lib/bahasa';
 
 import { BrandMark } from './brand-mark';
 import type { PublicChromeLang, PublicChromeVariant } from './public-header';
@@ -54,7 +57,43 @@ const kamusFooter = {
     viaWa: 'Contact via WhatsApp',
     dibuat: 'Made for the Pilates community in Indonesia',
   },
+  zh: {
+    kabar: '门店动态',
+    tetapDekat: '与你的',
+    ritme: '运动节奏同行。',
+    hubungi: '联系我们',
+    kembali: 'Daily Dose Pilates，返回首页',
+    deskripsi: '位于雅加达、唐格朗和泗水的现代普拉提工作室。动得更好，生活更平衡。',
+    viaWa: '通过 WhatsApp 联系',
+    dibuat: '为印度尼西亚普拉提社群打造',
+  },
 } as const;
+
+const footerLinksZh = [
+  {
+    label: '门店',
+    links: [
+      { href: '/locations', label: '门店地址' },
+      { href: '/classes', label: '课程表' },
+      { href: '/packages', label: '套餐与价格' },
+    ],
+  },
+  {
+    label: '帮助与信息',
+    links: [
+      { href: '/help', label: '帮助中心与门店指南' },
+      { href: '/#about', label: '关于工作室' },
+      { href: '/contact', label: '联系我们' },
+    ],
+  },
+  {
+    label: '法律与隐私',
+    links: [
+      { href: '/terms', label: '条款与条件' },
+      { href: '/privacy', label: '隐私政策' },
+    ],
+  },
+];
 
 const footerLinks = [
   {
@@ -82,7 +121,8 @@ const footerLinks = [
   },
 ];
 
-function DefaultPublicFooter() {
+function DefaultPublicFooter({ lang }: { lang: PublicChromeLang }) {
+  const grupTautan = lang === 'en' ? footerLinksEn : lang === 'zh' ? footerLinksZh : footerLinks;
   const year = new Date().getFullYear();
 
   return (
@@ -184,7 +224,7 @@ function DefaultPublicFooter() {
           </div>
 
           {/* Nav Link Columns */}
-          {footerLinks.map((group) => (
+          {grupTautan.map((group) => (
             <div key={group.label}>
               <h3 className="mb-3 text-[13px] font-bold text-white/50">{group.label}</h3>
               <ul className="space-y-2.5 list-none m-0 p-0">
@@ -240,7 +280,7 @@ const editorialLink =
  */
 function EditorialPublicFooter({ lang }: { lang: PublicChromeLang }) {
   const k = kamusFooter[lang];
-  const grupTautan = lang === 'en' ? footerLinksEn : footerLinks;
+  const grupTautan = lang === 'en' ? footerLinksEn : lang === 'zh' ? footerLinksZh : footerLinks;
   const year = new Date().getFullYear();
   const whatsapp = process.env.NEXT_PUBLIC_OFFICIAL_WHATSAPP || '62895329736127';
 
@@ -313,7 +353,9 @@ function EditorialPublicFooter({ lang }: { lang: PublicChromeLang }) {
 
 export function PublicFooter({
   variant = 'default',
-  lang = 'id',
+  lang: langProp,
 }: { variant?: PublicChromeVariant; lang?: PublicChromeLang } = {}) {
-  return variant === 'editorial' ? <EditorialPublicFooter lang={lang} /> : <DefaultPublicFooter />;
+  const { bahasa } = useBahasa();
+  const lang = langProp ?? bahasa;
+  return variant === 'editorial' ? <EditorialPublicFooter lang={lang} /> : <DefaultPublicFooter lang={lang} />;
 }

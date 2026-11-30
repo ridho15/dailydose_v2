@@ -44,9 +44,9 @@ async function bersihkan() {
 
 async function masukSuperOwner(page: Page) {
   await page.goto('/sign-in');
-  await page.getByLabel(/Email, username, or WhatsApp/i).fill('superowner@dailydose.test');
+  await page.getByLabel(/Email, username, atau WhatsApp/i).fill('superowner@dailydose.test');
   await page.getByLabel(/^Password/i).fill('ridho123');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await page.waitForURL((u) => !u.pathname.includes('/sign-in'), { timeout: 20_000 });
 }
 

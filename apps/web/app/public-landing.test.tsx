@@ -4,6 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountClient } from '@/api-clients/account-client';
 import { PublicLanding } from './public-landing';
 
+// Tes ini memeriksa salinan berbahasa Inggris: render dalam bahasa EN (bawaan aplikasi bahasa Indonesia).
+vi.mock('./lib/bahasa', async (asli) => {
+  const m = await asli<typeof import('./lib/bahasa')>();
+  return { ...m, useBahasa: () => ({ bahasa: 'en' as const, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan('en', x, v) }) };
+});
+
+
 const mockReplace = vi.fn();
 let mockSessionContext: any = null;
 

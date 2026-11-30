@@ -182,6 +182,8 @@ describe('identity security foundation', () => {
       cabang: { findMany: jest.fn().mockResolvedValue([]) },
       userSession: {
         findUnique: jest.fn().mockResolvedValue(activeSession),
+        // Awal keluarga sesi (batas sesi staf): baru saja login.
+        findFirst: jest.fn().mockResolvedValue({ createdAt: new Date() }),
         update: jest.fn().mockResolvedValue({}),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn().mockResolvedValue({}),

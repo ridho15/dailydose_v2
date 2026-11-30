@@ -1,9 +1,12 @@
+'use client';
+
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 
 import type { PublicSiteConfig } from '@/api-clients/account-client';
 import { classLevelLabel } from '@/lib/class-level';
 import { routes } from '@/lib/routes';
+import { useBahasa } from '../../../lib/bahasa';
 import { Reveal } from './reveal';
 
 type PublicClass = PublicSiteConfig['classes'][number];
@@ -16,6 +19,7 @@ const rowBody =
 
 function ClassRow({ item, index }: { item: PublicClass; index: number }) {
   const { name, summary, level, slug } = item;
+  const { t, bahasa } = useBahasa();
   return (
     <li
       className={`${rowGrid} relative border-b border-ed-line py-6 transition-colors duration-200 hover:bg-ed-tint lg:py-7`}
@@ -28,15 +32,15 @@ function ClassRow({ item, index }: { item: PublicClass; index: number }) {
           <h3 className="m-0 text-[clamp(22px,2.2vw,30px)] leading-[1.25] font-medium tracking-[-0.02em]">
             {name}
           </h3>
-          <p className="ed-eyebrow mt-2 mb-0 text-ed-green">{classLevelLabel(level, 'en')}</p>
+          <p className="ed-eyebrow mt-2 mb-0 text-ed-green">{t(classLevelLabel(level, bahasa === 'en' ? 'en' : 'id'))}</p>
         </div>
         <p className="m-0 text-[15px] leading-[1.65] text-ed-muted">{summary}</p>
         <Link
-          aria-label={`View ${name} details`}
+          aria-label={t('Lihat detail {nama}', { nama: name })}
           className="inline-flex items-center gap-1.5 text-sm font-bold text-ed-green underline-offset-4 after:absolute after:inset-0 hover:underline"
           href={`/classes/${slug}`}
         >
-          <span>View details</span>
+          <span>{t('Lihat detail')}</span>
           <ArrowUpRight aria-hidden="true" className="size-4" />
         </Link>
       </div>
@@ -79,6 +83,7 @@ export interface LandingClassesProps {
 
 /** Kelas populer sebagai daftar baris bergaris (nomor, foto kecil, nama, ringkasan, tautan). */
 export function LandingClasses({ classes, error }: LandingClassesProps) {
+  const { t } = useBahasa();
   const visibleClasses = classes?.slice(0, LANDING_CLASS_LIMIT) ?? null;
   const hasMore = (classes?.length ?? 0) > LANDING_CLASS_LIMIT;
   return (
@@ -89,16 +94,16 @@ export function LandingClasses({ classes, error }: LandingClassesProps) {
       <div className="ed-wrap ed-section">
         <Reveal className="flex flex-col justify-between gap-8 sm:flex-row sm:items-end">
           <div>
-            <span className="ed-eyebrow text-ed-green">Popular classes</span>
+            <span className="ed-eyebrow text-ed-green">{t('Kelas populer')}</span>
             <h2
               className="ed-display mt-6 text-[clamp(40px,5vw,72px)] text-balance"
               id="popular-title"
             >
-              Find the class that fits <span className="ed-serif">your goals.</span>
+              {t('Temukan kelas yang sesuai')} <span className="ed-serif">{t('dengan tujuan Anda.')}</span>
             </h2>
           </div>
           <Link className="ed-link shrink-0 text-ed-green" href={routes.classes}>
-            <span>See all classes</span>
+            <span>{t('Lihat semua kelas')}</span>
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </Reveal>
@@ -109,7 +114,7 @@ export function LandingClasses({ classes, error }: LandingClassesProps) {
           ) : classes === null ? (
             <ol
               aria-busy="true"
-              aria-label="Loading classes"
+              aria-label={t('Memuat kelas')}
               className="m-0 list-none border-t border-ed-line p-0"
             >
               {[1, 2, 3].map((key) => (
@@ -126,14 +131,14 @@ export function LandingClasses({ classes, error }: LandingClassesProps) {
               {hasMore ? (
                 <div className="mt-10">
                   <Link className="ed-link text-ed-green" href={routes.classes}>
-                    <span>See all {classes!.length} classes</span>
+                    <span>{t('Lihat semua {n} kelas', { n: classes!.length })}</span>
                     <ArrowRight aria-hidden="true" className="size-4" />
                   </Link>
                 </div>
               ) : null}
             </Reveal>
           ) : (
-            <ClassesNotice>No classes are available yet.</ClassesNotice>
+            <ClassesNotice>{t('Belum ada kelas yang tersedia.')}</ClassesNotice>
           )}
         </div>
       </div>

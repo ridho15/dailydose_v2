@@ -5,6 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HeroCarouselPayload } from '@/api-clients/account-client';
 import { HeroCarousel } from './hero-carousel';
 
+// Tes ini memeriksa salinan berbahasa Inggris: render dalam bahasa EN (bawaan aplikasi bahasa Indonesia).
+vi.mock('../../lib/bahasa', async (asli) => {
+  const m = await asli<typeof import('../../lib/bahasa')>();
+  return { ...m, useBahasa: () => ({ bahasa: 'en' as const, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan('en', x, v) }) };
+});
+
 function mockReducedMotion(matches: boolean) {
   vi.stubGlobal(
     'matchMedia',

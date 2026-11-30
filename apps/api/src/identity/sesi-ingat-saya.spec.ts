@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { pasangCookieSesi } from './identity.controller';
-import { IdentityService } from './identity.service';
+import { batasSesiStafMs, IdentityService } from './identity.service';
 import { PolicyService } from './policy.service';
 
 const digest = (v: string) => createHash('sha256').update(v).digest('hex');
@@ -16,7 +16,8 @@ type Sesi = {
   revokedAt: Date | null;
   revocationReason: string | null;
   rotatedAt: Date | null;
-  user: { status: string };
+  createdAt: Date;
+  user: { status: string; role: string };
 };
 
 function setup(rows: Sesi[]) {
@@ -56,16 +57,30 @@ const sesi = (o: Partial<Sesi>): Sesi => ({
   revokedAt: null,
   revocationReason: null,
   rotatedAt: null,
-  user: { status: 'ACTIVE' },
+  createdAt: new Date(Date.now() - 60_000),
+  user: { status: 'ACTIVE', role: 'CUSTOMER' },
   ...o,
 });
 
-describe('Ingat saya: cookie permanen', () => {
-  it('kedua cookie sesi bertahan sampai refresh token habis (bukan cookie sesi browser)', () => {
+describe('Ingat saya: cookie permanen untuk member saja', () => {
+  const pasang = (roles: string[]) => {
     const cookies: Array<[string, string, Record<string, unknown>]> = [];
     const response = { cookie: (n: string, v: string, o: Record<string, unknown>) => cookies.push([n, v, o]) } as never;
     const habis = new Date(Date.now() + 30 * 86_400_000);
-    const body = pasangCookieSesi(response, { webCookieToken: 'akses', webRefreshToken: 'segar', refreshExpiresAt: habis.toISOString() } as never);
+    const body = pasangCookieSesi(response, { webCookieToken: 'akses', webRefreshToken: 'segar', refreshExpiresAt: habis.toISOString(), user: { roles } } as never);
+    return { cookies, body };
+  };
+
+  it('staf (admin, manager, instruktur, petugas): cookie sesi browser, hilang saat browser ditutup', () => {
+    for (const roles of [['ADMIN'], ['MANAGER'], ['SUPER_OWNER'], ['INSTRUCTOR'], ['CHECKIN_STAFF'], ['CUSTOMER', 'ADMIN']]) {
+      const { cookies } = pasang(roles);
+      expect(cookies.map((c) => c[0])).toEqual(['dd_session', 'dd_refresh']);
+      for (const [, , o] of cookies) expect(o.maxAge).toBeUndefined();
+    }
+  });
+
+  it('member: kedua cookie bertahan sampai refresh token habis (bukan cookie sesi browser)', () => {
+    const { cookies, body } = pasang(['CUSTOMER']);
     expect(cookies.map((c) => c[0])).toEqual(['dd_session', 'dd_refresh']);
     for (const [, , o] of cookies) {
       expect(o.httpOnly).toBe(true);
@@ -122,6 +137,28 @@ describe('Refresh bersamaan dari beberapa tab', () => {
     ]);
     await expect(service.refresh('r1')).rejects.toMatchObject({ response: 'SESSION_REVOKED' });
     expect(terbit).not.toHaveBeenCalled();
+  });
+});
+
+describe('Staf wajib login lagi', () => {
+  it('staf: refresh ditolak setelah 12 jam sejak login pertama; sebelum itu tetap jalan', async () => {
+    const staf = { status: 'ACTIVE', role: 'ADMIN' };
+    const lama = setup([sesi({ user: staf, createdAt: new Date(Date.now() - 13 * 3_600_000) })]);
+    await expect(lama.service.refresh('r1')).rejects.toMatchObject({ response: 'SESSION_EXPIRED', status: 401 });
+    expect(lama.rows[0]!.revocationReason).toBe('STAFF_SESSION_LIMIT');
+    const baru = setup([sesi({ user: staf, createdAt: new Date(Date.now() - 3_600_000) })]);
+    await expect(baru.service.refresh('r1')).resolves.toEqual({ baru: true });
+  });
+
+  it('member tidak dibatasi 12 jam', async () => {
+    const { service } = setup([sesi({ createdAt: new Date(Date.now() - 40 * 86_400_000) })]);
+    await expect(service.refresh('r1')).resolves.toEqual({ baru: true });
+  });
+
+  it('batas bisa diatur lewat AUTH_STAFF_SESSION_SECONDS', () => {
+    expect(batasSesiStafMs({})).toBe(12 * 3_600_000);
+    expect(batasSesiStafMs({ AUTH_STAFF_SESSION_SECONDS: '3600' })).toBe(3_600_000);
+    expect(batasSesiStafMs({ AUTH_STAFF_SESSION_SECONDS: 'abc' })).toBe(12 * 3_600_000);
   });
 });
 

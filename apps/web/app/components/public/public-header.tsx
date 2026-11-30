@@ -12,6 +12,8 @@ import { useSessionContext } from '../../session-context';
 import { useStudioPreference } from './public-experience';
 import { useOverlayInteraction, useOverlayPresence } from '../app-feedback';
 import { IconButton } from '../actions';
+import { PilihBahasa } from '../pilih-bahasa';
+import { useBahasa, type Bahasa } from '../../lib/bahasa';
 
 function isCurrent(pathname: string, hash: string, href: string) {
   if (href === '/classes#schedule')
@@ -29,8 +31,8 @@ function isCurrent(pathname: string, hash: string, href: string) {
 }
 
 export type PublicChromeVariant = 'default' | 'editorial';
-/** Bahasa kerangka publik. Beranda berbahasa Inggris; halaman publik lain masih Indonesia. */
-export type PublicChromeLang = 'id' | 'en';
+/** Bahasa kerangka publik; bawaan mengikuti pilihan bahasa pengguna (lihat lib/bahasa). */
+export type PublicChromeLang = Bahasa;
 
 const navigasiInggris: Record<string, string> = {
   '/#about': 'About',
@@ -38,6 +40,14 @@ const navigasiInggris: Record<string, string> = {
   '/packages': 'Packages',
   '/locations': 'Studios',
   '/contact': 'Contact',
+};
+
+const navigasiMandarin: Record<string, string> = {
+  '/#about': '关于我们',
+  '/classes#schedule': '课程表',
+  '/packages': '课程套餐',
+  '/locations': '门店',
+  '/contact': '联系我们',
 };
 
 const kamusHeader = {
@@ -92,6 +102,32 @@ const kamusHeader = {
     tutupMenu: 'Close navigation menu',
     tutup: 'Close',
     menu: 'Menu',
+  },
+  zh: {
+    bookingKelas: '预约课程',
+    lihatPaket: '查看套餐',
+    lihatJadwal: '查看课程表',
+    navigasi: '主导航',
+    navigasiMobile: '移动端导航',
+    masukKeAkun: '登录账户',
+    akunSaya: '我的账户',
+    bukaWorkspace: '打开工作台',
+    masuk: '登录',
+    stafPanel: '员工面板',
+    dashboardSaya: '我的主页',
+    bookingSaya: '我的预约',
+    paketSaya: '我的套餐',
+    riwayatPesanan: '订单记录',
+    profilSaya: '我的资料',
+    gantiStudio: '更换门店',
+    workspace: '打开工作台',
+    keluar: '退出登录',
+    daftar: '注册',
+    bukaMenu: '打开导航菜单',
+    menuNavigasi: '导航菜单',
+    tutupMenu: '关闭导航菜单',
+    tutup: '关闭',
+    menu: '菜单',
   },
 } as const;
 
@@ -209,12 +245,18 @@ const headerStyles = {
 
 export function PublicHeader({
   variant = 'default',
-  lang = 'id',
+  lang: langProp,
 }: { variant?: PublicChromeVariant; lang?: PublicChromeLang } = {}) {
+  const { bahasa } = useBahasa();
+  const lang = langProp ?? bahasa;
   const editorial = variant === 'editorial';
   const k = kamusHeader[lang];
   const labelNav = (item: { href: string; label: string }) =>
-    lang === 'en' ? (navigasiInggris[item.href] ?? item.label) : item.label;
+    lang === 'en'
+      ? (navigasiInggris[item.href] ?? item.label)
+      : lang === 'zh'
+        ? (navigasiMandarin[item.href] ?? item.label)
+        : item.label;
   const t = headerStyles[variant];
   const pathname = usePathname() ?? '/';
   const sessionContext = useSessionContext();
@@ -269,6 +311,7 @@ export function PublicHeader({
           <div
             className={`ml-auto flex shrink-0 items-center gap-2 lg:ml-2 ${editorial ? 'lg:gap-5' : ''}`}
           >
+            <PilihBahasa />
             {!session ? (
               <Link className={t.mobileAccount} href={routes.signIn} aria-label={k.masukKeAkun}>
                 <UserRound className="size-5" aria-hidden="true" />

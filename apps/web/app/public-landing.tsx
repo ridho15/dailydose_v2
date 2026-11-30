@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { accountClient, type PublicSiteConfig } from '@/api-clients/account-client';
 import { isCustomerOnlySession } from '@/lib/session-audience';
 import { useSessionContext } from './session-context';
+import { useBahasa } from './lib/bahasa';
 import { useTrackedRouter } from './components/app-loading';
 import { PublicFooter } from './components/public/public-footer';
 import { PublicHeader } from './components/public/public-header';
@@ -16,6 +17,7 @@ import { LandingTestimonials } from './components/public/landing/landing-testimo
 
 export function PublicLanding() {
   const sessionContext = useSessionContext();
+  const { t } = useBahasa();
   const router = useTrackedRouter();
   const [siteConfig, setSiteConfig] = useState<PublicSiteConfig | null>(null);
   const [catalogError, setCatalogError] = useState('');
@@ -41,7 +43,7 @@ export function PublicLanding() {
         if (active) setSiteConfig(result);
       })
       .catch(() => {
-        if (active) setCatalogError('Studio information could not be loaded.');
+        if (active) setCatalogError('Informasi studio belum dapat dimuat.');
       });
     return () => {
       active = false;
@@ -51,7 +53,7 @@ export function PublicLanding() {
   if (isCustomer) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-ed-cream text-ed-forest" role="status">
-        <p className="font-serif text-lg">Taking you to your member home…</p>
+        <p className="font-serif text-lg">{t('Membuka beranda member Anda…')}</p>
       </div>
     );
   }
@@ -60,9 +62,9 @@ export function PublicLanding() {
   return (
     <div className="ed-scope min-w-0 overflow-hidden bg-ed-cream text-ed-ink" id="top">
       <a className="skip-link" href="#public-main">
-        Skip to main content
+        {t('Langsung ke konten utama')}
       </a>
-      <PublicHeader variant="editorial" lang="en" />
+      <PublicHeader variant="editorial" />
 
       <main id="public-main">
         {/* Hero Carousel Section */}
@@ -72,7 +74,7 @@ export function PublicLanding() {
         <LandingIntro />
 
         {/* Kelas populer */}
-        <LandingClasses classes={siteConfig === null ? null : classCards} error={catalogError} />
+        <LandingClasses classes={siteConfig === null ? null : classCards} error={catalogError ? t(catalogError) : ''} />
 
         {/* Testimoni member & filosofi studio */}
         <LandingTestimonials />
@@ -81,7 +83,7 @@ export function PublicLanding() {
         <LandingPackages />
       </main>
 
-      <PublicFooter variant="editorial" lang="en" />
+      <PublicFooter variant="editorial" />
     </div>
   );
 }

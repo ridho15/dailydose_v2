@@ -194,10 +194,17 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     10 per menit) menyimpan 20 pesan terakhir, otomatis memblokir, dan memberi tahu Manager dan Owner
     cabang tempat mereka sekelas serta Super Owner; halaman Laporan member hanya untuk Manager, Owner,
     dan Super Owner (izin member-report:manage), tandai selesai wajib catatan tindakan.
-27. Ingat saya selalu aktif (30 November 2026): login web tidak hilang saat browser atau aplikasi
-    ditutup; sesi diperpanjang otomatis setiap kali aplikasi dibuka, sampai AUTH_REFRESH_TTL_SECONDS
-    sejak terakhir dibuka (produksi 1 tahun). Token akses tetap 15 menit dan diperpanjang di latar
-    belakang. Logout mencabut seluruh sesi perangkat itu walau token akses sudah habis.
+27. Ingat saya (30 November 2026, direvisi hari yang sama): MEMBER selalu diingat. Login tidak hilang saat
+    browser atau aplikasi ditutup dan diperpanjang otomatis setiap kali aplikasi dibuka, sampai
+    AUTH_REFRESH_TTL_SECONDS sejak terakhir dibuka (produksi 1 tahun). STAF (admin, manager, owner, finance,
+    instruktur, petugas check-in, super owner) wajib login lagi: cookie hilang saat browser ditutup, dan
+    sesinya berakhir paling lama AUTH_STAFF_SESSION_SECONDS (bawaan 12 jam) sejak login walau browser
+    tetap terbuka. Token akses 15 menit diperpanjang di latar belakang. Logout mencabut seluruh sesi
+    perangkat itu walau token akses sudah habis.
+29. Bahasa tampilan (30 November 2026): Indonesia (bawaan), Inggris, dan Mandarin (aksara sederhana).
+    Tombol bahasa selalu terlihat di header dan halaman login, bisa diganti kapan saja, pilihan
+    disimpan 1 tahun. Diterjemahkan bertahap; daftar dan urutan tahap di
+    docs/sdlc/plans/2026-11-30-bahasa-tracker.md.
 28. Foto profil (30 November 2026): setiap akun bisa mengunggah foto muka (kamera depan atau galeri;
     JPG/PNG/WEBP, minimal 160 x 160 piksel, maksimal 8 MB) sebagai foto profil. Terlihat oleh pemiliknya
     dan staf dengan izin data member/pengguna (untuk mengenali member di studio); tidak pernah oleh member

@@ -1,25 +1,28 @@
+'use client';
+
+import { useBahasa } from '../../../lib/bahasa';
 import { Reveal } from './reveal';
 
 const testimonials = [
   {
     quote:
-      'The reformer classes at Daily Dose feel comfortable and private. The instructor carefully corrected my posture from the very first session.',
+      'Kelas reformer di Daily Dose terasa nyaman dan privat. Instruktur dengan teliti memperbaiki postur saya sejak sesi pertama.',
     name: 'Maya S.',
-    role: 'Daily Dose Green Garden member',
-    studio: 'West Jakarta',
+    role: 'Member Daily Dose Green Garden',
+    studio: 'Jakarta Barat',
   },
   {
     quote:
-      'The reformer equipment is smooth and precise. The flexible schedule has really helped ease my back pain.',
+      'Alat reformernya halus dan presisi. Jadwal yang fleksibel sangat membantu meredakan sakit punggung saya.',
     name: 'Ronald K.',
-    role: 'Daily Dose Muara Karang member',
-    studio: 'North Jakarta',
+    role: 'Member Daily Dose Muara Karang',
+    studio: 'Jakarta Utara',
   },
   {
     quote:
-      'As a Pilates beginner, I found the coach patient and supportive. With at most 4 people per class, every session feels personal.',
+      'Sebagai pemula Pilates, coach-nya sabar dan suportif. Dengan maksimal 4 orang per kelas, setiap sesi terasa personal.',
     name: 'Clarissa W.',
-    role: 'Daily Dose Graha Family member',
+    role: 'Member Daily Dose Graha Family',
     studio: 'Surabaya',
   },
 ] as const;
@@ -27,11 +30,12 @@ const testimonials = [
 type Testimonial = (typeof testimonials)[number];
 
 function Attribution({ name, role, studio }: Pick<Testimonial, 'name' | 'role' | 'studio'>) {
+  const { t } = useBahasa();
   return (
     <figcaption className="mt-6">
       <strong className="block text-sm font-bold">{name}</strong>
       <span className="mt-1 block text-[13px] text-ed-muted">
-        {role} · {studio}
+        {t(role)} · {t(studio)}
       </span>
     </figcaption>
   );
@@ -42,6 +46,7 @@ function Attribution({ name, role, studio }: Pick<Testimonial, 'name' | 'role' |
  * studio. Isi kutipan tidak diubah dari versi sebelumnya.
  */
 export function LandingTestimonials() {
+  const { t } = useBahasa();
   const [featured, ...others] = testimonials;
   return (
     <section
@@ -51,12 +56,12 @@ export function LandingTestimonials() {
     >
       <div className="ed-wrap ed-section border-t border-ed-line">
         <Reveal>
-          <span className="ed-eyebrow text-ed-green">Member stories</span>
+          <span className="ed-eyebrow text-ed-green">{t('Cerita member')}</span>
           <h2
             className="ed-display mt-6 text-[clamp(40px,5vw,72px)] text-balance"
             id="testimonials-title"
           >
-            Refined Movement. <span className="ed-serif">Real Transformation.</span>
+            {t('Gerakan yang Terarah.')} <span className="ed-serif">{t('Perubahan yang Nyata.')}</span>
           </h2>
         </Reveal>
 
@@ -64,7 +69,7 @@ export function LandingTestimonials() {
           <figure className="m-0 max-w-[1080px]">
             <blockquote className="m-0">
               <p className="m-0 text-[clamp(22px,2.8vw,40px)] leading-[1.38] font-normal tracking-[-0.015em] text-balance">
-                “{featured.quote}”
+                “{t(featured.quote)}”
               </p>
             </blockquote>
             <Attribution name={featured.name} role={featured.role} studio={featured.studio} />
@@ -80,7 +85,7 @@ export function LandingTestimonials() {
               key={item.name}
             >
               <blockquote className="m-0">
-                <p className="m-0 text-[17px] leading-[1.7]">“{item.quote}”</p>
+                <p className="m-0 text-[17px] leading-[1.7]">“{t(item.quote)}”</p>
               </blockquote>
               <Attribution name={item.name} role={item.role} studio={item.studio} />
             </figure>
@@ -89,9 +94,9 @@ export function LandingTestimonials() {
 
         <Reveal className="bg-ed-mist px-6 py-8 text-center sm:px-10">
           <p className="ed-serif m-0 text-[clamp(22px,2.4vw,32px)] leading-[1.38] tracking-normal">
-            “Consistency is not perfection. It is choosing to return to yourself.”
+            “{t('Konsisten bukan berarti sempurna. Konsisten adalah memilih untuk kembali pada diri sendiri.')}”
           </p>
-          <span className="ed-eyebrow mt-4 text-ed-green">Daily Dose Movement Philosophy</span>
+          <span className="ed-eyebrow mt-4 text-ed-green">{t('Filosofi Gerak Daily Dose')}</span>
         </Reveal>
       </div>
     </section>

@@ -1,31 +1,34 @@
+'use client';
+
+import { useBahasa } from '../../../lib/bahasa';
 import { Reveal } from './reveal';
 
 const pillars = [
   {
     number: '01',
-    title: 'Small, Exclusive Classes',
-    subtitle: 'Up to 4 people per session',
+    title: 'Kelas Kecil dan Eksklusif',
+    subtitle: 'Maksimal 4 orang per sesi',
     description:
-      'A maximum of 4 people per class, so you get personal attention in a comfortable, safe, and guided setting.',
+      'Maksimal 4 orang per kelas, jadi Anda mendapat perhatian personal dalam suasana yang nyaman, aman, dan terarah.',
   },
   {
     number: '02',
-    title: 'Certified Instructors',
-    subtitle: 'Experienced & attentive',
-    description: 'Every session is guided by dedicated, certified instructors.',
+    title: 'Instruktur Bersertifikat',
+    subtitle: 'Berpengalaman & penuh perhatian',
+    description: 'Setiap sesi dipandu instruktur bersertifikat yang berdedikasi.',
   },
   {
     number: '03',
-    title: 'Modern Pilates Equipment',
-    subtitle: 'Precise, smooth & safe',
-    description: 'Quality Pilates equipment for training that is safe, smooth, and precise.',
+    title: 'Alat Pilates Modern',
+    subtitle: 'Presisi, halus & aman',
+    description: 'Alat Pilates berkualitas untuk latihan yang aman, halus, dan presisi.',
   },
   {
     number: '04',
-    title: 'A Calm Studio',
-    subtitle: '5 studios to choose from',
+    title: 'Studio yang Tenang',
+    subtitle: '5 studio pilihan',
     description:
-      'Train at our 5 studios in Jakarta, Tangerang, and Surabaya, on a flexible schedule that fits your rhythm.',
+      'Berlatih di 5 studio kami di Jakarta, Tangerang, dan Surabaya, dengan jadwal fleksibel sesuai ritme Anda.',
   },
 ] as const;
 
@@ -39,6 +42,7 @@ const cellLayout = [
 
 /** Empat keunggulan studio sebagai grid bergaris tipis tanpa kartu. */
 export function LandingPillars() {
+  const { t } = useBahasa();
   return (
     <Reveal className="mt-12 border-t border-ed-line sm:mt-[75px]">
       <ul className="m-0 grid list-none grid-cols-1 p-0 sm:grid-cols-2 lg:grid-cols-4">
@@ -50,10 +54,10 @@ export function LandingPillars() {
             <span className="text-xs font-bold text-ed-green">{number}</span>
             <div>
               <h3 className="m-0 text-[clamp(22px,2.2vw,30px)] leading-[1.25] font-medium tracking-[-0.02em]">
-                {title}
+                {t(title)}
               </h3>
-              <p className="ed-eyebrow mt-3 mb-0 text-ed-green">{subtitle}</p>
-              <p className="mt-4 mb-0 text-[15px] leading-[1.65] text-ed-muted">{description}</p>
+              <p className="ed-eyebrow mt-3 mb-0 text-ed-green">{t(subtitle)}</p>
+              <p className="mt-4 mb-0 text-[15px] leading-[1.65] text-ed-muted">{t(description)}</p>
             </div>
           </li>
         ))}

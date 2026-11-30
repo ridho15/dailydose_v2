@@ -1,11 +1,18 @@
 import { render, screen, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { PublicSiteConfig } from '@/api-clients/account-client';
 import { LandingClasses } from './landing-classes';
 import { LandingPackages } from './landing-packages';
 import { LandingTestimonials } from './landing-testimonials';
+
+// Tes ini memeriksa salinan berbahasa Inggris: render dalam bahasa EN (bawaan aplikasi bahasa Indonesia).
+vi.mock('../../../lib/bahasa', async (asli) => {
+  const m = await asli<typeof import('../../../lib/bahasa')>();
+  return { ...m, useBahasa: () => ({ bahasa: 'en' as const, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan('en', x, v) }) };
+});
+
 
 const classes: PublicSiteConfig['classes'] = [
   {

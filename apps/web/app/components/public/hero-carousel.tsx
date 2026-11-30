@@ -5,22 +5,23 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HeroCarouselPayload, HeroSlideItem } from '@/api-clients/account-client';
+import { useBahasa } from '../../lib/bahasa';
 
 const DEFAULT_SLIDES: HeroSlideItem[] = [
   {
     id: 'default-1',
-    badge: 'Move better, live better',
-    title: 'Stronger Body.',
-    highlightTitle: 'Calmer Mind.',
+    badge: 'Bergerak lebih baik, hidup lebih baik',
+    title: 'Tubuh Lebih Kuat.',
+    highlightTitle: 'Pikiran Lebih Tenang.',
     description:
-      'Daily Dose Pilates is a modern studio that helps you feel stronger, move better, and go through your day with more balance.',
+      'Daily Dose Pilates adalah studio modern yang membantu Anda merasa lebih kuat, bergerak lebih baik, dan menjalani hari dengan lebih seimbang.',
     imageSrc: '/images/public/landing/hero-pilates.png',
     primaryCta: {
-      label: 'See Schedule',
+      label: 'Lihat Jadwal',
       href: '/classes#schedule',
     },
     secondaryCta: {
-      label: 'See Packages',
+      label: 'Lihat Paket',
       href: '/packages',
     },
     active: true,
@@ -28,20 +29,20 @@ const DEFAULT_SLIDES: HeroSlideItem[] = [
   },
   {
     id: 'default-2',
-    badge: 'New member offer',
-    title: 'Start Your Pilates Journey',
-    highlightTitle: 'With a Special Package',
+    badge: 'Penawaran member baru',
+    title: 'Mulai Perjalanan Pilates Anda',
+    highlightTitle: 'Dengan Paket Spesial',
     description:
-      'Get a private introduction session and guidance from internationally certified instructors.',
+      'Dapatkan sesi perkenalan privat dan bimbingan dari instruktur bersertifikat internasional.',
     imageSrc: '/images/public/landing/hero-studio-reformer.jpg',
     // Foto potret: hero yang melebar menampilkan pita jendela dan deretan reformer.
     imagePosition: '50% 64%',
     primaryCta: {
-      label: 'Choose a Package',
+      label: 'Pilih Paket',
       href: '/packages',
     },
     secondaryCta: {
-      label: 'Explore Studios',
+      label: 'Jelajahi Studio',
       href: '/locations',
     },
     active: true,
@@ -49,18 +50,18 @@ const DEFAULT_SLIDES: HeroSlideItem[] = [
   },
   {
     id: 'default-3',
-    badge: 'Private & Semi-Private Group',
-    title: 'Calm & Personal',
-    highlightTitle: 'In Every Movement',
+    badge: 'Privat & Grup Semi-Privat',
+    title: 'Tenang & Personal',
+    highlightTitle: 'Di Setiap Gerakan',
     description:
-      'With at most 4 people per class, your posture and technique are always looked after.',
+      'Dengan maksimal 4 orang per kelas, postur dan teknik Anda selalu diperhatikan.',
     imageSrc: '/images/public/classes/cadillac-pilates.png',
     primaryCta: {
-      label: 'Book a Class Today',
+      label: 'Booking Kelas Hari Ini',
       href: '/classes',
     },
     secondaryCta: {
-      label: 'Ask on WhatsApp',
+      label: 'Tanya lewat WhatsApp',
       href: '/contact',
     },
     active: true,
@@ -76,6 +77,7 @@ const pad = (value: number) => String(value).padStart(2, '0');
  * minimalis (penanda garis + nomor). Data slide tetap berasal dari CMS.
  */
 export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }) {
+  const { t } = useBahasa();
   const slides = useMemo(() => {
     if (!config?.slides || config.slides.length === 0) return DEFAULT_SLIDES;
     const activeSlides = config.slides
@@ -155,7 +157,7 @@ export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }
     <section
       className="ed-scope relative isolate flex min-h-[690px] items-end overflow-hidden bg-ed-deep text-white select-none sm:min-h-[760px] lg:min-h-[min(820px,calc(100svh-86px))]"
       aria-roledescription="carousel"
-      aria-label="Daily Dose classes and offers"
+      aria-label={t('Kelas dan penawaran Daily Dose')}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -189,7 +191,7 @@ export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }
                 fill
                 priority={index === 0}
                 sizes="100vw"
-                alt={slide.title}
+                alt={t(slide.title)}
               />
             </div>
           </div>
@@ -213,33 +215,33 @@ export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }
 
           return (
             <div key={slide.id || index}>
-              {slide.badge && <span className="ed-eyebrow text-ed-mint">{slide.badge}</span>}
+              {slide.badge && <span className="ed-eyebrow text-ed-mint">{t(slide.badge)}</span>}
 
               <h1
                 id="marketing-hero-title"
                 className="ed-display mt-7 mb-8 max-w-[1050px] text-[clamp(50px,7.4vw,124px)] text-balance"
               >
-                {slide.title}{' '}
+                {t(slide.title)}{' '}
                 {slide.highlightTitle && (
                   <span className="ed-serif mt-1.5 block text-ed-mint sm:mt-2">
-                    {slide.highlightTitle}
+                    {t(slide.highlightTitle)}
                   </span>
                 )}
               </h1>
 
               <div className="flex max-w-[1010px] flex-col gap-8 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
                 <p className="m-0 max-w-[430px] text-[clamp(17px,1.8vw,22px)] leading-[1.55] text-white">
-                  {slide.description}
+                  {t(slide.description ?? '')}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
                   {slide.primaryCta?.href && (
                     <Link className="ed-button-light" href={slide.primaryCta.href}>
-                      {slide.primaryCta.label || 'See Schedule'}
+                      {t(slide.primaryCta.label || 'Lihat Jadwal')}
                     </Link>
                   )}
                   {slide.secondaryCta?.href && (
                     <Link className="ed-link text-white" href={slide.secondaryCta.href}>
-                      <span>{slide.secondaryCta.label || 'See Packages'}</span>
+                      <span>{t(slide.secondaryCta.label || 'Lihat Paket')}</span>
                       <span aria-hidden="true">↗</span>
                     </Link>
                   )}
@@ -252,7 +254,7 @@ export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }
         {/* Baris bawah: catatan + kontrol */}
         <div className="mt-12 flex flex-wrap items-center justify-between gap-x-8 gap-y-5 border-t border-white/35 pt-5 sm:mt-[72px]">
           <span className="text-[13px] text-white/80">
-            Private and small-group training · Move with intention
+            {t('Latihan privat dan grup kecil · Bergerak dengan tujuan')}
           </span>
 
           {total > 1 && (
@@ -263,7 +265,7 @@ export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }
               >
                 {pad(currentIndex + 1)} / {pad(total)}
               </span>
-              <nav className="flex items-center" aria-label="Choose a slide">
+              <nav className="flex items-center" aria-label={t('Pilih slide')}>
                 {slides.map((_, index) => {
                   const isActive = index === currentIndex;
                   return (
@@ -271,7 +273,7 @@ export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }
                       key={index}
                       type="button"
                       onClick={() => goToSlide(index)}
-                      aria-label={`Show slide ${index + 1} of ${total}`}
+                      aria-label={t('Tampilkan slide {n} dari {total}', { n: index + 1, total })}
                       aria-current={isActive}
                       className="group relative h-11 w-9 bg-transparent sm:h-12 sm:w-10"
                     >
@@ -287,7 +289,7 @@ export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }
               <button
                 type="button"
                 onClick={prevSlide}
-                aria-label="Previous slide"
+                aria-label={t('Slide sebelumnya')}
                 className={controlButton}
               >
                 <ChevronLeft className="size-5" aria-hidden="true" />
@@ -295,7 +297,7 @@ export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }
               <button
                 type="button"
                 onClick={nextSlide}
-                aria-label="Next slide"
+                aria-label={t('Slide berikutnya')}
                 className={controlButton}
               >
                 <ChevronRight className="size-5" aria-hidden="true" />

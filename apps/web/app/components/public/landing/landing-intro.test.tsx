@@ -1,7 +1,14 @@
 import { render, screen, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LandingIntro } from './landing-intro';
+
+// Tes ini memeriksa salinan berbahasa Inggris: render dalam bahasa EN (bawaan aplikasi bahasa Indonesia).
+vi.mock('../../../lib/bahasa', async (asli) => {
+  const m = await asli<typeof import('../../../lib/bahasa')>();
+  return { ...m, useBahasa: () => ({ bahasa: 'en' as const, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan('en', x, v) }) };
+});
+
 
 describe('LandingIntro', () => {
   it('menampilkan judul pengantar dan empat keunggulan studio dengan anchor lama', async () => {

@@ -46,17 +46,21 @@ const multipartLimits = { fileSize: 8_000_000, files: 2 };
 /**
  * Cookie sesi web (HttpOnly) dari `issueSession`; token tidak ikut di body respons.
  *
- * "Ingat saya" selalu aktif (keputusan pemilik 30 November 2026): kedua cookie bertahan sampai refresh
- * token habis (`AUTH_REFRESH_TTL_SECONDS`), bukan hilang saat browser/aplikasi ditutup. Setiap refresh
- * memperpanjang masa itu, jadi member yang membuka aplikasi minimal sekali dalam periode tersebut tetap
- * masuk. Token akses tetap pendek; server memvalidasi keduanya.
+ * "Ingat saya" selalu aktif untuk MEMBER (keputusan pemilik 30 November 2026): kedua cookie bertahan
+ * sampai refresh token habis (`AUTH_REFRESH_TTL_SECONDS`), bukan hilang saat browser/aplikasi ditutup.
+ * Setiap refresh memperpanjang masa itu. Staf tidak diingat: cookie sesi browser, dan sesinya dibatasi
+ * `AUTH_STAFF_SESSION_SECONDS` sejak login (lihat `IdentityService.refresh`).
  */
 export function pasangCookieSesi(
   response: Response,
   session: Awaited<ReturnType<IdentityService['issueSession']>>,
 ) {
+  // Hanya member yang diingat. Staf (admin, manager, instruktur, dst.) memakai cookie sesi browser:
+  // hilang saat browser ditutup, jadi wajib login lagi (keputusan pemilik 30 November 2026).
+  const roles = (session.user as { roles?: string[] } | undefined)?.roles ?? [];
+  const member = roles.length > 0 && roles.every((r) => r === 'CUSTOMER');
   const sisa = Date.parse(session.refreshExpiresAt) - Date.now();
-  const maxAge = Number.isFinite(sisa) && sisa > 0 ? sisa : undefined;
+  const maxAge = member && Number.isFinite(sisa) && sisa > 0 ? sisa : undefined;
   if (session.webCookieToken)
     response.cookie('dd_session', session.webCookieToken, {
       httpOnly: true,
