@@ -10,6 +10,7 @@ import {
 } from '../api-clients/class-slot-client';
 import { weekWindow } from '../lib/class-time';
 import { countClassesByWeek } from './schedule-weeks';
+import { useBahasa } from '../lib/bahasa';
 
 /**
  * Papan minggu: berapa kelas per minggu untuk empat minggu ke depan. Minggu tanpa kelas ditandai merah dengan
@@ -34,6 +35,7 @@ export function EmptyWeeksNotice({
   /** Tampilkan tautan "Isi pakai salin jadwal" (butuh izin kelola kelas). */
   canFill?: boolean;
 }) {
+  const { t } = useBahasa();
   const now = useMemo(() => initialNow ?? new Date(), [initialNow]);
   const [slots, setSlots] = useState<ClassSlot[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -72,10 +74,10 @@ export function EmptyWeeksNotice({
 
   if (failed) return null;
   if (!slots)
-    return <p className="text-sm text-dd-muted">Memeriksa jadwal empat minggu ke depan…</p>;
+    return <p className="text-sm text-dd-muted">{t('Memeriksa jadwal empat minggu ke depan…')}</p>;
 
   return (
-    <section aria-label="Jadwal empat minggu ke depan" className="space-y-3">
+    <section aria-label={t('Jadwal empat minggu ke depan')} className="space-y-3">
       {empty.length > 0 && (
         <div
           role="alert"
@@ -84,8 +86,9 @@ export function EmptyWeeksNotice({
           <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <div className="space-y-1">
             <p className="font-semibold">
-              {empty.length === 1 ? '1 minggu' : `${empty.length} minggu`} dalam empat minggu ke
-              depan belum punya kelas.
+              {empty.length === 1
+                ? t('1 minggu dalam empat minggu ke depan belum punya kelas.')
+                : t('{n} minggu dalam empat minggu ke depan belum punya kelas.', { n: empty.length })}
             </p>
             <p className="text-sm">{empty.map((entry) => entry.week.label).join('; ')}</p>
             {canFill && (
@@ -94,13 +97,13 @@ export function EmptyWeeksNotice({
                   href="/workspace/classes/rutin"
                   className="inline-flex min-h-11 items-center justify-center rounded-dd-md bg-dd-forest px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-dd-forest-dark focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
                 >
-                  Isi pakai jadwal rutin
+                  {t('Isi pakai jadwal rutin')}
                 </Link>
                 <Link
                   href="/workspace/classes/salin"
                   className="inline-flex min-h-11 items-center justify-center rounded-dd-md border border-dd-danger/40 bg-white px-3 py-1.5 text-xs font-semibold text-dd-danger underline hover:bg-dd-danger-soft transition focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-dd-danger"
                 >
-                  Isi pakai salin jadwal
+                  {t('Isi pakai salin jadwal')}
                 </Link>
               </div>
             )}
@@ -117,7 +120,7 @@ export function EmptyWeeksNotice({
                 : 'border-dd-border-interactive bg-white text-dd-ink'
             }`}
           >
-            {entry.week.label}: {entry.count === 0 ? 'Kosong' : `${entry.count} kelas`}
+            {entry.week.label}: {entry.count === 0 ? t('Kosong') : t('{n} kelas', { n: entry.count })}
           </li>
         ))}
       </ul>

@@ -30,6 +30,7 @@ import { Modal, useAppFeedback } from '../components/app-feedback';
 import { Archive, Globe, Pencil, Plus, Power, Store, Trash2 } from 'lucide-react';
 import { formatRupiah } from '../lib/formatters';
 import { ModalSesiSection } from './modal-sesi';
+import { bahasaAktif, localeIntl, tr, useBahasa } from '../lib/bahasa';
 
 type BranchPage = Awaited<ReturnType<MasterClient['listBranches']>>;
 type Branches = BranchPage['items'];
@@ -47,17 +48,17 @@ const kindLabels: Record<MasterKind, string> = {
 
 const dateValue = (value: Date | string | null) =>
   value
-    ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value))
-    : 'Tanpa batas';
+    ? new Intl.DateTimeFormat(localeIntl(bahasaAktif()), { dateStyle: 'medium' }).format(new Date(value))
+    : tr('Tanpa batas');
 
 function settingValue(item: MasterSetting) {
   const value = item.value as Record<string, unknown>;
   if (item.kind === 'QUOTA_CAPACITY')
-    return `Minimum ${value.minimumQuota ?? '—'} · kapasitas ${value.defaultCapacity ?? '—'}`;
+    return tr('Minimum {min} · kapasitas {kapasitas}', { min: String(value.minimumQuota ?? '—'), kapasitas: String(value.defaultCapacity ?? '—') });
   const amount = Number(item.kind === 'INSTRUCTOR_FEE' ? value.feeRp : value.rateRp);
   if (!Number.isFinite(amount)) return '—';
   if (item.kind === 'INSTRUCTOR_FEE' && value.batasPeserta != null && value.feeRpAtas != null)
-    return `${formatRupiah(amount)} (1-${value.batasPeserta} orang) · ${formatRupiah(Number(value.feeRpAtas))} (di atas ${value.batasPeserta})`;
+    return tr('{honor} (1-{batas} orang) · {honorAtas} (di atas {batas})', { honor: formatRupiah(amount), batas: String(value.batasPeserta), honorAtas: formatRupiah(Number(value.feeRpAtas)) });
   return formatRupiah(amount);
 }
 
@@ -81,29 +82,27 @@ function KolomTarifBertingkat(props: {
   onBatas?: (v: string) => void;
   onAtas?: (v: string) => void;
 }) {
+  const { t } = useBahasa();
   const terkendali = props.onBatas !== undefined;
   return (
     <fieldset className="m-0 rounded-dd-md border border-dd-line p-3">
-      <legend className="px-1 text-sm font-semibold text-dd-ink">Honor bertingkat (opsional)</legend>
-      <p className="m-0 mb-3 text-xs text-dd-muted">
-        Untuk honor yang berbeda menurut jumlah customer hadir (termasuk kursi teman). Contoh batas 3: kelas
-        dengan 1-3 customer memakai honor di atas, 4 customer atau lebih memakai honor di bawah ini.
-      </p>
+      <legend className="px-1 text-sm font-semibold text-dd-ink">{t('Honor bertingkat (opsional)')}</legend>
+      <p className="m-0 mb-3 text-xs text-dd-muted">{t('Untuk honor yang berbeda menurut jumlah customer hadir (termasuk kursi teman). Contoh batas 3: kelas dengan 1-3 customer memakai honor di atas, 4 customer atau lebih memakai honor di bawah ini.')}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextInput
-          label="Batas peserta"
+          label={t('Batas peserta')}
           name="batasPeserta"
           type="number"
           min={1}
-          placeholder="Contoh: 3"
+          placeholder={t('Contoh: 3')}
           {...(terkendali ? { value: props.batas ?? '', onChange: (e) => props.onBatas!(e.target.value) } : {})}
         />
         <TextInput
-          label="Honor per jam di atas batas (Rp)"
+          label={t('Honor per jam di atas batas (Rp)')}
           name="feeRpAtas"
           type="number"
           min={1}
-          placeholder="Contoh: 200000"
+          placeholder={t('Contoh: 200000')}
           {...(terkendali ? { value: props.atas ?? '', onChange: (e) => props.onAtas!(e.target.value) } : {})}
         />
       </div>
@@ -125,12 +124,19 @@ const tabToKind = (tab: MasterTab): MasterKind => {
 
 /** Kalimat konfirmasi hapus tarif; untuk versi yang sudah berlaku menyebut dampaknya pada honor. */
 function keteranganHapus(item: MasterSetting, dampak: DampakHapusTarif | null): string {
-  const nilai = `${settingValue(item)} yang berlaku mulai ${dateValue(item.effectiveFrom)}`;
-  if (item.deletable) return `${nilai} akan dihapus.`;
-  if (!dampak) return `${nilai} akan dihapus. Menghitung kelas yang terdampak…`;
+  const nilai = tr('{nilai} yang berlaku mulai {tanggal}', { nilai: settingValue(item), tanggal: dateValue(item.effectiveFrom) });
+  if (item.deletable) return tr('{nilai} akan dihapus.', { nilai });
+  if (!dampak) return tr('{nilai} akan dihapus. Menghitung kelas yang terdampak…', { nilai });
   if (dampak.kelasTerdampak === 0)
-    return `${nilai} akan dihapus. Tidak ada honor kelas yang berubah${dampak.duplikat ? ' (versi ini duplikat)' : ''}.`;
-  return `${nilai} akan dihapus. Honor ${dampak.kelasTerdampak} kelas yang sudah selesai berubah dari ${formatRupiah(dampak.honorSekarangRp)} menjadi ${formatRupiah(dampak.honorSetelahHapusRp)}. Tercatat di audit bersama alasan Anda.`;
+    return dampak.duplikat
+      ? tr('{nilai} akan dihapus. Tidak ada honor kelas yang berubah (versi ini duplikat).', { nilai })
+      : tr('{nilai} akan dihapus. Tidak ada honor kelas yang berubah.', { nilai });
+  return tr('{nilai} akan dihapus. Honor {n} kelas yang sudah selesai berubah dari {sekarang} menjadi {setelah}. Tercatat di audit bersama alasan Anda.', {
+    nilai,
+    n: dampak.kelasTerdampak,
+    sekarang: formatRupiah(dampak.honorSekarangRp),
+    setelah: formatRupiah(dampak.honorSetelahHapusRp),
+  });
 }
 
 export function MasterView({
@@ -146,6 +152,7 @@ export function MasterView({
   access?: { canManage: boolean; canFinance: boolean; canCorrect?: boolean };
   visibleTabs?: MasterTab[];
 }) {
+  const { t } = useBahasa();
   const tabItems = visibleTabs
     ? allTabItems.filter((item) => visibleTabs.includes(item.id))
     : allTabItems;
@@ -262,7 +269,7 @@ export function MasterView({
     if (!editingSetting) return;
     const reason = editingSettingReason.trim();
     if (reason.length < 3) {
-      setFailure('Alasan perubahan wajib diisi (minimal 3 karakter).');
+      setFailure(t('Alasan perubahan wajib diisi (minimal 3 karakter).'));
       return;
     }
     const tingkat =
@@ -270,7 +277,7 @@ export function MasterView({
         ? bacaTarifBertingkat(editingBatas, editingAtas)
         : { batasPeserta: null, feeRpAtas: null };
     if (tingkat === 'TIDAK_LENGKAP') {
-      setFailure(PESAN_TARIF_BERTINGKAT);
+      setFailure(t(PESAN_TARIF_BERTINGKAT));
       return;
     }
     setSettingSubmitting(true);
@@ -295,7 +302,7 @@ export function MasterView({
       } finally {
         setSettingSubmitting(false);
       }
-    }, 'Konfigurasi berhasil diperbarui.');
+    }, t('Konfigurasi berhasil diperbarui.'));
   };
 
   // Auto-dismiss alert notification after 4 seconds
@@ -393,7 +400,7 @@ export function MasterView({
       setBranchId(selectedBranchId);
       await loadBranchContent(selectedBranchId, tabToKind(selectedTab));
       if (isManual || testAccess) {
-        setMessage('Master data berhasil dimuat.');
+        setMessage(t('Master data berhasil dimuat.'));
       }
     } catch (error) {
       setFailure(masterFailureMessage(error));
@@ -420,20 +427,19 @@ export function MasterView({
     <div className="space-y-6" aria-labelledby="master-title">
       {/* Top-Level Modern PageHeader */}
       <AdminPageHeader
-        title="Data Master"
+        title={t('Data Master')}
         titleId="master-title"
-        description="Kelola katalog tipe kelas global serta konfigurasi kuota kapasitas dan honor instruktur."
+        description={t('Kelola katalog tipe kelas global serta konfigurasi kuota kapasitas dan honor instruktur.')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge tone={canManage ? 'success' : 'neutral'}>
-              {canManage ? 'Dapat mengelola' : 'Akses baca'}
+              {canManage ? t('Dapat mengelola') : t('Akses baca')}
             </StatusBadge>
-            <StatusBadge tone="success">Hak akses terverifikasi</StatusBadge>
+            <StatusBadge tone="success">{t('Hak akses terverifikasi')}</StatusBadge>
             {sessionContext && (
-              <div className="rounded-dd-sm border border-dd-line bg-dd-surface px-3 py-1.5 text-xs text-dd-muted">
-                Konteks:{' '}
+              <div className="rounded-dd-sm border border-dd-line bg-dd-surface px-3 py-1.5 text-xs text-dd-muted">{t('Konteks:')}{' '}
                 <strong className="font-semibold text-dd-ink">
-                  {sessionContext.activeBranch?.name ?? 'Pilih cabang dari topbar'}
+                  {sessionContext.activeBranch?.name ?? t('Pilih cabang dari topbar')}
                 </strong>
               </div>
             )}
@@ -444,7 +450,7 @@ export function MasterView({
               onClick={() => void load(true)}
               disabled={loading}
             >
-              {loading ? 'Memuat…' : testAccess ? 'Muat master data' : 'Segarkan data master'}
+              {loading ? t('Memuat…') : testAccess ? t('Muat master data') : t('Segarkan data master')}
             </Button>
           </div>
         }
@@ -453,15 +459,15 @@ export function MasterView({
       {/* Summary Metric Cards */}
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard
-          label="Tipe kelas aktif"
+          label={t('Tipe kelas aktif')}
           value={String(classTypes.filter((item) => item.active).length)}
         />
         <StatCard
-          label="Cabang aktif"
+          label={t('Cabang aktif')}
           value={String(branches.filter((item) => item.active).length)}
         />
         <StatCard
-          label="Konfigurasi aktif"
+          label={t('Konfigurasi aktif')}
           value={String(settings.length)}
           tone="success"
         />
@@ -473,7 +479,7 @@ export function MasterView({
           <div className="w-full overflow-x-auto pb-1 no-scrollbar lg:w-auto">
             <Tabs
               wrap={false}
-              items={tabItems.map((tab) => ({ value: tab.id, label: tab.label }))}
+              items={tabItems.map((tab) => ({ value: tab.id, label: t(tab.label) }))}
               value={selectedTab}
               onChange={(value) => {
                 const tab = tabItems.find((item) => item.id === value);
@@ -509,10 +515,10 @@ export function MasterView({
           {testAccess && !sessionContext && (
             <div className="min-w-[240px]">
               <AsyncSearchSelect
-                label="Cabang aktif"
+                label={t('Cabang aktif')}
                 wrapperClassName="w-full"
                 value={branchId}
-                placeholder="Pilih cabang"
+                placeholder={t('Pilih cabang')}
                 selectedOption={
                   branches.find((item) => item.id === branchId)
                     ? {
@@ -556,7 +562,7 @@ export function MasterView({
             className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-dd-success hover:text-dd-forest-dark"
             type="button"
             onClick={() => setMessage(undefined)}
-            aria-label="Tutup notifikasi"
+            aria-label={t('Tutup notifikasi')}
           >
             ✕
           </button>
@@ -569,7 +575,7 @@ export function MasterView({
             className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-dd-danger hover:text-dd-ink"
             type="button"
             onClick={() => setFailure(undefined)}
-            aria-label="Tutup pesan kesalahan"
+            aria-label={t('Tutup pesan kesalahan')}
           >
             ✕
           </button>
@@ -587,14 +593,10 @@ export function MasterView({
             <div className="flex flex-col gap-4 border-b border-dd-line pb-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h2 id="class-list-title" className="text-base font-semibold text-dd-ink">
-                    Tipe kelas
-                  </h2>
-                  <StatusBadge tone="info">{classTypes.length} tipe kelas</StatusBadge>
+                  <h2 id="class-list-title" className="text-base font-semibold text-dd-ink">{t('Tipe kelas')}</h2>
+                  <StatusBadge tone="info">{t('{n} tipe kelas', { n: classTypes.length })}</StatusBadge>
                 </div>
-                <p className="mt-1 text-xs text-dd-muted">
-                  Katalog tipe kelas global yang digunakan pada jadwal kelas di seluruh cabang studio
-                </p>
+                <p className="mt-1 text-xs text-dd-muted">{t('Katalog tipe kelas global yang digunakan pada jadwal kelas di seluruh cabang studio')}</p>
               </div>
               <Button
                 type="button"
@@ -602,30 +604,28 @@ export function MasterView({
                 disabled={!canManage || loading}
                 onClick={() => setIsCreateClassTypeModalOpen(true)}
               >
-                <Plus className="mr-1.5 size-4" />
-                Tambah tipe kelas
-              </Button>
+                <Plus className="mr-1.5 size-4" />{t('Tambah tipe kelas')}</Button>
             </div>
 
             {/* Instant Search & Status Filter */}
             <div className="my-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
               <SearchInput
-                label="Cari tipe kelas"
+                label={t('Cari tipe kelas')}
                 value={classTypeSearch}
-                placeholder="Cari kode atau nama kelas..."
+                placeholder={t('Cari kode atau nama kelas...')}
                 onChange={(event) => setClassTypeSearch(event.currentTarget.value)}
               />
               <SelectInput
-                label="Status tipe kelas"
+                label={t('Status tipe kelas')}
                 value={classTypeStatusFilter}
                 onChange={(event) =>
                   setClassTypeStatusFilter(event.currentTarget.value as '' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED')
                 }
               >
-                <option value="">Semua status</option>
-                <option value="ACTIVE">Aktif</option>
-                <option value="INACTIVE">Nonaktif</option>
-                <option value="ARCHIVED">Diarsipkan</option>
+                <option value="">{t('Semua status')}</option>
+                <option value="ACTIVE">{t('Aktif')}</option>
+                <option value="INACTIVE">{t('Nonaktif')}</option>
+                <option value="ARCHIVED">{t('Diarsipkan')}</option>
               </SelectInput>
             </div>
 
@@ -636,13 +636,13 @@ export function MasterView({
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-dd-line text-[13px] text-dd-muted">
                     <tr>
-                      <th className="w-12 pb-3 pt-2 font-semibold">No</th>
-                      <th className="pb-3 pt-2 font-semibold">Kode Kelas</th>
-                      <th className="pb-3 pt-2 font-semibold">Nama Tipe Kelas</th>
-                      <th className="pb-3 pt-2 font-semibold">Cakupan Cabang</th>
-                      <th className="w-24 pb-3 pt-2 font-semibold">Status</th>
+                      <th className="w-12 pb-3 pt-2 font-semibold">{t('No')}</th>
+                      <th className="pb-3 pt-2 font-semibold">{t('Kode Kelas')}</th>
+                      <th className="pb-3 pt-2 font-semibold">{t('Nama Tipe Kelas')}</th>
+                      <th className="pb-3 pt-2 font-semibold">{t('Cakupan Cabang')}</th>
+                      <th className="w-24 pb-3 pt-2 font-semibold">{t('Status')}</th>
                       <th className="w-64 pb-3 pt-2 text-right font-semibold">
-                        <span className="sr-only">Aksi</span>
+                        <span className="sr-only">{t('Aksi')}</span>
                       </th>
                     </tr>
                   </thead>
@@ -658,23 +658,21 @@ export function MasterView({
                         <td className="py-3.5 font-medium text-dd-ink">{item.name}</td>
                         <td className="py-3.5 text-xs">
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-dd-teal/10 px-2.5 py-0.5 text-xs font-medium text-dd-forest">
-                            <Globe className="size-3" aria-hidden="true" />
-                            Semua Cabang (Global)
-                          </span>
+                            <Globe className="size-3" aria-hidden="true" />{t('Semua Cabang (Global)')}</span>
                         </td>
                         <td className="py-3.5">
                           <StatusBadge tone={item.active ? 'success' : 'neutral'}>
-                            {item.archivedAt ? 'Diarsipkan' : item.active ? 'Aktif' : 'Nonaktif'}
+                            {item.archivedAt ? t('Diarsipkan') : item.active ? t('Aktif') : t('Nonaktif')}
                           </StatusBadge>
                         </td>
                         <td className="py-3.5 text-right">
                           <TableActionMenu
-                            ariaLabel={`Aksi tipe kelas ${item.name}`}
+                            ariaLabel={t('Aksi tipe kelas {nama}', { nama: item.name })}
                             disabled={!canManage || loading}
                             items={[
                               {
                                 key: 'edit',
-                                label: 'Edit',
+                                label: t('Edit'),
                                 icon: <Pencil className="size-4" aria-hidden="true" />,
                                 hidden: !item.active,
                                 onClick: () => {
@@ -686,22 +684,22 @@ export function MasterView({
                               item.active
                                 ? {
                                     key: 'deactivate',
-                                    label: 'Nonaktifkan',
+                                    label: t('Nonaktifkan'),
                                     icon: <Power className="size-4" aria-hidden="true" />,
                                     onClick: () => setClassTypeLifecycle({ item, action: 'deactivate' }),
                                   }
                                 : {
                                     key: 'reactivate',
-                                    label: item.archivedAt ? 'Buka arsip & aktifkan' : 'Aktifkan kembali',
+                                    label: item.archivedAt ? t('Buka arsip & aktifkan') : t('Aktifkan kembali'),
                                     icon: <Power className="size-4" aria-hidden="true" />,
                                     onClick: () =>
                                       void (async () => {
                                         const confirmed = await feedback.confirm({
                                           title: item.archivedAt
-                                            ? 'Buka arsip dan aktifkan tipe kelas?'
-                                            : 'Aktifkan kembali tipe kelas?',
-                                          message: `${item.name} kembali tersedia untuk konfigurasi dan kelas baru.`,
-                                          confirmLabel: 'Aktifkan kembali',
+                                            ? t('Buka arsip dan aktifkan tipe kelas?')
+                                            : t('Aktifkan kembali tipe kelas?'),
+                                          message: t('{nama} kembali tersedia untuk konfigurasi dan kelas baru.', { nama: item.name }),
+                                          confirmLabel: t('Aktifkan kembali'),
                                         });
                                         if (!confirmed) return;
                                         await run(async () => {
@@ -710,19 +708,19 @@ export function MasterView({
                                           });
                                           await loadBranchContent(branchId);
                                           if (classTypeStatusFilter === 'ARCHIVED') await loadArchivedClassTypes();
-                                        }, 'Tipe kelas berhasil diaktifkan kembali.');
+                                        }, t('Tipe kelas berhasil diaktifkan kembali.'));
                                       })(),
                                   },
                               {
                                 key: 'archive',
-                                label: 'Arsipkan',
+                                label: t('Arsipkan'),
                                 icon: <Archive className="size-4" aria-hidden="true" />,
                                 hidden: Boolean(item.archivedAt),
                                 onClick: () => setClassTypeLifecycle({ item, action: 'archive' }),
                               },
                               {
                                 key: 'delete',
-                                label: 'Hapus',
+                                label: t('Hapus'),
                                 icon: <Trash2 className="size-4" aria-hidden="true" />,
                                 tone: 'danger',
                                 divider: true,
@@ -744,7 +742,7 @@ export function MasterView({
                 hasPrevious={classTypePage > 1}
                 hasNext={classTypePage < totalClassTypePages}
                 showPageNumbers
-                totalLabel={`${filteredClassTypes.length.toLocaleString('id-ID')} tipe kelas`}
+                totalLabel={t('{n} tipe kelas', { n: filteredClassTypes.length.toLocaleString('id-ID') })}
                 onPageChange={(target) => setClassTypePage(target)}
                 onPrevious={() => setClassTypePage((p) => Math.max(1, p - 1))}
                 onNext={() => setClassTypePage((p) => Math.min(totalClassTypePages, p + 1))}
@@ -755,13 +753,13 @@ export function MasterView({
                 <EmptyState
                   title={
                     classTypeSearch || classTypeStatusFilter
-                      ? 'Tipe kelas tidak ditemukan'
-                      : 'Belum ada tipe kelas'
+                      ? t('Tipe kelas tidak ditemukan')
+                      : t('Belum ada tipe kelas')
                   }
                   description={
                     classTypeSearch || classTypeStatusFilter
-                      ? 'Coba ubah kata kunci pencarian atau filter status tipe kelas.'
-                      : 'Tambahkan satu tipe kelas global, lalu tentukan cakupan Studio/Cabang.'
+                      ? t('Coba ubah kata kunci pencarian atau filter status tipe kelas.')
+                      : t('Tambahkan satu tipe kelas global, lalu tentukan cakupan Studio/Cabang.')
                   }
                 />
               </div>
@@ -771,8 +769,8 @@ export function MasterView({
           {/* Modal Dialog: Tambah Tipe Kelas */}
           <Modal
             open={isCreateClassTypeModalOpen}
-            title="Tambah tipe kelas"
-            description="Tipe kelas merupakan katalog global studio yang dapat langsung digunakan dan dijadwalkan di seluruh studio dan cabang."
+            title={t('Tambah tipe kelas')}
+            description={t('Tipe kelas merupakan katalog global studio yang dapat langsung digunakan dan dijadwalkan di seluruh studio dan cabang.')}
             busy={loading}
             onClose={() => setIsCreateClassTypeModalOpen(false)}
             footer={
@@ -782,22 +780,18 @@ export function MasterView({
                   variant="secondary"
                   disabled={loading}
                   onClick={() => setIsCreateClassTypeModalOpen(false)}
-                >
-                  Batal
-                </Button>
+                >{t('Batal')}</Button>
                 <Button
                   type="submit"
                   form="create-class-type-form"
                   disabled={!canManage || loading}
-                >
-                  Simpan tipe kelas
-                </Button>
+                >{t('Simpan tipe kelas')}</Button>
               </div>
             }
           >
             <form
               id="create-class-type-form"
-              aria-label="Buat class type"
+              aria-label={t('Buat class type')}
               className="grid gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -812,21 +806,20 @@ export function MasterView({
                   form.reset();
                   setIsCreateClassTypeModalOpen(false);
                   setClassTypes(await client.listClassTypes(undefined, 'ALL'));
-                }, 'Tipe kelas berhasil dibuat.');
+                }, t('Tipe kelas berhasil dibuat.'));
               }}
             >
               <div className="flex items-center gap-2.5 rounded-dd-sm border border-dd-teal/30 bg-dd-teal/5 p-3 text-xs text-dd-forest">
                 <Globe className="size-4 shrink-0" aria-hidden="true" />
                 <span>
-                  <strong>Katalog Global:</strong> Tipe kelas ini otomatis tersedia dan dapat dijadwalkan di seluruh studio dan cabang Daily Dose.
-                </span>
+                  <strong>{t('Katalog Global:')}</strong>{' '}{t('Tipe kelas ini otomatis tersedia dan dapat dijadwalkan di seluruh studio dan cabang Daily Dose.')}</span>
               </div>
-              <TextInput label="Kode kelas" name="code" placeholder="Contoh: REFORMER" required />
-              <TextInput label="Nama kelas" name="name" placeholder="Reformer Pilates" required />
+              <TextInput label={t('Kode kelas')} name="code" placeholder={t('Contoh: REFORMER')} required />
+              <TextInput label={t('Nama kelas')} name="name" placeholder={t('Reformer Pilates')} required />
               <TextInput
-                label="Deskripsi (opsional)"
+                label={t('Deskripsi (opsional)')}
                 name="description"
-                placeholder="Contoh: Latihan pilates reformer untuk fleksibilitas dan kekuatan inti"
+                placeholder={t('Contoh: Latihan pilates reformer untuk fleksibilitas dan kekuatan inti')}
               />
             </form>
           </Modal>
@@ -837,7 +830,7 @@ export function MasterView({
       {selectedTab === 'modal' && (
         <ModalSesiSection
           branches={branches.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }))}
-          classTypes={classTypes.filter((t) => t.active).map((t) => ({ id: t.id, name: t.name }))}
+          classTypes={classTypes.filter((ct) => ct.active).map((ct) => ({ id: ct.id, name: ct.name }))}
           canEdit={Boolean(canManage)}
         />
       )}
@@ -852,16 +845,14 @@ export function MasterView({
                 <Store className="size-5" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-dd-ink">Cabang Operasional</p>
-                <p className="text-xs text-dd-muted">
-                  Kelola {kindLabels[kind].toLowerCase()} khusus untuk studio/cabang terpilih.
-                </p>
+                <p className="text-sm font-semibold text-dd-ink">{t('Cabang Operasional')}</p>
+                <p className="text-xs text-dd-muted">{t('Kelola {jenis} khusus untuk studio/cabang terpilih.', { jenis: t(kindLabels[kind]).toLowerCase() })}</p>
               </div>
             </div>
             {branches.length > 0 && (
               <div className="w-full sm:w-72">
                 <SelectInput
-                  aria-label="Pilih cabang operasional"
+                  aria-label={t('Pilih cabang operasional')}
                   value={branchId}
                   onChange={(e) => {
                     const newId = e.target.value;
@@ -889,37 +880,35 @@ export function MasterView({
               <div>
                 <div className="flex items-center gap-2">
                   <h2 id="setting-list-title" className="text-base font-semibold text-dd-ink">
-                    {kindLabels[kind]}
+                    {t(kindLabels[kind])}
                   </h2>
                   <StatusBadge tone="info">
-                    {settings.length} versi
-                  </StatusBadge>
+                    {t('{n} versi', { n: settings.length })}</StatusBadge>
                 </div>
-                <p className="mt-1 text-xs text-dd-muted">
-                  Daftar tarif dan kuota operasional yang berlaku di cabang{' '}
+                <p className="mt-1 text-xs text-dd-muted">{t('Daftar tarif dan kuota operasional yang berlaku di cabang')}{' '}
                   <strong className="text-dd-ink">
-                    {branches.find((b) => b.id === branchId)?.name ?? 'terpilih'}
+                    {branches.find((b) => b.id === branchId)?.name ?? t('terpilih')}
                   </strong>
                   .
                   {kind !== 'QUOTA_CAPACITY' &&
-                    ' Untuk mengubah nilai, buat versi baru. Versi yang keliru (salah tipe kelas atau duplikat) dapat dihapus oleh Super Owner.'}
+                    t(' Untuk mengubah nilai, buat versi baru. Versi yang keliru (salah tipe kelas atau duplikat) dapat dihapus oleh Super Owner.')}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <div className="w-64">
                   <TextInput
-                    placeholder="Cari tipe kelas / instruktur…"
+                    placeholder={t('Cari tipe kelas / instruktur…')}
                     value={settingSearch}
                     onChange={(e) => setSettingSearch(e.target.value)}
-                    aria-label="Cari konfigurasi"
+                    aria-label={t('Cari konfigurasi')}
                   />
                 </div>
                 <Button
                   onClick={bukaFormTarifBaru}
                   disabled={!canManage || (kind === 'INSTRUCTOR_FEE' && !canFinance)}
                 >
-                  {kind === 'INSTRUCTOR_FEE' ? '+ Atur honor baru' : '+ Atur kuota baru'}
+                  {kind === 'INSTRUCTOR_FEE' ? t('+ Atur honor baru') : t('+ Atur kuota baru')}
                 </Button>
               </div>
             </div>
@@ -931,17 +920,17 @@ export function MasterView({
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-dd-line text-[13px] text-dd-muted">
                     <tr>
-                      <th className="w-12 pb-3 pt-2 text-center font-semibold">No</th>
-                      <th className="pb-3 pt-2 font-semibold">Tipe kelas</th>
+                      <th className="w-12 pb-3 pt-2 text-center font-semibold">{t('No')}</th>
+                      <th className="pb-3 pt-2 font-semibold">{t('Tipe kelas')}</th>
                       {kind === 'INSTRUCTOR_FEE' && (
-                        <th className="pb-3 pt-2 font-semibold">Instruktur</th>
+                        <th className="pb-3 pt-2 font-semibold">{t('Instruktur')}</th>
                       )}
                       <th className="pb-3 pt-2 font-semibold">
-                        {kind === 'QUOTA_CAPACITY' ? 'Kuota & Kapasitas' : 'Nilai'}
+                        {kind === 'QUOTA_CAPACITY' ? t('Kuota & Kapasitas') : t('Nilai')}
                       </th>
-                      <th className="pb-3 pt-2 font-semibold">Berlaku mulai</th>
-                      <th className="pb-3 pt-2 font-semibold">Status</th>
-                      <th className="pb-3 pt-2 text-right font-semibold">Tindakan</th>
+                      <th className="pb-3 pt-2 font-semibold">{t('Berlaku mulai')}</th>
+                      <th className="pb-3 pt-2 font-semibold">{t('Status')}</th>
+                      <th className="pb-3 pt-2 text-right font-semibold">{t('Tindakan')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-dd-line">
@@ -973,15 +962,15 @@ export function MasterView({
                           <td className="py-3 text-dd-muted">{dateValue(item.effectiveFrom)}</td>
                           <td className="py-3">
                             {item.kind === 'QUOTA_CAPACITY' ? (
-                              <StatusBadge tone="success">Berlaku</StatusBadge>
+                              <StatusBadge tone="success">{t('Berlaku')}</StatusBadge>
                             ) : item.deletable ? (
-                              <StatusBadge tone="info">Akan berlaku</StatusBadge>
+                              <StatusBadge tone="info">{t('Akan berlaku')}</StatusBadge>
                             ) : (
-                              <StatusBadge tone="neutral">Sudah berlaku</StatusBadge>
+                              <StatusBadge tone="neutral">{t('Sudah berlaku')}</StatusBadge>
                             )}
                             {item.duplikat && (
                               <span className="ml-1.5">
-                                <StatusBadge tone="warning">Duplikat</StatusBadge>
+                                <StatusBadge tone="warning">{t('Duplikat')}</StatusBadge>
                               </span>
                             )}
                           </td>
@@ -1009,19 +998,15 @@ export function MasterView({
                                   );
                                   setEditingSettingReason('');
                                 }}
-                              >
-                                Versi baru
-                              </Button>
+                              >{t('Versi baru')}</Button>
                               {kind === 'QUOTA_CAPACITY' && canManage && (
                                 <Button
                                   size="sm"
                                   variant="danger"
                                   disabled={loading}
-                                  aria-label={`Hapus pengaturan kuota ${classTypes.find((c) => c.id === item.classTypeId)?.name ?? ''}`.trim()}
+                                  aria-label={t('Hapus pengaturan kuota {nama}', { nama: classTypes.find((c) => c.id === item.classTypeId)?.name ?? '' }).trim()}
                                   onClick={() => setQuotaToDelete(item)}
-                                >
-                                  Hapus
-                                </Button>
+                                >{t('Hapus')}</Button>
                               )}
                               {kind !== 'QUOTA_CAPACITY' &&
                                 canFinance &&
@@ -1032,7 +1017,7 @@ export function MasterView({
                                     disabled={loading}
                                     onClick={() => void deleteSetting(item)}
                                   >
-                                    {item.deletable ? 'Hapus' : 'Hapus salah input'}
+                                    {item.deletable ? t('Hapus') : t('Hapus salah input')}
                                   </Button>
                                 )}
                             </div>
@@ -1051,7 +1036,7 @@ export function MasterView({
                 hasPrevious={settingPage > 1}
                 hasNext={settingPage < totalSettingPages}
                 showPageNumbers
-                totalLabel={`${filteredSettings.length.toLocaleString('id-ID')} konfigurasi`}
+                totalLabel={t('{n} konfigurasi', { n: filteredSettings.length.toLocaleString('id-ID') })}
                 onPageChange={(target) => setSettingPage(target)}
                 onPrevious={() => setSettingPage((p) => Math.max(1, p - 1))}
                 onNext={() => setSettingPage((p) => Math.min(totalSettingPages, p + 1))}
@@ -1060,26 +1045,24 @@ export function MasterView({
             ) : settings.length ? (
               <div className="mt-4 flex flex-col items-center gap-3">
                 <EmptyState
-                  title="Tidak ada hasil yang cocok"
-                  description={`Tidak ditemukan konfigurasi dengan kata kunci "${settingSearch}".`}
+                  title={t('Tidak ada hasil yang cocok')}
+                  description={t('Tidak ditemukan konfigurasi dengan kata kunci "{kata}".', { kata: settingSearch })}
                 />
-                <Button variant="secondary" size="sm" onClick={() => setSettingSearch('')}>
-                  Hapus filter pencarian
-                </Button>
+                <Button variant="secondary" size="sm" onClick={() => setSettingSearch('')}>{t('Hapus filter pencarian')}</Button>
               </div>
             ) : (
               <div className="mt-4 flex flex-col items-center gap-3">
                 <EmptyState
-                  title="Belum ada konfigurasi"
-                  description="Pilih cabang lalu tambahkan konfigurasi efektif pertama."
+                  title={t('Belum ada konfigurasi')}
+                  description={t('Pilih cabang lalu tambahkan konfigurasi efektif pertama.')}
                 />
                 <Button
                   onClick={bukaFormTarifBaru}
                   disabled={!canManage || (kind === 'INSTRUCTOR_FEE' && !canFinance)}
                 >
                   {kind === 'INSTRUCTOR_FEE'
-                    ? '+ Atur honor pertama'
-                    : '+ Atur kuota pertama'}
+                    ? t('+ Atur honor pertama')
+                    : t('+ Atur kuota pertama')}
                 </Button>
               </div>
             )}
@@ -1089,11 +1072,11 @@ export function MasterView({
           <Modal
             open={isCreateSettingModalOpen}
             onClose={() => setIsCreateSettingModalOpen(false)}
-            title={`Atur ${kindLabels[kind]} Baru`}
+            title={t('Atur {jenis} Baru', { jenis: t(kindLabels[kind]) })}
           >
             <form
               className="flex flex-col gap-4"
-              aria-label="Buat effective setting"
+              aria-label={t('Buat effective setting')}
               onSubmit={(event) => {
                 event.preventDefault();
                 const form = event.currentTarget;
@@ -1103,7 +1086,7 @@ export function MasterView({
                     ? bacaTarifBertingkat(String(data.get('batasPeserta') ?? ''), String(data.get('feeRpAtas') ?? ''))
                     : { batasPeserta: null, feeRpAtas: null };
                 if (tingkat === 'TIDAK_LENGKAP') {
-                  setFailure(PESAN_TARIF_BERTINGKAT);
+                  setFailure(t(PESAN_TARIF_BERTINGKAT));
                   return;
                 }
                 setSettingSubmitting(true);
@@ -1131,26 +1114,21 @@ export function MasterView({
                   } finally {
                     setSettingSubmitting(false);
                   }
-                }, 'Konfigurasi efektif berhasil dibuat.');
+                }, t('Konfigurasi efektif berhasil dibuat.'));
               }}
             >
-              <div className="rounded-dd-md border border-dd-line bg-dd-surface-muted/50 p-3 text-xs text-dd-muted">
-                Cabang Aktif:{' '}
+              <div className="rounded-dd-md border border-dd-line bg-dd-surface-muted/50 p-3 text-xs text-dd-muted">{t('Cabang Aktif:')}{' '}
                 <strong className="font-semibold text-dd-ink">
-                  {branches.find((b) => b.id === branchId)?.name ?? 'Studio terpilih'}
-                </strong>
-                . Tarif atau kuota baru langsung berlaku saat disimpan.
-              </div>
+                  {branches.find((b) => b.id === branchId)?.name ?? t('Studio terpilih')}
+                </strong>{t('. Tarif atau kuota baru langsung berlaku saat disimpan.')}</div>
 
               {!branchId && (
-                <div className="rounded-dd-md border border-dd-warning/40 bg-dd-warning-soft p-3 text-xs font-medium text-dd-warning">
-                  Pilih Studio/Cabang aktif pada pemilih cabang di atas terlebih dahulu.
-                </div>
+                <div className="rounded-dd-md border border-dd-warning/40 bg-dd-warning-soft p-3 text-xs font-medium text-dd-warning">{t('Pilih Studio/Cabang aktif pada pemilih cabang di atas terlebih dahulu.')}</div>
               )}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <SelectInput
-                  label="Jenis konfigurasi"
+                  label={t('Jenis konfigurasi')}
                   name="kind"
                   value={kind}
                   onChange={(event) => {
@@ -1164,14 +1142,14 @@ export function MasterView({
                 >
                   {Object.entries(kindLabels).map(([value, label]) => (
                     <option key={value} value={value}>
-                      {label}
+                      {t(label)}
                     </option>
                   ))}
                 </SelectInput>
                 <SearchSelect
-                  label="Tipe kelas"
+                  label={t('Tipe kelas')}
                   value={classTypeId}
-                  placeholder="Pilih tipe kelas"
+                  placeholder={t('Pilih tipe kelas')}
                   options={classTypes
                     .filter((item) => item.active)
                     .map((item) => ({
@@ -1186,32 +1164,32 @@ export function MasterView({
 
               {kind === 'INSTRUCTOR_FEE' && (
                 <AsyncSearchSelect
-                  label="Instruktur aktif"
+                  label={t('Instruktur aktif')}
                   value={instructor?.id ?? ''}
                   selectedOption={instructor}
                   loadOptions={lookupInstructors}
                   onChange={(_id, option) => setInstructor(option as LookupOption | undefined)}
-                  placeholder="Cari nama instruktur"
+                  placeholder={t('Cari nama instruktur')}
                   required
                 />
               )}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextInput
-                  label={kind === 'QUOTA_CAPACITY' ? 'Minimum peserta' : 'Nilai rupiah'}
+                  label={kind === 'QUOTA_CAPACITY' ? t('Minimum peserta') : t('Nilai rupiah')}
                   name="value"
                   type="number"
                   min={kind === 'QUOTA_CAPACITY' ? 1 : 0}
-                  placeholder={kind === 'QUOTA_CAPACITY' ? 'Contoh: 3' : 'Contoh: 150000'}
+                  placeholder={kind === 'QUOTA_CAPACITY' ? t('Contoh: 3') : t('Contoh: 150000')}
                   required
                 />
                 {kind === 'QUOTA_CAPACITY' && (
                   <TextInput
-                    label="Kapasitas maksimum"
+                    label={t('Kapasitas maksimum')}
                     name="capacity"
                     type="number"
                     min="1"
-                    placeholder="Contoh: 10"
+                    placeholder={t('Contoh: 10')}
                     required
                   />
                 )}
@@ -1220,13 +1198,13 @@ export function MasterView({
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <DateInput
-                  label="Efektif mulai"
+                  label={t('Efektif mulai')}
                   name="effectiveFrom"
                 />
                 <TextInput
-                  label="Alasan perubahan"
+                  label={t('Alasan perubahan')}
                   name="reason"
-                  placeholder="Jelaskan kebutuhan bisnis (opsional)"
+                  placeholder={t('Jelaskan kebutuhan bisnis (opsional)')}
                 />
               </div>
 
@@ -1235,9 +1213,7 @@ export function MasterView({
                   type="button"
                   variant="ghost"
                   onClick={() => setIsCreateSettingModalOpen(false)}
-                >
-                  Batal
-                </Button>
+                >{t('Batal')}</Button>
                 <Button
                   type="submit"
                   disabled={
@@ -1249,7 +1225,7 @@ export function MasterView({
                     settingSubmitting
                   }
                 >
-                  {settingSubmitting ? 'Menyimpan…' : 'Simpan konfigurasi'}
+                  {settingSubmitting ? t('Menyimpan…') : t('Simpan konfigurasi')}
                 </Button>
               </div>
             </form>
@@ -1259,25 +1235,23 @@ export function MasterView({
           <Modal
             open={Boolean(editingSetting)}
             onClose={() => setEditingSetting(null)}
-            title={`Versi baru ${
-              editingSetting?.kind === 'INSTRUCTOR_FEE'
-                ? 'Honor Instruktur'
-                : 'Kuota & Kapasitas'
-            }`}
-            description="Nilai lama tetap tersimpan sebagai riwayat dan berhenti berlaku pada tanggal efektif versi baru."
+            title={t('Versi baru {jenis}', {
+              jenis: editingSetting?.kind === 'INSTRUCTOR_FEE' ? t('Honor Instruktur') : t('Kuota & Kapasitas'),
+            })}
+            description={t('Nilai lama tetap tersimpan sebagai riwayat dan berhenti berlaku pada tanggal efektif versi baru.')}
           >
             {editingSetting && (
               <form className="flex flex-col gap-4" onSubmit={handleUpdateSetting}>
                 <div className="rounded-dd-md border border-dd-line bg-dd-surface-muted/50 p-3 text-xs space-y-1">
                   <div>
-                    <span className="text-dd-muted">Cabang:</span>{' '}
+                    <span className="text-dd-muted">{t('Cabang:')}</span>{' '}
                     <strong className="text-dd-ink">
                       {branches.find((b) => b.id === (editingSetting.branchId || branchId))?.name ??
-                        'Cabang'}
+                        t('Cabang')}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-dd-muted">Tipe Kelas:</span>{' '}
+                    <span className="text-dd-muted">{t('Tipe Kelas:')}</span>{' '}
                     <strong className="text-dd-ink">
                       {classTypes.find((c) => c.id === editingSetting.classTypeId)?.name ??
                         editingSetting.classTypeId}
@@ -1285,7 +1259,7 @@ export function MasterView({
                   </div>
                   {editingSetting.instructorName && (
                     <div>
-                      <span className="text-dd-muted">Instruktur:</span>{' '}
+                      <span className="text-dd-muted">{t('Instruktur:')}</span>{' '}
                       <strong className="text-dd-ink">{editingSetting.instructorName}</strong>
                     </div>
                   )}
@@ -1294,7 +1268,7 @@ export function MasterView({
                 {editingSetting.kind === 'QUOTA_CAPACITY' ? (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <TextInput
-                      label="Minimum peserta"
+                      label={t('Minimum peserta')}
                       type="number"
                       min={1}
                       value={editingSettingValue}
@@ -1302,7 +1276,7 @@ export function MasterView({
                       required
                     />
                     <TextInput
-                      label="Kapasitas maksimum"
+                      label={t('Kapasitas maksimum')}
                       type="number"
                       min={1}
                       value={editingSettingCapacity}
@@ -1313,7 +1287,7 @@ export function MasterView({
                 ) : (
                   <>
                     <TextInput
-                      label="Honor per jam (Rp)"
+                      label={t('Honor per jam (Rp)')}
                       type="number"
                       min={0}
                       value={editingSettingValue}
@@ -1331,16 +1305,16 @@ export function MasterView({
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <DateInput
-                    label="Efektif mulai"
+                    label={t('Efektif mulai')}
                     value={editingSettingEffectiveDate}
                     onChange={(e) => setEditingSettingEffectiveDate(e.target.value)}
                     required
                   />
                   <TextInput
-                    label="Alasan perubahan"
+                    label={t('Alasan perubahan')}
                     value={editingSettingReason}
                     onChange={(e) => setEditingSettingReason(e.target.value)}
-                    placeholder="Tulis alasan perubahan (minimal 3 karakter)"
+                    placeholder={t('Tulis alasan perubahan (minimal 3 karakter)')}
                     minLength={3}
                     maxLength={500}
                     required
@@ -1348,11 +1322,9 @@ export function MasterView({
                 </div>
 
                 <div className="flex items-center justify-end gap-3 pt-3 border-t border-dd-line">
-                  <Button type="button" variant="ghost" onClick={() => setEditingSetting(null)}>
-                    Batal
-                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => setEditingSetting(null)}>{t('Batal')}</Button>
                   <Button type="submit" disabled={settingSubmitting}>
-                    {settingSubmitting ? 'Menyimpan…' : 'Simpan versi baru'}
+                    {settingSubmitting ? t('Menyimpan…') : t('Simpan versi baru')}
                   </Button>
                 </div>
               </form>
@@ -1367,8 +1339,8 @@ export function MasterView({
       {/* Class Type Edit Modal */}
       <Modal
         open={Boolean(editingClassType)}
-        title="Ubah tipe kelas"
-        description="Nama tipe kelas dapat diperbarui. Kode kelas bersifat tetap untuk menjaga konsistensi histori jadwal."
+        title={t('Ubah tipe kelas')}
+        description={t('Nama tipe kelas dapat diperbarui. Kode kelas bersifat tetap untuk menjaga konsistensi histori jadwal.')}
         busy={loading}
         dirty={Boolean(
           editingClassType &&
@@ -1390,9 +1362,7 @@ export function MasterView({
                 setClassTypeName('');
                 setClassTypeReason('');
               }}
-            >
-              Batal
-            </Button>
+            >{t('Batal')}</Button>
             <Button
               type="button"
               disabled={
@@ -1404,9 +1374,9 @@ export function MasterView({
                 void (async () => {
                   if (!editingClassType) return;
                   const confirmed = await feedback.confirm({
-                    title: 'Simpan perubahan tipe kelas?',
-                    message: `Nama ${editingClassType.code} akan diperbarui tanpa mengubah kode atau cabang.`,
-                    confirmLabel: 'Simpan perubahan',
+                    title: t('Simpan perubahan tipe kelas?'),
+                    message: t('Nama {kode} akan diperbarui tanpa mengubah kode atau cabang.', { kode: editingClassType.code }),
+                    confirmLabel: t('Simpan perubahan'),
                   });
                   if (!confirmed) return;
                   await run(async () => {
@@ -1419,27 +1389,25 @@ export function MasterView({
                     setClassTypeName('');
                     setClassTypeReason('');
                     await loadBranchContent(branchId);
-                  }, 'Tipe kelas berhasil diperbarui.');
+                  }, t('Tipe kelas berhasil diperbarui.'));
                 })()
               }
-            >
-              Simpan perubahan
-            </Button>
+            >{t('Simpan perubahan')}</Button>
           </div>
         }
       >
         {editingClassType && (
           <div className="grid gap-4">
-            <TextInput label="Kode kelas" value={editingClassType.code} disabled />
+            <TextInput label={t('Kode kelas')} value={editingClassType.code} disabled />
             <TextInput
-              label="Nama kelas"
+              label={t('Nama kelas')}
               value={classTypeName}
               onChange={(event) => setClassTypeName(event.target.value)}
               required
             />
             <TextInput
-              label="Alasan perubahan (opsional)"
-              placeholder="Contoh: Penyesuaian nama kelas studio"
+              label={t('Alasan perubahan (opsional)')}
+              placeholder={t('Contoh: Penyesuaian nama kelas studio')}
               value={classTypeReason}
               onChange={(event) => setClassTypeReason(event.target.value)}
             />
@@ -1473,11 +1441,11 @@ export function MasterView({
         open={Boolean(settingToDelete)}
         title={
           settingToDelete?.deletable
-            ? 'Hapus tarif yang belum berlaku?'
-            : 'Hapus versi tarif yang salah input?'
+            ? t('Hapus tarif yang belum berlaku?')
+            : t('Hapus versi tarif yang salah input?')
         }
         description={settingToDelete ? keteranganHapus(settingToDelete, dampakHapus) : undefined}
-        confirmLabel={settingToDelete?.deletable ? 'Hapus tarif' : 'Hapus versi keliru'}
+        confirmLabel={settingToDelete?.deletable ? t('Hapus tarif') : t('Hapus versi keliru')}
         tone="danger"
         minLength={settingToDelete?.deletable ? 3 : 10}
         maxLength={500}
@@ -1491,7 +1459,7 @@ export function MasterView({
             if (item.deletable) await client.deleteSetting('INSTRUCTOR_FEE', item.id, reason);
             else await client.deleteSetting('INSTRUCTOR_FEE', item.id, reason, true);
             await loadBranchContent(branchId, kind);
-          }, 'Tarif dihapus.');
+          }, t('Tarif dihapus.'));
         }}
       />
       <LifecycleDialog
@@ -1500,7 +1468,7 @@ export function MasterView({
             ? {
                 kind: 'min-quota',
                 id: quotaToDelete.id,
-                name: classTypes.find((c) => c.id === quotaToDelete.classTypeId)?.name ?? 'pengaturan kuota',
+                name: classTypes.find((c) => c.id === quotaToDelete.classTypeId)?.name ?? t('pengaturan kuota'),
                 action: 'delete',
               }
             : null

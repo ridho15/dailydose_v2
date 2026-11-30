@@ -13,6 +13,7 @@ import {
   Suspense,
   type ReactNode,
 } from 'react';
+import { useBahasa } from '../lib/bahasa';
 
 export type AppLoadingToken = string & { readonly __brand: 'AppLoadingToken' };
 
@@ -137,6 +138,7 @@ export function foregroundFetch(
 const LoadingContext = createContext<AppLoadingController | null>(null);
 
 function GlobalTopLoader({ snapshot }: { snapshot: LoadingSnapshot }) {
+  const { t } = useBahasa();
   const active = snapshot.count > 0;
   const [visible, setVisible] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -201,8 +203,8 @@ function GlobalTopLoader({ snapshot }: { snapshot: LoadingSnapshot }) {
     <>
       <div
         role="progressbar"
-        aria-label={snapshot.label}
-        aria-valuetext={completing ? 'Selesai memuat' : 'Sedang memuat'}
+        aria-label={t(snapshot.label)}
+        aria-valuetext={completing ? t('Selesai memuat') : t('Sedang memuat')}
         className="pointer-events-none fixed inset-x-0 top-0 z-[200] h-[3px] overflow-hidden bg-dd-forest/10"
       >
         <span
@@ -211,7 +213,7 @@ function GlobalTopLoader({ snapshot }: { snapshot: LoadingSnapshot }) {
         />
       </div>
       <span className="sr-only" role="status" aria-live="polite">
-        {completing ? 'Selesai memuat.' : snapshot.label}
+        {completing ? t('Selesai memuat.') : t(snapshot.label)}
       </span>
     </>
   );

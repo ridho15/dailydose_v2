@@ -1,4 +1,5 @@
-export class ContentApiError extends Error {
+
+import { tr } from '../lib/bahasa';export class ContentApiError extends Error {
   constructor(
     readonly status: number,
     readonly code?: string,
@@ -29,21 +30,21 @@ export function contentFailure(error: unknown, fallback: string, context: 'slide
   const issues = failure?.details?.map((detail) => detail.issue) ?? [];
   if (failure?.code === 'VALIDATION_ERROR') {
     if (context === 'faq') {
-      if (issues.includes('TOO_SHORT')) return 'Pertanyaan dan jawaban minimal 5 karakter.';
-      if (issues.includes('REQUIRED')) return 'Pertanyaan dan jawaban setiap butir wajib diisi.';
+      if (issues.includes('TOO_SHORT')) return tr('Pertanyaan dan jawaban minimal 5 karakter.');
+      if (issues.includes('REQUIRED')) return tr('Pertanyaan dan jawaban setiap butir wajib diisi.');
       if (issues.includes('TOO_LONG'))
-        return 'Ada pertanyaan (maks. 200 karakter) atau jawaban (maks. 1500 karakter) yang terlalu panjang.';
-      return 'Isi FAQ belum valid. Isi minimal 1 dan maksimal 50 pertanyaan.';
+        return tr('Ada pertanyaan (maks. 200 karakter) atau jawaban (maks. 1500 karakter) yang terlalu panjang.');
+      return tr('Isi FAQ belum valid. Isi minimal 1 dan maksimal 50 pertanyaan.');
     }
     if (issues.includes('UNSAFE_URL'))
-      return 'Alamat gambar atau tautan tombol tidak aman. Gunakan alamat relatif (mis. /packages) atau https.';
-    if (issues.includes('REQUIRED')) return 'Judul, deskripsi, dan gambar setiap slide wajib diisi.';
-    if (issues.includes('TOO_LONG')) return 'Ada teks slide yang terlalu panjang. Persingkat lalu coba lagi.';
-    return 'Isi slider belum valid. Periksa jumlah slide (maks. 10), durasi, dan isian setiap slide.';
+      return tr('Alamat gambar atau tautan tombol tidak aman. Gunakan alamat relatif (mis. /packages) atau https.');
+    if (issues.includes('REQUIRED')) return tr('Judul, deskripsi, dan gambar setiap slide wajib diisi.');
+    if (issues.includes('TOO_LONG')) return tr('Ada teks slide yang terlalu panjang. Persingkat lalu coba lagi.');
+    return tr('Isi slider belum valid. Periksa jumlah slide (maks. 10), durasi, dan isian setiap slide.');
   }
   if (failure?.status === 403 || failure?.status === 404)
     return context === 'faq'
-      ? 'Anda tidak memiliki izin mengelola FAQ.'
-      : 'Anda tidak memiliki izin mengelola konten beranda.';
+      ? tr('Anda tidak memiliki izin mengelola FAQ.')
+      : tr('Anda tidak memiliki izin mengelola konten beranda.');
   return fallback;
 }

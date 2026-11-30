@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, IconButton } from './actions';
+import { tr, useBahasa } from '../lib/bahasa';
 
 export type OverlayPhase = 'entering' | 'open' | 'exiting';
 
@@ -248,7 +249,7 @@ export function messageForApiError(error: unknown): {
             ? known.ADMIN_BACKFILL_WINDOW_CLOSED!
             : ['Terjadi kendala', 'Permintaan belum dapat diproses. Silakan coba kembali.'];
   const [title, message] = (code && known[code]) || fallback;
-  return { title, message, correlationReference: response?.correlationId };
+  return { title: tr(title), message: tr(message), correlationReference: response?.correlationId };
 }
 
 export type AlertBannerProps = Omit<AppAlert, 'id'> & {
@@ -269,6 +270,7 @@ export function AlertBanner({
   durationMs = 5000,
   dismissible = true,
 }: AlertBannerProps) {
+  const { t } = useBahasa();
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
@@ -299,10 +301,12 @@ export function AlertBanner({
       <div className="flex items-start gap-3 min-w-0 flex-1">
         <Icon className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <strong className="block text-sm font-semibold">{title}</strong>
-          {message && <p className="mt-1 text-sm leading-6 opacity-90">{message}</p>}
+          <strong className="block text-sm font-semibold">{t(title)}</strong>
+          {message && <p className="mt-1 text-sm leading-6 opacity-90">{t(message)}</p>}
           {correlationReference && (
-            <p className="mt-2 text-xs opacity-70">Kode bantuan: {correlationReference}</p>
+            <p className="mt-2 text-xs opacity-70">
+              {t('Kode bantuan:')} {correlationReference}
+            </p>
           )}
           {action && (
             <Button
@@ -312,7 +316,7 @@ export function AlertBanner({
               className="mt-3"
               onClick={action.onSelect}
             >
-              {action.label}
+              {t(action.label)}
             </Button>
           )}
         </div>
@@ -325,7 +329,7 @@ export function AlertBanner({
             onDismiss?.();
           }}
           className="ml-2 -mr-1 -mt-1 p-1 rounded-dd-sm text-current opacity-60 hover:opacity-100 hover:bg-black/5 transition cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
-          aria-label="Tutup pemberitahuan"
+          aria-label={t('Tutup pemberitahuan')}
         >
           <X className="size-4" />
         </button>
@@ -367,6 +371,7 @@ export function Modal({
   onDirtyClose?: () => boolean | Promise<boolean>;
   placement?: 'center' | 'right';
 }) {
+  const { t } = useBahasa();
   const titleId = useId();
   const descriptionId = useId();
   const dialogId = useId();
@@ -474,17 +479,17 @@ export function Modal({
         >
           <div>
             <h2 id={titleId} className="text-xl font-semibold text-dd-ink">
-              {title}
+              {t(title)}
             </h2>
             {description && (
               <p id={descriptionId} className="mt-2 text-sm leading-6 text-dd-muted">
-                {description}
+                {t(description)}
               </p>
             )}
           </div>
           {showCloseButton && (
             <IconButton
-              label="Tutup dialog"
+              label={t('Tutup dialog')}
               variant="ghost"
               onClick={() => void requestClose()}
               disabled={busy}
@@ -531,21 +536,26 @@ export function DestructiveDialog({
   scope?: string;
   children: ReactNode;
 }) {
+  const { t } = useBahasa();
   return (
     <Modal
       {...props}
       description={
         props.description ??
-        'Tindakan ini berdampak pada data operasional dan akan dicatat dalam audit log.'
+        t('Tindakan ini berdampak pada data operasional dan akan dicatat dalam audit log.')
       }
     >
       <div className="mb-5 rounded-dd-md border border-dd-danger/30 bg-dd-danger-soft p-4 text-sm text-dd-danger">
         <div className="flex gap-3">
           <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <div>
-            <strong>Dampak</strong>
-            <p className="mt-1 leading-6">{impact}</p>
-            {scope && <p className="mt-2 font-semibold">Scope: {scope}</p>}
+            <strong>{t('Dampak')}</strong>
+            <p className="mt-1 leading-6">{t(impact)}</p>
+            {scope && (
+              <p className="mt-2 font-semibold">
+                {t('Cakupan:')} {t(scope)}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -555,6 +565,7 @@ export function DestructiveDialog({
 }
 
 function ToastItem({ toast, onDismiss }: { toast: Stored<AppToast>; onDismiss(id: string): void }) {
+  const { t } = useBahasa();
   const Icon = icons[toast.tone];
   useEffect(() => {
     if (toast.durationMs === 0) return;
@@ -568,10 +579,12 @@ function ToastItem({ toast, onDismiss }: { toast: Stored<AppToast>; onDismiss(id
     >
       <Icon className="mt-0.5 size-5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <strong className="block text-sm">{toast.title}</strong>
-        {toast.message && <p className="mt-1 text-sm leading-5 opacity-90">{toast.message}</p>}
+        <strong className="block text-sm">{t(toast.title)}</strong>
+        {toast.message && <p className="mt-1 text-sm leading-5 opacity-90">{t(toast.message)}</p>}
         {toast.correlationReference && (
-          <p className="mt-2 text-xs opacity-70">Referensi: {toast.correlationReference}</p>
+          <p className="mt-2 text-xs opacity-70">
+            {t('Referensi:')} {toast.correlationReference}
+          </p>
         )}
         {toast.action && (
           <Button
@@ -581,13 +594,13 @@ function ToastItem({ toast, onDismiss }: { toast: Stored<AppToast>; onDismiss(id
             className="mt-2"
             onClick={toast.action.onSelect}
           >
-            {toast.action.label}
+            {t(toast.action.label)}
           </Button>
         )}
       </div>
       {toast.dismissible !== false && (
         <IconButton
-          label={`Tutup pesan ${toast.title}`}
+          label={t('Tutup pesan {judul}', { judul: t(toast.title) })}
           variant="ghost"
           size="sm"
           onClick={() => onDismiss(toast.id)}
@@ -607,10 +620,11 @@ export function ToastViewport({
   toasts: Stored<AppToast>[];
   onDismiss(id: string): void;
 }) {
+  const { t } = useBahasa();
   return (
     <div
       role="region"
-      aria-label="Pesan aplikasi"
+      aria-label={t('Pesan aplikasi')}
       className="pointer-events-none fixed inset-x-4 top-4 z-[150] ml-auto grid max-w-sm gap-3 sm:left-auto sm:right-5"
     >
       {toasts.map((toast) => (
@@ -621,6 +635,7 @@ export function ToastViewport({
 }
 
 export function AppFeedbackProvider({ children }: { children: ReactNode }) {
+  const { t } = useBahasa();
   const [toasts, setToasts] = useState<Stored<AppToast>[]>([]);
   const [alerts, setAlerts] = useState<Stored<AppAlert>[]>([]);
   const [confirmation, setConfirmation] = useState<{
@@ -670,16 +685,18 @@ export function AppFeedbackProvider({ children }: { children: ReactNode }) {
         onClose={() => currentAlert && dismiss(currentAlert.id)}
       >
         {currentAlert?.correlationReference && (
-          <p className="text-xs text-dd-muted">Referensi: {currentAlert.correlationReference}</p>
+          <p className="text-xs text-dd-muted">
+            {t('Referensi:')} {currentAlert.correlationReference}
+          </p>
         )}
         <div className="mt-5 flex justify-end gap-3">
           {currentAlert?.action && (
             <Button type="button" variant="secondary" onClick={currentAlert.action.onSelect}>
-              {currentAlert.action.label}
+              {t(currentAlert.action.label)}
             </Button>
           )}
           <Button type="button" onClick={() => currentAlert && dismiss(currentAlert.id)}>
-            {currentAlert?.closeLabel ?? 'Tutup'}
+            {t(currentAlert?.closeLabel ?? 'Tutup')}
           </Button>
         </div>
       </Modal>
@@ -691,19 +708,19 @@ export function AppFeedbackProvider({ children }: { children: ReactNode }) {
       >
         {confirmation?.input.correlationReference && (
           <p className="text-xs text-dd-muted">
-            Referensi: {confirmation.input.correlationReference}
+            {t('Referensi:')} {confirmation.input.correlationReference}
           </p>
         )}
         <div className="mt-5 flex justify-end gap-3">
           <Button type="button" variant="secondary" onClick={() => resolveConfirmation(false)}>
-            {confirmation?.input.cancelLabel ?? 'Batal'}
+            {t(confirmation?.input.cancelLabel ?? 'Batal')}
           </Button>
           <Button
             type="button"
             onClick={() => resolveConfirmation(true)}
             variant={confirmation?.input.tone === 'danger' ? 'danger' : 'primary'}
           >
-            {confirmation?.input.confirmLabel ?? 'Lanjutkan'}
+            {t(confirmation?.input.confirmLabel ?? 'Lanjutkan')}
           </Button>
         </div>
       </Modal>

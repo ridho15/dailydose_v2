@@ -9,12 +9,14 @@ import { browserIdentityClient, type IdentityClient } from '@/api-clients/identi
 import { PageHeader, Skeleton } from '../../ui';
 import { useSessionContext } from '../../session-context';
 import { useTrackedRouter } from '../../components/app-loading';
+import { useBahasa } from '../../lib/bahasa';
 
 type Status = Awaited<ReturnType<IdentityClient['securityStatus']>> & {
   passwordChangeRequired?: boolean;
 };
 
 export function SecurityView({ client = browserIdentityClient }: { client?: IdentityClient }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const sessionContext = useSessionContext();
   const [redirectTo, setRedirectTo] = useState('');
@@ -32,7 +34,7 @@ export function SecurityView({ client = browserIdentityClient }: { client?: Iden
       setStatus(await client.securityStatus());
       setError('');
     } catch {
-      setError('Status keamanan tidak dapat dimuat.');
+      setError(t('Status keamanan tidak dapat dimuat.'));
     } finally {
       setLoading(false);
     }
@@ -40,36 +42,36 @@ export function SecurityView({ client = browserIdentityClient }: { client?: Iden
 
   useEffect(() => void load(), []);
 
-  if (loading) return <Skeleton label="Memuat keamanan akun" />;
+  if (loading) return <Skeleton label={t('Memuat keamanan akun')} />;
 
   const isPasswordActive = Boolean(status?.passwordEnabled ?? (status as any)?.hasPassword);
 
   const requirements = [
-    { label: 'Minimal 8 karakter', met: nextPassword.length >= 8 },
+    { label: t('Minimal 8 karakter'), met: nextPassword.length >= 8 },
     {
-      label: 'Huruf besar dan kecil',
+      label: t('Huruf besar dan kecil'),
       met: /[a-z]/.test(nextPassword) && /[A-Z]/.test(nextPassword),
     },
-    { label: 'Memiliki angka', met: /\d/.test(nextPassword) },
+    { label: t('Memiliki angka'), met: /\d/.test(nextPassword) },
   ];
 
   return (
     <main className="mx-auto max-w-3xl space-y-6" aria-labelledby="security-title">
       {redirectTo && <PasswordChangeRedirect target={redirectTo} />}
       <PageHeader
-        eyebrow="Akun"
-        title="Keamanan Akun"
-        description="Perbarui password untuk melindungi akses akun dan seluruh transaksi Anda."
+        eyebrow={t('Akun')}
+        title={t('Keamanan Akun')}
+        description={t('Perbarui password untuk melindungi akses akun dan seluruh transaksi Anda.')}
         titleId="security-title"
         backHref="/account/profile"
-        backLabel="Kembali ke Profil"
+        backLabel={t('Kembali ke Profil')}
       />
 
       {status?.passwordChangeRequired && (
         <section className="rounded-dd-xl border border-dd-warning/30 bg-dd-warning-soft p-5 text-sm text-dd-warning">
-          <strong>Password awal wajib diganti.</strong>
+          <strong>{t('Password awal wajib diganti.')}</strong>
           <p className="mt-1">
-            Setelah password baru tersimpan, akses akun dan transaksi akan dibuka.
+            {t('Setelah password baru tersimpan, akses akun dan transaksi akan dibuka.')}
           </p>
         </section>
       )}
@@ -78,7 +80,7 @@ export function SecurityView({ client = browserIdentityClient }: { client?: Iden
         <section className="rounded-dd-xl border border-dd-danger/20 bg-white p-5">
           <strong>{error}</strong>
           <Button type="button" className="mt-4" onClick={() => void load()}>
-            Coba lagi
+            {t('Coba lagi')}
           </Button>
         </section>
       )}
@@ -89,18 +91,18 @@ export function SecurityView({ client = browserIdentityClient }: { client?: Iden
             <ShieldCheck className="size-5" />
           </span>
           <div>
-            <h2 className="text-lg font-semibold">Status password</h2>
+            <h2 className="text-lg font-semibold">{t('Status password')}</h2>
             <p className="mt-1 text-sm font-semibold text-dd-ink">
-              {isPasswordActive ? 'Password aktif' : 'Password belum aktif'}
+              {isPasswordActive ? t('Password aktif') : t('Password belum aktif')}
             </p>
             <p className="mt-1 text-sm text-dd-muted">
               {isPasswordActive
-                ? 'Password akun Anda aktif dan dapat diperbarui kapan saja.'
-                : 'Aktifkan password untuk melindungi akun ini.'}
+                ? t('Password akun Anda aktif dan dapat diperbarui kapan saja.')
+                : t('Aktifkan password untuk melindungi akun ini.')}
             </p>
             {isPasswordActive && (
               <p className="mt-2 text-xs text-dd-muted">
-                Catatan: Mengubah password akan otomatis mencabut sesi login pada peramban dan perangkat lain demi keamanan akun Anda.
+                {t('Catatan: Mengubah password akan otomatis mencabut sesi login pada peramban dan perangkat lain demi keamanan akun Anda.')}
               </p>
             )}
           </div>
@@ -111,7 +113,7 @@ export function SecurityView({ client = browserIdentityClient }: { client?: Iden
         <form
           method="post"
           className="rounded-dd-xl border border-dd-line bg-white p-5 sm:p-6"
-          aria-label="Ubah password"
+          aria-label={t('Ubah password')}
           onSubmit={async (event) => {
             event.preventDefault();
             if (saving) return;
@@ -125,15 +127,15 @@ export function SecurityView({ client = browserIdentityClient }: { client?: Iden
               setNextPassword('');
               feedback.showToast({
                 tone: 'success',
-                title: 'Password diperbarui',
-                message: 'Sesi lain telah dicabut untuk melindungi akun Anda.',
+                title: t('Password diperbarui'),
+                message: t('Sesi lain telah dicabut untuk melindungi akun Anda.'),
               });
               await load();
               const refreshed = await sessionContext?.refresh({ quiet: true });
               if (refreshed && !refreshed.passwordChangeRequired)
                 setRedirectTo(refreshed.roles.includes('CUSTOMER') ? '/account' : '/workspace');
             } catch {
-              setError('Password saat ini tidak valid atau password baru belum memenuhi syarat.');
+              setError(t('Password saat ini tidak valid atau password baru belum memenuhi syarat.'));
             } finally {
               setSaving(false);
             }
@@ -141,19 +143,19 @@ export function SecurityView({ client = browserIdentityClient }: { client?: Iden
         >
           <div className="flex items-center gap-3">
             <KeyRound className="size-5 text-dd-forest" />
-            <h2 className="text-lg font-semibold">Ubah password</h2>
+            <h2 className="text-lg font-semibold">{t('Ubah password')}</h2>
           </div>
           <div className="mt-5 grid gap-5">
             <PasswordField
               name="current"
-              label="Password saat ini"
+              label={t('Password saat ini')}
               shown={showCurrent}
               onToggle={() => setShowCurrent((value) => !value)}
               autoComplete="current-password"
             />
             <PasswordField
               name="next"
-              label="Password baru"
+              label={t('Password baru')}
               shown={showNext}
               onToggle={() => setShowNext((value) => !value)}
               autoComplete="new-password"
@@ -184,10 +186,10 @@ export function SecurityView({ client = browserIdentityClient }: { client?: Iden
             type="submit"
             disabled={saving || requirements.some((item) => !item.met)}
             loading={saving}
-            loadingLabel="Menyimpan…"
+            loadingLabel={t('Menyimpan…')}
             className="mt-5"
           >
-            Simpan password
+            {t('Simpan password')}
           </Button>
         </form>
       )}
@@ -218,6 +220,7 @@ function PasswordField({
   value?: string;
   onChange?(value: string): void;
 }) {
+  const { t } = useBahasa();
   return (
     <label className="grid gap-2 text-sm font-semibold">
       {label}
@@ -234,7 +237,7 @@ function PasswordField({
           className={`${controlClassName} pr-12`}
         />
         <IconButton
-          label={`${shown ? 'Sembunyikan' : 'Tampilkan'} ${label.toLowerCase()}`}
+          label={shown ? t('Sembunyikan {kolom}', { kolom: label.toLowerCase() }) : t('Tampilkan {kolom}', { kolom: label.toLowerCase() })}
           variant="ghost"
           onClick={onToggle}
           className="absolute right-1 top-1/2 size-11 -translate-y-1/2 text-dd-muted"

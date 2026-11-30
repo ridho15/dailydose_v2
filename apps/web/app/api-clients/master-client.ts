@@ -1,5 +1,6 @@
 import { apiFetch, parseApiError } from '../lib/api-client';
 import { notifySessionFailure } from './session-client';
+import { tr } from '../lib/bahasa';
 
 export interface Studio {
   id: string;
@@ -497,12 +498,12 @@ export function masterFailureMessage(error: unknown): string {
 
   const detailsArray = Array.isArray(parsed.details) ? parsed.details : [];
   const issue = (detailsArray[0] as { issue?: string } | undefined)?.issue;
-  if (issue) return issue;
+  if (issue) return tr(issue);
 
   const code = parsed.code;
   // Specific domain codes take precedence
   if (code && code !== 'VALIDATION_ERROR' && masterMessages[code]) {
-    return masterMessages[code]!;
+    return tr(masterMessages[code]!);
   }
 
   // If server provided a specific message and it's not generic
@@ -515,16 +516,16 @@ export function masterFailureMessage(error: unknown): string {
     parsed.message.toLowerCase() !== 'validation error' &&
     parsed.message.toLowerCase() !== 'bad request'
   ) {
-    return parsed.message;
+    return tr(parsed.message);
   }
 
-  if (code && masterMessages[code]) return masterMessages[code]!;
+  if (code && masterMessages[code]) return tr(masterMessages[code]!);
 
   if (parsed.status === 409 && code) {
-    if (code === 'STALE_VERSION') return masterMessages.STALE_VERSION!;
-    if (code === 'EFFECTIVE_PERIOD_OVERLAP') return masterMessages.EFFECTIVE_PERIOD_OVERLAP!;
+    if (code === 'STALE_VERSION') return tr(masterMessages.STALE_VERSION!);
+    if (code === 'EFFECTIVE_PERIOD_OVERLAP') return tr(masterMessages.EFFECTIVE_PERIOD_OVERLAP!);
   }
 
   const generic = masterFailure(error);
-  return masterMessages[generic] ?? masterMessages.REQUEST_FAILED!;
+  return tr(masterMessages[generic] ?? masterMessages.REQUEST_FAILED!);
 }

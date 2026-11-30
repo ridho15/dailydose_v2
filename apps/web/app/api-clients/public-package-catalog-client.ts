@@ -6,6 +6,7 @@ import {
   type PublicPackageSummary,
 } from './public-api-client';
 import { appLoading } from '../components/app-loading';
+import { tr } from '../lib/bahasa';
 
 export type PublicPackageBranch = Pick<PublicBranch, 'id' | 'code' | 'name' | 'timezone'> &
   Partial<Pick<PublicBranch, 'publicProfile'>>;
@@ -54,7 +55,7 @@ export const browserPublicPackageCatalogClient: PublicPackageCatalogClient = {
         const classType =
           item.classType ??
           raw.classTypes?.[0] ??
-          ({ id: 'all', code: 'ALL', name: 'Semua Kelas' } as PublicClassTypeRef);
+          ({ id: 'all', code: 'ALL', name: tr('Semua Kelas') } as PublicClassTypeRef);
         return {
           ...item,
           branchId: item.branch?.id ?? item.branchId ?? branchId ?? '',
@@ -92,8 +93,8 @@ export const browserPublicPackageCatalogClient: PublicPackageCatalogClient = {
 
 export function publicPackageFailure(error: unknown) {
   const status = publicApiStatus(error);
-  if (status === 404) return 'Studio tidak tersedia.';
-  if (status === 422) return 'Studio yang dipilih tidak valid.';
-  if (status === 503) return 'Paket sedang tidak tersedia. Silakan coba kembali.';
-  return 'Paket belum dapat dimuat. Periksa koneksi lalu coba lagi.';
+  if (status === 404) return tr('Studio tidak tersedia.');
+  if (status === 422) return tr('Studio yang dipilih tidak valid.');
+  if (status === 503) return tr('Paket sedang tidak tersedia. Silakan coba kembali.');
+  return tr('Paket belum dapat dimuat. Periksa koneksi lalu coba lagi.');
 }

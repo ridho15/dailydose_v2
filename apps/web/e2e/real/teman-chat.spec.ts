@@ -17,6 +17,7 @@ const GROUP = 'c1000000-0000-4000-8000-000000000001';
 const PAKET = '20000000-0000-4000-8000-000000000001';
 const SLOT = 'e2e00000-0000-4000-8000-0000000000c1';
 const PASSWORD = 'ridho123';
+const BASE_URL = process.env.DD_PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:32120';
 const EMAIL = { maya: 'customer.maya@dailydose.test', cindy: 'cindyedelene@gmail.com', manager: 'manager.gg@dailydose.test' };
 const VERSI_SYARAT = '2026-11-25';
 
@@ -28,6 +29,8 @@ async function bersihkan(ids: string[]) {
   await prisma.blokirMember.deleteMany({ where: { OR: [{ pemblokirId: { in: ids } }, { diblokirId: { in: ids } }] } });
   await prisma.pertemanan.deleteMany({ where: { OR: [{ pengajakId: { in: ids } }, { diajakId: { in: ids } }] } });
   await prisma.sosialMember.deleteMany({ where: { userId: { in: ids } } });
+  await prisma.preferensiBahasa.deleteMany({ where: { userId: { in: ids } } });
+  await prisma.notification.deleteMany({ where: { userId: { in: ids }, eventKey: { startsWith: 'teman.' } } });
   await prisma.kehadiranPelanggan.deleteMany({ where: { booking: { classSlotId: SLOT } } });
   await prisma.pemesananKelas.deleteMany({ where: { classSlotId: SLOT } });
   await prisma.slotKelas.deleteMany({ where: { id: SLOT } });
@@ -35,6 +38,8 @@ async function bersihkan(ids: string[]) {
 
 async function masuk(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  // Tampilan tetap bahasa Indonesia (cookie mengalahkan bahasa akun); bahasa akun dipakai untuk notifikasi.
+  await context.addCookies([{ name: 'dd_bahasa', value: 'id', url: BASE_URL }]);
   const page = await context.newPage();
   await page.goto('/sign-in');
   await page.getByLabel(/Email, username, atau WhatsApp/i).fill(email);
@@ -69,6 +74,7 @@ test.describe('Teman dan chat member', () => {
     }
     // Cindy sudah menyalakan "Tampilkan saya"; Maya menyalakannya lewat layar.
     await prisma.sosialMember.create({ data: { userId: id.cindy, tampil: true } });
+    await prisma.preferensiBahasa.create({ data: { userId: id.cindy, bahasa: 'zh' } });
   });
 
   test.afterAll(async () => {
@@ -96,6 +102,10 @@ test.describe('Teman dan chat member', () => {
     await maya.screenshot({ path: 'test-results/teman-sekelas-390.png', fullPage: true });
     const ajakan = await prisma.pertemanan.findFirstOrThrow({ where: { pengajakId: id.maya, diajakId: id.cindy } });
     expect(ajakan).toMatchObject({ status: 'PENDING', branchId: GG, classSlotId: SLOT });
+    // Notifikasi ke Cindy (bahasa akun Mandarin) ditulis dalam bahasa Mandarin.
+    const notifCindy = await prisma.notification.findFirstOrThrow({ where: { userId: id.cindy, eventKey: { startsWith: 'teman.ajakan:' } } });
+    expect(notifCindy.title).toBe('好友邀请');
+    expect(notifCindy.message).toMatch(/^Maya.* 在 .* 课后向您发送了好友邀请。$/);
 
     // Cindy menerima dari tab Ajakan; badge menu Teman menghitung ajakan masuk.
     const cindy = await masuk(browser, EMAIL.cindy);
@@ -104,6 +114,10 @@ test.describe('Teman dan chat member', () => {
     await cindy.getByRole('button', { name: 'Terima' }).click();
     await expect(cindy.getByText(/Anda sekarang berteman dengan /)).toBeVisible();
     expect((await prisma.pertemanan.findUniqueOrThrow({ where: { id: ajakan.id } })).status).toBe('ACCEPTED');
+    // Maya belum memilih bahasa akun: notifikasinya tetap bahasa Indonesia.
+    const notifMaya = await prisma.notification.findFirstOrThrow({ where: { userId: id.maya, eventKey: `teman.diterima:${ajakan.id}` } });
+    expect(notifMaya.title).toBe('Ajakan diterima');
+    expect(notifMaya.message).toMatch(/menerima ajakan berteman Anda\. Sekarang Anda bisa saling kirim pesan\.$/);
 
     // Maya membuka chat dari tab Teman dan mengirim pesan dengan Enter.
     await maya.goto('/account/teman?tab=teman');

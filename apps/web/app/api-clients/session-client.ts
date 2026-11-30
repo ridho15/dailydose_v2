@@ -1,5 +1,6 @@
 import { appLoading } from '../components/app-loading';
 import { refreshSesiSekali } from '../lib/refresh-sesi';
+import { tandaiKeluarAkun, terapkanBahasaAkun } from '../lib/bahasa';
 
 export type SessionStatus =
   'loading' | 'authenticated' | 'unauthenticated' | 'expired' | 'dependency-error';
@@ -39,6 +40,8 @@ export interface WebSession {
   termsVersion?: string;
   /** Penanda versi foto profil (null = belum ada); dipakai sebagai cache-buster gambar avatar. */
   fotoProfil?: string | null;
+  /** Bahasa tampilan tersimpan di akun (null = belum memilih); dipakai bila browser belum punya cookie. */
+  bahasa?: 'id' | 'en' | 'zh' | null;
 }
 
 export interface SessionClient {
@@ -91,6 +94,8 @@ export function setSessionHint(): void {
 }
 
 export function clearSessionHint(): void {
+  // Tanpa sesi, ganti bahasa tidak lagi dikirim ke akun.
+  tandaiKeluarAkun();
   if (typeof window === 'undefined') return;
   try {
     if (typeof localStorage !== 'undefined') localStorage.removeItem('dd_session_hint');
@@ -144,6 +149,7 @@ export const browserSessionClient: SessionClient = {
       value = (await fetchMe()) as unknown as typeof value;
     }
     setSessionHint();
+    terapkanBahasaAkun(value.bahasa);
     return { ...value, sessionExpiresAt: new Date(value.sessionExpiresAt) };
   },
   async logout() {

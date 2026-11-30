@@ -1,11 +1,18 @@
 import type { KasPayrollSimpanan } from '../api-clients/keuangan-client';
+import { tr, useBahasa } from '../lib/bahasa';
 
 const rp = (n: number) => `${n < 0 ? '−' : ''}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
 
 /** Ringkasan satu baris untuk kartu: saldo awal, masuk, honor ditransfer, pembalikan. */
 export function catatanKasPayroll(kas: KasPayrollSimpanan): string {
-  const balik = kas.total.keluarBalikRp ? ` · pembatalan/refund ${rp(kas.total.keluarBalikRp)}` : '';
-  return `Saldo awal ${rp(kas.total.saldoAwalRp)} · masuk ${rp(kas.total.masukRp)} · honor ditransfer ${rp(kas.total.keluarPayrollRp)}${balik}`;
+  const balik = kas.total.keluarBalikRp
+    ? ` · ${tr('pembatalan/refund {nominal}', { nominal: rp(kas.total.keluarBalikRp) })}`
+    : '';
+  return `${tr('Saldo awal {awal} · masuk {masuk} · honor ditransfer {honor}', {
+    awal: rp(kas.total.saldoAwalRp),
+    masuk: rp(kas.total.masukRp),
+    honor: rp(kas.total.keluarPayrollRp),
+  })}${balik}`;
 }
 
 /**
@@ -16,54 +23,54 @@ export function catatanKasPayroll(kas: KasPayrollSimpanan): string {
  */
 export function KasPayrollSimpananTabel({
   kas,
-  judul = 'Kas payroll simpanan',
+  judul,
   judulId = 'kas-payroll-title',
 }: {
   kas: KasPayrollSimpanan;
   judul?: string;
   judulId?: string;
 }) {
+  const { t } = useBahasa();
   if (!kas.berlaku) return null;
   const adaBalik = kas.total.keluarBalikRp > 0;
   // Server lama belum mengirim honor terhutang: kolomnya tidak ditampilkan daripada menampilkan Rp 0 palsu.
   const adaTerhutang = kas.total.honorTerhutangRp !== undefined;
-  const baris = kas.cabang.length > 1 ? [...kas.cabang, { ...kas.total, branchId: 'total', branchName: 'Total' }] : kas.cabang;
+  const baris = kas.cabang.length > 1 ? [...kas.cabang, { ...kas.total, branchId: 'total', branchName: t('Total') }] : kas.cabang;
   return (
     <section aria-labelledby={judulId} className="space-y-2">
       <h3 id={judulId} className="m-0 text-lg font-semibold">
-        {judul}
+        {judul ?? t('Kas payroll simpanan')}
       </h3>
       <p className="m-0 text-sm text-dd-muted">
-        Masuk dari modal paket terjual. Honor instruktur yang dicatat sudah ditransfer keluar dari kas ini pada bulan
-        tanggal transfernya, dan tidak mengurangi laba.
+        {t('Masuk dari modal paket terjual. Honor instruktur yang dicatat sudah ditransfer keluar dari kas ini pada bulan tanggal transfernya, dan tidak mengurangi laba.')}
       </p>
       <div className="overflow-x-auto rounded-dd-lg border border-dd-line bg-white px-5">
         <table className="w-full min-w-[760px] text-[15px]">
           <thead className="text-sm text-dd-muted">
             <tr className="border-b border-dd-line">
-              <th scope="col" className="py-3 pr-4 text-left font-medium">
-                Cabang
+              <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-left font-medium">
+                {t('Cabang')}
               </th>
-              <th scope="col" className="py-3 pr-4 text-right font-medium">
-                Saldo awal
+              <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
+                {t('Saldo awal')}
               </th>
-              <th scope="col" className="py-3 pr-4 text-right font-medium">
-                Masuk
+              <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
+                {t('Masuk||uang')}
               </th>
-              <th scope="col" className="py-3 pr-4 text-right font-medium">
-                Honor ditransfer
+              <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
+                {t('Honor ditransfer')}
               </th>
               {adaBalik && (
-                <th scope="col" className="py-3 pr-4 text-right font-medium">
-                  Keluar (pembatalan/refund)
+                <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
+                  {t('Keluar (pembatalan/refund)')}
                 </th>
               )}
-              <th scope="col" className="py-3 text-right font-medium">
-                Saldo akhir
+              <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 text-right font-medium">
+                {t('Saldo akhir')}
               </th>
               {adaTerhutang && (
-                <th scope="col" className="border-l border-dd-line py-3 pl-4 text-right font-medium">
-                  Honor terhutang belum ditransfer
+                <th scope="col" /* i18n-abaikan: atribut HTML */ className="border-l border-dd-line py-3 pl-4 text-right font-medium">
+                  {t('Honor terhutang belum ditransfer')}
                 </th>
               )}
             </tr>
@@ -71,7 +78,7 @@ export function KasPayrollSimpananTabel({
           <tbody className="divide-y divide-dd-line/70">
             {baris.map((c) => (
               <tr key={c.branchId} className={c.branchId === 'total' ? 'border-t-2 border-dd-line font-semibold' : ''}>
-                <th scope="row" className="py-3 pr-4 text-left font-semibold text-dd-ink">
+                <th scope="row" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-left font-semibold text-dd-ink">
                   {c.branchName}
                 </th>
                 <td className="py-3 pr-4 text-right tabular-nums">{rp(c.saldoAwalRp)}</td>

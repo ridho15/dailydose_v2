@@ -44,6 +44,7 @@ import { Button, ButtonLink } from '../components/actions';
 import { Drawer, useAppFeedback } from '../components/app-feedback';
 import { browserBookingClient, type BookingClient } from '@/api-clients/booking-client';
 import { EmptyWeeksNotice } from '../workspace/empty-weeks-notice';
+import { useBahasa } from '../lib/bahasa';
 
 type Panel =
   { kind: 'create'; template?: CreateTemplate } | { kind: 'detail'; slot: ClassSlot } | null;
@@ -83,6 +84,7 @@ export function ClassSlotView({
       >
     >;
 }) {
+  const { t, bahasa } = useBahasa();
   const sessionContext = useSessionContext();
   const feedback = useAppFeedback();
   // Instruktur bisa mengajar di beberapa cabang (mis. GG dan MK) dan tidak punya pemilih cabang:
@@ -238,7 +240,7 @@ export function ClassSlotView({
       setFailure(msg);
       feedback.showToast({
         tone: 'danger',
-        title: 'Gagal memproses kelas',
+        title: t('Gagal memproses kelas'),
         message: msg,
       });
       return false;
@@ -253,23 +255,23 @@ export function ClassSlotView({
           run(async () => {
             await client.removeInstructorAttendance!(target.id, alasan);
             return { ...target, instructorAttendance: null };
-          }, 'Presensi instruktur dihapus.')
+          }, t('Presensi instruktur dihapus.'))
       : undefined;
   // API sudah menyertakan nama tipe kelas/instruktur/cabang pada slot; daftar lokal hanya cadangan.
   const classTypeName = (id: string, slot?: ClassSlot) =>
     (slot as SlotNames | undefined)?.classType?.name ??
     classTypes.find((item) => item.id === id)?.name ??
-    'Tipe kelas';
+    t('Tipe kelas');
   const instructorName = (id?: string | null, slot?: ClassSlot) =>
     id
       ? ((slot as SlotNames | undefined)?.instructor?.displayName ??
         instructors.find((item) => item.id === id)?.displayName ??
-        'Instruktur belum dimuat')
-      : 'Belum ditetapkan';
+        t('Instruktur belum dimuat'))
+      : t('Belum ditetapkan');
   const branchName = (id: string, slot?: ClassSlot) =>
     (slot as SlotNames | undefined)?.branch?.name ??
     branches.find((item) => item.id === id)?.name ??
-    'Cabang';
+    t('Cabang');
   // Chip tipe kelas digabung menurut nama: di mode semua cabang, tiap cabang punya tipe "Group"
   // sendiri dengan id berbeda, dan satu chip per id membuat nama yang sama muncul berkali-kali.
   // Role baca-saja (Owner/instruktur) tidak punya akses katalog; nama diambil dari slot yang tampil.
@@ -296,11 +298,11 @@ export function ClassSlotView({
         aria-labelledby="classes-title"
       >
         <AdminPageHeader
-          title="Timetable kelas"
+          title={t('Timetable kelas')}
           titleId="classes-title"
-          description="Anda tidak memiliki izin untuk membaca jadwal kelas."
+          description={t('Anda tidak memiliki izin untuk membaca jadwal kelas.')}
         />
-        <Feedback kind="error">Akses kelas memerlukan izin class-slot:read.</Feedback>
+        <Feedback kind="error">{t('Akses kelas memerlukan izin class-slot:read.')}</Feedback>
       </section>
     );
   }
@@ -312,12 +314,12 @@ export function ClassSlotView({
         aria-labelledby="classes-title"
       >
         <AdminPageHeader
-          title="Timetable kelas"
+          title={t('Timetable kelas')}
           titleId="classes-title"
-          description="Pilih cabang aktif pada bagian atas workspace untuk membuka jadwal."
+          description={t('Pilih cabang aktif pada bagian atas workspace untuk membuka jadwal.')}
         />
         <Feedback kind="warning">
-          Pilih cabang aktif untuk membuka timetable sesuai cakupan Anda.
+          {t('Pilih cabang aktif untuk membuka timetable sesuai cakupan Anda.')}
         </Feedback>
       </section>
     );
@@ -389,7 +391,7 @@ export function ClassSlotView({
           startAt: jadwal.startAt,
           endAt: jadwal.endAt,
           expectedVersion: slot.version,
-          reason: 'Dipindah lewat kalender',
+          reason: 'Dipindah lewat kalender', // i18n-abaikan: catatan audit server
         });
         setSlots((kini) => kini.map((item) => (item.id === updated.id ? updated : item)));
         setTertunda((kini) => {
@@ -400,17 +402,20 @@ export function ClassSlotView({
         berhasil += 1;
       } catch (error) {
         gagal.push(
-          `${classTypeName(slot.classTypeId, slot)} ke ${labelHari(tujuan.hari)} ${jamTeks(
-            tujuan.jam,
-          )}: ${classSlotFailure(error)}`,
+          t('{kelas} ke {hari} {jam}: {alasan}', {
+            kelas: classTypeName(slot.classTypeId, slot),
+            hari: labelHari(tujuan.hari, bahasa),
+            jam: jamTeks(tujuan.jam),
+            alasan: classSlotFailure(error),
+          }),
         );
       }
     }
     setSavingMoves(false);
     if (berhasil)
-      setMessage(berhasil === 1 ? 'Satu kelas dipindah.' : `${berhasil} kelas dipindah.`);
+      setMessage(berhasil === 1 ? t('Satu kelas dipindah.') : t('{n} kelas dipindah.', { n: berhasil }));
     if (gagal.length)
-      setFailure(`Belum tersimpan, masih bergaris putus-putus: ${gagal.join('; ')}`);
+      setFailure(t('Belum tersimpan, masih bergaris putus-putus: {daftar}', { daftar: gagal.join('; ') }));
   };
 
   const selectedSlot = slots.find((item) => item.id === selectedId) ?? null;
@@ -457,7 +462,7 @@ export function ClassSlotView({
             {formatBranchTime(slot.startAt, slot.timezone)}–
             {formatBranchTime(slot.endAt, slot.timezone)}
           </span>
-          <StatusBadge tone={classStatusTone(slot.status)}>{statusLabels[slot.status]}</StatusBadge>
+          <StatusBadge tone={classStatusTone(slot.status)}>{t(statusLabels[slot.status] ?? slot.status)}</StatusBadge>
         </div>
         <div className="font-semibold text-sm text-dd-forest leading-snug">
           {classTypeName(slot.classTypeId, slot)}
@@ -479,14 +484,14 @@ export function ClassSlotView({
         >
           {slot.bookedCount > slot.capacity ? (
             <span className="rounded bg-red-100 text-red-700 px-1 py-0.5 font-bold inline-flex items-center gap-0.5">
-              <span>⚠️</span> {slot.bookedCount}/{slot.capacity} lewat kapasitas
+              <span>⚠️</span> {t('{terisi}/{kapasitas} lewat kapasitas', { terisi: slot.bookedCount, kapasitas: slot.capacity })}
             </span>
           ) : (
             <span>
-              {slot.bookedCount}/{slot.capacity} terisi
+              {t('{terisi}/{kapasitas} terisi', { terisi: slot.bookedCount, kapasitas: slot.capacity })}
             </span>
           )}
-          <span>min. {slot.minimumQuota}</span>
+          <span>{t('min. {n}', { n: slot.minimumQuota })}</span>
         </div>
       </button>
     );
@@ -496,7 +501,7 @@ export function ClassSlotView({
     <>
           <button
             type="button"
-            aria-label="Minggu sebelumnya"
+            aria-label={t('Minggu sebelumnya')}
             onClick={() => setReference(shiftWeek(reference, -1))}
             className="flex size-11 items-center justify-center rounded-dd-sm border border-dd-border-interactive bg-white text-dd-ink transition hover:border-dd-forest"
           >
@@ -507,11 +512,11 @@ export function ClassSlotView({
             onClick={() => setReference(new Date())}
             className="min-h-11 rounded-dd-sm border border-dd-border-interactive bg-white px-4 text-[15px] font-bold text-dd-ink transition hover:border-dd-forest"
           >
-            Minggu ini
+            {t('Minggu ini')}
           </button>
           <button
             type="button"
-            aria-label="Minggu berikutnya"
+            aria-label={t('Minggu berikutnya')}
             onClick={() => setReference(shiftWeek(reference, 1))}
             className="flex size-11 items-center justify-center rounded-dd-sm border border-dd-border-interactive bg-white text-dd-ink transition hover:border-dd-forest"
           >
@@ -521,7 +526,7 @@ export function ClassSlotView({
             className="m-0 ml-2 min-w-0 truncate font-display text-[19px] font-semibold text-dd-ink"
             aria-live="polite"
           >
-            {week.label.replace(' – ', ' sampai ')}
+            {week.label.replace(' – ', ` ${t('sampai')} `)}
           </p>
     </>
   ) : null;
@@ -532,7 +537,7 @@ export function ClassSlotView({
           layar kecil navigasinya ditaruh di badan halaman. */}
       {week && !layarKecil && <TopBarSlot>{navigasiMinggu}</TopBarSlot>}
       {week && layarKecil && (
-        <div className="flex min-w-0 items-center gap-2 [&>*]:shrink-0 [&>:last-child]:shrink" aria-label="Navigasi minggu">
+        <div className="flex min-w-0 items-center gap-2 [&>*]:shrink-0 [&>:last-child]:shrink" aria-label={t('Navigasi minggu')}>
           {navigasiMinggu}
         </div>
       )}
@@ -543,41 +548,42 @@ export function ClassSlotView({
             id="classes-title"
             className="m-0 text-[26px] font-semibold tracking-[-0.02em] text-dd-ink"
           >
-            {isInstructor ? 'Jadwal kelas saya' : 'Timetable kelas'}
+            {isInstructor ? t('Jadwal kelas saya') : t('Timetable kelas')}
           </h1>
           <p className="m-0 mt-1 max-w-4xl text-base text-dd-muted">
             {isInstructor
-              ? 'Kelas yang Anda ajar di semua cabang Anda, pada waktu lokal studio. Nama cabang tertera di tiap kelas.'
-              : `Pukul ${jamTeks(gridHours[0] ?? 9)} sampai ${jamTeks(
-                  gridHours.at(-1) ?? 22,
-                )}, satu minggu penuh. Tekan satu kelas untuk mengatur pesertanya.${
+              ? t('Kelas yang Anda ajar di semua cabang Anda, pada waktu lokal studio. Nama cabang tertera di tiap kelas.')
+              : `${t('Pukul {mulai} sampai {selesai}, satu minggu penuh. Tekan satu kelas untuk mengatur pesertanya.', {
+                  mulai: jamTeks(gridHours[0] ?? 9),
+                  selesai: jamTeks(gridHours.at(-1) ?? 22),
+                })} ${
                   canManage
-                    ? ' Kelas yang belum ada pesertanya bisa diseret ke jam lain.'
-                    : ' Akses Anda hanya untuk melihat.'
-                }${globalMode ? ' Menampilkan semua cabang; pilih cabang di bilah atas untuk fokus.' : ''}`}
+                    ? t('Kelas yang belum ada pesertanya bisa diseret ke jam lain.')
+                    : t('Akses Anda hanya untuk melihat.')
+                }${globalMode ? ` ${t('Menampilkan semua cabang; pilih cabang di bilah atas untuk fokus.')}` : ''}`}
           </p>
         </div>
         {!isInstructor && canManage && (
           // Jadwal rutin dan salin minggu dibuka dari sini, bukan dari menu samping.
           <div className="flex flex-wrap gap-2">
             <ButtonLink href="/workspace/classes/rutin" variant="secondary">
-              Jadwal rutin
+              {t('Jadwal rutin')}
             </ButtonLink>
             <ButtonLink href="/workspace/classes/salin" variant="secondary">
-              Salin minggu
+              {t('Salin minggu')}
             </ButtonLink>
             <ButtonLink href="/workspace/classes/riwayat" variant="secondary">
-              Riwayat kelas
+              {t('Riwayat kelas')}
             </ButtonLink>
           </div>
         )}
         {!isInstructor && (
           <Button
             disabled={!canCreateSlot}
-            title={!canManage ? 'Akses membuat kelas memerlukan izin class-slot:manage' : undefined}
+            title={!canManage ? t('Akses membuat kelas memerlukan izin class-slot:manage') : undefined}
             onClick={() => openPanel({ kind: 'create' })}
           >
-            Buat kelas
+            {t('Buat kelas')}
           </Button>
         )}
       </div>
@@ -591,32 +597,32 @@ export function ClassSlotView({
         />
       )}
 
-      {busy && <Skeleton label="Memuat timetable kelas" />}
+      {busy && <Skeleton label={t('Memuat timetable kelas')} />}
       {failure && <Feedback kind="error" onDismiss={() => setFailure('')}>{failure}</Feedback>}
       {message && !busy && <Feedback kind="status" onDismiss={() => setMessage('')}>{message}</Feedback>}
       {!busy && slots.length === 0 && canCreateSlot && (
         <Feedback kind="info">
-          <strong>Belum ada kelas pada minggu ini</strong>. Klik jam kosong di kalender untuk membuat
-          kelas, atau pakai Salin minggu.
+          <strong>{t('Belum ada kelas pada minggu ini')}</strong>.{' '}
+          {t('Klik jam kosong di kalender untuk membuat kelas, atau pakai Salin minggu.')}
         </Feedback>
       )}
       {!busy && slots.length === 0 && !canCreateSlot ? (
         <EmptyState
-          title="Belum ada kelas pada minggu ini"
+          title={t('Belum ada kelas pada minggu ini')}
           description={
             isInstructor
-              ? 'Belum ada kelas yang ditugaskan kepada Anda minggu ini. Coba minggu lain.'
-              : 'Ubah minggu atau buat draft kelas baru.'
+              ? t('Belum ada kelas yang ditugaskan kepada Anda minggu ini. Coba minggu lain.')
+              : t('Ubah minggu atau buat draft kelas baru.')
           }
         />
       ) : !busy && visible.length === 0 && slots.length > 0 ? (
         <EmptyState
           title={
             batal > 0 && !classTypeFilter
-              ? 'Semua kelas minggu ini batal'
-              : 'Tidak ada kelas sesuai filter'
+              ? t('Semua kelas minggu ini batal')
+              : t('Tidak ada kelas sesuai filter')
           }
-          description="Ubah tipe kelas, minggu, atau tampilkan kelas batal."
+          description={t('Ubah tipe kelas, minggu, atau tampilkan kelas batal.')}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               {classTypeFilter && (
@@ -625,7 +631,7 @@ export function ClassSlotView({
                   onClick={() => setClassTypeFilter('')}
                   className="min-h-11 rounded-dd-lg border border-dd-border-interactive bg-white px-4 text-[15px] font-semibold text-dd-ink"
                 >
-                  Semua tipe
+                  {t('Semua tipe')}
                 </button>
               )}
               {batal > 0 && (
@@ -634,7 +640,7 @@ export function ClassSlotView({
                   onClick={() => setTampilBatal(true)}
                   className="min-h-11 rounded-dd-lg border border-dd-border-interactive bg-white px-4 text-[15px] font-semibold text-dd-ink"
                 >
-                  Tampilkan {batal} kelas batal
+                  {t('Tampilkan {n} kelas batal', { n: batal })}
                 </button>
               )}
             </div>
@@ -647,10 +653,10 @@ export function ClassSlotView({
             <div
               className="flex flex-wrap items-center gap-2"
               role="group"
-              aria-label="Saring menurut tipe kelas"
+              aria-label={t('Saring menurut tipe kelas')}
             >
               {(classTypeOptions.length > 1
-                ? [{ id: '', label: 'Semua tipe' }, ...classTypeOptions]
+                ? [{ id: '', label: t('Semua tipe') }, ...classTypeOptions]
                 : []
               ).map((opsi) => {
                 const aktif = classTypeFilter === opsi.id;
@@ -678,7 +684,7 @@ export function ClassSlotView({
                     onChange={(e) => setTampilBatal(e.target.checked)}
                     className="size-4 accent-dd-forest"
                   />
-                  Tampilkan {batal} kelas batal
+                  {t('Tampilkan {n} kelas batal', { n: batal })}
                 </label>
               )}
             </div>
@@ -734,7 +740,7 @@ export function ClassSlotView({
           <Drawer
             open={Boolean(selectedSlot)}
             title={selectedSlot ? classTypeName(selectedSlot.classTypeId, selectedSlot) : ''}
-            description={selectedSlot ? waktuKelas(selectedSlot) : undefined}
+            description={selectedSlot ? waktuKelas(selectedSlot, bahasa) : undefined}
             onClose={() => setSelectedId(null)}
             className="max-w-xl"
           >
@@ -760,10 +766,11 @@ export function ClassSlotView({
                     ? async (notes) => {
                         const accepted = await feedback.confirm({
                           tone: 'warning',
-                          title: 'Verifikasi presensi instruktur?',
-                          message:
+                          title: t('Verifikasi presensi instruktur?'),
+                          message: t(
                             'Instruktur dicatat hadir pada kelas ini dan honornya dihitung sebagai terverifikasi. Tindakan ini tercatat atas nama Anda.',
-                          confirmLabel: 'Verifikasi',
+                          ),
+                          confirmLabel: t('Verifikasi'),
                         });
                         if (!accepted) return;
                         await run(async () => {
@@ -772,7 +779,7 @@ export function ClassSlotView({
                             ...selectedSlot,
                             instructorAttendance: { checkedInAt: result.checkedInAt, method: result.method },
                           };
-                        }, 'Presensi instruktur berhasil dicatat.');
+                        }, t('Presensi instruktur berhasil dicatat.'));
                       }
                     : undefined
                 }
@@ -788,12 +795,12 @@ export function ClassSlotView({
           </Drawer>
 
           {/* Mobile & Tablet Agenda View with 1-Tap Day Filter (< xl) */}
-          <div className="xl:hidden flex flex-col gap-4" aria-label="Agenda kelas mingguan">
+          <div className="xl:hidden flex flex-col gap-4" aria-label={t('Agenda kelas mingguan')}>
             {/* Quick Day Selector Strip */}
             <div
               className="flex items-center gap-1.5 overflow-x-auto pb-2 no-scrollbar"
               role="group"
-              aria-label="Pilih hari jadwal"
+              aria-label={t('Pilih hari jadwal')}
             >
               <button
                 type="button"
@@ -804,7 +811,7 @@ export function ClassSlotView({
                     : 'bg-dd-surface-muted text-dd-muted hover:text-dd-ink border border-dd-border-interactive'
                 }`}
               >
-                Semua ({visible.length})
+                {t('Semua ({n})', { n: visible.length })}
               </button>
               {week?.days.map((day) => {
                 const daySlots = grouped.get(day) ?? [];
@@ -826,7 +833,7 @@ export function ClassSlotView({
                     {isToday && (
                       <span
                         className={`size-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-dd-forest'}`}
-                        title="Hari ini"
+                        title={t('Hari ini')}
                       />
                     )}
                     <span>
@@ -869,12 +876,12 @@ export function ClassSlotView({
                           {formatBranchDay(day, displayTimezone)}
                           {isToday && (
                             <span className="rounded-full bg-dd-forest/10 text-dd-forest text-[10px] font-semibold px-2 py-0.5">
-                              Hari ini
+                              {t('Hari ini')}
                             </span>
                           )}
                         </span>
                         <span className="text-xs font-normal text-dd-muted">
-                          {daySlots.length} sesi
+                          {t('{n} sesi', { n: daySlots.length })}
                         </span>
                       </h2>
                       <div className="flex flex-col gap-2.5">
@@ -882,7 +889,7 @@ export function ClassSlotView({
                           daySlots.map(slotCard)
                         ) : (
                           <p className="text-xs text-dd-muted italic py-2">
-                            Tidak ada kelas pada hari ini.
+                            {t('Tidak ada kelas pada hari ini.')}
                           </p>
                         )}
                       </div>
@@ -899,11 +906,11 @@ export function ClassSlotView({
         title={
           panel?.kind === 'create'
             ? panel.template?.classTypeId
-              ? 'Duplikat kelas'
-              : 'Buat kelas'
+              ? t('Duplikat kelas')
+              : t('Buat kelas')
             : panel?.kind === 'detail'
               ? classTypeName(panel.slot.classTypeId, panel.slot)
-              : 'Kelas'
+              : t('Kelas')
         }
         description={
           panel?.kind === 'detail'
@@ -911,7 +918,7 @@ export function ClassSlotView({
             : panel?.kind === 'create'
               ? branch?.name
                 ? `${branch.name} · ${timezoneLabel(branch.timezone)}`
-                : 'Pilih cabang dan konfigurasi jadwal kelas baru'
+                : t('Pilih cabang dan konfigurasi jadwal kelas baru')
               : undefined
         }
         busy={busy}
@@ -920,16 +927,16 @@ export function ClassSlotView({
         onDirtyClose={() =>
           feedback.confirm({
             tone: 'warning',
-            title: 'Batalkan pembuatan kelas?',
-            message: 'Jadwal yang belum disimpan akan hilang.',
-            confirmLabel: 'Buang input',
+            title: t('Batalkan pembuatan kelas?'),
+            message: t('Jadwal yang belum disimpan akan hilang.'),
+            confirmLabel: t('Buang input'),
           })
         }
         onClose={closePanel}
         footer={
           panel?.kind === 'create' ? (
             <div className="grid gap-3">
-              {failure && <Feedback kind="error" onDismiss={() => setFailure('')}>Kelas belum tersimpan. {failure}</Feedback>}
+              {failure && <Feedback kind="error" onDismiss={() => setFailure('')}>{t('Kelas belum tersimpan.')} {failure}</Feedback>}
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
                 <Button
                   type="button"
@@ -942,16 +949,16 @@ export function ClassSlotView({
                         !panelDirty ||
                         (await feedback.confirm({
                           tone: 'warning',
-                          title: 'Batalkan pembuatan kelas?',
-                          message: 'Jadwal yang belum disimpan akan hilang.',
-                          confirmLabel: 'Buang input',
+                          title: t('Batalkan pembuatan kelas?'),
+                          message: t('Jadwal yang belum disimpan akan hilang.'),
+                          confirmLabel: t('Buang input'),
                         }))
                       )
                         closePanel();
                     })()
                   }
                 >
-                  Batal
+                  {t('Batal')}
                 </Button>
                 <Button
                   type="submit"
@@ -961,7 +968,7 @@ export function ClassSlotView({
                   className="w-full sm:w-auto"
                   onClick={() => (createModeRef.current = 'draf')}
                 >
-                  Simpan sebagai draf
+                  {t('Simpan sebagai draf')}
                 </Button>
                 <Button
                   type="submit"
@@ -970,7 +977,7 @@ export function ClassSlotView({
                   className="w-full sm:w-auto"
                   onClick={() => (createModeRef.current = 'terbit')}
                 >
-                  Simpan &amp; terbitkan
+                  {t('Simpan & terbitkan')}
                 </Button>
               </div>
             </div>
@@ -1005,14 +1012,14 @@ export function ClassSlotView({
               // Tanpa dialog konfirmasi: jadwal bentrok ditolak server dan form tetap terbuka
               // dengan isiannya dan rincian bentroknya.
               if (createModeRef.current === 'draf') {
-                if (await run(() => client.create(input), 'Draf kelas tersimpan.')) closePanel();
+                if (await run(() => client.create(input), t('Draf kelas tersimpan.'))) closePanel();
                 return;
               }
               let draf: ClassSlot | null = null;
               const terbit = await run(async () => {
                 draf = await client.create(input);
                 return client.publish(draf.id, draf.version);
-              }, 'Kelas tersimpan dan sudah terbit di jadwal member.');
+              }, t('Kelas tersimpan dan sudah terbit di jadwal member.'));
               if (terbit) closePanel();
               else if (draf) {
                 // Kelasnya sudah tersimpan; yang gagal hanya penerbitan (mis. instruktur belum ada).
@@ -1022,7 +1029,7 @@ export function ClassSlotView({
                 );
                 closePanel();
                 setPanel({ kind: 'detail', slot: tersimpan });
-                setMessage('Kelas tersimpan sebagai draf, tetapi belum bisa diterbitkan. Lihat pesan di atas.');
+                setMessage(t('Kelas tersimpan sebagai draf, tetapi belum bisa diterbitkan. Lihat pesan di atas.'));
               }
             }}
           />
@@ -1059,10 +1066,11 @@ export function ClassSlotView({
             onVerifyInstructor={async (notes) => {
               const accepted = await feedback.confirm({
                 tone: 'warning',
-                title: 'Verifikasi presensi instruktur?',
-                message:
+                title: t('Verifikasi presensi instruktur?'),
+                message: t(
                   'Instruktur dicatat hadir pada kelas ini dan honornya dihitung sebagai terverifikasi. Tindakan ini tercatat atas nama Anda.',
-                confirmLabel: 'Verifikasi',
+                ),
+                confirmLabel: t('Verifikasi'),
               });
               if (!accepted) return;
               await run(async () => {
@@ -1071,35 +1079,35 @@ export function ClassSlotView({
                   ...panel.slot,
                   instructorAttendance: { checkedInAt: result.checkedInAt, method: result.method },
                 };
-              }, 'Presensi instruktur berhasil dicatat.');
+              }, t('Presensi instruktur berhasil dicatat.'));
             }}
             onRemoveInstructor={removeInstructorHandler(panel.slot)}
             onAssign={async (instructorId) => {
               const accepted = await feedback.confirm({
                 tone: 'warning',
-                title: 'Tetapkan instruktur?',
+                title: t('Tetapkan instruktur?'),
                 message:
                   panel.slot.status === 'DRAFT'
-                    ? 'Instruktur terpilih akan ditetapkan pada kelas ini.'
-                    : 'Instruktur kelas akan diganti. Peserta yang sudah memesan akan melihat instruktur yang baru.',
-                confirmLabel: 'Tetapkan',
+                    ? t('Instruktur terpilih akan ditetapkan pada kelas ini.')
+                    : t('Instruktur kelas akan diganti. Peserta yang sudah memesan akan melihat instruktur yang baru.'),
+                confirmLabel: t('Tetapkan'),
               });
               if (accepted)
                 await run(
                   () => client.assign(panel.slot.id, instructorId),
-                  'Instruktur berhasil ditetapkan.',
+                  t('Instruktur berhasil ditetapkan.'),
                 );
             }}
             onUpdate={async (input) => {
               const hasBookings = (panel.slot.bookedCount ?? 0) > 0;
               const accepted = await feedback.confirm({
                 tone: 'warning',
-                title: 'Simpan perubahan kelas?',
+                title: t('Simpan perubahan kelas?'),
                 message:
                   hasBookings
-                    ? `Perhatian: Ada ${panel.slot.bookedCount} peserta yang sudah terdaftar di kelas ini. Perubahan jadwal atau tipe kelas akan memengaruhi tiket peserta tersebut. Lanjutkan penyimpanan?`
-                    : 'Jadwal dan konfigurasi kapasitas akan dihitung ulang. Perubahan dicatat dalam audit.',
-                confirmLabel: 'Simpan perubahan',
+                    ? t('Perhatian: Ada {n} peserta yang sudah terdaftar di kelas ini. Perubahan jadwal atau tipe kelas akan memengaruhi tiket peserta tersebut. Lanjutkan penyimpanan?', { n: panel.slot.bookedCount })
+                    : t('Jadwal dan konfigurasi kapasitas akan dihitung ulang. Perubahan dicatat dalam audit.'),
+                confirmLabel: t('Simpan perubahan'),
               });
               if (accepted)
                 return await run(
@@ -1110,37 +1118,37 @@ export function ClassSlotView({
                         ? { expectedVersion: panel.slot.version }
                         : {}),
                     }),
-                  'Perubahan kelas berhasil disimpan.',
+                  t('Perubahan kelas berhasil disimpan.'),
                 );
               return false;
             }}
             onPublish={async () => {
               const accepted = await feedback.confirm({
                 tone: 'warning',
-                title: 'Publikasikan kelas?',
-                message: 'Kelas akan tersedia pada katalog dan workflow booking.',
-                confirmLabel: 'Publikasikan',
+                title: t('Publikasikan kelas?'),
+                message: t('Kelas akan tersedia pada katalog dan workflow booking.'),
+                confirmLabel: t('Publikasikan'),
               });
               if (accepted)
                 await run(
                   () => client.publish(panel.slot.id, panel.slot.version),
-                  'Kelas berhasil dipublikasikan.',
+                  t('Kelas berhasil dipublikasikan.'),
                 );
             }}
             onCancel={async (reason, note) => {
               const accepted = await feedback.confirm({
                 tone: 'danger',
-                title: 'Batalkan kelas?',
+                title: t('Batalkan kelas?'),
                 message:
                   panel.slot.bookedCount > 0
-                    ? `Kelas memiliki ${panel.slot.bookedCount} peserta aktif. Kuota sesi peserta akan dipulihkan dan notifikasi WhatsApp otomatis dikirim ke peserta & instruktur.`
-                    : 'Reservasi aktif akan dilepaskan dan tindakan dicatat dalam audit.',
-                confirmLabel: 'Batalkan kelas',
+                    ? t('Kelas memiliki {n} peserta aktif. Kuota sesi peserta akan dipulihkan dan notifikasi WhatsApp otomatis dikirim ke peserta & instruktur.', { n: panel.slot.bookedCount })
+                    : t('Reservasi aktif akan dilepaskan dan tindakan dicatat dalam audit.'),
+                confirmLabel: t('Batalkan kelas'),
               });
               if (accepted)
                 await run(
                   () => client.cancel(panel.slot.id, reason, panel.slot.version, note || undefined),
-                  'Kelas berhasil dibatalkan.',
+                  t('Kelas berhasil dibatalkan.'),
                 );
             }}
             onComplete={async (reason, catatInstruktur) => {
@@ -1150,9 +1158,13 @@ export function ClassSlotView({
                 const control = await client.completionControl(panel.slot.id);
                 const accepted = await feedback.confirm({
                   tone: 'danger',
-                  title: 'Selesaikan kelas?',
-                  message: `${control.attendanceCount} hadir dan ${control.noShowCount} tidak hadir akan dicatat. ${control.activeReservationCount} reservasi aktif akan dipakai satu kali.`,
-                  confirmLabel: 'Selesaikan kelas',
+                  title: t('Selesaikan kelas?'),
+                  message: t('{hadir} hadir dan {absen} tidak hadir akan dicatat. {aktif} reservasi aktif akan dipakai satu kali.', {
+                    hadir: control.attendanceCount,
+                    absen: control.noShowCount,
+                    aktif: control.activeReservationCount,
+                  }),
+                  confirmLabel: t('Selesaikan kelas'),
                 });
                 if (!accepted) return;
                 const presensi = catatInstruktur
@@ -1178,14 +1190,14 @@ export function ClassSlotView({
                 );
                 setPanel({ kind: 'detail', slot: updated });
                 setMessage(
-                  `Kelas selesai: ${result.attendanceCount} hadir, ${result.noShowCount ?? 0} no-show.`,
+                  t('Kelas selesai: {hadir} hadir, {absen} no-show.', { hadir: result.attendanceCount, absen: result.noShowCount ?? 0 }),
                 );
               } catch (error) {
                 const msg = classSlotFailure(error);
                 setFailure(msg);
                 feedback.showToast({
                   tone: 'danger',
-                  title: 'Gagal menyelesaikan kelas',
+                  title: t('Gagal menyelesaikan kelas'),
                   message: msg,
                 });
               } finally {

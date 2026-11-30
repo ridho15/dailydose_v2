@@ -7,6 +7,7 @@ import { Button } from '../../components/actions';
 import { Feedback, Skeleton } from '../../ui';
 import { AssistedSaleDrawer } from '../../purchases/assisted-sale-drawer';
 import { useSessionContext } from '../../session-context';
+import { bahasaAktif, localeIntl, tr, useBahasa } from '../../lib/bahasa';
 
 /** Sama dengan JENDELA_PERPANJANGAN_HARI di API: paket perpanjangan baru bisa dibeli 14 hari sebelum berakhir. */
 export const JENDELA_HARI = 14;
@@ -31,11 +32,11 @@ const muatBawaan: MuatHampirBerakhir = ({ branchId, cursor }) => {
     ...(branchId ? { branchId } : {}),
     ...(cursor ? { cursor } : {}),
   });
-  return apiFetch<Halaman>(`/customer-packages?${qs}`, { label: 'Memuat paket yang hampir berakhir…' });
+  return apiFetch<Halaman>(`/customer-packages?${qs}`, { label: tr('Memuat paket yang hampir berakhir…') });
 };
 
 const tanggalWib = (iso: string) =>
-  new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(
+  new Intl.DateTimeFormat(localeIntl(bahasaAktif()), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(
     new Date(iso),
   );
 
@@ -48,6 +49,7 @@ export function sisaHari(iso: string, now = Date.now()) {
  * paket perpanjangan masa aktif dari sini supaya sesi tersisa tidak hangus.
  */
 export function PerpanjanganView({ muat = muatBawaan }: { muat?: MuatHampirBerakhir }) {
+  const { t } = useBahasa();
   const ctx = useSessionContext();
   const session = ctx?.session;
   const branchId = ctx?.activeBranchId || undefined;
@@ -72,7 +74,7 @@ export function PerpanjanganView({ muat = muatBawaan }: { muat?: MuatHampirBerak
         setItems((lama) => (lanjut ? [...lama, ...hasil.items] : hasil.items));
         setCursor(hasil.page?.nextCursor ?? null);
       } catch {
-        setGalat('Daftar paket yang hampir berakhir belum dapat dimuat. Periksa koneksi lalu muat ulang halaman.');
+        setGalat(tr('Daftar paket yang hampir berakhir belum dapat dimuat. Periksa koneksi lalu muat ulang halaman.'));
       } finally {
         setMemuat(false);
       }
@@ -85,18 +87,17 @@ export function PerpanjanganView({ muat = muatBawaan }: { muat?: MuatHampirBerak
   return (
     <main className="mx-auto grid max-w-4xl gap-4 p-4">
       <header>
-        <h1 className="m-0 text-2xl font-semibold text-dd-ink">Paket hampir berakhir</h1>
+        <h1 className="m-0 text-2xl font-semibold text-dd-ink">{t('Paket hampir berakhir')}</h1>
         <p className="m-0 mt-1 text-[15px] text-dd-muted">
-          Member yang masih punya sesi dan paketnya berakhir dalam {JENDELA_HARI} hari. Tawarkan paket perpanjangan
-          masa aktif supaya sesinya tidak hangus.
+          {t('Member yang masih punya sesi dan paketnya berakhir dalam {n} hari. Tawarkan paket perpanjangan masa aktif supaya sesinya tidak hangus.', { n: JENDELA_HARI })}
         </p>
       </header>
       {berhasil && <Feedback kind="status">{berhasil}</Feedback>}
       {galat && <Feedback kind="error">{galat}</Feedback>}
-      {memuat && items.length === 0 && <Skeleton label="Memuat paket yang hampir berakhir" />}
+      {memuat && items.length === 0 && <Skeleton label={t('Memuat paket yang hampir berakhir')} />}
       {!memuat && !galat && items.length === 0 && (
         <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-4 text-[15px] text-dd-muted">
-          Tidak ada member dengan sisa sesi yang paketnya berakhir dalam {JENDELA_HARI} hari.
+          {t('Tidak ada member dengan sisa sesi yang paketnya berakhir dalam {n} hari.', { n: JENDELA_HARI })}
         </p>
       )}
       {items.length > 0 && (
@@ -116,13 +117,14 @@ export function PerpanjanganView({ muat = muatBawaan }: { muat?: MuatHampirBerak
                     {r.customer.displayName}
                   </Link>
                   <span className="text-sm text-dd-muted">
-                    {r.packageName} · sisa {r.ledgerBalance} sesi · berakhir {tanggalWib(r.expiryAt)} (
-                    {hari === 0 ? 'hari ini' : `${hari} hari lagi`})
+                    {r.packageName} · {t('sisa {n} sesi', { n: r.ledgerBalance })} ·{' '}
+                    {t('berakhir {tanggal}', { tanggal: tanggalWib(r.expiryAt) })} (
+                    {hari === 0 ? t('hari ini') : t('{n} hari lagi', { n: hari })})
                   </span>
                 </div>
                 {bisaJual && (
                   <Button variant="secondary" onClick={() => setJualKe(r)}>
-                    Jual perpanjangan
+                    {t('Jual perpanjangan')}
                   </Button>
                 )}
               </li>
@@ -132,7 +134,7 @@ export function PerpanjanganView({ muat = muatBawaan }: { muat?: MuatHampirBerak
       )}
       {cursor && (
         <Button variant="ghost" disabled={memuat} onClick={() => void ambil(cursor)}>
-          Tampilkan lebih banyak
+          {t('Tampilkan lebih banyak')}
         </Button>
       )}
       {bisaJual && jualKe && saleBranches.length > 0 && (
@@ -143,7 +145,7 @@ export function PerpanjanganView({ muat = muatBawaan }: { muat?: MuatHampirBerak
           customer={{ id: jualKe.customer.id, name: jualKe.customer.displayName }}
           onClose={() => setJualKe(null)}
           onRecorded={() => {
-            setBerhasil(`Penjualan untuk ${jualKe.customer.displayName} tercatat.`);
+            setBerhasil(t('Penjualan untuk {nama} tercatat.', { nama: jualKe.customer.displayName }));
             setJualKe(null);
             void ambil();
           }}

@@ -10,6 +10,7 @@ import { PASAL_SYARAT, VERSI_SYARAT } from '../../lib/syarat-ketentuan';
 import { useTrackedRouter } from '../../components/app-loading';
 import { useSessionContext } from '../../session-context';
 import { Skeleton } from '../../ui';
+import { useBahasa } from '../../lib/bahasa';
 
 export interface LengkapiAkunClient {
   setujuiSyarat(): Promise<unknown>;
@@ -60,6 +61,7 @@ function pesanGalat(error: unknown) {
  * check-in. Setelah lengkap, member kembali ke berandanya.
  */
 export function LengkapiAkunView({ client = browserClient }: { client?: LengkapiAkunClient }) {
+  const { t } = useBahasa();
   const context = useSessionContext();
   const router = useTrackedRouter();
   const session = context?.session;
@@ -76,7 +78,7 @@ export function LengkapiAkunView({ client = browserClient }: { client?: Lengkapi
     if (session && !perluSyarat && !perluNomor && !perluSelfie) router.replace('/account');
   }, [session, perluSyarat, perluNomor, perluSelfie, router]);
 
-  if (!session) return <Skeleton label="Menyiapkan akun" />;
+  if (!session) return <Skeleton label={t('Menyiapkan akun')} />;
 
   const simpanNomor = async (event: FormEvent) => {
     event.preventDefault();
@@ -120,34 +122,35 @@ export function LengkapiAkunView({ client = browserClient }: { client?: Lengkapi
     >
       <header>
         <p className="m-0 text-sm font-semibold text-dd-forest">
-          Langkah {langkah} dari {total}
+          {t('Langkah {langkah} dari {total}', { langkah, total })}
         </p>
         <h1 id="lengkapi-title" className="m-0 mt-1 text-[28px] font-semibold tracking-[-0.02em]">
-          Lengkapi akun Anda
+          {t('Lengkapi akun Anda')}
         </h1>
         <p className="m-0 mt-2 text-[17px] text-dd-muted">
           {perluSyarat && !perluNomor && !perluSelfie
-            ? `Halo ${session.displayName.split(/\s+/)[0]}, Syarat & Ketentuan Daily Dose diperbarui. Setujui dulu untuk melanjutkan membeli paket dan booking kelas.`
-            : `Halo ${session.displayName.split(/\s+/)[0]}, sebelum membeli paket dan booking kelas, lengkapi dulu akun Anda.`}
+            ? t('Halo {nama}, Syarat & Ketentuan Daily Dose diperbarui. Setujui dulu untuk melanjutkan membeli paket dan booking kelas.', { nama: session.displayName.split(/\s+/)[0] ?? '' })
+            : t('Halo {nama}, sebelum membeli paket dan booking kelas, lengkapi dulu akun Anda.', { nama: session.displayName.split(/\s+/)[0] ?? '' })}
         </p>
       </header>
 
       {aktif === 'syarat' ? (
         <section aria-labelledby="syarat-title" className="space-y-4 rounded-dd-xl border border-dd-line bg-white p-5">
           <h2 id="syarat-title" className="m-0 text-lg font-semibold">
-            Syarat &amp; Ketentuan
+            {t('Syarat & Ketentuan')}
           </h2>
           <ul className="m-0 list-disc space-y-1.5 pl-5 text-[15px] text-dd-muted">
-            <li>Masa berlaku sesuai paket yang dibeli. Lewat masa berlaku, paket dan sisa sesinya hangus otomatis.</li>
-            <li>Perpanjangan berbayar, lamanya sesuai paket perpanjangan yang dibeli, dan maksimal 3 kali per paket.</li>
-            <li>Batal, ganti jadwal, atau pindah sesi paling lambat 12 jam sebelum kelas dan tergantung kondisi di lapangan. Lewat dari itu atau tidak hadir, sesi tetap terpotong.</li>
-            <li>Pembayaran final dan tidak dapat dikembalikan.</li>
-            <li>Studio berhak memotong, membekukan, atau membatalkan paket sesuai Syarat &amp; Ketentuan.</li>
+            <li>{t('Masa berlaku sesuai paket yang dibeli. Lewat masa berlaku, paket dan sisa sesinya hangus otomatis.')}</li>
+            <li>{t('Perpanjangan berbayar, lamanya sesuai paket perpanjangan yang dibeli, dan maksimal 3 kali per paket.')}</li>
+            <li>{t('Batal, ganti jadwal, atau pindah sesi paling lambat 12 jam sebelum kelas dan tergantung kondisi di lapangan. Lewat dari itu atau tidak hadir, sesi tetap terpotong.')}</li>
+            <li>{t('Pembayaran final dan tidak dapat dikembalikan.')}</li>
+            <li>{t('Studio berhak memotong, membekukan, atau membatalkan paket sesuai Syarat & Ketentuan.')}</li>
           </ul>
           <details className="rounded-dd-md border border-dd-line">
             <summary className="flex min-h-11 cursor-pointer items-center px-3 text-[15px] font-semibold text-dd-forest">
-              Baca selengkapnya ({PASAL_SYARAT.length} pasal)
+              {t('Baca selengkapnya ({n} pasal)', { n: PASAL_SYARAT.length })}
             </summary>
+            {/* Isi pasal adalah teks hukum resmi berbahasa Indonesia (sama dengan /terms); sengaja tidak diterjemahkan. i18n-abaikan */}
             <div className="max-h-80 space-y-4 overflow-y-auto border-t border-dd-line p-3 text-sm text-dd-muted">
               {PASAL_SYARAT.map((p) => (
                 <section key={p.id}>
@@ -164,13 +167,13 @@ export function LengkapiAkunView({ client = browserClient }: { client?: Lengkapi
           <CheckboxInput
             label={
               <>
-                Saya telah membaca dan menyetujui{' '}
+                {t('Saya telah membaca dan menyetujui')}{' '}
                 <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-dd-forest underline">
-                  Syarat &amp; Ketentuan
+                  {t('Syarat & Ketentuan')}
                 </a>{' '}
-                (versi {VERSI_SYARAT}) dan{' '}
+                {t('(versi {versi}) dan', { versi: VERSI_SYARAT })}{' '}
                 <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-dd-forest underline">
-                  Kebijakan Privasi
+                  {t('Kebijakan Privasi')}
                 </a>
                 .
               </>
@@ -181,21 +184,21 @@ export function LengkapiAkunView({ client = browserClient }: { client?: Lengkapi
           />
           {galat && (
             <p role="alert" className="m-0 text-sm font-medium text-dd-danger">
-              {galat}
+              {t(galat)}
             </p>
           )}
           <Button disabled={!centang} loading={sibuk} onClick={() => void setujui()} className="w-full sm:w-auto">
-            Setuju dan lanjut
+            {t('Setuju dan lanjut')}
           </Button>
         </section>
       ) : perluNomor ? (
         <form
           onSubmit={simpanNomor}
-          aria-label="Langkah 1, nomor WhatsApp"
+          aria-label={t('Langkah 1, nomor WhatsApp')}
           className="space-y-4 rounded-dd-xl border border-dd-line bg-white p-5"
         >
           <TextInput
-            label="Nomor WhatsApp"
+            label={t('Nomor WhatsApp')}
             type="tel"
             inputMode="tel"
             autoComplete="tel"
@@ -204,28 +207,28 @@ export function LengkapiAkunView({ client = browserClient }: { client?: Lengkapi
             value={nomor}
             disabled={sibuk}
             onChange={(e) => setNomor(e.target.value)}
-            description="QR kehadiran dan pengingat kelas dikirim ke nomor ini."
-            error={galat || undefined}
+            description={t('QR kehadiran dan pengingat kelas dikirim ke nomor ini.')}
+            error={galat ? t(galat) : undefined}
           />
           {galat && galat.includes("sudah dipakai akun lain") && (
             <div className="rounded-dd-sm border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1.5">
-              <p className="font-semibold">Akun lama Anda sudah terdaftar dengan nomor ini:</p>
+              <p className="font-semibold">{t('Akun lama Anda sudah terdaftar dengan nomor ini:')}</p>
               <p>
-                Jika Anda sebelumnya sudah terdaftar (misalnya lewat nomor HP atau email lain), silakan keluar lalu masuk menggunakan nomor tersebut.
+                {t('Jika Anda sebelumnya sudah terdaftar (misalnya lewat nomor HP atau email lain), silakan keluar lalu masuk menggunakan nomor tersebut.')}
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1 font-semibold text-dd-forest">
                 <a href="/sign-in" className="underline hover:text-dd-forest/80">
-                  Masuk ke Akun Lama
+                  {t('Masuk ke Akun Lama')}
                 </a>
                 <span>·</span>
                 <a href="/forgot-password" className="underline hover:text-dd-forest/80">
-                  Lupa Kata Sandi
+                  {t('Lupa Kata Sandi')}
                 </a>
               </div>
             </div>
           )}
           <Button type="submit" disabled={sibuk || nomor.trim().length < 9}>
-            {sibuk ? 'Menyimpan…' : 'Simpan dan lanjut'}
+            {sibuk ? t('Menyimpan…') : t('Simpan dan lanjut')}
           </Button>
         </form>
       ) : (
@@ -234,11 +237,10 @@ export function LengkapiAkunView({ client = browserClient }: { client?: Lengkapi
           className="space-y-3 rounded-dd-xl border border-dd-line bg-white p-5"
         >
           <h2 id="selfie-title" className="m-0 text-lg font-semibold">
-            Foto selfie
+            {t('Foto selfie')}
           </h2>
           <p className="m-0 text-[15px] text-dd-muted">
-            Staf mencocokkan wajah Anda dengan foto ini saat check-in, supaya paket tidak dipakai
-            orang lain. Pastikan wajah terlihat jelas dan tidak gelap.
+            {t('Staf mencocokkan wajah Anda dengan foto ini saat check-in, supaya paket tidak dipakai orang lain. Pastikan wajah terlihat jelas dan tidak gelap.')}
           </p>
           <AmbilSelfie
             kirim={client.kirimSelfie}

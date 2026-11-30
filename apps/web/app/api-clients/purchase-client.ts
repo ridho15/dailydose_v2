@@ -2,6 +2,7 @@ import { apiFetch } from '../lib/api-client';
 import { appLoading, foregroundFetch } from '../components/app-loading';
 import { notifySessionFailure } from './session-client';
 import { EXTENSION_ERROR_LABELS, type ExtensionTarget, type OrderExtension } from './order-client';
+import { tr } from '../lib/bahasa';
 
 export interface PackageBranchScope {
   id?: string;
@@ -665,14 +666,14 @@ export function purchaseFailure(error: unknown): string {
     PACKAGE_EXTENSION_TARGET_REQUIRED:
       'Pesanan ini belum memilih paket yang diperpanjang. Tolak pembayaran lalu minta member membuat pesanan baru.',
   };
-  if (code && messages[code]) return messages[code];
-  if (status === 503) return messages.CONFIGURATION_REQUIRED!;
-  if (status === 409) return 'Purchase atau bukti mengalami konflik. Muat ulang.';
-  if (status === 404) return messages.RESOURCE_NOT_FOUND!;
-  if (status === 403) return 'Anda tidak memiliki izin untuk tindakan ini.';
-  if (status === 401) return 'Sesi berakhir. Silakan masuk kembali.';
-  if (status === 400 || status === 422) return messages.VALIDATION_ERROR!;
-  return 'Layanan purchase tidak dapat dijangkau. Periksa koneksi lalu coba lagi.';
+  if (code && messages[code]) return tr(messages[code]);
+  if (status === 503) return tr(messages.CONFIGURATION_REQUIRED!);
+  if (status === 409) return tr('Purchase atau bukti mengalami konflik. Muat ulang.');
+  if (status === 404) return tr(messages.RESOURCE_NOT_FOUND!);
+  if (status === 403) return tr('Anda tidak memiliki izin untuk tindakan ini.');
+  if (status === 401) return tr('Sesi berakhir. Silakan masuk kembali.');
+  if (status === 400 || status === 422) return tr(messages.VALIDATION_ERROR!);
+  return tr('Layanan purchase tidak dapat dijangkau. Periksa koneksi lalu coba lagi.');
 }
 
 export const assistedPaymentMethodLabels = {
@@ -774,10 +775,10 @@ export function assistedSaleFailure(error: unknown): string {
   notifySessionFailure(error);
   const typed = error as { status?: number; data?: { code?: string; error?: { code?: string } } };
   const code = typed?.data?.code ?? typed?.data?.error?.code;
-  if (code && assistedSaleMessages[code]) return assistedSaleMessages[code]!;
-  if (typed?.status === 403) return assistedSaleMessages.FORBIDDEN!;
-  if (typed?.status === 404) return assistedSaleMessages.RESOURCE_NOT_FOUND!;
-  if (typed?.status === 400 || typed?.status === 422) return assistedSaleMessages.VALIDATION_ERROR!;
-  if (typed?.status === 401) return 'Sesi berakhir. Silakan masuk kembali.';
-  return 'Penjualan belum dapat dicatat. Periksa koneksi lalu coba lagi.';
+  if (code && assistedSaleMessages[code]) return tr(assistedSaleMessages[code]!);
+  if (typed?.status === 403) return tr(assistedSaleMessages.FORBIDDEN!);
+  if (typed?.status === 404) return tr(assistedSaleMessages.RESOURCE_NOT_FOUND!);
+  if (typed?.status === 400 || typed?.status === 422) return tr(assistedSaleMessages.VALIDATION_ERROR!);
+  if (typed?.status === 401) return tr('Sesi berakhir. Silakan masuk kembali.');
+  return tr('Penjualan belum dapat dicatat. Periksa koneksi lalu coba lagi.');
 }

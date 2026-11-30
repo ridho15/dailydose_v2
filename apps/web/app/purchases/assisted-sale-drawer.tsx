@@ -26,6 +26,7 @@ import { formatRupiah } from '../lib/formatters';
 import { formatPaymentCode } from '../lib/order-presenters';
 import { browserOrderClient, sha256Upload } from '@/api-clients/order-client';
 import { compressImageIfNeeded } from '@/lib/image-compression';
+import { localeIntl, tr, useBahasa, type Bahasa } from '../lib/bahasa';
 
 type PackageOption = SearchSelectOption & { priceRp: number; perpanjangan: boolean };
 type TargetState =
@@ -67,6 +68,8 @@ export function AssistedSaleDrawer({
   /** Dibuka dari tombol "Perpanjang berbayar": paket perpanjangan dan paket member ini langsung terpilih. */
   perpanjangTargetId?: string;
 }) {
+  const { t, bahasa } = useBahasa();
+  const tanggal = (value: string) => tanggalWib(value, bahasa);
   const feedback = useAppFeedback();
   const [customerOption, setCustomerOption] = useState<SearchSelectOption | undefined>(
     customer ? { id: customer.id, label: customer.name } : undefined,
@@ -140,8 +143,8 @@ export function AssistedSaleDrawer({
           id: pkg.id,
           label: pkg.name,
           description: pkg.perpanjanganMasaAktif
-            ? `${formatRupiah(pkg.priceRp)} · perpanjangan masa aktif ${pkg.durationDays > 0 ? pkg.durationDays : 30} hari`
-            : `${formatRupiah(pkg.priceRp)} · ${pkg.sessionCount} sesi · ${pkg.durationDays} hari`,
+            ? tr('{harga} · perpanjangan masa aktif {hari} hari', { harga: formatRupiah(pkg.priceRp), hari: pkg.durationDays > 0 ? pkg.durationDays : 30 })
+            : tr('{harga} · {n} sesi · {hari} hari', { harga: formatRupiah(pkg.priceRp), n: pkg.sessionCount, hari: pkg.durationDays }),
           priceRp: pkg.priceRp,
           perpanjangan: Boolean(pkg.perpanjanganMasaAktif),
         }));
@@ -160,7 +163,7 @@ export function AssistedSaleDrawer({
         if (pilihan) {
           setPackageOption(pilihan);
           setMethod('BANK_TRANSFER');
-        } else setFailure('Belum ada paket perpanjangan masa aktif yang dijual di cabang ini. Buat dulu di Kelola Paket.');
+        } else setFailure(t('Belum ada paket perpanjangan masa aktif yang dijual di cabang ini. Buat dulu di Kelola Paket.'));
       })
       .catch((error) => active && setFailure(assistedSaleFailure(error)));
     return () => {
@@ -246,14 +249,27 @@ export function AssistedSaleDrawer({
     if (!customerOption || !packageOption || !saleBranch) return;
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Catat penjualan paket?',
-      message: (selectedTarget
-        ? selectedTarget.kedaluwarsa
-          ? `${packageOption.label} untuk ${customerOption.label} (${formatRupiah(displayTotalRp)}, ${assistedPaymentMethodLabels[method]}). ${selectedTarget.packageName} sudah kedaluwarsa; setelah penyetuju lain menyetujuinya di antrean Pembayaran, paket aktif lagi ${hariTambah} hari dari hari disetujui.`
-          : `${packageOption.label} untuk ${customerOption.label} (${formatRupiah(displayTotalRp)}, ${assistedPaymentMethodLabels[method]}). Masa aktif ${selectedTarget.packageName} bertambah ${hariTambah} hari setelah penyetuju lain menyetujuinya di antrean Pembayaran.`
-        : `${packageOption.label} untuk ${customerOption.label} (${formatRupiah(displayTotalRp)}, ${assistedPaymentMethodLabels[method]}). Paket aktif setelah penyetuju lain menyetujuinya di antrean Pembayaran.`)
-        + ' Dengan mencatat, Anda menyatakan sudah menyampaikan Syarat & Ketentuan kepada member: paket hangus saat masa berlaku habis, perpanjangan maksimal 3 kali, dan pembayaran tidak dapat dikembalikan.',
-      confirmLabel: 'Catat penjualan',
+      title: t('Catat penjualan paket?'),
+      message: (() => {
+        const v = {
+          paket: packageOption.label,
+          pelanggan: customerOption.label,
+          nominal: formatRupiah(displayTotalRp),
+          metode: t(assistedPaymentMethodLabels[method]),
+          hari: hariTambah,
+          target: selectedTarget?.packageName ?? '',
+        };
+        return (
+          (selectedTarget
+            ? selectedTarget.kedaluwarsa
+              ? t('{paket} untuk {pelanggan} ({nominal}, {metode}). {target} sudah kedaluwarsa; setelah penyetuju lain menyetujuinya di antrean Pembayaran, paket aktif lagi {hari} hari dari hari disetujui.', v)
+              : t('{paket} untuk {pelanggan} ({nominal}, {metode}). Masa aktif {target} bertambah {hari} hari setelah penyetuju lain menyetujuinya di antrean Pembayaran.', v)
+            : t('{paket} untuk {pelanggan} ({nominal}, {metode}). Paket aktif setelah penyetuju lain menyetujuinya di antrean Pembayaran.', v)) +
+          ' ' +
+          t('Dengan mencatat, Anda menyatakan sudah menyampaikan Syarat & Ketentuan kepada member: paket hangus saat masa berlaku habis, perpanjangan maksimal 3 kali, dan pembayaran tidak dapat dikembalikan.')
+        );
+      })(),
+      confirmLabel: t('Catat penjualan'),
     });
     if (!accepted) return;
     setBusy(true);
@@ -281,19 +297,19 @@ export function AssistedSaleDrawer({
           console.error('Gagal melampirkan bukti manual:', proofErr);
           feedback.showToast({
             tone: 'warning',
-            title: 'Penjualan dicatat, namun bukti gagal diunggah',
-            message: 'Anda dapat mengunggah ulang bukti di halaman Detail Pembayaran.',
+            title: t('Penjualan dicatat, namun bukti gagal diunggah'),
+            message: t('Anda dapat mengunggah ulang bukti di halaman Detail Pembayaran.'),
           });
         }
       }
       feedback.showToast({
         tone: 'success',
-        title: 'Penjualan dicatat',
+        title: t('Penjualan dicatat'),
         message: isBankTransfer
-          ? 'Kode unik dibuat. Unggah bukti transfer setelah member membayar sesuai nominal.'
+          ? t('Kode unik dibuat. Unggah bukti transfer setelah member membayar sesuai nominal.')
           : buktiTersimpan
-            ? 'Penjualan dan bukti pembayaran berhasil disimpan.'
-            : 'Menunggu persetujuan penyetuju lain di antrean Pembayaran.',
+            ? t('Penjualan dan bukti pembayaran berhasil disimpan.')
+            : t('Menunggu persetujuan penyetuju lain di antrean Pembayaran.'),
       });
       if (isBankTransfer || purchase.paymentUniqueCode || purchase.extension) {
         setRecordedPurchase(purchase);
@@ -318,11 +334,11 @@ export function AssistedSaleDrawer({
       setStep2File(null);
       feedback.showToast({
         tone: 'success',
-        title: 'Bukti transfer berhasil diunggah',
-        message: 'Pembayaran siap diperiksa penyetuju lain di antrean Pembayaran.',
+        title: t('Bukti transfer berhasil diunggah'),
+        message: t('Pembayaran siap diperiksa penyetuju lain di antrean Pembayaran.'),
       });
     } catch {
-      setStep2Error('Bukti belum dapat diunggah. Coba lagi atau unggah lewat Detail Pembayaran.');
+      setStep2Error(t('Bukti belum dapat diunggah. Coba lagi atau unggah lewat Detail Pembayaran.'));
     } finally {
       setStep2Uploading(false);
     }
@@ -342,22 +358,22 @@ export function AssistedSaleDrawer({
   return (
     <Drawer
       open={open}
-      title={recordedPurchase ? 'Penjualan tercatat' : 'Catat penjualan paket'}
+      title={recordedPurchase ? t('Penjualan tercatat') : t('Catat penjualan paket')}
       description={
         recordedPurchase
-          ? 'Berikan rincian tagihan berikut kepada member, lalu lanjutkan ke persetujuan pembayaran.'
+          ? t('Berikan rincian tagihan berikut kepada member, lalu lanjutkan ke persetujuan pembayaran.')
           : saleBranch
-            ? `Penjualan di meja untuk cabang ${saleBranch.name}.`
-            : 'Pilih cabang tempat penjualan terjadi.'
+            ? t('Penjualan di meja untuk cabang {cabang}.', { cabang: saleBranch.name })
+            : t('Pilih cabang tempat penjualan terjadi.')
       }
       busy={busy}
       dirty={dirty}
       onDirtyClose={() =>
         feedback.confirm({
           tone: 'warning',
-          title: 'Buang isian penjualan?',
-          message: 'Data yang belum dicatat akan hilang.',
-          confirmLabel: 'Buang',
+          title: t('Buang isian penjualan?'),
+          message: t('Data yang belum dicatat akan hilang.'),
+          confirmLabel: t('Buang'),
         })
       }
       onClose={recordedPurchase ? finishRecorded : onClose}
@@ -365,16 +381,16 @@ export function AssistedSaleDrawer({
         recordedPurchase ? (
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" onClick={finishRecorded}>
-              Selesai
+              {t('Selesai')}
             </Button>
           </div>
         ) : (
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button type="submit" form="assisted-sale-form" loading={busy} disabled={!ready}>
-              Catat penjualan
+              {t('Catat penjualan')}
             </Button>
           </div>
         )
@@ -384,7 +400,7 @@ export function AssistedSaleDrawer({
         <div className="grid gap-4" data-testid="assisted-sale-recorded-summary">
           <div className="rounded-dd-md border border-dd-forest/30 bg-dd-forest/5 p-4 space-y-2">
             <p className="text-xs font-bold uppercase tracking-wider text-dd-forest">
-              Total yang harus dibayar
+              {t('Total yang harus dibayar')}
             </p>
             <p className="text-2xl font-bold text-dd-ink tabular-nums">
               {formatRupiah(
@@ -396,24 +412,24 @@ export function AssistedSaleDrawer({
             </p>
             {Number(recordedPurchase.paymentUniqueCode) > 0 && (
               <p className="text-xs font-semibold text-dd-forest">
-                Termasuk kode unik transfer: {formatPaymentCode(recordedPurchase.paymentUniqueCode ?? null)}
+                {t('Termasuk kode unik transfer: {kode}', { kode: formatPaymentCode(recordedPurchase.paymentUniqueCode ?? null) ?? '' })}
               </p>
             )}
             {recordedPurchase.paymentAccount && (
               <p className="text-xs text-dd-ink pt-1">
-                Transfer ke <strong>{recordedPurchase.paymentAccount.bankName}</strong>{' '}
+                {t('Transfer ke')} <strong>{recordedPurchase.paymentAccount.bankName}</strong>{' '}
                 <span className="font-mono font-semibold">{recordedPurchase.paymentAccount.accountNumber}</span>{' '}
-                a.n. {recordedPurchase.paymentAccount.accountHolderName}
+                {t('a.n. {nama}', { nama: recordedPurchase.paymentAccount.accountHolderName })}
               </p>
             )}
           </div>
           {recordedPurchase.extension && (
             <div className="rounded-dd-md border border-dd-line bg-white p-3 text-sm space-y-1">
               <p className="font-semibold text-dd-ink">
-                Perpanjangan: {recordedPurchase.extension.targetPackageName ?? 'Paket member'} (+{recordedPurchase.extension.days} hari)
+                {t('Perpanjangan: {paket} (+{hari} hari)', { paket: recordedPurchase.extension.targetPackageName ?? t('Paket member'), hari: recordedPurchase.extension.days })}
               </p>
               <p className="text-xs text-dd-muted">
-                Paket akan diperpanjang otomatis setelah transaksi ini disetujui penyetuju lain di Antrean Pembayaran.
+                {t('Paket akan diperpanjang otomatis setelah transaksi ini disetujui penyetuju lain di Antrean Pembayaran.')}
               </p>
             </div>
           )}
@@ -427,17 +443,17 @@ export function AssistedSaleDrawer({
                   role="status"
                   className="rounded-dd-sm border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-700"
                 >
-                  Bukti transfer berhasil diunggah. Menunggu verifikasi penyetuju lain di Antrean Pembayaran.
+                  {t('Bukti transfer berhasil diunggah. Menunggu verifikasi penyetuju lain di Antrean Pembayaran.')}
                 </p>
               ) : (
                 <>
                   <label htmlFor="assisted-sale-step2-proof" className="block text-xs font-semibold text-dd-ink">
-                    Unggah bukti transfer (sesuai nominal di atas)
+                    {t('Unggah bukti transfer (sesuai nominal di atas)')}
                   </label>
                   <p className="text-xs text-dd-muted">
                     {selectedTarget?.kedaluwarsa
-                      ? 'Wajib sebelum Finance menyetujui perpanjangan paket kedaluwarsa. Unggah di sini setelah member transfer, atau nanti lewat Detail Pembayaran.'
-                      : 'Unggah di sini setelah member mentransfer tepat sesuai kode unik, atau nanti lewat Detail Pembayaran.'}
+                      ? t('Wajib sebelum Finance menyetujui perpanjangan paket kedaluwarsa. Unggah di sini setelah member transfer, atau nanti lewat Detail Pembayaran.')
+                      : t('Unggah di sini setelah member mentransfer tepat sesuai kode unik, atau nanti lewat Detail Pembayaran.')}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
@@ -460,7 +476,7 @@ export function AssistedSaleDrawer({
                         loading={step2Uploading}
                         onClick={() => void uploadStep2Proof()}
                       >
-                        Unggah bukti
+                        {t('Unggah bukti')}
                       </Button>
                     )}
                   </div>
@@ -471,14 +487,14 @@ export function AssistedSaleDrawer({
           )}
           <div className="flex flex-wrap gap-2">
             <ButtonLink href={`/workspace/payments/${encodeURIComponent(recordedPurchase.id)}`}>
-              Buka detail pembayaran
+              {t('Buka detail pembayaran')}
             </ButtonLink>
             {recordedPurchase.extension?.targetCustomerPackageId && (
               <ButtonLink
                 variant="secondary"
                 href={`/ledger/${encodeURIComponent(recordedPurchase.extension.targetCustomerPackageId)}`}
               >
-                Lihat detail paket member
+                {t('Lihat detail paket member')}
               </ButtonLink>
             )}
           </div>
@@ -493,24 +509,24 @@ export function AssistedSaleDrawer({
         }}
       >
         {customer ? (
-          <TextInput label="Pelanggan" value={customer.name} readOnly />
+          <TextInput label={t('Pelanggan')} value={customer.name} readOnly />
         ) : (
           <AsyncSearchSelect
-            label="Pelanggan"
+            label={t('Pelanggan')}
             required
             value={customerOption?.id ?? ''}
             selectedOption={customerOption}
-            placeholder="Cari nama, email, atau telepon"
+            placeholder={t('Cari nama, email, atau telepon')}
             loadOptions={searchCustomers}
             onChange={(_id, option) => setCustomerOption(option)}
           />
         )}
         {!branch && (
           <SearchSelect
-            label="Cabang penjualan"
+            label={t('Cabang penjualan')}
             required
             value={chosenBranchId}
-            placeholder="Pilih cabang"
+            placeholder={t('Pilih cabang')}
             options={branches.map((item) => ({ id: item.id, label: item.name }))}
             onChange={(value) => {
               setChosenBranchId(value);
@@ -520,34 +536,32 @@ export function AssistedSaleDrawer({
         )}
         <AsyncSearchSelect
           key={saleBranchId || 'no-branch'}
-          label="Paket"
+          label={t('Paket')}
           required
           disabled={!saleBranch}
           value={packageOption?.id ?? ''}
           selectedOption={packageOption}
-          placeholder="Pilih paket aktif"
+          placeholder={t('Pilih paket aktif')}
           loadOptions={searchPackages}
           onChange={(_id, option) => setPackageOption(option as PackageOption | undefined)}
         />
         {isExtension && (
           <fieldset className="grid gap-2 rounded-dd-md border border-dd-line p-3">
-            <legend className="px-1 text-sm font-semibold text-dd-ink">Paket member yang diperpanjang</legend>
+            <legend className="px-1 text-sm font-semibold text-dd-ink">{t('Paket member yang diperpanjang')}</legend>
             <p className="text-xs text-dd-muted">
-              Masa aktif bertambah {hariTambah} hari setelah pembayaran disetujui (paket aktif ditambah dari tanggal
-              berakhir saat ini; paket kedaluwarsa dihitung dari hari disetujui). Paling banyak 3 kali per paket.
+              {t('Masa aktif bertambah {hari} hari setelah pembayaran disetujui (paket aktif ditambah dari tanggal berakhir saat ini; paket kedaluwarsa dihitung dari hari disetujui). Paling banyak 3 kali per paket.', { hari: hariTambah })}
             </p>
             {!customerOption ? (
-              <p className="text-sm text-dd-muted">Pilih pelanggan terlebih dahulu.</p>
+              <p className="text-sm text-dd-muted">{t('Pilih pelanggan terlebih dahulu.')}</p>
             ) : targets.status === 'loading' ? (
               <p className="text-sm text-dd-muted" role="status">
-                Memuat paket aktif member…
+                {t('Memuat paket aktif member…')}
               </p>
             ) : targets.status === 'error' ? (
-              <Feedback kind="error">{targets.message}</Feedback>
+              <Feedback kind="error">{t(targets.message)}</Feedback>
             ) : targets.status === 'ready' && targets.list.items.length === 0 ? (
               <Feedback kind="warning">
-                Member ini tidak punya paket aktif yang bisa diperpanjang atau paket kedaluwarsa yang masih bersisa
-                sesi. Jual paket baru untuk melanjutkan latihan.
+                {t('Member ini tidak punya paket aktif yang bisa diperpanjang atau paket kedaluwarsa yang masih bersisa sesi. Jual paket baru untuk melanjutkan latihan.')}
               </Feedback>
             ) : targets.status === 'ready' ? (
               targets.list.items.map((item) => {
@@ -571,20 +585,24 @@ export function AssistedSaleDrawer({
                     <span className="grid gap-0.5">
                       <span className="font-semibold text-dd-ink">{item.packageName}</span>
                       <span className="text-xs text-dd-muted">
-                        Sisa {item.remainingSessions} sesi ·{' '}
+                        {t('Sisa {n} sesi ·', { n: item.remainingSessions })}{' '}
                         {item.kedaluwarsa ? (
-                          <span className="font-semibold text-dd-danger">kedaluwarsa sejak {tanggalWib(item.validUntil)}</span>
+                          <span className="font-semibold text-dd-danger">{t('kedaluwarsa sejak {tanggal}', { tanggal: tanggal(item.validUntil) })}</span>
                         ) : (
-                          `berlaku sampai ${tanggalWib(item.validUntil)}`
+                          t('berlaku sampai {tanggal}', { tanggal: tanggal(item.validUntil) })
                         )}
-                        {full ? '' : `, menjadi ${tanggalWib(item.validUntilAfterExtension)}${item.kedaluwarsa ? ' (dihitung dari hari disetujui, wajib bukti bayar)' : ''}`}
+                        {full
+                          ? ''
+                          : item.kedaluwarsa
+                            ? t(', menjadi {tanggal} (dihitung dari hari disetujui, wajib bukti bayar)', { tanggal: tanggal(item.validUntilAfterExtension) })
+                            : t(', menjadi {tanggal}', { tanggal: tanggal(item.validUntilAfterExtension) })}
                       </span>
                       <span className="text-xs text-dd-muted">
                         {full
                           ? item.extensionsPending > 0
-                            ? 'Batas 3 kali sudah terisi (termasuk pesanan yang menunggu pembayaran).'
-                            : 'Sudah diperpanjang 3 kali, batas maksimal.'
-                          : `Sudah diperpanjang ${item.extensionsUsed} dari ${targets.list.maxPerPackage} kali.`}
+                            ? t('Batas 3 kali sudah terisi (termasuk pesanan yang menunggu pembayaran).')
+                            : t('Sudah diperpanjang 3 kali, batas maksimal.')
+                          : t('Sudah diperpanjang {n} dari {maks} kali.', { n: item.extensionsUsed, maks: targets.list.maxPerPackage })}
                       </span>
                     </span>
                   </label>
@@ -594,7 +612,7 @@ export function AssistedSaleDrawer({
           </fieldset>
         )}
         <SelectInput
-          label="Metode pembayaran"
+          label={t('Metode pembayaran')}
           value={method}
           onChange={(event) => {
             const next = event.target.value as AssistedPaymentMethod;
@@ -604,30 +622,32 @@ export function AssistedSaleDrawer({
         >
           {Object.entries(assistedPaymentMethodLabels).map(([value, label]) => (
             <option value={value} key={value}>
-              {label}
+              {t(label)}
             </option>
           ))}
         </SelectInput>
         <TextInput
-          label="Kode voucher (opsional)"
+          label={t('Kode voucher (opsional)')}
           value={voucherCode}
           maxLength={40}
           onChange={(event) => setVoucherCode(event.target.value)}
         />
         <TextInput
-          label="Catatan (opsional)"
+          label={t('Catatan (opsional)')}
           value={note}
           maxLength={200}
-          placeholder="Contoh: dibayar tunai di meja resepsionis"
+          placeholder={t('Contoh: dibayar tunai di meja resepsionis')}
           onChange={(event) => setNote(event.target.value)}
         />
         {!isBankTransfer && (
           <div className="space-y-1.5 rounded-dd-sm border border-dashed border-dd-line bg-dd-surface-muted/40 p-3">
             <label className="block text-xs font-semibold text-dd-ink">
-              Bukti transfer / struk pembayaran {wajibBuktiDiAwal ? '(wajib untuk paket kedaluwarsa)' : '(opsional)'}
+              {wajibBuktiDiAwal
+                ? t('Bukti transfer / struk pembayaran (wajib untuk paket kedaluwarsa)')
+                : t('Bukti transfer / struk pembayaran (opsional)')}
             </label>
             <p className="text-xs text-dd-muted">
-              Format: JPG, PNG, WebP, PDF. Otomatis dikompresi agar hemat kuota.
+              {t('Format: JPG, PNG, WebP, PDF. Otomatis dikompresi agar hemat kuota.')}
             </p>
             <input
               type="file"
@@ -642,7 +662,7 @@ export function AssistedSaleDrawer({
             />
             {proofFile && (
               <p className="text-xs text-emerald-700 font-medium">
-                File dipilih: {proofFile.name} ({(proofFile.size / 1024).toFixed(1)} KB)
+                {t('File dipilih: {nama} ({ukuran} KB)', { nama: proofFile.name, ukuran: (proofFile.size / 1024).toFixed(1) })}
               </p>
             )}
           </div>
@@ -654,12 +674,12 @@ export function AssistedSaleDrawer({
             data-testid="assisted-sale-payment-summary"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-dd-muted">Harga paket</span>
+              <span className="text-xs font-semibold text-dd-muted">{t('Harga paket')}</span>
               <span className="font-medium text-dd-ink tabular-nums">{formatRupiah(displaySubtotalRp)}</span>
             </div>
             {pricePreview.data?.promotion && pricePreview.data.promotion.discountRp > 0 && (
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-dd-muted">Promo ({pricePreview.data.promotion.name})</span>
+                <span className="text-dd-muted">{t('Promo ({nama})', { nama: pricePreview.data.promotion.name })}</span>
                 <span className="font-semibold text-dd-forest tabular-nums">
                   −{formatRupiah(pricePreview.data.promotion.discountRp)}
                 </span>
@@ -667,45 +687,48 @@ export function AssistedSaleDrawer({
             )}
             {pricePreview.data?.voucher && pricePreview.data.voucher.discountRp > 0 && (
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-dd-muted">Voucher ({pricePreview.data.voucher.code})</span>
+                <span className="text-dd-muted">{t('Voucher ({kode})', { kode: pricePreview.data.voucher.code })}</span>
                 <span className="font-semibold text-dd-forest tabular-nums">
                   −{formatRupiah(pricePreview.data.voucher.discountRp)}
                 </span>
               </div>
             )}
             <div className="flex items-center justify-between gap-2 border-t border-dd-line pt-1.5">
-              <span className="font-semibold text-dd-ink">Total yang harus dibayar</span>
+              <span className="font-semibold text-dd-ink">{t('Total yang harus dibayar')}</span>
               <span className="text-base font-bold text-dd-forest tabular-nums">
                 {formatRupiah(displayTotalRp)}
               </span>
             </div>
             {method === 'BANK_TRANSFER' && (
               <p className="text-xs text-dd-muted">
-                Kode unik transfer 3 digit akan ditambahkan otomatis setelah penjualan dicatat, lalu Anda dapat langsung mengunggah bukti transfernya.
+                {t('Kode unik transfer 3 digit akan ditambahkan otomatis setelah penjualan dicatat, lalu Anda dapat langsung mengunggah bukti transfernya.')}
                 {pricePreview.data?.paymentAccount
-                  ? ` Rekening: ${pricePreview.data.paymentAccount.bankName} ${pricePreview.data.paymentAccount.accountNumber} (a.n. ${pricePreview.data.paymentAccount.accountHolderName}).`
+                  ? ` ${t('Rekening: {bank} {nomor} (a.n. {nama}).', {
+                      bank: pricePreview.data.paymentAccount.bankName,
+                      nomor: pricePreview.data.paymentAccount.accountNumber,
+                      nama: pricePreview.data.paymentAccount.accountHolderName,
+                    })}`
                   : ''}
               </p>
             )}
             {pricePreview.status === 'error' && pricePreview.message && (
-              <p className="text-xs font-medium text-dd-danger">{pricePreview.message}</p>
+              <p className="text-xs font-medium text-dd-danger">{t(pricePreview.message)}</p>
             )}
           </div>
         )}
 
         <Feedback kind="info">
-          Penjualan dicatat dengan status menunggu. Pencatat tidak dapat menyetujui penjualannya
-          sendiri; persetujuan dilakukan oleh Finance atau Manager di antrean Pembayaran.
+          {t('Penjualan dicatat dengan status menunggu. Pencatat tidak dapat menyetujui penjualannya sendiri; persetujuan dilakukan oleh Finance atau Manager di antrean Pembayaran.')}
         </Feedback>
-        {failure && <Feedback kind="error">{failure}</Feedback>}
+        {failure && <Feedback kind="error">{t(failure)}</Feedback>}
       </form>
       )}
     </Drawer>
   );
 }
 
-function tanggalWib(value: string) {
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(
+function tanggalWib(value: string, bahasa: Bahasa) {
+  return new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(
     new Date(value),
   );
 }

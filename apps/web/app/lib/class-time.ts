@@ -1,3 +1,5 @@
+import { bahasaAktif, localeIntl } from './bahasa';
+
 export interface WeekWindow {
   days: string[];
   start: Date;
@@ -110,7 +112,8 @@ export function weekWindow(reference: Date, timeZone: string): WeekWindow {
   const days = Array.from({ length: 7 }, (_, index) => addCalendarDays(monday, index));
   const start = zonedLocalDateTime(monday, '00:00', timeZone);
   const end = zonedLocalDateTime(addCalendarDays(monday, 7), '00:00', timeZone);
-  const label = `${new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone }).format(start)} – ${new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(new Date(end.getTime() - 1))}`;
+  const locale = localeIntl(bahasaAktif());
+  const label = `${new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone }).format(start)} – ${new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(new Date(end.getTime() - 1))}`;
   return { days, start, end, label };
 }
 
@@ -135,7 +138,7 @@ export function formatBranchTime(value: Date, timeZone: string) {
 export function formatBranchDay(date: string, timeZone: string, now: Date = new Date()) {
   const instant = zonedLocalDateTime(date, '12:00', timeZone);
   const showYear = Number(date.slice(0, 4)) !== Number(localDateKey(now, timeZone).slice(0, 4));
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     timeZone,
     weekday: 'short',
     day: 'numeric',
@@ -145,7 +148,7 @@ export function formatBranchDay(date: string, timeZone: string, now: Date = new 
 }
 
 export function formatBranchLongDate(value: Date, timeZone: string) {
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     timeZone,
     weekday: 'long',
     day: 'numeric',

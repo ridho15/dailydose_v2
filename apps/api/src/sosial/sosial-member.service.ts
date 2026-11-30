@@ -7,6 +7,7 @@ import type { SessionPrincipal } from '../identity/identity.service';
 import { PolicyService } from '../identity/policy.service';
 import { ApiProblem } from '../identity/security';
 import { NotificationWriterService } from '../notifications/notification-writer.service';
+import { teks, type TeksAtauString } from '../bahasa/bahasa';
 
 /**
  * Teman dan chat antar member (keputusan pemilik 30 November 2026, mengikuti fitur Limitless Fitness).
@@ -359,14 +360,30 @@ export class SosialMemberService {
       throw error;
     }
     const saya = (await this.pelanggan([me])).get(me);
-    await this.kabari(targetId, `teman.ajakan:${id}:${now.getTime()}`, 'Ajakan berteman', `${saya?.displayName ?? 'Member'} mengajak Anda berteman setelah kelas ${kelas.nama}.`, '/account/teman?tab=ajakan', 'INFO');
+    await this.kabari(
+      targetId,
+      `teman.ajakan:${id}:${now.getTime()}`,
+      teks('Ajakan berteman'),
+      teks('{nama} mengajak Anda berteman setelah kelas {kelas}.', { nama: saya?.displayName ?? teks('Member'), kelas: kelas.nama }),
+      '/account/teman?tab=ajakan',
+      'INFO',
+    );
     return { id, status: 'PENDING' };
   }
 
   private async terimaBaris(r: Baris, now: Date): Promise<{ id: string; status: 'ACCEPTED' }> {
     await this.db.pertemanan.update({ where: { id: r.id }, data: { status: 'ACCEPTED', dijawabPada: now, dibatalkanPada: null } });
     const penerima = (await this.pelanggan([r.diajakId])).get(r.diajakId);
-    await this.kabari(r.pengajakId, `teman.diterima:${r.id}`, 'Ajakan diterima', `${penerima?.displayName ?? 'Member'} menerima ajakan berteman Anda. Sekarang Anda bisa saling kirim pesan.`, `/account/teman/${r.diajakId}`, 'SUCCESS');
+    await this.kabari(
+      r.pengajakId,
+      `teman.diterima:${r.id}`,
+      teks('Ajakan diterima'),
+      teks('{nama} menerima ajakan berteman Anda. Sekarang Anda bisa saling kirim pesan.', {
+        nama: penerima?.displayName ?? teks('Member'),
+      }),
+      `/account/teman/${r.diajakId}`,
+      'SUCCESS',
+    );
     return { id: r.id, status: 'ACCEPTED' };
   }
 
@@ -543,18 +560,26 @@ export class SosialMemberService {
       targetUserId: targetId,
       afterMasked: { jumlahPesanBukti: pesan.length },
     });
-    await this.kabariManajemen(id, branchId, `${orang.get(me)?.displayName ?? 'Member'} melaporkan ${orang.get(targetId)?.displayName ?? 'member'}: ${alasan.slice(0, 140)}`);
+    await this.kabariManajemen(
+      id,
+      branchId,
+      teks('{pelapor} melaporkan {dilapor}: {alasan}', {
+        pelapor: orang.get(me)?.displayName ?? teks('Member'),
+        dilapor: orang.get(targetId)?.displayName ?? teks('member'),
+        alasan: alasan.slice(0, 140),
+      }),
+    );
     return { id, diblokir: true };
   }
 
-  private async kabari(userId: string, eventKey: string, title: string, message: string, href: string, tone: string) {
+  private async kabari(userId: string, eventKey: string, title: TeksAtauString, message: TeksAtauString, href: string, tone: string) {
     await this.notif
       ?.writeForUser(this.db, { userId, eventKey, category: 'SYSTEM', tone, title, message, href, expiresInDays: 30 })
       .catch((e) => this.logger.warn(`Notifikasi ${eventKey} gagal: ${(e as Error).message}`));
   }
 
   /** Manager cabang, Owner cabang, dan Super Owner. */
-  private async kabariManajemen(laporanId: string, branchId: string | null, isi: string) {
+  private async kabariManajemen(laporanId: string, branchId: string | null, isi: TeksAtauString) {
     const owner: Array<{ ownerId: string }> = branchId
       ? await this.db.ownerCabang.findMany({ where: { branchId }, select: { ownerId: true } }).catch(() => [])
       : [];
@@ -581,7 +606,7 @@ export class SosialMemberService {
           eventKey: `laporan-member:${laporanId}`,
           category: 'SYSTEM',
           tone: 'WARNING',
-          title: 'Laporan member baru',
+          title: teks('Laporan member baru'),
           message: isi,
           href: '/workspace/laporan-member',
           ...(branchId ? { branchId } : {}),

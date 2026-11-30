@@ -1,4 +1,5 @@
 import { foregroundFetch } from '../components/app-loading';
+import { tr } from '../lib/bahasa';
 
 export type OrderStatus =
   'AWAITING_PAYMENT' | 'PENDING' | 'ACTION_REQUIRED' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
@@ -597,7 +598,7 @@ export function orderErrorDetails(error: unknown) {
 
   return {
     code,
-    message,
+    message: tr(message),
     correlationReference:
       error instanceof OrderClientError ? error.correlationReference : undefined,
     retryable: error instanceof OrderClientError ? error.retryable : true,

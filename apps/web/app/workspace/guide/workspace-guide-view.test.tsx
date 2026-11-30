@@ -43,7 +43,7 @@ describe('WorkspaceGuideView (Poin 18)', () => {
 
     // Click Finance Tab
     fireEvent.click(screen.getByText('2. Finance & Kasir'));
-    expect(screen.getByRole('heading', { name: 'Finance & Accounting' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Keuangan & Akuntansi' })).toBeVisible();
     expect(screen.getByText('1. Verifikasi & Approval Pembayaran')).toBeVisible();
     expect(screen.getByRole('link', { name: /Buka Pembayaran/i })).toHaveAttribute(
       'href',
@@ -55,7 +55,7 @@ describe('WorkspaceGuideView (Poin 18)', () => {
     expect(
       screen.getByRole('heading', { name: 'Super Owner & Manajemen Eksekutif' }),
     ).toBeVisible();
-    expect(screen.getByText('1. Executive Multi-Branch Command Center')).toBeVisible();
+    expect(screen.getByText('1. Pusat Kendali Eksekutif Multi-Cabang')).toBeVisible();
     expect(screen.getByRole('link', { name: /Buka Audit Trail/i })).toHaveAttribute(
       'href',
       '/audit',

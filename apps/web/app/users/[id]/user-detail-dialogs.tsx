@@ -14,8 +14,10 @@ import {
   selectionFromRoles,
   type RoleSelectionValue,
 } from '../user-admin-controls';
+import { useBahasa } from '../../lib/bahasa';
 
 function useDialogFormGuard(open: boolean, onClose: () => void, subject: string) {
+  const { t } = useBahasa();
   const feedback = useOptionalAppFeedback();
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
@@ -24,9 +26,9 @@ function useDialogFormGuard(open: boolean, onClose: () => void, subject: string)
   const confirmDiscard = () =>
     feedback?.confirm({
       tone: 'warning',
-      title: `Batalkan ${subject}?`,
-      message: 'Perubahan yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang perubahan',
+      title: t('Batalkan {hal}?', { hal: subject }),
+      message: t('Perubahan yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang perubahan'),
     }) ?? Promise.resolve(true);
   return {
     dirty,
@@ -63,12 +65,13 @@ export function ProfileDialog({
     phoneE164: string | null;
   }): Promise<void>;
 }) {
-  const guard = useDialogFormGuard(open, onClose, 'perubahan profil');
+  const { t } = useBahasa();
+  const guard = useDialogFormGuard(open, onClose, t('perubahan profil'));
   return (
     <Modal
       open={open}
-      title="Edit Profil Pengguna"
-      description="Perbarui informasi identitas dan akun staf atau pengguna studio."
+      title={t('Edit Profil Pengguna')}
+      description={t('Perbarui informasi identitas dan akun staf atau pengguna studio.')}
       busy={submitting}
       dirty={guard.dirty}
       onDirtyClose={guard.confirmDiscard}
@@ -80,12 +83,8 @@ export function ProfileDialog({
             variant="secondary"
             disabled={submitting}
             onClick={() => void guard.cancel()}
-          >
-            Batal
-          </Button>
-          <Button type="submit" form="staff-profile-form" loading={submitting}>
-            Simpan Profil
-          </Button>
+          >{t('Batal')}</Button>
+          <Button type="submit" form="staff-profile-form" loading={submitting}>{t('Simpan Profil')}</Button>
         </div>
       }
     >
@@ -106,24 +105,24 @@ export function ProfileDialog({
           });
         }}
       >
-        <FormSection title="Informasi Profil">
+        <FormSection title={t('Informasi Profil')}>
           <TextInput
-            label="Username (ID Login)"
+            label={t('Username (ID Login)')}
             name="username"
             defaultValue={user.username ?? ''}
-            placeholder="contoh: budi_santoso"
-            description="Gunakan huruf kecil, angka, _, ., atau - (3-30 karakter). Digunakan untuk login."
+            placeholder={t('contoh: budi_santoso')}
+            description={t('Gunakan huruf kecil, angka, _, ., atau - (3-30 karakter). Digunakan untuk login.')}
           />
           <TextInput
-            label="Alamat Email"
+            label={t('Alamat Email')}
             name="email"
             type="email"
             defaultValue={user.email ?? ''}
-            placeholder="nama@email.com"
-            description="Email akun untuk autentikasi dan notifikasi sistem."
+            placeholder={t('nama@email.com')}
+            description={t('Email akun untuk autentikasi dan notifikasi sistem.')}
           />
           <TextInput
-            label="Nama Tampilan"
+            label={t('Nama Tampilan')}
             name="displayName"
             defaultValue={user.displayName}
             minLength={2}
@@ -131,7 +130,7 @@ export function ProfileDialog({
             required
           />
           <TextInput
-            label="Nomor WhatsApp / HP"
+            label={t('Nomor WhatsApp / HP')}
             name="phoneE164"
             type="tel"
             defaultValue={user.phoneE164 ?? ''}
@@ -159,7 +158,8 @@ export function RoleDialog({
   onClose(): void;
   onSubmit(roles: { role: ApplicationRole; branchId?: string | null }[], reason: string): Promise<void>;
 }) {
-  const guard = useDialogFormGuard(open, onClose, 'perubahan role');
+  const { t } = useBahasa();
+  const guard = useDialogFormGuard(open, onClose, t('perubahan role'));
   const [reason, setReason] = useState('');
   const [selection, setSelection] = useState<RoleSelectionValue>(() =>
     selectionFromRoles(user.directRoles),
@@ -181,8 +181,8 @@ export function RoleDialog({
   return (
     <Modal
       open={open}
-      title="Kelola Role dan Cabang Penugasan"
-      description="Tentukan peran sistem staf ini dan cabang operasional tempatnya bertugas."
+      title={t('Kelola Role dan Cabang Penugasan')}
+      description={t('Tentukan peran sistem staf ini dan cabang operasional tempatnya bertugas.')}
       busy={submitting}
       dirty={guard.dirty}
       onDirtyClose={guard.confirmDiscard}
@@ -194,12 +194,8 @@ export function RoleDialog({
             variant="secondary"
             disabled={submitting}
             onClick={() => void guard.cancel()}
-          >
-            Batal
-          </Button>
-          <Button type="submit" form="staff-role-form" loading={submitting} disabled={invalid}>
-            Simpan Perubahan Role
-          </Button>
+          >{t('Batal')}</Button>
+          <Button type="submit" form="staff-role-form" loading={submitting} disabled={invalid}>{t('Simpan Perubahan Role')}</Button>
         </div>
       }
     >
@@ -222,20 +218,18 @@ export function RoleDialog({
           }}
         />
         <Textarea
-          label="Alasan perubahan role"
+          label={t('Alasan perubahan role')}
           value={reason}
           maxLength={500}
           required
-          placeholder="Minimal 3 karakter"
+          placeholder={t('Minimal 3 karakter')}
           onChange={(event) => {
             setReason(event.target.value);
             guard.setDirty(true);
           }}
-          description="Alasan tersimpan pada catatan audit."
+          description={t('Alasan tersimpan pada catatan audit.')}
         />
-        <div className="rounded-dd-md border border-dd-warning/30 bg-dd-warning-soft p-3.5 text-xs font-semibold text-dd-warning">
-          Perubahan role berlaku segera dan seluruh sesi aktif pengguna akan diperbarui saat login berikutnya.
-        </div>
+        <div className="rounded-dd-md border border-dd-warning/30 bg-dd-warning-soft p-3.5 text-xs font-semibold text-dd-warning">{t('Perubahan role berlaku segera dan seluruh sesi aktif pengguna akan diperbarui saat login berikutnya.')}</div>
       </form>
     </Modal>
   );
@@ -252,7 +246,8 @@ export function PasswordDialog({
   onClose(): void;
   onSubmit(newPassword: string): Promise<void>;
 }) {
-  const guard = useDialogFormGuard(open, onClose, 'reset kata sandi');
+  const { t } = useBahasa();
+  const guard = useDialogFormGuard(open, onClose, t('reset kata sandi'));
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -274,11 +269,11 @@ export function PasswordDialog({
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (newPassword.length < 8) {
-      setError('Kata sandi minimal 8 karakter.');
+      setError(t('Kata sandi minimal 8 karakter.'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError('Konfirmasi kata sandi tidak cocok.');
+      setError(t('Konfirmasi kata sandi tidak cocok.'));
       return;
     }
     setError('');
@@ -288,8 +283,8 @@ export function PasswordDialog({
   return (
     <Modal
       open={open}
-      title="Reset Kata Sandi Staf Langsung"
-      description="Tetapkan kata sandi baru untuk staf. Pengguna langsung dapat login menggunakan kata sandi ini. Sampaikan kata sandi baru kepada staf secara aman."
+      title={t('Reset Kata Sandi Staf Langsung')}
+      description={t('Tetapkan kata sandi baru untuk staf. Pengguna langsung dapat login menggunakan kata sandi ini. Sampaikan kata sandi baru kepada staf secara aman.')}
       busy={submitting}
       dirty={guard.dirty}
       onDirtyClose={guard.confirmDiscard}
@@ -311,17 +306,13 @@ export function PasswordDialog({
               setError('');
               void guard.cancel();
             }}
-          >
-            Batal
-          </Button>
+          >{t('Batal')}</Button>
           <Button
             type="submit"
             form="staff-password-form"
             loading={submitting}
             disabled={!newPassword || newPassword.length < 8 || newPassword !== confirmPassword}
-          >
-            Simpan Kata Sandi Baru
-          </Button>
+          >{t('Simpan Kata Sandi Baru')}</Button>
         </div>
       }
     >
@@ -337,14 +328,11 @@ export function PasswordDialog({
             onClick={generateRandom}
             className="inline-flex items-center gap-1 text-xs font-semibold text-dd-forest hover:underline"
           >
-            <RefreshCw className="h-3 w-3" /> Buat Sandi Acak
-          </button>
+            <RefreshCw className="h-3 w-3" />{' '}{t('Buat Sandi Acak')}</button>
         </div>
 
         <div className="grid gap-1.5">
-          <label className="text-xs font-bold text-dd-ink" htmlFor="new-password">
-            Kata Sandi Baru (Min. 8 Karakter)
-          </label>
+          <label className="text-xs font-bold text-dd-ink" htmlFor="new-password">{t('Kata Sandi Baru (Min. 8 Karakter)')}</label>
           <div className="relative flex items-center">
             <input
               id="new-password"
@@ -354,7 +342,7 @@ export function PasswordDialog({
                 setNewPassword(e.target.value);
                 guard.setDirty(true);
               }}
-              placeholder="Masukkan kata sandi baru"
+              placeholder={t('Masukkan kata sandi baru')}
               minLength={8}
               className="mt-1 min-h-11 w-full rounded-dd-md border border-dd-line bg-white px-3 py-2 text-sm text-dd-ink outline-none focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15"
               required
@@ -364,7 +352,7 @@ export function PasswordDialog({
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3 text-dd-muted hover:text-dd-ink"
               tabIndex={-1}
-              aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+              aria-label={showPassword ? t('Sembunyikan password') : t('Lihat password')}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -372,9 +360,7 @@ export function PasswordDialog({
         </div>
 
         <div className="grid gap-1.5">
-          <label className="text-xs font-bold text-dd-ink" htmlFor="confirm-password">
-            Konfirmasi Kata Sandi Baru
-          </label>
+          <label className="text-xs font-bold text-dd-ink" htmlFor="confirm-password">{t('Konfirmasi Kata Sandi Baru')}</label>
           <input
             id="confirm-password"
             type={showPassword ? 'text' : 'password'}
@@ -383,7 +369,7 @@ export function PasswordDialog({
               setConfirmPassword(e.target.value);
               guard.setDirty(true);
             }}
-            placeholder="Ketik ulang kata sandi baru"
+            placeholder={t('Ketik ulang kata sandi baru')}
             minLength={8}
             className="mt-1 min-h-11 w-full rounded-dd-md border border-dd-line bg-white px-3 py-2 text-sm text-dd-ink outline-none focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15"
             required
@@ -409,8 +395,9 @@ export function StatusDialog({
   onClose(): void;
   onSubmit(reason: string): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const deactivate = user.status === 'ACTIVE';
-  const guard = useDialogFormGuard(open, onClose, 'perubahan status pengguna');
+  const guard = useDialogFormGuard(open, onClose, t('perubahan status pengguna'));
   const [reason, setReason] = useState('');
   useEffect(() => {
     if (open) setReason('');
@@ -419,13 +406,13 @@ export function StatusDialog({
   return (
     <DestructiveDialog
       open={open}
-      title={deactivate ? 'Nonaktifkan Pengguna' : 'Aktifkan Kembali Pengguna'}
+      title={deactivate ? t('Nonaktifkan Pengguna') : t('Aktifkan Kembali Pengguna')}
       impact={
         deactivate
-          ? 'Login akun akan dihentikan dan seluruh sesi aktif pengguna dicabut.'
-          : 'Pengguna dapat login kembali menggunakan role yang telah ditetapkan.'
+          ? t('Login akun akan dihentikan dan seluruh sesi aktif pengguna dicabut.')
+          : t('Pengguna dapat login kembali menggunakan role yang telah ditetapkan.')
       }
-      scope={roleSummary(user.roles).join(', ') || 'Tanpa role'}
+      scope={roleSummary(user.roles).join(', ') || t('Tanpa role')}
       busy={submitting}
       dirty={guard.dirty}
       onDirtyClose={guard.confirmDiscard}
@@ -437,9 +424,7 @@ export function StatusDialog({
             variant="secondary"
             disabled={submitting}
             onClick={() => void guard.cancel()}
-          >
-            Batal
-          </Button>
+          >{t('Batal')}</Button>
           <Button
             type="submit"
             form="staff-status-form"
@@ -447,7 +432,7 @@ export function StatusDialog({
             loading={submitting}
             disabled={!reasonValid}
           >
-            {deactivate ? 'Konfirmasi Nonaktifkan' : 'Konfirmasi Aktifkan'}
+            {deactivate ? t('Konfirmasi Nonaktifkan') : t('Konfirmasi Aktifkan')}
           </Button>
         </div>
       }
@@ -462,16 +447,17 @@ export function StatusDialog({
         }}
       >
         <p className="text-sm text-dd-muted">
-          Apakah Anda yakin ingin {deactivate ? 'menonaktifkan' : 'mengaktifkan kembali'} akun <strong>{user.displayName}</strong>?
+          {deactivate ? t('Apakah Anda yakin ingin menonaktifkan akun') : t('Apakah Anda yakin ingin mengaktifkan kembali akun')}{' '}
+          <strong>{user.displayName}</strong>?
         </p>
         {deactivate && (
           <Textarea
-            label="Alasan"
+            label={t('Alasan')}
             value={reason}
             maxLength={500}
-            placeholder="Minimal 3 karakter"
+            placeholder={t('Minimal 3 karakter')}
             onChange={(event) => setReason(event.target.value)}
-            description="Alasan tersimpan pada catatan audit."
+            description={t('Alasan tersimpan pada catatan audit.')}
           />
         )}
       </form>

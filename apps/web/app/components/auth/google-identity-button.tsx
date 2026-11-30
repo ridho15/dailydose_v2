@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { IdentityClient } from '@/api-clients/identity-client';
 import { Feedback } from '../../ui';
 import { googleClientId } from '../../lib/google-client-id';
+import { useBahasa } from '../../lib/bahasa';
 
 declare global {
   interface Window {
@@ -39,6 +40,7 @@ export function GoogleIdentityButton({
   width = 380,
   className = '',
 }: GoogleIdentityButtonProps) {
+  const { t } = useBahasa();
   const target = useRef<HTMLDivElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   const clientId = googleClientId();
@@ -94,7 +96,7 @@ export function GoogleIdentityButton({
   if (unavailable) {
     return (
       <Feedback kind="info">
-        Layanan Google sementara tidak dapat diakses. Silakan gunakan metode email dan password.
+        {t('Layanan Google sementara tidak dapat diakses. Silakan gunakan metode email dan password.')}
       </Feedback>
     );
   }

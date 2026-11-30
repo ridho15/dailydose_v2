@@ -1,6 +1,7 @@
 import { apiFetch } from '../lib/api-client';
 import { appLoading } from '../components/app-loading';
 import { notifySessionFailure } from './session-client';
+import { tr } from '../lib/bahasa';
 
 export type ClassSlotStatus =
   | 'DRAFT'
@@ -341,7 +342,7 @@ export const browserClassSlotClient: ClassSlotClient = {
         .map((a) => ({
           id: a.userId,
           branchId: branch.id,
-          displayName: a.user?.displayName?.trim() || `Instruktur ${a.userId.slice(0, 8)}`,
+          displayName: a.user?.displayName?.trim() || tr('Instruktur {id}', { id: a.userId.slice(0, 8) }),
         }));
       return [...new Map(options.map((item) => [item.id, item])).values()].sort((x, y) =>
         x.displayName.localeCompare(y.displayName, 'id'),
@@ -617,15 +618,15 @@ export function classSlotFailure(error: unknown) {
   const bentrok =
     typed?.response?.data?.error?.details?.[0]?.issue ?? typed?.data?.error?.details?.[0]?.issue;
   if (bentrok && code === 'INSTRUCTOR_SCHEDULE_COLLISION')
-    return `Instruktur ini sudah mengajar kelas lain pada jam yang sama: ${bentrok}. Pilih instruktur lain atau ubah jamnya.`;
+    return tr('Instruktur ini sudah mengajar kelas lain pada jam yang sama: {bentrok}. Pilih instruktur lain atau ubah jamnya.', { bentrok });
   if (bentrok && code === 'SLOT_SCHEDULE_COLLISION')
-    return `Ruangan ini sudah dipakai kelas lain pada jam yang sama: ${bentrok}. Pilih ruangan lain atau ubah jamnya.`;
-  if (code && messages[code]) return messages[code];
-  if (status === 403) return 'Permission yang sesuai diperlukan.';
-  if (status === 404) return messages.RESOURCE_NOT_FOUND;
+    return tr('Ruangan ini sudah dipakai kelas lain pada jam yang sama: {bentrok}. Pilih ruangan lain atau ubah jamnya.', { bentrok });
+  if (code && messages[code]) return tr(messages[code]);
+  if (status === 403) return tr('Permission yang sesuai diperlukan.');
+  if (status === 404) return tr(messages.RESOURCE_NOT_FOUND!);
   if (status === 409)
-    return 'Jadwal atau versi kelas mengalami konflik. Muat ulang lalu coba lagi.';
-  if (status === 503) return messages.CONFIGURATION_REQUIRED;
-  if (status === 400 || status === 422) return messages.VALIDATION_ERROR;
-  return 'Layanan kelas tidak dapat dijangkau. Periksa koneksi lalu coba lagi.';
+    return tr('Jadwal atau versi kelas mengalami konflik. Muat ulang lalu coba lagi.');
+  if (status === 503) return tr(messages.CONFIGURATION_REQUIRED!);
+  if (status === 400 || status === 422) return tr(messages.VALIDATION_ERROR!);
+  return tr('Layanan kelas tidak dapat dijangkau. Periksa koneksi lalu coba lagi.');
 }

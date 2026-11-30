@@ -19,6 +19,7 @@ import { DetailSection, MetricTile } from './class-slot-detail-parts';
 import { BatalkanPeserta, type BatalClient } from './batalkan-peserta';
 import { KoreksiStatusBooking } from './koreksi-status-booking';
 import type { PengajuanPembatalan } from '@/api-clients/booking-client';
+import { useBahasa } from '../lib/bahasa';
 
 const bookingStatusLabels: Record<string, string> = {
   BOOKED: 'Aktif',
@@ -50,6 +51,7 @@ export function ClassRosterSection({
   bookingClient: Pick<BookingClient, 'list'> &
     Partial<BatalClient & Pick<BookingClient, 'pembatalanTertunda' | 'koreksiStatus'>>;
 }) {
+  const { t } = useBahasa();
   const sessionContext = useSessionContext();
   const isInstructor = isInstructorOnlySession(sessionContext?.session);
   const [roster, setRoster] = useState<CustomerBookingRecord[]>([]);
@@ -116,51 +118,51 @@ export function ClassRosterSection({
   return (
     <DetailSection
       id="class-roster-title"
-      title="Daftar peserta"
-      description="Pelanggan dan status booking ditampilkan sesuai cakupan akses Anda."
+      title={t('Daftar peserta')}
+      description={t('Pelanggan dan status booking ditampilkan sesuai cakupan akses Anda.')}
     >
       {!canReadBookings ? (
         <Feedback kind="info">
-          Anda dapat melihat jumlah peserta, tetapi detail pelanggan memerlukan akses booking.
+          {t('Anda dapat melihat jumlah peserta, tetapi detail pelanggan memerlukan akses booking.')}
         </Feedback>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             <MetricTile
-              label="Aktif"
+              label={t('Aktif')}
               value={(rosterSummary?.booked ?? 0) + (rosterSummary?.reschedulePending ?? 0)}
             />
-            <MetricTile label="Hadir" value={rosterSummary?.attended ?? 0} />
-            <MetricTile label="Dibatalkan" value={rosterSummary?.cancelled ?? 0} />
+            <MetricTile label={t('Hadir')} value={rosterSummary?.attended ?? 0} />
+            <MetricTile label={t('Dibatalkan')} value={rosterSummary?.cancelled ?? 0} />
             {showAvailable && (
-              <MetricTile label="Tersedia" value={Math.max(0, slot.capacity - slot.bookedCount)} />
+              <MetricTile label={t('Tersedia')} value={Math.max(0, slot.capacity - slot.bookedCount)} />
             )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <SearchInput
-              label="Cari peserta"
+              label={t('Cari peserta')}
               value={rosterQuery}
-              placeholder="Nama atau telepon"
+              placeholder={t('Nama atau telepon')}
               onChange={(event) => setRosterQuery(event.target.value)}
             />
             <SelectInput
-              label="Status booking"
+              label={t('Status booking')}
               value={rosterStatus}
               onChange={(event) => setRosterStatus(event.target.value)}
             >
-              <option value="">Semua status</option>
+              <option value="">{t('Semua status')}</option>
               {Object.entries(bookingStatusLabels).map(([value, label]) => (
                 <option value={value} key={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </SelectInput>
           </div>
           {rosterFailure && (
             <Feedback kind="error">
-              {rosterFailure}{' '}
+              {t(rosterFailure)}{' '}
               <Button size="sm" variant="secondary" onClick={() => void loadRoster()}>
-                Coba lagi
+                {t('Coba lagi')}
               </Button>
             </Feedback>
           )}
@@ -169,18 +171,18 @@ export function ClassRosterSection({
             items={roster}
             loading={rosterLoading}
             rowKey={(item) => item.id}
-            emptyTitle="Belum ada peserta"
-            emptyDescription="Belum ada booking yang sesuai dengan filter daftar peserta."
+            emptyTitle={t('Belum ada peserta')}
+            emptyDescription={t('Belum ada booking yang sesuai dengan filter daftar peserta.')}
             columns={[
               {
                 id: 'customer',
-                header: 'Pelanggan',
+                header: t('Pelanggan'),
                 cell: (item) => (
                   <div>
-                    <strong className="block">{item.customer?.displayName ?? 'Pelanggan'}</strong>
+                    <strong className="block">{item.customer?.displayName ?? t('Pelanggan')}</strong>
                     {!isInstructor && (
                       <span className="text-xs text-dd-muted">
-                        {item.customer?.phoneMasked ?? 'Kontak termasking'}
+                        {item.customer?.phoneMasked ?? t('Kontak termasking')}
                       </span>
                     )}
                   </div>
@@ -190,12 +192,12 @@ export function ClassRosterSection({
                 ? [
                     {
                       id: 'package',
-                      header: 'Paket & sesi',
+                      header: t('Paket & sesi'),
                       cell: (item: CustomerBookingRecord) => (
                         <div>
-                          <span className="block">{item.package?.name ?? 'Paket pelanggan'}</span>
+                          <span className="block">{item.package?.name ?? t('Paket pelanggan')}</span>
                           <span className="text-xs text-dd-muted">
-                            {item.sessionBalance?.available ?? 0} sesi tersedia
+                            {t('{n} sesi tersedia', { n: item.sessionBalance?.available ?? 0 })}
                           </span>
                         </div>
                       ),
@@ -204,10 +206,10 @@ export function ClassRosterSection({
                 : []),
               {
                 id: 'status',
-                header: 'Status',
+                header: t('Status'),
                 cell: (item) => (
                   <StatusBadge tone={bookingStatusTone(item.status)}>
-                    {bookingStatusLabels[item.status] ?? 'Status booking'}
+                    {t(bookingStatusLabels[item.status] ?? 'Status booking')}
                   </StatusBadge>
                 ),
               },
@@ -215,11 +217,11 @@ export function ClassRosterSection({
                 ? [
                     {
                       id: 'action',
-                      header: 'Tindakan',
+                      header: t('Tindakan'),
                       cell: (item: CustomerBookingRecord) => (
                         <div className="flex flex-wrap items-center gap-2">
                           <ButtonLink size="sm" variant="secondary" href={bookingHref(item.id)}>
-                            Lihat booking
+                            {t('Lihat booking')}
                           </ButtonLink>
                           {superOwner && (
                             <KoreksiStatusBooking booking={item} client={bookingClient} onBerubah={() => void loadRoster()} />
@@ -243,26 +245,26 @@ export function ClassRosterSection({
               <div className="grid gap-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <strong className="block">{item.customer?.displayName ?? 'Pelanggan'}</strong>
+                    <strong className="block">{item.customer?.displayName ?? t('Pelanggan')}</strong>
                     {!isInstructor && (
                       <span className="text-xs text-dd-muted">
-                        {item.customer?.phoneMasked ?? 'Kontak termasking'}
+                        {item.customer?.phoneMasked ?? t('Kontak termasking')}
                       </span>
                     )}
                   </div>
                   <StatusBadge tone={bookingStatusTone(item.status)}>
-                    {bookingStatusLabels[item.status] ?? 'Status booking'}
+                    {t(bookingStatusLabels[item.status] ?? 'Status booking')}
                   </StatusBadge>
                 </div>
                 {!isInstructor && (
                   <>
                     <p className="m-0 text-sm">
-                      {item.package?.name ?? 'Paket pelanggan'} · {item.sessionBalance?.available ?? 0}{' '}
-                      sesi tersedia
+                      {item.package?.name ?? t('Paket pelanggan')} ·{' '}
+                      {t('{n} sesi tersedia', { n: item.sessionBalance?.available ?? 0 })}
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <ButtonLink size="sm" variant="secondary" href={bookingHref(item.id)}>
-                        Lihat booking
+                        {t('Lihat booking')}
                       </ButtonLink>
                       {superOwner && (
                         <KoreksiStatusBooking booking={item} client={bookingClient} onBerubah={() => void loadRoster()} />
@@ -303,7 +305,7 @@ export function ClassRosterSection({
           {isInstructor && (
             <div className="pt-3 border-t border-dd-line/60 flex items-center gap-2 text-xs text-dd-muted">
               <Info className="size-4 shrink-0 text-dd-muted" aria-hidden="true" />
-              <span>Instruktur tidak melihat data pembayaran peserta.</span>
+              <span>{t('Instruktur tidak melihat data pembayaran peserta.')}</span>
             </div>
           )}
         </>

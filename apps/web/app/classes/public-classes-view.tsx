@@ -35,6 +35,7 @@ import { useSessionContext } from '../session-context';
 import { isCustomerOnlySession } from '@/lib/session-audience';
 import { formatTanggalSingkat } from '@/lib/formatters';
 import { formatStudioName, formatTanggalHuman } from '@/lib/system-dictionary';
+import { localeIntl, terjemahkan, useBahasa, type Bahasa } from '../lib/bahasa';
 
 function dayKey(value: string, timezone: string) {
   return new Intl.DateTimeFormat('en-CA', {
@@ -49,8 +50,8 @@ function dateLabel(value: string, timezone: string) {
   return formatTanggalSingkat(value, { timeZone: timezone, weekday: 'long', month: 'long' });
 }
 
-function timeLabel(value: string, timezone: string) {
-  return new Intl.DateTimeFormat('id-ID', {
+function timeLabel(value: string, timezone: string, bahasa: Bahasa) {
+  return new Intl.DateTimeFormat(localeIntl(bahasa), {
     timeZone: timezone,
     hour: '2-digit',
     minute: '2-digit',
@@ -87,12 +88,12 @@ function verificationBannerFor(status: string | undefined, here: string) {
   }
 }
 
-function durationLabel(startAt: string, endAt: string) {
+function durationLabel(startAt: string, endAt: string, bahasa: Bahasa) {
   const minutes = Math.max(
     0,
     Math.round((new Date(endAt).getTime() - new Date(startAt).getTime()) / 60_000),
   );
-  return `${minutes} menit`;
+  return terjemahkan(bahasa, '{n} menit', { n: minutes });
 }
 
 export function PublicClassesView({
@@ -104,6 +105,7 @@ export function PublicClassesView({
   ledgerClient?: LedgerClient;
   bookingClient?: BookingClient;
 }) {
+  const { t, bahasa } = useBahasa();
   const sessionContext = useSessionContext();
   const session = sessionContext?.session;
   const inCustomerShell = isCustomerOnlySession(session);
@@ -333,7 +335,7 @@ export function PublicClassesView({
     (session?.branches?.[0] ? { ...session.branches[0] } : undefined);
   const activeStudioName = activeStudio
     ? formatStudioName(activeStudio.code || activeStudio.name, 'full')
-    : 'studio Daily Dose';
+    : t('studio Daily Dose');
   const classTypes = useMemo(
     () => [...new Map(slots.map((slot) => [slot.classType.id, slot.classType])).values()],
     [slots],
@@ -374,11 +376,11 @@ export function PublicClassesView({
       const d = new Date(baseDate.getTime() + i * 86_400_000);
       const key = dayKey(d.toISOString(), tz);
       const count = slots.filter((slot) => dayKey(slot.startAt, slot.timezone) === key).length;
-      const weekdayShort = new Intl.DateTimeFormat('id-ID', { timeZone: tz, weekday: 'short' })
+      const weekdayShort = new Intl.DateTimeFormat(localeIntl(bahasa), { timeZone: tz, weekday: 'short' })
         .format(d)
         .replace('.', '')
         .toUpperCase();
-      const dayNumber = new Intl.DateTimeFormat('id-ID', { timeZone: tz, day: 'numeric' }).format(
+      const dayNumber = new Intl.DateTimeFormat(localeIntl(bahasa), { timeZone: tz, day: 'numeric' }).format(
         d,
       );
       const label = dateLabel(d.toISOString(), tz);
@@ -386,7 +388,7 @@ export function PublicClassesView({
     }
 
     return days;
-  }, [branch, slots]);
+  }, [branch, slots, bahasa]);
 
   const updateQuery = (updates: Record<string, string>) => {
     const query = new URLSearchParams(window.location.search);
@@ -413,7 +415,7 @@ export function PublicClassesView({
   return (
     <div className="min-w-0 overflow-x-clip bg-dd-surface text-dd-ink">
       <a className="skip-link" href="#catalog-main">
-        Langsung ke jadwal
+        {t('Langsung ke jadwal')}
       </a>
       {!inCustomerShell && <PublicHeader />}
 
@@ -423,13 +425,13 @@ export function PublicClassesView({
           <div className="flex items-center gap-3">
             <Link
               href={inCustomerShell ? '/account' : '/'}
-              aria-label={inCustomerShell ? 'Kembali ke Beranda' : 'Kembali ke situs utama'}
+              aria-label={inCustomerShell ? t('Kembali ke Beranda') : t('Kembali ke situs utama')}
               className="inline-flex size-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-dd-md border border-dd-border-interactive bg-white text-dd-forest transition hover:bg-dd-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dd-forest"
             >
               <ChevronLeft className="size-5" aria-hidden="true" />
             </Link>
             <h1 className="text-xl font-bold tracking-tight text-dd-ink sm:text-2xl">
-              Jadwal kelas
+              {t('Jadwal kelas')}
             </h1>
           </div>
           {branch && (
@@ -445,13 +447,13 @@ export function PublicClassesView({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-dd-md border border-amber-800/30 bg-amber-50 p-4 text-xs sm:text-sm text-amber-900">
             <div className="flex items-center gap-2.5">
               <AlertCircle className="size-4 text-amber-800 shrink-0" />
-              <span>{verificationBanner.message}</span>
+              <span>{t(verificationBanner.message)}</span>
             </div>
             <Link
               href={verificationBanner.href}
               className="font-semibold text-amber-900 underline shrink-0 hover:text-dd-ink"
             >
-              {verificationBanner.action} →
+              {t(verificationBanner.action)} →
             </Link>
           </div>
         )}
@@ -464,20 +466,20 @@ export function PublicClassesView({
                 <Ticket className="size-3.5" aria-hidden="true" />
               </div>
               <div>
-                <span className="font-semibold text-dd-forest">Paket Aktif: </span>
+                <span className="font-semibold text-dd-forest">{t('Paket Aktif:')} </span>
                 <strong className="text-dd-ink">{customerPackages[0]!.packageName}</strong>
                 <span className="text-dd-muted"> · {customerPackages[0]!.branchName}</span>
-                <span className="text-dd-muted"> · Sisa </span>
+                <span className="text-dd-muted"> · {t('Sisa')} </span>
                 <strong className="text-dd-forest font-semibold">
-                  {customerPackages[0]!.available} sesi
+                  {t('{n} sesi', { n: customerPackages[0]!.available })}
                 </strong>
                 <span className="text-dd-muted">
                   {' '}
-                  (Berlaku s/d{' '}
-                  {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(
-                    new Date(customerPackages[0]!.expiryAt),
-                  )}
-                  )
+                  {t('(Berlaku s/d {tanggal})', {
+                    tanggal: new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'medium' }).format(
+                      new Date(customerPackages[0]!.expiryAt),
+                    ),
+                  })}
                 </span>
               </div>
             </div>
@@ -499,13 +501,13 @@ export function PublicClassesView({
                   }}
                   className="size-4 accent-dd-forest rounded-dd-sm"
                 />
-                <span>Hanya kelas sesuai paket saya</span>
+                <span>{t('Hanya kelas sesuai paket saya')}</span>
               </label>
               <Link
                 href="/account/packages"
                 className="font-semibold text-dd-forest hover:underline"
               >
-                Kelola paket →
+                {t('Kelola paket')} →
               </Link>
             </div>
           </div>
@@ -517,7 +519,7 @@ export function PublicClassesView({
             <div
               className="flex gap-2 overflow-x-auto pb-2 pt-1 scrollbar-none"
               role="group"
-              aria-label="Pilih tanggal cepat"
+              aria-label={t('Pilih tanggal cepat')}
             >
               {calendarDays.map((item) => {
                 const isSelected = day === item.key;
@@ -530,7 +532,7 @@ export function PublicClassesView({
                       setDay(nextDay);
                       updateQuery({ date: nextDay });
                     }}
-                    aria-label={`${item.label}, ${item.count} kelas tersedia`}
+                    aria-label={t('{tanggal}, {n} kelas tersedia', { tanggal: item.label, n: item.count })}
                     aria-pressed={isSelected}
                     className={`flex h-[64px] min-h-[64px] w-[56px] min-w-[56px] shrink-0 flex-col items-center justify-center rounded-dd-md transition-colors cursor-pointer ${
                       isSelected
@@ -563,12 +565,12 @@ export function PublicClassesView({
             role="combobox"
             aria-expanded={isStudioSheetOpen}
             aria-haspopup="dialog"
-            aria-label="Studio"
+            aria-label={t('Studio')}
             onClick={() => setIsStudioSheetOpen(true)}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-dd-md border border-dd-border-interactive bg-white px-3.5 py-2 text-sm font-semibold text-dd-ink transition hover:bg-dd-surface-muted cursor-pointer"
           >
             <MapPin className="size-4 text-dd-forest shrink-0" aria-hidden="true" />
-            <span>Studio: {branch ? branch.name : 'Pilih studio'}</span>
+            <span>{t('Studio: {nama}', { nama: branch ? branch.name : t('Pilih studio') })}</span>
             <ChevronDown className="size-4 text-dd-muted shrink-0 ml-0.5" aria-hidden="true" />
           </button>
 
@@ -578,13 +580,13 @@ export function PublicClassesView({
             role="combobox"
             aria-expanded={isTypeSheetOpen}
             aria-haspopup="dialog"
-            aria-label="Tipe kelas"
+            aria-label={t('Tipe kelas')}
             disabled={!branchId}
             onClick={() => setIsTypeSheetOpen(true)}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-dd-md border border-dd-border-interactive bg-white px-3.5 py-2 text-sm font-semibold text-dd-ink transition hover:bg-dd-surface-muted disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
           >
             <SlidersHorizontal className="size-4 text-dd-forest shrink-0" aria-hidden="true" />
-            <span>Tipe kelas: {classTypes.find((t) => t.id === classType)?.name ?? 'Semua'}</span>
+            <span>{t('Tipe kelas: {nama}', { nama: classTypes.find((tipe) => tipe.id === classType)?.name ?? t('Semua') })}</span>
             <ChevronDown className="size-4 text-dd-muted shrink-0 ml-0.5" aria-hidden="true" />
           </button>
 
@@ -595,7 +597,7 @@ export function PublicClassesView({
               onClick={handleResetFilter}
               className="inline-flex min-h-[44px] items-center text-xs font-semibold text-dd-forest underline hover:text-dd-ink cursor-pointer px-1"
             >
-              Reset filter
+              {t('Reset filter')}
             </button>
           )}
         </div>
@@ -606,9 +608,9 @@ export function PublicClassesView({
             <div
               className="rounded-dd-xl border border-dd-line bg-white p-6 sm:p-8 space-y-4"
               role="status"
-              aria-label={`Memuat jadwal ${activeStudioName}...`}
+              aria-label={t('Memuat jadwal {studio}...', { studio: activeStudioName })}
             >
-              <p className="text-sm font-medium text-dd-muted">Memuat jadwal {activeStudioName}…</p>
+              <p className="text-sm font-medium text-dd-muted">{t('Memuat jadwal {studio}…', { studio: activeStudioName })}</p>
               {/* Kerangka abu tanpa animasi berulang */}
               <div className="space-y-3 pt-1">
                 <div className="h-16 rounded-dd-lg bg-dd-surface-muted border border-dd-line/60" />
@@ -621,26 +623,26 @@ export function PublicClassesView({
               className="rounded-dd-xl border border-red-900/20 bg-red-50 p-8 text-center text-red-900"
               role="alert"
             >
-              <strong className="text-xl font-bold">Jadwal gagal dimuat</strong>
+              <strong className="text-xl font-bold">{t('Jadwal gagal dimuat')}</strong>
               <p className="mt-2 text-sm text-red-800">
-                {message || 'Jadwal gagal dimuat. Koneksi internet terputus saat mengambil data.'}
+                {message ? t(message) : t('Jadwal gagal dimuat. Koneksi internet terputus saat mengambil data.')}
               </p>
               <button
                 className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-dd-md bg-white px-4 py-2 text-sm font-bold text-red-900 border border-red-300 hover:bg-red-100 cursor-pointer"
                 type="button"
                 onClick={() => void retryCatalog()}
               >
-                Coba muat ulang
+                {t('Coba muat ulang')}
               </button>
             </div>
           ) : !branchId ? (
             <div className="rounded-dd-xl border border-dd-line bg-white p-6 sm:p-8 text-center">
               <MapPin className="mx-auto size-8 text-dd-forest" />
               <strong className="mt-3 block text-lg font-bold text-dd-ink">
-                Pilih studio untuk melihat kelas
+                {t('Pilih studio untuk melihat kelas')}
               </strong>
               <p className="mt-1 text-sm text-dd-muted">
-                Silakan pilih studio terlebih dahulu untuk menampilkan jadwal kelas yang tersedia.
+                {t('Silakan pilih studio terlebih dahulu untuk menampilkan jadwal kelas yang tersedia.')}
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                 {branches.map((b) => (
@@ -659,13 +661,13 @@ export function PublicClassesView({
             <div className="rounded-dd-xl border border-dd-line bg-white p-6 sm:p-8 text-center">
               <strong className="text-lg font-bold text-dd-ink">
                 {day
-                  ? `Tidak ada kelas pada ${formatTanggalHuman(new Date(`${day}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
-                  : 'Belum ada kelas pada filter ini'}
+                  ? t('Tidak ada kelas pada {tanggal}', { tanggal: formatTanggalHuman(new Date(`${day}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) })
+                  : t('Belum ada kelas pada filter ini')}
               </strong>
               <p className="mt-1 text-sm text-dd-muted">
                 {day
-                  ? `Studio ${branches.find((b) => b.id === branchId)?.name ?? 'Daily Dose'} belum membuka kelas di tanggal ini.`
-                  : 'Ubah tanggal atau tipe kelas untuk melihat pilihan lain.'}
+                  ? t('Studio {nama} belum membuka kelas di tanggal ini.', { nama: branches.find((b) => b.id === branchId)?.name ?? 'Daily Dose' })
+                  : t('Ubah tanggal atau tipe kelas untuk melihat pilihan lain.')}
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-3">
                 {day && (
@@ -680,7 +682,7 @@ export function PublicClassesView({
                     }}
                     className="min-h-[44px] rounded-dd-md border border-dd-border-interactive bg-dd-forest px-4 py-2 text-sm font-bold text-white hover:bg-dd-forest-hover cursor-pointer"
                   >
-                    Lihat tanggal berikutnya
+                    {t('Lihat tanggal berikutnya')}
                   </button>
                 )}
                 {day && (
@@ -692,7 +694,7 @@ export function PublicClassesView({
                     }}
                     className="min-h-[44px] rounded-dd-md border border-dd-border-interactive bg-white px-4 py-2 text-sm font-bold text-dd-forest hover:bg-dd-forest-soft cursor-pointer"
                   >
-                    Lihat Semua Tanggal
+                    {t('Lihat Semua Tanggal')}
                   </button>
                 )}
                 <a
@@ -701,7 +703,7 @@ export function PublicClassesView({
                   rel="noopener noreferrer"
                   className="min-h-[44px] inline-flex items-center justify-center rounded-dd-md bg-dd-forest px-4 py-2 text-sm font-bold text-white shadow-xs hover:bg-dd-forest-hover"
                 >
-                  Bantuan CS WhatsApp
+                  {t('Bantuan CS WhatsApp')}
                 </a>
               </div>
             </div>
@@ -742,11 +744,11 @@ export function PublicClassesView({
                               {/* Jam & Durasi */}
                               <div>
                                 <strong className="block text-lg sm:text-xl font-bold tracking-tight text-dd-ink">
-                                  {timeLabel(slot.startAt, slot.timezone)}
+                                  {timeLabel(slot.startAt, slot.timezone, bahasa)}
                                 </strong>
                                 <span className="text-xs text-dd-muted">
-                                  sampai {timeLabel(slot.endAt, slot.timezone)} ·{' '}
-                                  {durationLabel(slot.startAt, slot.endAt)}
+                                  {t('sampai {jam}', { jam: timeLabel(slot.endAt, slot.timezone, bahasa) })} ·{' '}
+                                  {durationLabel(slot.startAt, slot.endAt, bahasa)}
                                 </span>
                               </div>
 
@@ -761,31 +763,31 @@ export function PublicClassesView({
                                       className="inline-flex items-center rounded-dd-sm border border-dd-brass-soft bg-dd-warning-soft px-2 py-0.5 text-xs font-semibold text-dd-brass"
                                       aria-disabled="true"
                                     >
-                                      Penuh, 0 slot
+                                      {t('Penuh, 0 slot')}
                                     </span>
                                   ) : (
                                     <span className="inline-flex items-center rounded-dd-sm border border-dd-forest/20 bg-dd-forest-soft px-2 py-0.5 text-xs font-semibold text-dd-forest">
-                                      Sisa {slot.available} tempat
+                                      {t('Sisa {n} tempat', { n: slot.available })}
                                     </span>
                                   )}
                                 </div>
 
                                 {slot.instructor?.displayName && (
                                   <p className="mt-1 text-xs font-medium text-dd-muted">
-                                    Instruktur · {slot.instructor.displayName}
+                                    {t('Instruktur')} · {slot.instructor.displayName}
                                   </p>
                                 )}
 
                                 {/* Smart Booking Badges */}
                                 {bookedId && (
                                   <span className="mt-1.5 inline-flex items-center gap-1 rounded-dd-sm border border-dd-forest/20 bg-dd-forest-soft px-2 py-0.5 text-[11px] font-semibold text-dd-forest">
-                                    <Check className="size-3" /> Sudah Anda booking
+                                    <Check className="size-3" /> {t('Sudah Anda booking')}
                                   </span>
                                 )}
                                 {isCustomer && !bookedId && !isFull && matchingPkg && (
                                   <span className="mt-1.5 inline-flex items-center gap-1 rounded-dd-sm border border-dd-forest/20 bg-dd-forest-soft px-2 py-0.5 text-[11px] font-semibold text-dd-forest">
-                                    <Check className="size-3" /> Paket Sesuai (
-                                    {matchingPkg.available} sesi)
+                                    <Check className="size-3" />{' '}
+                                    {t('Paket Sesuai ({n} sesi)', { n: matchingPkg.available })}
                                   </span>
                                 )}
                                 {isCustomer &&
@@ -794,7 +796,7 @@ export function PublicClassesView({
                                   !matchingPkg &&
                                   customerPackages.length > 0 && (
                                     <span className="mt-1.5 inline-flex items-center gap-1 rounded-dd-sm border border-amber-800/30 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                                      Perlu paket studio/kelas ini
+                                      {t('Perlu paket studio/kelas ini')}
                                     </span>
                                   )}
                               </div>
@@ -807,21 +809,21 @@ export function PublicClassesView({
                                   href={`/bookings/${bookedId}`}
                                   className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-dd-md border-[1.5px] border-dd-border-interactive bg-white px-5 py-2.5 text-sm font-bold text-dd-forest shadow-xs transition hover:bg-dd-surface-muted focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-dd-forest-dark"
                                 >
-                                  Lihat booking
+                                  {t('Lihat booking')}
                                 </a>
                               ) : isFull ? (
                                 <span
                                   className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-dd-md border border-dd-brass-soft bg-dd-warning-soft px-4 py-2 text-xs font-bold text-dd-brass pointer-events-none select-none cursor-not-allowed"
                                   aria-disabled="true"
                                 >
-                                  Penuh, 0 slot
+                                  {t('Penuh, 0 slot')}
                                 </span>
                               ) : !actionable ? (
                                 <span
                                   className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-dd-md border border-dd-border-interactive bg-dd-surface-muted px-4 py-2 text-xs font-bold text-dd-muted pointer-events-none cursor-not-allowed"
                                   aria-disabled="true"
                                 >
-                                  Pemesanan ditutup
+                                  {t('Pemesanan ditutup')}
                                 </span>
                               ) : (
                                 <a
@@ -850,12 +852,12 @@ export function PublicClassesView({
                                   }`}
                                 >
                                   {isStaff
-                                    ? 'Buka workspace kelas'
+                                    ? t('Buka workspace kelas')
                                     : isCustomer && !matchingPkg
-                                      ? 'Beli paket untuk kelas ini'
+                                      ? t('Beli paket untuk kelas ini')
                                       : !session
-                                        ? 'Masuk untuk booking'
-                                        : 'Lanjutkan booking'}
+                                        ? t('Masuk untuk booking')
+                                        : t('Lanjutkan booking')}
                                 </a>
                               )}
                             </div>
@@ -876,7 +878,7 @@ export function PublicClassesView({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Pilih Lokasi Studio"
+          aria-label={t('Pilih Lokasi Studio')}
           className="fixed inset-0 z-50 flex flex-col justify-end bg-dd-ink/45 backdrop-blur-xs"
           onClick={() => setIsStudioSheetOpen(false)}
         >
@@ -886,17 +888,17 @@ export function PublicClassesView({
           >
             <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-dd-line" />
             <div className="flex items-center justify-between pb-3 border-b border-dd-line/60">
-              <h2 className="text-lg font-bold text-dd-ink">Pilih Lokasi Studio</h2>
+              <h2 className="text-lg font-bold text-dd-ink">{t('Pilih Lokasi Studio')}</h2>
               <button
                 type="button"
                 onClick={() => setIsStudioSheetOpen(false)}
                 className="size-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-dd-md text-dd-muted hover:text-dd-ink"
-                aria-label="Tutup pemilih studio"
+                aria-label={t('Tutup pemilih studio')}
               >
                 <X className="size-5" />
               </button>
             </div>
-            <div role="listbox" aria-label="Daftar Studio" className="mt-4 grid gap-2">
+            <div role="listbox" aria-label={t('Daftar Studio')} className="mt-4 grid gap-2">
               {branches.map((b) => {
                 const isSelected = b.id === branchId;
                 return (
@@ -935,7 +937,7 @@ export function PublicClassesView({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Pilih Tipe Kelas"
+          aria-label={t('Pilih Tipe Kelas')}
           className="fixed inset-0 z-50 flex flex-col justify-end bg-dd-ink/45 backdrop-blur-xs"
           onClick={() => setIsTypeSheetOpen(false)}
         >
@@ -945,17 +947,17 @@ export function PublicClassesView({
           >
             <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-dd-line" />
             <div className="flex items-center justify-between pb-3 border-b border-dd-line/60">
-              <h2 className="text-lg font-bold text-dd-ink">Pilih Tipe Kelas</h2>
+              <h2 className="text-lg font-bold text-dd-ink">{t('Pilih Tipe Kelas')}</h2>
               <button
                 type="button"
                 onClick={() => setIsTypeSheetOpen(false)}
                 className="size-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-dd-md text-dd-muted hover:text-dd-ink"
-                aria-label="Tutup pemilih tipe kelas"
+                aria-label={t('Tutup pemilih tipe kelas')}
               >
                 <X className="size-5" />
               </button>
             </div>
-            <div role="listbox" aria-label="Daftar Tipe Kelas" className="mt-4 grid gap-2">
+            <div role="listbox" aria-label={t('Daftar Tipe Kelas')} className="mt-4 grid gap-2">
               <button
                 type="button"
                 role="option"
@@ -971,20 +973,20 @@ export function PublicClassesView({
                     : 'hover:bg-dd-surface-muted text-dd-ink font-medium'
                 }`}
               >
-                <span>Semua tipe kelas</span>
+                <span>{t('Semua tipe kelas')}</span>
                 {!classType && <Check className="size-4 text-dd-forest" />}
               </button>
-              {classTypes.map((t) => {
-                const isSelected = classType === t.id;
+              {classTypes.map((tipe) => {
+                const isSelected = classType === tipe.id;
                 return (
                   <button
                     type="button"
-                    key={t.id}
+                    key={tipe.id}
                     role="option"
                     aria-selected={isSelected}
                     onClick={() => {
-                      setClassType(t.id);
-                      updateQuery({ classType: t.id });
+                      setClassType(tipe.id);
+                      updateQuery({ classType: tipe.id });
                       setIsTypeSheetOpen(false);
                     }}
                     className={`flex min-h-[48px] w-full items-center justify-between rounded-dd-md px-4 py-3 text-left transition cursor-pointer ${
@@ -993,7 +995,7 @@ export function PublicClassesView({
                         : 'hover:bg-dd-surface-muted text-dd-ink font-medium'
                     }`}
                   >
-                    <span>{t.name}</span>
+                    <span>{tipe.name}</span>
                     {isSelected && <Check className="size-4 text-dd-forest" />}
                   </button>
                 );

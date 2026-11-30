@@ -1,3 +1,5 @@
+import { bacaOpsional } from '../foundation/tabel-opsional';
+import { TABEL_PREFERENSI_BAHASA, bahasaValid } from '../bahasa/bahasa';
 import { nomorWajib, perluLengkapiNomor } from './nomor-wajib';
 import { catatPersetujuan, sudahSetujuVersiIni, VERSI_SYARAT, wajibSetuju } from './persetujuan-syarat';
 import { HttpStatus, Inject, Injectable, Logger, Optional } from '@nestjs/common';
@@ -221,8 +223,21 @@ export class IdentityService {
             .catch(() => null)
         : null;
 
+    // Bahasa tampilan tersimpan di akun (null = belum memilih / tabel belum ada); web memakainya bila
+    // browser belum punya cookie `dd_bahasa`.
+    const preferensiBahasa = (this.db as any).preferensiBahasa;
+    const bahasaAkun =
+      typeof preferensiBahasa?.findUnique === 'function'
+        ? await bacaOpsional<{ bahasa: string } | null>(
+            TABEL_PREFERENSI_BAHASA,
+            () => preferensiBahasa.findUnique({ where: { userId }, select: { bahasa: true } }),
+            null,
+          ).catch(() => null)
+        : null;
+
     return {
       ...projection,
+      bahasa: bahasaValid(bahasaAkun?.bahasa) ? bahasaAkun.bahasa : null,
       fotoProfil: versiFoto(foto?.avatarUrl?.startsWith('profile-photos/') ? foto.avatarUrl : null),
       identityVerificationStatus,
       phoneRequired,

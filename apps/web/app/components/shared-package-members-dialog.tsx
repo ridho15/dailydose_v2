@@ -14,6 +14,7 @@ import {
   type SharedPackageMember,
 } from '@/api-clients/ledger-client';
 import { customerClient, type CustomerSummary } from '../customers/customer-client';
+import { useBahasa } from '../lib/bahasa';
 
 const RELATIONSHIP_OPTIONS = [
   { value: 'FAMILY', label: 'Keluarga' },
@@ -40,6 +41,7 @@ export function SharedPackageMembersDialog({
   onChanged?: () => void;
   searchCustomers?: (query: string) => Promise<{ items: CustomerSummary[] }>;
 }) {
+  const { t } = useBahasa();
   const feedback = useOptionalAppFeedback();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -116,28 +118,28 @@ export function SharedPackageMembersDialog({
     e?.preventDefault();
     const cleanId = identifier.trim();
     if (!cleanId) {
-      setError('Masukkan email atau nomor WhatsApp teman yang ingin diundang.');
+      setError(t('Masukkan email atau nomor WhatsApp teman yang ingin diundang.'));
       return;
     }
 
     if (selectedCustomer) {
       if (owner && selectedCustomer.id === owner.id) {
-        setError(`Pemilik paket (${owner.displayName}) sudah otomatis memiliki akses dan tidak perlu didaftarkan sebagai anggota tambahan.`);
+        setError(t('Pemilik paket ({nama}) sudah otomatis memiliki akses dan tidak perlu didaftarkan sebagai anggota tambahan.', { nama: owner.displayName }));
         return;
       }
       if (members.some((m) => m.userId === selectedCustomer.id)) {
-        setError(`${selectedCustomer.displayName} sudah terdaftar sebagai anggota di paket ini.`);
+        setError(t('{nama} sudah terdaftar sebagai anggota di paket ini.', { nama: selectedCustomer.displayName }));
         return;
       }
     } else {
       if (owner && cleanId.toLowerCase() === owner.displayName.toLowerCase()) {
-        setError(`Pemilik paket (${owner.displayName}) sudah otomatis memiliki akses dan tidak perlu didaftarkan sebagai anggota tambahan.`);
+        setError(t('Pemilik paket ({nama}) sudah otomatis memiliki akses dan tidak perlu didaftarkan sebagai anggota tambahan.', { nama: owner.displayName }));
         return;
       }
       const hasDigits = cleanId.replace(/\D/g, "").length >= 6;
       const isEmail = cleanId.includes("@");
       if (!isEmail && !hasDigits) {
-        setError('Masukkan nomor WhatsApp (contoh: 08123456789) atau email anggota, bukan nama.');
+        setError(t('Masukkan nomor WhatsApp (contoh: 08123456789) atau email anggota, bukan nama.'));
         return;
       }
     }
@@ -152,15 +154,15 @@ export function SharedPackageMembersDialog({
       });
       feedback?.showToast({
         tone: 'success',
-        title: 'Anggota Berhasil Ditambahkan',
-        message: `${added.displayName} telah ditambahkan ke paket bersama.`,
+        title: t('Anggota Berhasil Ditambahkan'),
+        message: t('{nama} telah ditambahkan ke paket bersama.', { nama: added.displayName }),
       });
       setIdentifier('');
       setSelectedCustomer(null);
       await load();
       onChanged?.();
     } catch (cause) {
-      setError(packageActionFailure(cause));
+      setError(t(packageActionFailure(cause)));
     } finally {
       setBusy(false);
     }
@@ -170,9 +172,9 @@ export function SharedPackageMembersDialog({
     const accepted = feedback
       ? await feedback.confirm({
           tone: 'danger',
-          title: 'Hapus anggota bersama?',
-          message: `${member.displayName} tidak akan dapat lagi menggunakan sisa sesi dari paket ini.`,
-          confirmLabel: 'Hapus anggota',
+          title: t('Hapus anggota bersama?'),
+          message: t('{nama} tidak akan dapat lagi menggunakan sisa sesi dari paket ini.', { nama: member.displayName }),
+          confirmLabel: t('Hapus anggota'),
         })
       : false;
     if (!accepted) return;
@@ -183,13 +185,13 @@ export function SharedPackageMembersDialog({
       await removePackageMember(customerPackageId, member.userId);
       feedback?.showToast({
         tone: 'success',
-        title: 'Anggota dihapus',
-        message: `${member.displayName} telah dihapus dari paket bersama.`,
+        title: t('Anggota dihapus'),
+        message: t('{nama} telah dihapus dari paket bersama.', { nama: member.displayName }),
       });
       await load();
       onChanged?.();
     } catch (cause) {
-      setError(packageActionFailure(cause));
+      setError(t(packageActionFailure(cause)));
     } finally {
       setBusy(false);
     }
@@ -203,42 +205,43 @@ export function SharedPackageMembersDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title="Kelola Anggota Paket Bersama"
-      description={packageName ? `Paket: ${packageName}` : 'Daftar pengguna bersama kuota paket'}
+      title={t('Kelola Anggota Paket Bersama')}
+      description={packageName ? t('Paket: {nama}', { nama: packageName }) : t('Daftar pengguna bersama kuota paket')}
       className="max-w-xl"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Tutup
+            {t('Tutup')}
           </Button>
         </div>
       }
     >
       <div className="grid gap-4">
-        {error && <AlertBanner tone="danger" title="Terjadi kendala" message={error} />}
+        {error && <AlertBanner tone="danger" title={t('Terjadi kendala')} message={t(error)} />}
 
         <div className="rounded-dd-sm border border-dd-forest/20 bg-dd-forest/5 p-3 text-xs text-dd-forest">
-          <strong>Self-Service Paket Bersama (Family / Duet):</strong> Sisa sesi kuota paket ini dipakai bersama. Setiap anggota yang terdaftar sah dapat memesan kelas, dan sisa sesi akan berkurang saat booking atau dihadiri.
+          <strong>{t('Self-Service Paket Bersama (Family / Duet):')}</strong>{' '}
+          {t('Sisa sesi kuota paket ini dipakai bersama. Setiap anggota yang terdaftar sah dapat memesan kelas, dan sisa sesi akan berkurang saat booking atau dihadiri.')}
         </div>
 
         {owner && (
           <div className="flex items-center justify-between rounded-dd-sm border border-dd-line bg-dd-surface-muted/30 p-3">
             <div>
-              <p className="text-xs font-bold text-dd-muted uppercase tracking-wider">Pemilik Utama</p>
+              <p className="text-xs font-bold text-dd-muted uppercase tracking-wider">{t('Pemilik Utama')}</p>
               <p className="text-sm font-semibold text-dd-ink">{owner.displayName}</p>
               {owner.phoneMasked && <p className="text-xs text-dd-muted">{owner.phoneMasked}</p>}
               {owner.attendedSessions !== undefined && (
                 <p className="mt-1 text-xs text-dd-forest font-medium">
-                  {owner.attendedSessions} sesi terpakai · {owner.activeBookings ?? 0} booking aktif
+                  {t('{n} sesi terpakai · {aktif} booking aktif', { n: owner.attendedSessions, aktif: owner.activeBookings ?? 0 })}
                 </p>
               )}
             </div>
-            <Badge tone="success">Pemilik</Badge>
+            <Badge tone="success">{t('Pemilik')}</Badge>
           </div>
         )}
         {owner && (
           <p className="-mt-2 text-xs text-dd-muted italic">
-            * Pemilik Utama sudah otomatis memiliki akses ke kuota sesi dan tidak perlu dimasukkan ulang ke anggota tambahan.
+            {t('* Pemilik Utama sudah otomatis memiliki akses ke kuota sesi dan tidak perlu dimasukkan ulang ke anggota tambahan.')}
           </p>
         )}
 
@@ -246,15 +249,15 @@ export function SharedPackageMembersDialog({
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-bold text-dd-ink flex items-center gap-1.5">
               <Users className="size-4 text-dd-forest" />
-              Anggota Tambahan ({members.length}/4)
+              {t('Anggota Tambahan ({n}/4)', { n: members.length })}
             </h3>
           </div>
 
           {loading ? (
-            <p className="text-sm text-dd-muted py-2">Memuat daftar anggota…</p>
+            <p className="text-sm text-dd-muted py-2">{t('Memuat daftar anggota…')}</p>
           ) : members.length === 0 ? (
             <div className="rounded-dd-sm border border-dashed border-dd-line p-4 text-center text-xs text-dd-muted">
-              Belum ada anggota bersama yang didaftarkan pada paket ini.
+              {t('Belum ada anggota bersama yang didaftarkan pada paket ini.')}
             </div>
           ) : (
             <ul className="divide-y divide-dd-line rounded-dd-sm border border-dd-line">
@@ -264,7 +267,7 @@ export function SharedPackageMembersDialog({
                     <div className="flex items-center gap-2">
                       <strong className="text-sm text-dd-ink">{member.displayName}</strong>
                       <Badge tone="neutral">
-                        {RELATIONSHIP_OPTIONS.find((opt) => opt.value === member.relationship)?.label ?? member.relationship}
+                        {t(RELATIONSHIP_OPTIONS.find((opt) => opt.value === member.relationship)?.label ?? member.relationship)}
                       </Badge>
                     </div>
                     {member.phoneMasked && (
@@ -272,7 +275,7 @@ export function SharedPackageMembersDialog({
                     )}
                     {member.attendedSessions !== undefined && (
                       <p className="mt-1 text-xs text-dd-forest font-medium">
-                        {member.attendedSessions} sesi terpakai · {member.activeBookings ?? 0} booking aktif
+                        {t('{n} sesi terpakai · {aktif} booking aktif', { n: member.attendedSessions, aktif: member.activeBookings ?? 0 })}
                       </p>
                     )}
                   </div>
@@ -283,7 +286,7 @@ export function SharedPackageMembersDialog({
                       disabled={busy}
                       className="text-dd-danger hover:bg-dd-danger/10"
                       onClick={() => void handleRemoveMember(member)}
-                      aria-label={`Hapus ${member.displayName}`}
+                      aria-label={t('Hapus {nama}', { nama: member.displayName })}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -298,19 +301,20 @@ export function SharedPackageMembersDialog({
           <div className="mt-2">
             {isLimitReached ? (
               <div className="rounded-dd-sm border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                <strong>Batas Kuota Tercapai:</strong> Paket bersama ini telah mencapai kuota maksimal 4 anggota tambahan. Hapus anggota lama terlebih dahulu jika ingin mengundang teman baru.
+                <strong>{t('Batas Kuota Tercapai:')}</strong>{' '}
+                {t('Paket bersama ini telah mencapai kuota maksimal 4 anggota tambahan. Hapus anggota lama terlebih dahulu jika ingin mengundang teman baru.')}
               </div>
             ) : (
               <form onSubmit={handleAddMember} className="grid gap-3 rounded-dd-md border border-dd-line p-3">
                 <legend className="px-1 text-sm font-semibold flex items-center gap-1.5">
                   <UserPlus className="size-4 text-dd-forest" />
-                  Undang Teman / Tambah Anggota (Self-Service)
+                  {t('Undang Teman / Tambah Anggota (Self-Service)')}
                 </legend>
 
                 <div className="relative">
                   <TextInput
-                    label={canManage ? "Cari Nama Member, Nomor WhatsApp, atau Email" : "Email atau Nomor WhatsApp Teman"}
-                    placeholder={canManage ? "Ketik nama pelanggan (mis. Valerie) atau 0812..." : "Contoh: teman@gmail.com atau 081234567890"}
+                    label={canManage ? t('Cari Nama Member, Nomor WhatsApp, atau Email') : t('Email atau Nomor WhatsApp Teman')}
+                    placeholder={canManage ? t('Ketik nama pelanggan (mis. Valerie) atau 0812...') : t('Contoh: teman@gmail.com atau 081234567890')}
                     value={identifier}
                     onChange={(e) => {
                       setIdentifier(e.target.value);
@@ -323,7 +327,7 @@ export function SharedPackageMembersDialog({
                   {selectedCustomer && (
                     <div className="mt-1 flex items-center justify-between rounded-dd-sm border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-800">
                       <span>
-                        Member dipilih: <strong>{selectedCustomer.displayName}</strong> ({selectedCustomer.phoneE164 || selectedCustomer.email || "Akun Terdaftar"})
+                        {t('Member dipilih:')} <strong>{selectedCustomer.displayName}</strong> ({selectedCustomer.phoneE164 || selectedCustomer.email || t('Akun Terdaftar')})
                       </span>
                       <button
                         type="button"
@@ -333,7 +337,7 @@ export function SharedPackageMembersDialog({
                         }}
                         className="text-xs font-semibold text-emerald-700 underline hover:text-emerald-900"
                       >
-                        Ganti
+                        {t('Ganti')}
                       </button>
                     </div>
                   )}
@@ -351,7 +355,7 @@ export function SharedPackageMembersDialog({
                         >
                           <div className="font-semibold text-dd-ink">{cust.displayName}</div>
                           <div className="text-[11px] text-dd-muted">
-                            {[cust.phoneE164, cust.email].filter(Boolean).join(" · ") || "Pelanggan Terdaftar"}
+                            {[cust.phoneE164, cust.email].filter(Boolean).join(" · ") || t('Pelanggan Terdaftar')}
                           </div>
                         </li>
                       ))}
@@ -360,7 +364,7 @@ export function SharedPackageMembersDialog({
                 </div>
 
                 <SelectInput
-                  label="Hubungan / Relasi"
+                  label={t('Hubungan / Relasi')}
                   value={relationship}
                   onChange={(e) => setRelationship(e.target.value)}
                   disabled={busy}
@@ -368,13 +372,13 @@ export function SharedPackageMembersDialog({
                 >
                   {RELATIONSHIP_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {t(opt.label)}
                     </option>
                   ))}
                 </SelectInput>
 
                 <p className="text-xs text-dd-muted">
-                  Pastikan teman yang diundang sudah terdaftar di Daily Dose. Kuota sesi paket akan langsung dapat digunakan olehnya untuk reservasi kelas.
+                  {t('Pastikan teman yang diundang sudah terdaftar di Daily Dose. Kuota sesi paket akan langsung dapat digunakan olehnya untuk reservasi kelas.')}
                 </p>
 
                 <div className="flex justify-end gap-2 pt-1">
@@ -385,7 +389,7 @@ export function SharedPackageMembersDialog({
                     loading={busy}
                     data-testid="btn-add-member"
                   >
-                    Undang / Tambah Anggota
+                    {t('Undang / Tambah Anggota')}
                   </Button>
                 </div>
               </form>

@@ -1,4 +1,5 @@
 import { apiFetch, ApiError } from '../lib/api-client';
+import { tr } from '../lib/bahasa';
 
 export interface MemberPublik {
   id: string;
@@ -111,38 +112,38 @@ export const browserLaporanMemberClient: LaporanMemberClient = {
 
 /** Pesan galat dengan sebab dan langkah perbaikan. */
 export function sosialFailure(error: unknown, fallback: string): string {
-  if (!(error instanceof ApiError)) return 'Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.';
+  if (!(error instanceof ApiError)) return tr('Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.');
   const data = error.data as { error?: { code?: string }; code?: string; issues?: Array<{ field?: string; issue?: string }> } | null;
   const code = data?.error?.code ?? data?.code ?? error.code;
   const field = data?.issues?.[0]?.field;
   switch (code) {
     case 'SOCIAL_HIDDEN':
-      return 'Aktifkan "Tampilkan saya ke member lain" dulu untuk mengajak berteman.';
+      return tr('Aktifkan "Tampilkan saya ke member lain" dulu untuk mengajak berteman.');
     case 'FRIEND_NOT_CLASSMATE':
-      return 'Ajak berteman hanya bisa ke member yang check-in di kelas yang sama dengan Anda dalam 7 hari terakhir.';
+      return tr('Ajak berteman hanya bisa ke member yang check-in di kelas yang sama dengan Anda dalam 7 hari terakhir.');
     case 'FRIEND_LIMIT':
-      return 'Batas 30 ajakan berteman hari ini sudah tercapai. Coba lagi besok.';
+      return tr('Batas 30 ajakan berteman hari ini sudah tercapai. Coba lagi besok.');
     case 'FRIEND_SELF':
-      return 'Anda tidak bisa mengajak diri sendiri.';
+      return tr('Anda tidak bisa mengajak diri sendiri.');
     case 'ALREADY_FRIENDS':
-      return 'Kalian sudah berteman. Muat ulang halaman untuk melihat daftar teman.';
+      return tr('Kalian sudah berteman. Muat ulang halaman untuk melihat daftar teman.');
     case 'MESSAGE_NOT_FRIENDS':
-      return 'Pesan hanya bisa dikirim ke teman. Ajak berteman lagi dari daftar teman sekelas.';
+      return tr('Pesan hanya bisa dikirim ke teman. Ajak berteman lagi dari daftar teman sekelas.');
     case 'RATE_LIMITED':
-      return 'Terlalu banyak dalam waktu singkat. Tunggu satu menit, lalu coba lagi.';
+      return tr('Terlalu banyak dalam waktu singkat. Tunggu satu menit, lalu coba lagi.');
     case 'SOCIAL_UNAVAILABLE':
-      return 'Fitur teman belum aktif di server. Hubungi studio.';
+      return tr('Fitur teman belum aktif di server. Hubungi studio.');
     case 'MEMBER_NOT_FOUND':
     case 'RESOURCE_NOT_FOUND':
-      return 'Member atau data ini tidak ditemukan lagi. Muat ulang halaman.';
+      return tr('Member atau data ini tidak ditemukan lagi. Muat ulang halaman.');
     case 'REPORT_ALREADY_HANDLED':
-      return 'Laporan ini sudah ditandai selesai oleh staf lain. Muat ulang daftar.';
+      return tr('Laporan ini sudah ditandai selesai oleh staf lain. Muat ulang daftar.');
   }
-  if (field === 'isi') return 'Pesan tidak boleh kosong dan paling banyak 1.000 karakter.';
-  if (field === 'alasan') return 'Tulis alasan laporan 5 sampai 500 karakter.';
-  if (field === 'catatan') return 'Tulis catatan tindakan 5 sampai 500 karakter.';
-  if (error.status === 401) return 'Sesi Anda berakhir. Masuk lagi, lalu ulangi.';
-  if (error.status === 403) return 'Akun Anda tidak berwenang membuka bagian ini.';
-  if (error.status >= 500) return 'Server sedang bermasalah. Coba lagi beberapa menit lagi.';
-  return fallback;
+  if (field === 'isi') return tr('Pesan tidak boleh kosong dan paling banyak 1.000 karakter.');
+  if (field === 'alasan') return tr('Tulis alasan laporan 5 sampai 500 karakter.');
+  if (field === 'catatan') return tr('Tulis catatan tindakan 5 sampai 500 karakter.');
+  if (error.status === 401) return tr('Sesi Anda berakhir. Masuk lagi, lalu ulangi.');
+  if (error.status === 403) return tr('Akun Anda tidak berwenang membuka bagian ini.');
+  if (error.status >= 500) return tr('Server sedang bermasalah. Coba lagi beberapa menit lagi.');
+  return tr(fallback);
 }

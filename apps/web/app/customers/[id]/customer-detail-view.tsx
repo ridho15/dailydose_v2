@@ -44,6 +44,7 @@ import { customerStatusLabels, verificationStatusLabels } from '../customers-vie
 import { customerClient, type CustomerDetail, type CustomerDetailDocument } from '../customer-client';
 import { CustomerEditDrawer } from '../customer-edit-drawer';
 import { verificationClient } from '../../api-clients/identity-verification-client';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 function CustomerDocumentCard({
   title,
@@ -66,6 +67,7 @@ function CustomerDocumentCard({
   canWrite?: boolean;
   refreshKey?: number;
 }) {
+  const { t } = useBahasa();
   const [blobUrl, setBlobUrl] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -116,11 +118,11 @@ function CustomerDocumentCard({
         </div>
         <div>
           {cardSuccess ? (
-            <StatusBadge tone="success">✓ Berhasil Diperbarui</StatusBadge>
+            <StatusBadge tone="success">{t('✓ Berhasil Diperbarui')}</StatusBadge>
           ) : doc || blobUrl ? (
-            <StatusBadge tone="success">Tersedia</StatusBadge>
+            <StatusBadge tone="success">{t('Tersedia')}</StatusBadge>
           ) : (
-            <StatusBadge tone="neutral">Belum Diunggah</StatusBadge>
+            <StatusBadge tone="neutral">{t('Belum Diunggah')}</StatusBadge>
           )}
         </div>
       </div>
@@ -128,13 +130,13 @@ function CustomerDocumentCard({
         {uploading && blobUrl && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/40 backdrop-blur-xs text-white rounded-dd-md">
             <Loader2 className="size-6 animate-spin text-white" />
-            <span className="mt-1 text-xs font-semibold">Mengunggah &amp; memproses…</span>
+            <span className="mt-1 text-xs font-semibold">{t('Mengunggah & memproses…')}</span>
           </div>
         )}
         {loading && !blobUrl ? (
           <div className="flex flex-col items-center gap-2 text-xs text-dd-muted animate-pulse">
             <Loader2 className="size-6 animate-spin text-dd-forest" />
-            <span>Memuat pratinjau aman…</span>
+            <span>{t('Memuat pratinjau aman…')}</span>
           </div>
         ) : blobUrl ? (
           <div className="group relative h-full w-full overflow-hidden rounded-dd-md">
@@ -148,23 +150,21 @@ function CustomerDocumentCard({
               onClick={() => onZoom(title, blobUrl)}
               className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 backdrop-blur-xs transition group-hover:opacity-100 text-white font-medium text-xs gap-1.5 cursor-pointer"
             >
-              <ZoomIn className="size-4" /> Perbesar Dokumen
-            </button>
+              <ZoomIn className="size-4" />{' '}{t('Perbesar Dokumen')}</button>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-1.5 p-4 text-center text-xs text-dd-muted">
             <AlertCircle className="size-6 text-dd-muted" />
-            <span>{error ? 'Tidak dapat memuat berkas' : 'Dokumen belum tersedia pada akun ini'}</span>
+            <span>{error ? t('Tidak dapat memuat berkas') : t('Dokumen belum tersedia pada akun ini')}</span>
           </div>
         )}
       </div>
       <div className="flex items-center justify-between p-3 text-xs text-dd-muted border-t border-dd-line/60 bg-white">
-        <span>Format: {kind === 'KTP_FRONT' ? 'KTP Depan' : 'Foto Selfie'}</span>
+        <span>{t('Format: {jenis}', { jenis: kind === 'KTP_FRONT' ? t('KTP Depan') : t('Foto Selfie') })}</span>
         <div className="flex items-center gap-3">
           {cardSuccess && (
             <span className="text-xs font-semibold text-dd-forest inline-flex items-center gap-1">
-              <CheckCircle2 className="size-3.5" /> Berhasil diunggah!
-            </span>
+              <CheckCircle2 className="size-3.5" />{' '}{t('Berhasil diunggah!')}</span>
           )}
           {blobUrl && (
             <button
@@ -172,13 +172,12 @@ function CustomerDocumentCard({
               onClick={() => onZoom(title, blobUrl)}
               className="font-semibold text-dd-forest hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
-              <ZoomIn className="size-3.5" /> Lihat Detail
-            </button>
+              <ZoomIn className="size-3.5" />{' '}{t('Lihat Detail')}</button>
           )}
           {canWrite && (
             <label className="font-semibold text-dd-forest hover:underline inline-flex items-center gap-1 cursor-pointer">
               <Upload className="size-3.5" />
-              <span>{doc || blobUrl ? 'Ganti Foto' : 'Unggah Foto'}</span>
+              <span>{doc || blobUrl ? t('Ganti Foto') : t('Unggah Foto')}</span>
               <input
                 id={kind === 'KTP_FRONT' ? 'upload-ktp-front' : 'upload-selfie'}
                 type="file"
@@ -189,7 +188,7 @@ function CustomerDocumentCard({
                   const file = e.target.files?.[0];
                   if (!file || !onUpload) return;
                   if (file.size > 8 * 1024 * 1024) {
-                    onError?.('Ukuran berkas maksimal 8 MB. Silakan pilih foto dengan resolusi lebih rendah.');
+                    onError?.(t('Ukuran berkas maksimal 8 MB. Silakan pilih foto dengan resolusi lebih rendah.'));
                     e.target.value = '';
                     return;
                   }
@@ -206,10 +205,10 @@ function CustomerDocumentCard({
                     try {
                       const base64 = reader.result as string;
                       await onUpload(kind, base64, file.name);
-                      setCardSuccess('Foto berhasil diunggah!');
+                      setCardSuccess(t('Foto berhasil diunggah!'));
                     } catch {
                       setBlobUrl(prevUrl);
-                      onError?.(`Gagal mengunggah dokumen ${title}. Silakan coba kembali.`);
+                      onError?.(t('Gagal mengunggah dokumen {nama}. Silakan coba kembali.', { nama: title }));
                     }
                   };
                   reader.readAsDataURL(file);
@@ -225,6 +224,7 @@ function CustomerDocumentCard({
 }
 
 export function CustomerDetailView({ id }: { id: string }) {
+  const { t, bahasa } = useBahasa();
   const sessionContext = useSessionContext();
   const session = sessionContext?.session;
   // Ubah profil, nonaktifkan, dan unggah dokumen dicek dengan `customer:write` atau `customer:manage`.
@@ -295,7 +295,7 @@ export function CustomerDetailView({ id }: { id: string }) {
   const handleResetPassword = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!newPassword.trim() || newPassword.length < 8) {
-      setError('Kata sandi minimal 8 karakter.');
+      setError(t('Kata sandi minimal 8 karakter.'));
       return;
     }
     setPasswordBusy(true);
@@ -303,7 +303,7 @@ export function CustomerDetailView({ id }: { id: string }) {
     setSuccess('');
     try {
       await customerClient.resetPassword(id, newPassword.trim());
-      setSuccess(`Kata sandi akun ${customer?.displayName ?? 'pelanggan'} berhasil diperbarui.`);
+      setSuccess(t('Kata sandi akun {nama} berhasil diperbarui.', { nama: customer?.displayName ?? t('pelanggan') }));
       setPasswordModalOpen(false);
       setNewPassword('');
       setShowPassword(false);
@@ -324,11 +324,11 @@ export function CustomerDetailView({ id }: { id: string }) {
     setSuccess('');
     try {
       await customerClient.uploadDocument(id, kind, { base64, fileName });
-      setSuccess(`Dokumen ${kind === 'KTP_FRONT' ? 'KTP' : 'Foto Selfie'} berhasil diunggah.`);
+      setSuccess(t('Dokumen {jenis} berhasil diunggah.', { jenis: kind === 'KTP_FRONT' ? 'KTP' : t('Foto Selfie') }));
       setDocRefreshKey((k) => k + 1);
       await load();
     } catch (err) {
-      setError(`Gagal mengunggah dokumen ${kind === 'KTP_FRONT' ? 'KTP' : 'Foto Selfie'}.`);
+      setError(t('Gagal mengunggah dokumen {jenis}.', { jenis: kind === 'KTP_FRONT' ? 'KTP' : t('Foto Selfie') }));
       throw err;
     } finally {
       setUploadingDoc(null);
@@ -340,7 +340,7 @@ export function CustomerDetailView({ id }: { id: string }) {
       setCustomer(await customerClient.detail(id));
       setError('');
     } catch {
-      setError('Profil pelanggan tidak tersedia atau berada di luar hak akses Anda.');
+      setError(t('Profil pelanggan tidak tersedia atau berada di luar hak akses Anda.'));
     }
   }, [id]);
 
@@ -377,12 +377,12 @@ export function CustomerDetailView({ id }: { id: string }) {
         },
         { idempotencyKey: crypto.randomUUID() },
       );
-      setSuccess('Profil pelanggan berhasil diperbarui.');
+      setSuccess(t('Profil pelanggan berhasil diperbarui.'));
       setEditDrawerOpen(false);
       await load();
     } catch {
       setError(
-        'Perubahan profil belum dapat disimpan. Periksa kelengkapan data.',
+        t('Perubahan profil belum dapat disimpan. Periksa kelengkapan data.'),
       );
     } finally {
       setBusy(false);
@@ -397,7 +397,7 @@ export function CustomerDetailView({ id }: { id: string }) {
     // Nonaktifkan wajib beralasan; tidak ada alasan bawaan buatan klien.
     const reason = String(data.get('reason') || '').trim();
     if (action === 'deactivate' && reason.length < 3) {
-      setError('Alasan menonaktifkan akun wajib diisi (minimal 3 karakter).');
+      setError(t('Alasan menonaktifkan akun wajib diisi (minimal 3 karakter).'));
       return;
     }
     setBusy(true);
@@ -415,13 +415,13 @@ export function CustomerDetailView({ id }: { id: string }) {
       );
       setSuccess(
         action === 'deactivate'
-          ? 'Akun pelanggan dinonaktifkan.'
-          : 'Akun pelanggan diaktifkan kembali.',
+          ? t('Akun pelanggan dinonaktifkan.')
+          : t('Akun pelanggan diaktifkan kembali.'),
       );
       setStatusModalOpen(false);
       await load();
     } catch {
-      setError('Status akun pelanggan belum dapat diubah.');
+      setError(t('Status akun pelanggan belum dapat diubah.'));
     } finally {
       setBusy(false);
     }
@@ -435,14 +435,14 @@ export function CustomerDetailView({ id }: { id: string }) {
     try {
       if (customer.stoppedAt) {
         await customerClient.unmarkStopped(id);
-        setSuccess('Pelanggan berhasil diaktifkan kembali dan dimasukkan ke antrean reminder.');
+        setSuccess(t('Pelanggan berhasil diaktifkan kembali dan dimasukkan ke antrean reminder.'));
       } else {
         await customerClient.markStopped(id, 'Ditandai berhenti oleh Manager');
-        setSuccess('Pelanggan ditandai berhenti. Reminder otomatis WhatsApp telah dinonaktifkan.');
+        setSuccess(t('Pelanggan ditandai berhenti. Reminder otomatis WhatsApp telah dinonaktifkan.'));
       }
       await load();
     } catch {
-      setError('Gagal mengubah status berhenti pelanggan. Periksa hak akses Anda.');
+      setError(t('Gagal mengubah status berhenti pelanggan. Periksa hak akses Anda.'));
     } finally {
       setBusy(false);
     }
@@ -452,7 +452,7 @@ export function CustomerDetailView({ id }: { id: string }) {
     return error ? (
       <Feedback kind="error">{error}</Feedback>
     ) : (
-      <Skeleton label="Memuat profil pelanggan" />
+      <Skeleton label={t('Memuat profil pelanggan')} />
     );
 
   const selfieDoc = customer.identityDocuments.find((d) => d.kind === 'SELFIE');
@@ -478,8 +478,8 @@ export function CustomerDetailView({ id }: { id: string }) {
       {/* Lightbox Zoom Modal */}
       <PreviewModal
         open={Boolean(zoomImage)}
-        title={zoomImage?.title ?? 'Pratinjau Dokumen'}
-        description="Dokumen identitas privat pelanggan."
+        title={zoomImage?.title ?? t('Pratinjau Dokumen')}
+        description={t('Dokumen identitas privat pelanggan.')}
         onClose={() => setZoomImage(null)}
         className="max-w-3xl"
       >
@@ -500,17 +500,17 @@ export function CustomerDetailView({ id }: { id: string }) {
         href="/customers"
       >
         <ArrowLeft className="size-4" />
-        <span>Kembali ke Data Pelanggan</span>
+        <span>{t('Kembali ke Data Pelanggan')}</span>
       </Link>
 
       {/* Profile Header Banner */}
       <div className="flex items-center gap-3">
-        <FotoProfil src={alamatFotoPengguna(customer.id)} ukuran={64} alt={`Foto profil ${customer.displayName}`} />
-        <p className="m-0 text-sm text-dd-muted">Foto profil dari member; ikon tampil bila member belum mengunggah.</p>
+        <FotoProfil src={alamatFotoPengguna(customer.id)} ukuran={64} alt={t('Foto profil {nama}', { nama: customer.displayName })} />
+        <p className="m-0 text-sm text-dd-muted">{t('Foto profil dari member; ikon tampil bila member belum mengunggah.')}</p>
       </div>
       <AdminPageHeader
         title={customer.displayName}
-        description={`${customer.email ?? 'Email belum tersedia'} · ${customer.phoneE164 ?? 'Telepon belum tersedia'}`}
+        description={`${customer.email ?? t('Email belum tersedia')} · ${customer.phoneE164 ?? t('Telepon belum tersedia')}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canWrite && (
@@ -518,9 +518,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                 variant="secondary"
                 onClick={() => setEditDrawerOpen(true)}
                 leadingIcon={<Edit3 className="size-4" />}
-              >
-                Edit profil
-              </Button>
+              >{t('Edit profil')}</Button>
             )}
             {canWrite && canResetSandi && (
               <Button
@@ -531,9 +529,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                   setPasswordModalOpen(true);
                 }}
                 leadingIcon={<KeyRound className="size-4" />}
-              >
-                Reset kata sandi
-              </Button>
+              >{t('Reset kata sandi')}</Button>
             )}
             {customer.status === 'ACTIVE' && (
               <KirimQrWhatsApp
@@ -543,9 +539,7 @@ export function CustomerDetailView({ id }: { id: string }) {
               />
             )}
             {canSell && customer.status === 'ACTIVE' && (
-              <Button disabled={saleBranches.length === 0} onClick={() => setSaleOpen(true)}>
-                Jual paket
-              </Button>
+              <Button disabled={saleBranches.length === 0} onClick={() => setSaleOpen(true)}>{t('Jual paket')}</Button>
             )}
             {canImpersonate && customer.status === 'ACTIVE' && (
               <Button
@@ -555,34 +549,27 @@ export function CustomerDetailView({ id }: { id: string }) {
                   setImpersonateModalOpen(true);
                 }}
                 leadingIcon={<LogIn className="size-4 text-dd-forest" />}
-              >
-                Login sebagai Pelanggan
-              </Button>
+              >{t('Login sebagai Pelanggan')}</Button>
             )}
           </div>
         }
         badges={
           <>
-            <StatusBadge tone={customer.status === 'ACTIVE' ? 'success' : 'neutral'}>
-              Status Akun: {(customerStatusLabels[customer.status] ?? customer.status).toUpperCase()}
+            <StatusBadge tone={customer.status === 'ACTIVE' ? 'success' : 'neutral'}>{t('Status Akun:')}{' '}{(customerStatusLabels[customer.status] ? t(customerStatusLabels[customer.status]!) : customer.status).toUpperCase()}
             </StatusBadge>
             <StatusBadge
               tone={customer.verificationStatus === 'APPROVED' ? 'success' : 'warning'}
-            >
-              Verifikasi Identitas:{' '}
+            >{t('Verifikasi Identitas:')}{' '}
               {(
-                verificationStatusLabels[customer.verificationStatus] ?? customer.verificationStatus
+                verificationStatusLabels[customer.verificationStatus] ? t(verificationStatusLabels[customer.verificationStatus]!) : customer.verificationStatus
               ).toUpperCase()}
             </StatusBadge>
             {customer.stoppedAt && (
-              <StatusBadge tone="danger">
-                Berhenti (pengingat nonaktif)
-              </StatusBadge>
+              <StatusBadge tone="danger">{t('Berhenti (pengingat nonaktif)')}</StatusBadge>
             )}
             {customer.preferredBranch && (
               <span className="inline-flex items-center gap-1.5 text-xs text-dd-muted">
-                <MapPin className="size-3.5 text-dd-forest" aria-hidden="true" />
-                Cabang pilihan:{' '}
+                <MapPin className="size-3.5 text-dd-forest" aria-hidden="true" />{t('Cabang pilihan:')}{' '}
                 <strong className="text-dd-ink">{customer.preferredBranch.name}</strong> (
                 {customer.preferredBranch.code})
               </span>
@@ -594,22 +581,13 @@ export function CustomerDetailView({ id }: { id: string }) {
       {error && <Feedback kind="error" onDismiss={() => setError('')}>{error}</Feedback>}
       {success && <Feedback kind="status" onDismiss={() => setSuccess('')}>{success}</Feedback>}
       {customer.passwordCredential?.mustChangePassword && (
-        <Feedback kind="warning">
-          Pelanggan wajib mengganti password awal sebelum mengakses transaksi bisnis.
-        </Feedback>
+        <Feedback kind="warning">{t('Pelanggan wajib mengganti password awal sebelum mengakses transaksi bisnis.')}</Feedback>
       )}
       {customer.contactMasked && (
-        <Feedback kind="info">
-          Pelanggan ini belum berkaitan dengan cabang Anda (bukan cabang pilihannya dan belum pernah
-          memesan atau membeli di cabang Anda). Kontak dan data pribadinya disamarkan, dan datanya
-          tidak dapat diubah dari akun Anda.
-        </Feedback>
+        <Feedback kind="info">{t('Pelanggan ini belum berkaitan dengan cabang Anda (bukan cabang pilihannya dan belum pernah memesan atau membeli di cabang Anda). Kontak dan data pribadinya disamarkan, dan datanya tidak dapat diubah dari akun Anda.')}</Feedback>
       )}
       {!canWriteRole && (
-        <Feedback kind="info">
-          Akun Anda hanya dapat melihat data pelanggan. Mengubah profil, status akun, dan status
-          berhenti memerlukan izin pengelolaan pelanggan.
-        </Feedback>
+        <Feedback kind="info">{t('Akun Anda hanya dapat melihat data pelanggan. Mengubah profil, status akun, dan status berhenti memerlukan izin pengelolaan pelanggan.')}</Feedback>
       )}
 
       {/* 2-Column Studio Split Layout */}
@@ -620,30 +598,26 @@ export function CustomerDetailView({ id }: { id: string }) {
           <div className="rounded-dd-lg border border-dd-line bg-white p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-dd-line/80 pb-3">
               <h2 className="text-base font-bold text-dd-ink flex items-center gap-2">
-                <User className="size-5 text-dd-forest" />
-                Profil &amp; Demografi
-              </h2>
+                <User className="size-5 text-dd-forest" />{t('Profil & Demografi')}</h2>
               {canWrite && (
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => setEditDrawerOpen(true)}
                   leadingIcon={<Edit3 className="size-3.5" />}
-                >
-                  Edit profil
-                </Button>
+                >{t('Edit profil')}</Button>
               )}
             </div>
 
             <div className="space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-dd-md border border-dd-line/70 bg-dd-surface-muted/20 p-3">
-                  <span className="text-[13px] font-bold text-dd-muted block">Jenis Kelamin</span>
+                  <span className="text-[13px] font-bold text-dd-muted block">{t('Jenis Kelamin')}</span>
                   <p className="mt-1 font-semibold text-dd-ink">
                     {customer.profile?.gender === 'FEMALE' || customer.profile?.genderCode === 'F'
-                      ? 'Perempuan'
+                      ? t('Perempuan')
                       : customer.profile?.gender === 'MALE' || customer.profile?.genderCode === 'M'
-                        ? 'Laki-laki'
+                        ? t('Laki-laki')
                         : '—'}
                   </p>
                 </div>
@@ -651,10 +625,10 @@ export function CustomerDetailView({ id }: { id: string }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-dd-md border border-dd-line/70 bg-dd-surface-muted/20 p-3">
-                  <span className="text-[13px] font-bold text-dd-muted block">Tanggal Lahir</span>
+                  <span className="text-[13px] font-bold text-dd-muted block">{t('Tanggal Lahir')}</span>
                   <p className="mt-1 font-semibold text-dd-ink">
                     {customer.profile?.birthDate
-                      ? new Date(customer.profile.birthDate).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta',
+                      ? new Date(customer.profile.birthDate).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta',
                           day: 'numeric',
                           month: 'short',
                           year: 'numeric',
@@ -663,7 +637,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                   </p>
                 </div>
                 <div className="rounded-dd-md border border-dd-line/70 bg-dd-surface-muted/20 p-3">
-                  <span className="text-[13px] font-bold text-dd-muted block">Cabang Pilihan</span>
+                  <span className="text-[13px] font-bold text-dd-muted block">{t('Cabang Pilihan')}</span>
                   <p className="mt-1 font-semibold text-dd-ink truncate" title={customer.preferredBranch?.name || '—'}>
                     {customer.preferredBranch?.name || '—'}
                   </p>
@@ -672,15 +646,13 @@ export function CustomerDetailView({ id }: { id: string }) {
 
               <div className="rounded-dd-md border border-dd-line/70 bg-dd-surface-muted/20 p-3">
                 <span className="text-[13px] font-bold text-dd-muted flex items-center gap-1.5">
-                  <MapPin className="size-3.5 text-dd-forest" /> Alamat Domisili
-                </span>
+                  <MapPin className="size-3.5 text-dd-forest" />{' '}{t('Alamat Domisili')}</span>
                 <p className="mt-1 font-semibold text-dd-ink break-words">{customer.profile?.address || '—'}</p>
               </div>
 
               <div className="rounded-dd-md border border-dd-line/70 bg-dd-surface-muted/20 p-3">
                 <span className="text-[13px] font-bold text-dd-muted flex items-center gap-1.5">
-                  <Phone className="size-3.5 text-dd-forest" /> Kontak Darurat
-                </span>
+                  <Phone className="size-3.5 text-dd-forest" />{' '}{t('Kontak Darurat')}</span>
                 <p className="mt-1 font-semibold text-dd-ink">
                   {customer.profile?.emergencyContactName || '—'}
                 </p>
@@ -698,22 +670,17 @@ export function CustomerDetailView({ id }: { id: string }) {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dd-line/80 pb-3">
               <div>
                 <h2 className="text-base font-bold text-dd-ink flex items-center gap-2">
-                  <ShieldCheck className="size-5 text-dd-forest" />
-                  Foto selfie
-                </h2>
-                <p className="mt-0.5 text-xs text-dd-muted">
-                  Satu-satunya foto identitas (tanpa KTP). Dipakai staf untuk mengenali member
-                  di meja check-in; wajib sebelum membeli paket dan booking.
-                </p>
+                  <ShieldCheck className="size-5 text-dd-forest" />{t('Foto selfie')}</h2>
+                <p className="mt-0.5 text-xs text-dd-muted">{t('Satu-satunya foto identitas (tanpa KTP). Dipakai staf untuk mengenali member di meja check-in; wajib sebelum membeli paket dan booking.')}</p>
               </div>
               <StatusBadge tone={customer.verificationStatus === 'APPROVED' ? 'success' : 'warning'}>
-                {verificationStatusLabels[customer.verificationStatus] ?? customer.verificationStatus}
+                {verificationStatusLabels[customer.verificationStatus] ? t(verificationStatusLabels[customer.verificationStatus]!) : customer.verificationStatus}
               </StatusBadge>
             </div>
 
             <div className="grid max-w-sm gap-4">
               <CustomerDocumentCard
-                title="Foto Selfie Pelanggan"
+                title={t('Foto Selfie Pelanggan')}
                 kind="SELFIE"
                 doc={selfieDoc}
                 onZoom={(title, src) => setZoomImage({ title, src })}
@@ -730,24 +697,22 @@ export function CustomerDetailView({ id }: { id: string }) {
           <div className="rounded-dd-lg border border-dd-line bg-white p-5 space-y-4">
             <div className="border-b border-dd-line/80 pb-3">
               <h2 className="text-base font-bold text-dd-ink flex items-center gap-2">
-                <KeyRound className="size-5 text-dd-forest" />
-                Keamanan &amp; Status Akun
-              </h2>
+                <KeyRound className="size-5 text-dd-forest" />{t('Keamanan & Status Akun')}</h2>
             </div>
 
             {/* Status Akun */}
             <div className="flex items-center justify-between gap-3 p-3 rounded-dd-md border border-dd-line/70 bg-dd-surface-muted/20">
               <div>
                 <div className="flex items-center gap-2">
-                  <strong className="text-sm font-semibold text-dd-ink">Status Akun</strong>
+                  <strong className="text-sm font-semibold text-dd-ink">{t('Status Akun')}</strong>
                   <StatusBadge tone={customer.status === 'ACTIVE' ? 'success' : 'warning'}>
-                    {customerStatusLabels[customer.status] ?? customer.status}
+                    {customerStatusLabels[customer.status] ? t(customerStatusLabels[customer.status]!) : customer.status}
                   </StatusBadge>
                 </div>
                 <p className="text-xs text-dd-muted mt-0.5">
                   {customer.status === 'ACTIVE'
-                    ? 'Akun aktif dapat masuk portal dan pesan kelas.'
-                    : 'Akun dinonaktifkan dari sesi aktif.'}
+                    ? t('Akun aktif dapat masuk portal dan pesan kelas.')
+                    : t('Akun dinonaktifkan dari sesi aktif.')}
                 </p>
               </div>
               {canWrite && (
@@ -756,26 +721,24 @@ export function CustomerDetailView({ id }: { id: string }) {
                   variant="secondary"
                   size="sm"
                   onClick={() => setStatusModalOpen(true)}
-                >
-                  Ubah status
-                </Button>
+                >{t('Ubah status')}</Button>
               )}
             </div>
 
             {/* Reminder WhatsApp (Rule #12 & #13) */}
             <div className="space-y-2 p-3 rounded-dd-md border border-dd-line/70 bg-dd-surface-muted/20">
               <div className="flex items-center justify-between gap-2">
-                <strong className="text-sm font-semibold text-dd-ink">Pengingat WhatsApp</strong>
+                <strong className="text-sm font-semibold text-dd-ink">{t('Pengingat WhatsApp')}</strong>
                 {customer.stoppedAt ? (
-                  <StatusBadge tone="danger">Berhenti</StatusBadge>
+                  <StatusBadge tone="danger">{t('Berhenti')}</StatusBadge>
                 ) : (
-                  <StatusBadge tone="success">Aktif</StatusBadge>
+                  <StatusBadge tone="success">{t('Aktif')}</StatusBadge>
                 )}
               </div>
               <p className="text-xs text-dd-muted">
                 {customer.stoppedAt
-                  ? `Pelanggan ditandai berhenti sejak ${new Date(customer.stoppedAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}. Pesan reminder otomatis WhatsApp dinonaktifkan.`
-                  : 'Pelanggan aktif dalam antrean reminder berkala normal.'}
+                  ? t('Pelanggan ditandai berhenti sejak {tanggal}. Pesan reminder otomatis WhatsApp dinonaktifkan.', { tanggal: new Date(customer.stoppedAt).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' }) })
+                  : t('Pelanggan aktif dalam antrean reminder berkala normal.')}
               </p>
               {canWrite && (
                 <div className="pt-1">
@@ -787,7 +750,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                     disabled={!canWrite}
                     onClick={toggleStopped}
                   >
-                    {customer.stoppedAt ? 'Aktifkan Kembali ke Reminder' : 'Tandai Pelanggan Berhenti'}
+                    {customer.stoppedAt ? t('Aktifkan Kembali ke Reminder') : t('Tandai Pelanggan Berhenti')}
                   </Button>
                 </div>
               )}
@@ -804,7 +767,7 @@ export function CustomerDetailView({ id }: { id: string }) {
               return (
                 <div key={c.label} className="rounded-dd-lg border border-dd-line bg-white p-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-bold text-dd-muted">{c.label}</span>
+                    <span className="text-[13px] font-bold text-dd-muted">{t(c.label)}</span>
                     <Icon className="size-4 text-dd-forest/70" />
                   </div>
                   <strong className="mt-1 block text-2xl font-bold text-dd-ink">{c.value}</strong>
@@ -826,9 +789,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                     : 'border-transparent text-dd-muted hover:text-dd-ink'
                 }`}
               >
-                <Package className="size-4" />
-                Paket &amp; Sesi ({activePackageCount} aktif)
-              </button>
+                <Package className="size-4" />{t('Paket & Sesi ({n} aktif)', { n: activePackageCount })}</button>
               <button
                 type="button"
                 onClick={() => setActiveTab('orders')}
@@ -838,8 +799,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                     : 'border-transparent text-dd-muted hover:text-dd-ink'
                 }`}
               >
-                <CreditCard className="size-4" />
-                Riwayat Order ({customer.purchases.length})
+                <CreditCard className="size-4" />{t('Riwayat Order ({n})', { n: customer.purchases.length })}
               </button>
               <button
                 type="button"
@@ -850,8 +810,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                     : 'border-transparent text-dd-muted hover:text-dd-ink'
                 }`}
               >
-                <Calendar className="size-4" />
-                Riwayat Booking Kelas ({customer.customerBookings.length})
+                <Calendar className="size-4" />{t('Riwayat Booking Kelas ({n})', { n: customer.customerBookings.length })}
               </button>
             </div>
 
@@ -861,9 +820,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                 {/* Paket dengan aksinya (ubah tanggal, bekukan, jual perpanjangan, booking kelas) langsung di profil. */}
                 <PaketMemberView memberTetap={customer.id} />
                 <details className="rounded-dd-lg border border-dd-line">
-                  <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold text-dd-ink">
-                    Tabel paket lengkap (termasuk refund dan riwayat)
-                  </summary>
+                  <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold text-dd-ink">{t('Tabel paket lengkap (termasuk refund dan riwayat)')}</summary>
                   <div className="space-y-6 border-t border-dd-line p-4">
                 {(() => {
                   const now = new Date();
@@ -883,9 +840,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                   return (
                     <>
                       {activePkgs.length === 0 ? (
-                        <div className="rounded-dd-md bg-dd-surface-muted/40 p-8 text-center text-sm text-dd-muted">
-                          Pelanggan belum memiliki paket aktif saat ini.
-                        </div>
+                        <div className="rounded-dd-md bg-dd-surface-muted/40 p-8 text-center text-sm text-dd-muted">{t('Pelanggan belum memiliki paket aktif saat ini.')}</div>
                       ) : (
                         <DataTable
                           showRowNumbers={false}
@@ -894,18 +849,17 @@ export function CustomerDetailView({ id }: { id: string }) {
                           columns={[
                             {
                               id: 'name',
-                              header: 'Nama Paket',
+                              header: t('Nama Paket'),
                               cell: (cp) => {
                                 const shareable = Boolean(cp.isShareable || cp.package?.isShareable);
                                 const memberCount = cp.sharedMembers?.length ?? 0;
                                 return (
                                   <div className="space-y-1">
                                     <span className="font-semibold text-dd-ink block">
-                                      {cp.package?.name ?? 'Paket Pilates'}
+                                      {cp.package?.name ?? t('Paket Pilates')}
                                     </span>
                                     {shareable && (
-                                      <Badge tone="success">
-                                        Paket Bersama {memberCount > 0 ? `(${memberCount} Anggota)` : '(0 Anggota)'}
+                                      <Badge tone="success">{t('Paket Bersama')}{' '}{memberCount > 0 ? t('({n} Anggota)', { n: memberCount }) : t('(0 Anggota)')}
                                       </Badge>
                                     )}
                                   </div>
@@ -914,33 +868,32 @@ export function CustomerDetailView({ id }: { id: string }) {
                             },
                             {
                               id: 'total',
-                              header: 'Total Sesi',
+                              header: t('Total Sesi'),
                               cell: (cp) => {
                                 const base = (cp as any).totalSessions ?? cp.sessionCountSnapshot ?? cp.package?.sessionCount ?? 0;
-                                return `${Math.max(base, cp.remainingSessions + (cp.usedSessions ?? 0))} Sesi`;
+                                return t('{n} Sesi', { n: Math.max(base, cp.remainingSessions + (cp.usedSessions ?? 0)) });
                               },
                             },
                             {
                               id: 'remaining',
-                              header: 'Sisa Sesi',
+                              header: t('Sisa Sesi'),
                               cell: (cp) => (
                                 <span className="inline-flex rounded-full bg-dd-success-soft px-2.5 py-0.5 text-xs font-bold text-dd-forest">
-                                  {cp.remainingSessions} Sesi
-                                </span>
+                                  {t('{n} Sesi', { n: cp.remainingSessions })}</span>
                               ),
                             },
-                            { id: 'used', header: 'Sesi Digunakan', cell: (cp) => `${cp.usedSessions} Sesi` },
+                            { id: 'used', header: t('Sesi Digunakan'), cell: (cp) => t('{n} Sesi', { n: cp.usedSessions }) },
                             {
                               id: 'expiry',
-                              header: 'Masa Berlaku',
+                              header: t('Masa Berlaku'),
                               cell: (cp) =>
                                 cp.expiryAt
-                                  ? `s.d. ${new Date(cp.expiryAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}`
-                                  : 'Permanen',
+                                  ? t('s.d. {tanggal}', { tanggal: new Date(cp.expiryAt).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' }) })
+                                  : t('Permanen'),
                             },
                             {
                               id: 'status',
-                              header: 'Status',
+                              header: t('Status'),
                               cell: (cp) => (
                                 <StatusBadge tone="success">
                                   {statusLabel(cp.status)}
@@ -949,7 +902,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                             },
                             {
                               id: 'manage',
-                              header: 'Tindakan',
+                              header: t('Tindakan'),
                               cell: (cp) => {
                                 const shareable = Boolean(cp.isShareable || cp.package?.isShareable);
                                 const memberCount = cp.sharedMembers?.length ?? 0;
@@ -961,8 +914,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                                         variant="secondary"
                                         data-testid={`btn-manage-share-${cp.id}`}
                                         onClick={() => setSelectedSharePackage(cp)}
-                                      >
-                                        Anggota Bersama ({memberCount})
+                                      >{t('Anggota Bersama ({n})', { n: memberCount })}
                                       </Button>
                                     )}
                                     {bisaRefundPaket(cp) && (
@@ -970,14 +922,12 @@ export function CustomerDetailView({ id }: { id: string }) {
                                         size="sm"
                                         variant="secondary"
                                         href={`/workspace/refunds/baru?paket=${encodeURIComponent(cp.id)}`}
-                                      >
-                                        Refund
-                                      </ButtonLink>
+                                      >{t('Refund')}</ButtonLink>
                                     )}
                                     <ButtonLink size="sm" variant="secondary" href={`/ledger/${cp.id}`}>
                                       {sessionContext?.hasCapability('customer-package:manage')
-                                        ? 'Kelola'
-                                        : 'Riwayat sesi'}
+                                        ? t('Kelola')
+                                        : t('Riwayat sesi')}
                                     </ButtonLink>
                                   </div>
                                 );
@@ -990,22 +940,20 @@ export function CustomerDetailView({ id }: { id: string }) {
                             return (
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between gap-3">
-                                  <strong className="text-dd-ink">{cp.package?.name ?? 'Paket Pilates'}</strong>
+                                  <strong className="text-dd-ink">{cp.package?.name ?? t('Paket Pilates')}</strong>
                                   <StatusBadge tone="success">
                                     {statusLabel(cp.status)}
                                   </StatusBadge>
                                 </div>
                                 {shareable && (
-                                  <Badge tone="success">
-                                    Paket Bersama {memberCount > 0 ? `(${memberCount} Anggota)` : '(0 Anggota)'}
+                                  <Badge tone="success">{t('Paket Bersama')}{' '}{memberCount > 0 ? t('({n} Anggota)', { n: memberCount }) : t('(0 Anggota)')}
                                   </Badge>
                                 )}
                                 <p className="text-sm text-dd-muted">
-                                  Sisa {cp.remainingSessions} dari{' '}
-                                  {Math.max((cp as any).totalSessions ?? cp.sessionCountSnapshot ?? cp.package?.sessionCount ?? 0, cp.remainingSessions + (cp.usedSessions ?? 0))} sesi ·{' '}
+                                  {t('Sisa {sisa} dari {total} sesi', { sisa: cp.remainingSessions, total: Math.max((cp as any).totalSessions ?? cp.sessionCountSnapshot ?? cp.package?.sessionCount ?? 0, cp.remainingSessions + (cp.usedSessions ?? 0)) })}{' · '}
                                   {cp.expiryAt
-                                    ? `s.d. ${new Date(cp.expiryAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}`
-                                    : 'Permanen'}
+                                    ? t('s.d. {tanggal}', { tanggal: new Date(cp.expiryAt).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' }) })
+                                    : t('Permanen')}
                                 </p>
                                 <div className="flex flex-wrap items-center gap-2 pt-1">
                                   {shareable && sessionContext?.hasCapability('customer-package:manage') && (
@@ -1013,8 +961,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                                       size="sm"
                                       variant="secondary"
                                       onClick={() => setSelectedSharePackage(cp)}
-                                    >
-                                      Anggota Bersama ({memberCount})
+                                    >{t('Anggota Bersama ({n})', { n: memberCount })}
                                     </Button>
                                   )}
                                   {bisaRefundPaket(cp) && (
@@ -1022,14 +969,12 @@ export function CustomerDetailView({ id }: { id: string }) {
                                       size="sm"
                                       variant="secondary"
                                       href={`/workspace/refunds/baru?paket=${encodeURIComponent(cp.id)}`}
-                                    >
-                                      Refund
-                                    </ButtonLink>
+                                    >{t('Refund')}</ButtonLink>
                                   )}
                                   <ButtonLink size="sm" variant="secondary" href={`/ledger/${cp.id}`}>
                                     {sessionContext?.hasCapability('customer-package:manage')
-                                      ? 'Kelola'
-                                      : 'Riwayat sesi'}
+                                      ? t('Kelola')
+                                      : t('Riwayat sesi')}
                                   </ButtonLink>
                                 </div>
                               </div>
@@ -1040,8 +985,7 @@ export function CustomerDetailView({ id }: { id: string }) {
 
                       {inactivePkgs.length > 0 && (
                         <div className="border-t border-dd-line/60 pt-6">
-                          <h4 className="text-sm font-semibold text-dd-muted mb-3">
-                            Paket Selesai / Habis &amp; Kedaluwarsa ({inactivePkgs.length})
+                          <h4 className="text-sm font-semibold text-dd-muted mb-3">{t('Paket Selesai / Habis & Kedaluwarsa ({n})', { n: inactivePkgs.length })}
                           </h4>
                           <DataTable
                             showRowNumbers={false}
@@ -1050,38 +994,38 @@ export function CustomerDetailView({ id }: { id: string }) {
                             columns={[
                               {
                                 id: 'name',
-                                header: 'Nama Paket',
+                                header: t('Nama Paket'),
                                 cell: (cp) => (
                                   <span className="text-dd-muted">
-                                    {cp.package?.name ?? 'Paket Pilates'}
+                                    {cp.package?.name ?? t('Paket Pilates')}
                                   </span>
                                 ),
                               },
                               {
                                 id: 'total',
-                                header: 'Total Sesi',
+                                header: t('Total Sesi'),
                                 cell: (cp) => {
                                   const base = (cp as any).totalSessions ?? cp.sessionCountSnapshot ?? cp.package?.sessionCount ?? 0;
-                                  return `${Math.max(base, cp.remainingSessions + (cp.usedSessions ?? 0))} Sesi`;
+                                  return t('{n} Sesi', { n: Math.max(base, cp.remainingSessions + (cp.usedSessions ?? 0)) });
                                 },
                               },
                               {
                                 id: 'remaining',
-                                header: 'Sisa Sesi',
-                                cell: (cp) => `${cp.remainingSessions} Sesi`,
+                                header: t('Sisa Sesi'),
+                                cell: (cp) => t('{n} Sesi', { n: cp.remainingSessions }),
                               },
-                              { id: 'used', header: 'Sesi Digunakan', cell: (cp) => `${cp.usedSessions} Sesi` },
+                              { id: 'used', header: t('Sesi Digunakan'), cell: (cp) => t('{n} Sesi', { n: cp.usedSessions }) },
                               {
                                 id: 'expiry',
-                                header: 'Masa Berlaku',
+                                header: t('Masa Berlaku'),
                                 cell: (cp) =>
                                   cp.expiryAt
-                                    ? `s.d. ${new Date(cp.expiryAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}`
-                                    : 'Permanen',
+                                    ? t('s.d. {tanggal}', { tanggal: new Date(cp.expiryAt).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' }) })
+                                    : t('Permanen'),
                               },
                               {
                                 id: 'status',
-                                header: 'Status',
+                                header: t('Status'),
                                 cell: (cp) => (
                                   <StatusBadge tone="warning">
                                     {statusLabel(cp.status)}
@@ -1090,11 +1034,9 @@ export function CustomerDetailView({ id }: { id: string }) {
                               },
                               {
                                 id: 'manage',
-                                header: 'Tindakan',
+                                header: t('Tindakan'),
                                 cell: (cp) => (
-                                  <ButtonLink size="sm" variant="secondary" href={`/ledger/${cp.id}`}>
-                                    Riwayat sesi
-                                  </ButtonLink>
+                                  <ButtonLink size="sm" variant="secondary" href={`/ledger/${cp.id}`}>{t('Riwayat sesi')}</ButtonLink>
                                 ),
                               },
                             ]}
@@ -1113,9 +1055,7 @@ export function CustomerDetailView({ id }: { id: string }) {
             {activeTab === 'orders' && (
               <div className="p-6">
                 {customer.purchases.length === 0 ? (
-                  <div className="rounded-dd-md bg-dd-surface-muted/40 p-8 text-center text-sm text-dd-muted">
-                    Pelanggan belum memiliki riwayat pembelian paket.
-                  </div>
+                  <div className="rounded-dd-md bg-dd-surface-muted/40 p-8 text-center text-sm text-dd-muted">{t('Pelanggan belum memiliki riwayat pembelian paket.')}</div>
                 ) : (
                   <DataTable
                     showRowNumbers={false}
@@ -1124,41 +1064,41 @@ export function CustomerDetailView({ id }: { id: string }) {
                     columns={[
                       {
                         id: 'invoice',
-                        header: 'Invoice / Tanggal',
+                        header: t('Invoice / Tanggal'),
                         cell: (p) => (
                           <>
                             <strong className="block text-dd-ink">
                               {p.invoiceNumber ?? p.id.slice(0, 8)}
                             </strong>
                             <span className="text-xs text-dd-muted">
-                              {new Date(p.submittedAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}
+                              {new Date(p.submittedAt).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' })}
                             </span>
                           </>
                         ),
                       },
                       {
                         id: 'package',
-                        header: 'Paket',
+                        header: t('Paket'),
                         cell: (p) => (
                           <span className="font-semibold text-dd-ink">
-                            {p.packageNameSnapshot ?? 'Paket Pilates'}
+                            {p.packageNameSnapshot ?? t('Paket Pilates')}
                           </span>
                         ),
                       },
-                      { id: 'branch', header: 'Cabang', cell: (p) => p.branchName || '—' },
+                      { id: 'branch', header: t('Cabang'), cell: (p) => p.branchName || '—' },
                       {
                         id: 'amount',
-                        header: 'Nominal',
+                        header: t('Nominal'),
                         cell: (p) => (
                           <span className="font-semibold text-dd-forest">
                             Rp {(p.payableAmountRpSnapshot ?? 0).toLocaleString('id-ID')}
                           </span>
                         ),
                       },
-                      { id: 'method', header: 'Metode', cell: (p) => p.paymentMethod ?? 'Transfer' },
+                      { id: 'method', header: t('Metode'), cell: (p) => p.paymentMethod ?? t('Transfer') },
                       {
                         id: 'status',
-                        header: 'Status',
+                        header: t('Status'),
                         cell: (p) => (
                           <StatusBadge tone={p.status === 'PAID' ? 'success' : 'warning'}>
                             {statusLabel(p.status)}
@@ -1167,7 +1107,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                       },
                       {
                         id: 'proof',
-                        header: 'Bukti Bayar',
+                        header: t('Bukti Bayar'),
                         cell: (p) =>
                           p.paymentProofUrl || (bolehKoreksi && p.status === 'PAID') ? (
                             <div className="flex flex-wrap gap-2">
@@ -1176,18 +1116,14 @@ export function CustomerDetailView({ id }: { id: string }) {
                                   variant="secondary"
                                   size="sm"
                                   href={`/workspace/payments/${p.id}`}
-                                >
-                                  Lihat bukti
-                                </ButtonLink>
+                                >{t('Lihat bukti')}</ButtonLink>
                               )}
                               {bolehKoreksi && p.status === 'PAID' && (
                                 <ButtonLink
                                   variant="secondary"
                                   size="sm"
                                   href={`/workspace/payments/${p.id}#koreksi-pembelian`}
-                                >
-                                  Void atau pindah
-                                </ButtonLink>
+                                >{t('Void atau pindah')}</ButtonLink>
                               )}
                             </div>
                           ) : (
@@ -1204,7 +1140,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                           </StatusBadge>
                         </div>
                         <p className="text-sm text-dd-muted">
-                          {p.packageNameSnapshot ?? 'Paket Pilates'} · Rp{' '}
+                          {p.packageNameSnapshot ?? t('Paket Pilates')}{' · '}Rp{' '}
                           {(p.payableAmountRpSnapshot ?? 0).toLocaleString('id-ID')}
                         </p>
                       </div>
@@ -1218,9 +1154,7 @@ export function CustomerDetailView({ id }: { id: string }) {
             {activeTab === 'bookings' && (
               <div className="p-6">
                 {customer.customerBookings.length === 0 ? (
-                  <div className="rounded-dd-md bg-dd-surface-muted/40 p-8 text-center text-sm text-dd-muted">
-                    Pelanggan belum memiliki riwayat pemesanan kelas.
-                  </div>
+                  <div className="rounded-dd-md bg-dd-surface-muted/40 p-8 text-center text-sm text-dd-muted">{t('Pelanggan belum memiliki riwayat pemesanan kelas.')}</div>
                 ) : (
                   <DataTable
                     showRowNumbers={false}
@@ -1229,7 +1163,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                     columns={[
                       {
                         id: 'number',
-                        header: 'No. Booking',
+                        header: t('No. Booking'),
                         cell: (b) => (
                           <span className="font-semibold text-dd-ink">
                             {b.bookingNumber ?? b.id.slice(0, 8)}
@@ -1238,21 +1172,21 @@ export function CustomerDetailView({ id }: { id: string }) {
                       },
                       {
                         id: 'class',
-                        header: 'Tipe Kelas',
-                        cell: (b) => b.classTypeName ?? 'Kelas Pilates',
+                        header: t('Tipe Kelas'),
+                        cell: (b) => b.classTypeName ?? t('Kelas Pilates'),
                       },
-                      { id: 'instructor', header: 'Instruktur', cell: (b) => b.instructorName ?? '—' },
+                      { id: 'instructor', header: t('Instruktur'), cell: (b) => b.instructorName ?? '—' },
                       {
                         id: 'time',
-                        header: 'Waktu Kelas',
+                        header: t('Waktu Kelas'),
                         cell: (b) =>
                           b.startAt
-                            ? `${new Date(b.startAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })} (${new Date(b.startAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })})`
+                            ? `${new Date(b.startAt).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' })} (${new Date(b.startAt).toLocaleTimeString(localeIntl(bahasa), { hour: '2-digit', minute: '2-digit' })})`
                             : '—',
                       },
                       {
                         id: 'status',
-                        header: 'Status Booking',
+                        header: t('Status Booking'),
                         cell: (b) => (
                           <StatusBadge tone={b.status === 'BOOKED' ? 'success' : 'neutral'}>
                             {statusLabel(b.status)}
@@ -1261,7 +1195,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                       },
                       {
                         id: 'attendance',
-                        header: 'Kehadiran',
+                        header: t('Kehadiran'),
                         cell: (b) => (
                           <span
                             className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -1280,14 +1214,14 @@ export function CustomerDetailView({ id }: { id: string }) {
                     mobileCard={(b) => (
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-3">
-                          <strong className="text-dd-ink">{b.classTypeName ?? 'Kelas Pilates'}</strong>
+                          <strong className="text-dd-ink">{b.classTypeName ?? t('Kelas Pilates')}</strong>
                           <StatusBadge tone={b.status === 'BOOKED' ? 'success' : 'neutral'}>
                             {statusLabel(b.status)}
                           </StatusBadge>
                         </div>
                         <p className="text-sm text-dd-muted">
                           {b.bookingNumber ?? b.id.slice(0, 8)} ·{' '}
-                          {b.startAt ? new Date(b.startAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' }) : '—'} ·{' '}
+                          {b.startAt ? new Date(b.startAt).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' }) : '—'} ·{' '}
                           {statusLabel(b.attendanceStatus ?? 'MENUNGGU')}
                         </p>
                       </div>
@@ -1308,7 +1242,7 @@ export function CustomerDetailView({ id }: { id: string }) {
         branches={(session?.branches ?? []).map((b) => ({ id: b.id, name: b.name }))}
         canWrite={canWrite}
         onSuccess={async (updatedName?: string) => {
-          setSuccess(`Profil pelanggan ${updatedName || customer.displayName} berhasil diperbarui.`);
+          setSuccess(t('Profil pelanggan {nama} berhasil diperbarui.', { nama: updatedName || customer.displayName }));
           setEditDrawerOpen(false);
           await load();
         }}
@@ -1318,17 +1252,17 @@ export function CustomerDetailView({ id }: { id: string }) {
       <Modal
         open={statusModalOpen}
         onClose={() => setStatusModalOpen(false)}
-        title="Ubah Status Akun Pelanggan"
-        description="Menonaktifkan akun mencabut seluruh sesi aktif. Tindakan ini tidak mengubah saldo atau riwayat transaksi."
+        title={t('Ubah Status Akun Pelanggan')}
+        description={t('Menonaktifkan akun mencabut seluruh sesi aktif. Tindakan ini tidak mengubah saldo atau riwayat transaksi.')}
       >
         <form onSubmit={changeStatus} className="space-y-4 py-2">
           <TextInput
-            label={customer.status === 'ACTIVE' ? 'Alasan menonaktifkan' : 'Catatan (opsional)'}
+            label={customer.status === 'ACTIVE' ? t('Alasan menonaktifkan') : t('Catatan (opsional)')}
             name="reason"
             maxLength={500}
             required={customer.status === 'ACTIVE'}
             minLength={customer.status === 'ACTIVE' ? 3 : undefined}
-            placeholder="Contoh: Permintaan member"
+            placeholder={t('Contoh: Permintaan member')}
           />
           <div className="flex justify-end gap-2 pt-2 border-t border-dd-line">
             <Button
@@ -1336,16 +1270,14 @@ export function CustomerDetailView({ id }: { id: string }) {
               variant="secondary"
               disabled={busy}
               onClick={() => setStatusModalOpen(false)}
-            >
-              Batal
-            </Button>
+            >{t('Batal')}</Button>
             <Button
               type="submit"
               variant={customer.status === 'ACTIVE' ? 'danger' : 'primary'}
               loading={busy}
               disabled={!canWrite}
             >
-              {customer.status === 'ACTIVE' ? 'Nonaktifkan Pelanggan' : 'Aktifkan Pelanggan'}
+              {customer.status === 'ACTIVE' ? t('Nonaktifkan Pelanggan') : t('Aktifkan Pelanggan')}
             </Button>
           </div>
         </form>
@@ -1364,23 +1296,20 @@ export function CustomerDetailView({ id }: { id: string }) {
       {/* Reset Password Modal */}
       <Modal
         open={passwordModalOpen}
-        title="Reset Kata Sandi Pelanggan"
-        description={`Setel kata sandi baru untuk akun ${customer.displayName}. Pelanggan dapat langsung login ke portal member menggunakan kata sandi ini.`}
+        title={t('Reset Kata Sandi Pelanggan')}
+        description={t('Setel kata sandi baru untuk akun {nama}. Pelanggan dapat langsung login ke portal member menggunakan kata sandi ini.', { nama: customer.displayName })}
         onClose={() => setPasswordModalOpen(false)}
       >
         <form onSubmit={handleResetPassword} className="space-y-4 py-2">
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-dd-ink" htmlFor="new-customer-password">
-                Kata Sandi Baru (Min. 8 karakter)
-              </label>
+              <label className="text-xs font-bold text-dd-ink" htmlFor="new-customer-password">{t('Kata Sandi Baru (Min. 8 karakter)')}</label>
               <button
                 type="button"
                 onClick={generateRandomPassword}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-dd-forest hover:underline cursor-pointer"
               >
-                <RefreshCw className="size-3" /> Buat Sandi Acak
-              </button>
+                <RefreshCw className="size-3" />{' '}{t('Buat Sandi Acak')}</button>
             </div>
             <div className="relative flex items-center">
               <input
@@ -1388,7 +1317,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                 type={showPassword ? 'text' : 'password'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Masukkan kata sandi baru atau klik Buat Sandi Acak"
+                placeholder={t('Masukkan kata sandi baru atau klik Buat Sandi Acak')}
                 minLength={8}
                 required
                 className="w-full rounded-dd-md border border-dd-line bg-white px-3 py-2 pr-10 text-sm text-dd-ink outline-none focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15"
@@ -1398,14 +1327,12 @@ export function CustomerDetailView({ id }: { id: string }) {
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3 text-dd-muted hover:text-dd-ink cursor-pointer"
                 tabIndex={-1}
-                aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                aria-label={showPassword ? t('Sembunyikan password') : t('Lihat password')}
               >
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
-            <p className="text-xs text-dd-muted">
-              Setelah disimpan, kata sandi lama tidak lagi berlaku dan member dapat langsung login dengan sandi baru.
-            </p>
+            <p className="text-xs text-dd-muted">{t('Setelah disimpan, kata sandi lama tidak lagi berlaku dan member dapat langsung login dengan sandi baru.')}</p>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button
@@ -1413,12 +1340,8 @@ export function CustomerDetailView({ id }: { id: string }) {
               variant="secondary"
               disabled={passwordBusy}
               onClick={() => setPasswordModalOpen(false)}
-            >
-              Batal
-            </Button>
-            <Button type="submit" loading={passwordBusy} disabled={!newPassword || newPassword.length < 8}>
-              Simpan Kata Sandi
-            </Button>
+            >{t('Batal')}</Button>
+            <Button type="submit" loading={passwordBusy} disabled={!newPassword || newPassword.length < 8}>{t('Simpan Kata Sandi')}</Button>
           </div>
         </form>
       </Modal>
@@ -1427,8 +1350,8 @@ export function CustomerDetailView({ id }: { id: string }) {
       {impersonateModalOpen && (
         <Modal
           open={impersonateModalOpen}
-          title={`Masuk sebagai ${customer.displayName}`}
-          description={`Anda akan masuk ke portal pelanggan sebagai ${customer.displayName} tanpa kata sandi untuk melihat saldo paket, riwayat sesi, dan data lainnya.`}
+          title={t('Masuk sebagai {nama}', { nama: customer.displayName })}
+          description={t('Anda akan masuk ke portal pelanggan sebagai {nama} tanpa kata sandi untuk melihat saldo paket, riwayat sesi, dan data lainnya.', { nama: customer.displayName })}
           onClose={() => {
             if (!impersonateBusy) {
               setImpersonateModalOpen(false);
@@ -1438,9 +1361,7 @@ export function CustomerDetailView({ id }: { id: string }) {
         >
           <div className="space-y-4 py-2">
             {impersonateError && <Feedback kind="error" onDismiss={() => setImpersonateError('')}>{impersonateError}</Feedback>}
-            <p className="text-sm text-dd-muted">
-              Sesi Super Owner di peramban ini akan dialihkan langsung ke tampilan portal pelanggan (Paket Saya).
-            </p>
+            <p className="text-sm text-dd-muted">{t('Sesi Super Owner di peramban ini akan dialihkan langsung ke tampilan portal pelanggan (Paket Saya).')}</p>
             <div className="flex justify-end gap-2 pt-3 border-t border-dd-line">
               <Button
                 type="button"
@@ -1450,9 +1371,7 @@ export function CustomerDetailView({ id }: { id: string }) {
                   setImpersonateModalOpen(false);
                   setImpersonateError('');
                 }}
-              >
-                Batal
-              </Button>
+              >{t('Batal')}</Button>
               <Button
                 type="button"
                 loading={impersonateBusy}
@@ -1467,13 +1386,11 @@ export function CustomerDetailView({ id }: { id: string }) {
                     setSessionHint();
                     window.location.href = '/account/packages';
                   } catch (cause: any) {
-                    setImpersonateError(cause?.message || 'Gagal masuk sebagai pelanggan.');
+                    setImpersonateError(cause?.message || t('Gagal masuk sebagai pelanggan.'));
                     setImpersonateBusy(false);
                   }
                 }}
-              >
-                Masuk Sekarang
-              </Button>
+              >{t('Masuk Sekarang')}</Button>
             </div>
           </div>
         </Modal>

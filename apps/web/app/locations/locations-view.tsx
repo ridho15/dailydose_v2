@@ -13,6 +13,7 @@ import { SearchSelect, SelectInput } from '../components/forms';
 import { useSessionContext } from '../session-context';
 import { isCustomerOnlySession } from '@/lib/session-audience';
 import { resolvePublicImageUrl } from '../lib/public-image-url';
+import { useBahasa } from '../lib/bahasa';
 
 const studioBenefits = [
   {
@@ -34,6 +35,7 @@ const studioBenefits = [
 ] as const;
 
 export function LocationsView() {
+  const { t } = useBahasa();
   const session = useSessionContext()?.session;
   const inCustomerShell = isCustomerOnlySession(session);
   const [studios, setStudios] = useState<PreferredStudio[]>([]);
@@ -51,7 +53,7 @@ export function LocationsView() {
         if (active) setStudios(result.branches.filter((branch) => branch.publicProfile));
       })
       .catch(() => {
-        if (active) setLoadError('Daftar studio belum dapat dimuat. Silakan coba lagi.');
+        if (active) setLoadError(t('Daftar studio belum dapat dimuat. Silakan coba lagi.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -90,33 +92,33 @@ export function LocationsView() {
   return (
     <div className="ed-scope min-w-0 overflow-hidden bg-ed-cream text-ed-ink">
       <a className="skip-link" href="#studios-main">
-        Langsung ke daftar studio
+        {t('Langsung ke daftar studio')}
       </a>
       {!inCustomerShell && <PublicHeader variant="editorial" />}
 
       <main id="studios-main">
         <PublicPageHero
           eyebrow="Daily Dose Pilates"
-          title="Studio Kami"
-          description="Temukan studio Daily Dose Pilates terdekat. Setiap ruang dirancang untuk menginspirasi gerak dan mendukung perjalanan wellness Anda."
+          title={t('Studio Kami')}
+          description={t('Temukan studio Daily Dose Pilates terdekat. Setiap ruang dirancang untuk menginspirasi gerak dan mendukung perjalanan wellness Anda.')}
           titleId="studio-hero-title"
           variant={inCustomerShell ? 'compact' : 'default'}
         />
 
-        <section className="border-b border-ed-line bg-ed-mist/60 py-6" aria-label="Cari dan filter studio">
+        <section className="border-b border-ed-line bg-ed-mist/60 py-6" aria-label={t('Cari dan filter studio')}>
           <div className="ed-wrap grid grid-cols-[1fr_1fr_auto] items-end gap-4 max-[900px]:grid-cols-2 max-[540px]:grid-cols-1">
             <SearchSelect
               variant="editorial"
               compact
-              label="Wilayah"
+              label={t('Wilayah')}
               value={region === 'Semua lokasi' ? '' : region}
-              placeholder="Semua lokasi"
+              placeholder={t('Semua lokasi')}
               options={regions.map((item) => ({ id: item, label: item }))}
               onChange={(value) => setRegion(value || 'Semua lokasi')}
             />
             <div className="grid min-w-0 gap-1.5">
               <label htmlFor="studio-search-input" className="text-sm font-semibold text-ed-ink">
-                Cari studio
+                {t('Cari studio')}
               </label>
               <div className="relative min-w-0">
                 <Search
@@ -129,12 +131,12 @@ export function LocationsView() {
                   type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Cari nama atau area"
+                  placeholder={t('Cari nama atau area')}
                 />
               </div>
             </div>
             <Link className="ed-button" href="/classes#schedule">
-              Lihat Jadwal
+              {t('Lihat Jadwal')}
             </Link>
           </div>
         </section>
@@ -143,29 +145,29 @@ export function LocationsView() {
           <div className="ed-wrap">
             <div className="mb-6 flex items-center justify-between gap-4">
               <p className="m-0 text-sm">
-                <strong>{visibleLocations.length}</strong> studio tersedia
+                <strong>{visibleLocations.length}</strong> {t('studio tersedia')}
               </p>
               <SelectInput
                 variant="editorial"
                 compact
                 wrapperClassName="min-w-48"
-                label="Urutkan"
+                label={t('Urutkan')}
                 value={sort}
                 onChange={(event) => setSort(event.target.value as 'recommended' | 'az')}
               >
-                <option value="recommended">Rekomendasi</option>
+                <option value="recommended">{t('Rekomendasi')}</option>
                 <option value="az">A–Z</option>
               </SelectInput>
             </div>
 
             {loading ? (
               <p className="m-0 border-y border-ed-line py-10 text-center text-ed-muted">
-                Memuat studio aktif…
+                {t('Memuat studio aktif…')}
               </p>
             ) : loadError ? (
               <div className="border-y border-ed-line py-10 text-center">
                 <h2 className="m-0 text-2xl font-medium tracking-[-0.04em]">
-                  Studio belum dapat dimuat
+                  {t('Studio belum dapat dimuat')}
                 </h2>
                 <p className="mt-2 text-ed-muted">{loadError}</p>
               </div>
@@ -187,7 +189,7 @@ export function LocationsView() {
                           src={resolvePublicImageUrl(publicProfile.heroImageKey)}
                           fill
                           sizes="(max-width: 768px) 100vw, 220px"
-                          alt={`Studio Daily Dose Pilates ${name}`}
+                          alt={t('Studio Daily Dose Pilates {nama}', { nama: name })}
                         />
                       </div>
                       <div className="min-w-0">
@@ -208,11 +210,11 @@ export function LocationsView() {
                           {publicProfile.description}
                         </p>
                         <p className="m-0 mt-2 text-sm text-ed-muted">
-                          Jadwal tersedia pada halaman kelas
+                          {t('Jadwal tersedia pada halaman kelas')}
                         </p>
                         <ul
                           className="m-0 mt-4 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-xs font-semibold text-ed-green"
-                          aria-label={`Format latihan di ${name}`}
+                          aria-label={t('Format latihan di {nama}', { nama: name })}
                         >
                           {['Reformer', 'Private', 'Semi Private', 'Group'].map((format) => (
                             <li key={format}>{format}</li>
@@ -224,20 +226,20 @@ export function LocationsView() {
                           className="ed-button-compact"
                           href={`/classes?branch=${encodeURIComponent(id)}#schedule`}
                         >
-                          Lihat Jadwal
+                          {t('Lihat Jadwal')}
                         </Link>
                         <Link
                           className="inline-flex items-center gap-1.5 text-sm font-bold text-ed-green underline-offset-4 hover:underline"
                           href={`/locations/${publicProfile.slug}`}
                         >
-                          <span>Lihat detail</span>
+                          <span>{t('Lihat detail')}</span>
                           <ArrowUpRight aria-hidden="true" className="size-4" />
                         </Link>
                         <Link
                           className="inline-flex items-center gap-1.5 text-sm font-bold text-ed-green underline-offset-4 hover:underline"
                           href="/contact"
                         >
-                          <span>Hubungi studio</span>
+                          <span>{t('Hubungi studio')}</span>
                           <ArrowUpRight aria-hidden="true" className="size-4" />
                         </Link>
                       </div>
@@ -247,8 +249,8 @@ export function LocationsView() {
               </ol>
             ) : (
               <div className="border-y border-ed-line py-10 text-center">
-                <h2 className="m-0 text-3xl font-medium tracking-[-0.04em]">Studio belum ditemukan</h2>
-                <p className="mt-2 text-ed-muted">Coba ubah pencarian atau tampilkan semua lokasi.</p>
+                <h2 className="m-0 text-3xl font-medium tracking-[-0.04em]">{t('Studio belum ditemukan')}</h2>
+                <p className="mt-2 text-ed-muted">{t('Coba ubah pencarian atau tampilkan semua lokasi.')}</p>
                 <button
                   className="ed-button mt-5"
                   type="button"
@@ -257,7 +259,7 @@ export function LocationsView() {
                     setRegion('Semua lokasi');
                   }}
                 >
-                  Reset pencarian
+                  {t('Reset pencarian')}
                 </button>
               </div>
             )}
@@ -270,7 +272,8 @@ export function LocationsView() {
               className="ed-display text-[clamp(36px,4.6vw,64px)] text-balance"
               id="studio-why-title"
             >
-              Mengapa <span className="ed-serif">Daily Dose?</span>
+              {/* i18n-abaikan: nama merek */}
+              {t('Mengapa')} <span className="ed-serif">Daily Dose?</span>
             </h2>
             <ul className="m-0 mt-12 grid list-none grid-cols-1 border-t border-ed-line p-0 sm:grid-cols-2 lg:grid-cols-4">
               {studioBenefits.map(({ title, description }, index) => (
@@ -282,9 +285,9 @@ export function LocationsView() {
                     {String(index + 1).padStart(2, '0')}
                   </span>
                   <h3 className="m-0 mt-8 text-[clamp(20px,1.8vw,26px)] leading-[1.15] font-medium tracking-[-0.04em]">
-                    {title}
+                    {t(title)}
                   </h3>
-                  <p className="m-0 mt-3 text-[15px] leading-[1.65] text-ed-muted">{description}</p>
+                  <p className="m-0 mt-3 text-[15px] leading-[1.65] text-ed-muted">{t(description)}</p>
                 </li>
               ))}
             </ul>
@@ -294,14 +297,14 @@ export function LocationsView() {
         <section className="bg-ed-forest py-[clamp(64px,8vw,110px)] text-ed-cream">
           <div className="ed-wrap grid items-end gap-8 lg:grid-cols-[1.25fr_0.75fr]">
             <h2 className="ed-display text-[clamp(34px,4.2vw,60px)] text-balance">
-              Belum menemukan studio <span className="ed-serif">terdekat?</span>
+              {t('Belum menemukan studio')} <span className="ed-serif">{t('terdekat?')}</span>
             </h2>
             <div className="flex flex-col items-start gap-6">
               <p className="m-0 max-w-[440px] text-[17px] leading-[1.7] text-ed-mint">
-                Sampaikan area Anda dan tim kami akan membantu menemukan pilihan terdekat.
+                {t('Sampaikan area Anda dan tim kami akan membantu menemukan pilihan terdekat.')}
               </p>
               <Link className="ed-link" href="/contact">
-                <span>Hubungi kami</span>
+                <span>{t('Hubungi kami')}</span>
                 <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
             </div>

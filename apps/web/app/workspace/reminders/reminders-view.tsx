@@ -27,6 +27,7 @@ import { Button } from '../../components/actions';
 import { useAppFeedback } from '../../components/app-feedback';
 import { ADMIN_PAGE_SIZE, pageOffset } from '../../lib/pagination';
 import { formatReminderStatus } from '../../lib/system-dictionary';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 import {
   reminderClient,
   type ReminderLogItem,
@@ -34,6 +35,7 @@ import {
 } from '../../api-clients/reminder-client';
 
 export function RemindersView() {
+  const { t, bahasa } = useBahasa();
   const session = useSessionContext();
   const feedback = useAppFeedback();
   const canRead = session?.hasCapability('automation:read') ?? false;
@@ -80,12 +82,13 @@ export function RemindersView() {
     } catch (err: any) {
       feedback.showToast({
         tone: 'danger',
-        title: 'Gagal Memuat Data',
-        message: err.message || 'Gagal memuat data log pengingat',
+        title: t('Gagal Memuat Data'),
+        message: t(err.message || 'Gagal memuat data log pengingat'),
       });
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t hanya menerjemahkan pesan, tidak perlu memuat ulang
   }, [canRead, searchPhone, selectedType, selectedStatus, page, feedback]);
 
   useEffect(() => {
@@ -95,11 +98,12 @@ export function RemindersView() {
   // Handler: Jalankan Auto-Cancel H-24 Secara Manual
   const handleTriggerAutoCancel = async () => {
     const confirmed = await feedback.confirm({
-      title: 'Jalankan Evaluasi Auto-Cancel H-24?',
-      message:
+      title: t('Jalankan Evaluasi Auto-Cancel H-24?'),
+      message: t(
         'Sistem akan memeriksa seluruh jadwal kelas dalam batas H-24. Kelas yang pesertanya kurang dari kuota minimum akan dibatalkan otomatis dan notifikasi WhatsApp akan dikirimkan ke pelanggan, instruktur, dan staf.',
-      confirmLabel: 'Evaluasi Sekarang',
-      cancelLabel: 'Batal',
+      ),
+      confirmLabel: t('Evaluasi Sekarang'),
+      cancelLabel: t('Batal'),
       tone: 'warning',
     });
 
@@ -111,23 +115,25 @@ export function RemindersView() {
       if (result.skipped) {
         feedback.showToast({
           tone: 'warning',
-          title: 'Evaluasi Auto-Cancel Dinonaktifkan',
-          message:
-            'Evaluasi otomatis dinonaktifkan di lingkungan ini, jadi tidak ada kelas yang diperiksa.',
+          title: t('Evaluasi Auto-Cancel Dinonaktifkan'),
+          message: t('Evaluasi otomatis dinonaktifkan di lingkungan ini, jadi tidak ada kelas yang diperiksa.'),
         });
         return;
       }
       feedback.showToast({
         tone: result.cancelledSlotsCount > 0 ? 'warning' : 'success',
-        title: 'Evaluasi Auto-Cancel Selesai',
-        message: `${result.cancelledSlotsCount} kelas dibatalkan, ${result.confirmedSlotsCount} kelas terkonfirmasi aman.`,
+        title: t('Evaluasi Auto-Cancel Selesai'),
+        message: t('{batal} kelas dibatalkan, {aman} kelas terkonfirmasi aman.', {
+          batal: result.cancelledSlotsCount,
+          aman: result.confirmedSlotsCount,
+        }),
       });
       await loadData();
     } catch (err: any) {
       feedback.showToast({
         tone: 'danger',
-        title: 'Evaluasi Gagal',
-        message: err.message || 'Gagal mengeksekusi evaluasi auto-cancel',
+        title: t('Evaluasi Gagal'),
+        message: t(err.message || 'Gagal mengeksekusi evaluasi auto-cancel'),
       });
     } finally {
       setExecutingAutoCancel(false);
@@ -137,11 +143,12 @@ export function RemindersView() {
   // Handler: Jalankan Siklus Batch Reminder WhatsApp
   const handleTriggerBatchReminders = async () => {
     const confirmed = await feedback.confirm({
-      title: 'Jalankan Siklus Reminder WhatsApp?',
-      message:
+      title: t('Jalankan Siklus Reminder WhatsApp?'),
+      message: t(
         'Sistem akan mengevaluasi pelanggan H-7, H-3, H-1, follow-up paket expired (max 5x), digest admin 3 jam, dan rekap owner 3 hari. Pelanggan yang ditandai berhenti (stopped) akan dilindungi dan dilewati otomatis.',
-      confirmLabel: 'Kirim Pengingat',
-      cancelLabel: 'Batal',
+      ),
+      confirmLabel: t('Kirim Pengingat'),
+      cancelLabel: t('Batal'),
       tone: 'warning',
     });
 
@@ -160,17 +167,23 @@ export function RemindersView() {
 
       feedback.showToast({
         tone: 'success',
-        title: 'Siklus Reminder Berhasil',
+        title: t('Siklus Reminder Berhasil'),
         message: mockProvider
-          ? `${totalSent} pesan dicatat dalam mode uji — tidak dikirim ke WhatsApp (${res.stoppedCustomersProtected} pelanggan berhenti terlindungi).`
-          : `${totalSent} pesan WhatsApp terkirim (${res.stoppedCustomersProtected} pelanggan berhenti terlindungi).`,
+          ? t('{n} pesan dicatat dalam mode uji — tidak dikirim ke WhatsApp ({berhenti} pelanggan berhenti terlindungi).', {
+              n: totalSent,
+              berhenti: res.stoppedCustomersProtected,
+            })
+          : t('{n} pesan WhatsApp terkirim ({berhenti} pelanggan berhenti terlindungi).', {
+              n: totalSent,
+              berhenti: res.stoppedCustomersProtected,
+            }),
       });
       await loadData();
     } catch (err: any) {
       feedback.showToast({
         tone: 'danger',
-        title: 'Gagal Kirim Reminder',
-        message: err.message || 'Gagal mengeksekusi siklus reminder',
+        title: t('Gagal Kirim Reminder'),
+        message: t(err.message || 'Gagal mengeksekusi siklus reminder'),
       });
     } finally {
       setExecutingReminders(false);
@@ -195,8 +208,8 @@ export function RemindersView() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Otomasi & Log Pengingat WhatsApp"
-        description="Monitoring sistem pembatalan kelas otomatis pada H-24 dan antrean pengingat WhatsApp berjenjang."
+        title={t('Otomasi & Log Pengingat WhatsApp')}
+        description={t('Monitoring sistem pembatalan kelas otomatis pada H-24 dan antrean pengingat WhatsApp berjenjang.')}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <Button
@@ -206,7 +219,7 @@ export function RemindersView() {
               disabled={loading}
               leadingIcon={<RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />}
             >
-              Segarkan
+              {t('Segarkan')}
             </Button>
           </div>
         }
@@ -216,9 +229,9 @@ export function RemindersView() {
         <Panel className="border-l-4 border-l-dd-warning p-4 bg-amber-50/40">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-sm font-bold text-dd-ink">Pusat Tindakan &amp; Otomasi Operasional</h3>
+              <h3 className="text-sm font-bold text-dd-ink">{t('Pusat Tindakan & Otomasi Operasional')}</h3>
               <p className="text-xs text-dd-muted mt-0.5">
-                Tindakan berisiko tinggi yang mengevaluasi kuota kelas H-24 dan antrean notifikasi WhatsApp pelanggan.
+                {t('Tindakan berisiko tinggi yang mengevaluasi kuota kelas H-24 dan antrean notifikasi WhatsApp pelanggan.')}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -229,7 +242,7 @@ export function RemindersView() {
                 disabled={executingAutoCancel}
                 leadingIcon={<Play className="size-4 text-dd-warning" />}
               >
-                {executingAutoCancel ? 'Mengevaluasi...' : 'Jalankan Auto-Cancel H-24'}
+                {executingAutoCancel ? t('Mengevaluasi...') : t('Jalankan Auto-Cancel H-24')}
               </Button>
               <Button
                 variant="primary"
@@ -238,7 +251,7 @@ export function RemindersView() {
                 disabled={executingReminders}
                 leadingIcon={<Send className="size-4" />}
               >
-                {executingReminders ? 'Mengirim...' : 'Jalankan Reminder Batch'}
+                {executingReminders ? t('Mengirim...') : t('Jalankan Reminder Batch')}
               </Button>
             </div>
           </div>
@@ -247,28 +260,27 @@ export function RemindersView() {
 
       {mockProvider && (
         <Feedback kind="warning">
-          Mode uji — penyedia WhatsApp belum dikonfigurasi, jadi pesan hanya dicatat di log dan
-          tidak dikirim ke nomor mana pun.
+          {t('Mode uji — penyedia WhatsApp belum dikonfigurasi, jadi pesan hanya dicatat di log dan tidak dikirim ke nomor mana pun.')}
         </Feedback>
       )}
 
       {/* 4 StatCards Ringkasan */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Pesan Terkirim (Log Terakhir)"
+          label={t('Pesan Terkirim (Log Terakhir)')}
           value={String(summary.totalRecentSent)}
           tone="success"
         />
         <StatCard
-          label="Pesan Gagal Terkirim"
+          label={t('Pesan Gagal Terkirim')}
           value={String(summary.totalRecentFailed)}
           tone={summary.totalRecentFailed > 0 ? 'danger' : 'neutral'}
         />
         <StatCard
-          label="Pengiriman Terakhir"
+          label={t('Pengiriman Terakhir')}
           value={
             summary.lastSentAt
-              ? new Intl.DateTimeFormat('id-ID', {
+              ? new Intl.DateTimeFormat(localeIntl(bahasa), {
                   dateStyle: 'short',
                   timeStyle: 'short',
                 }).format(new Date(summary.lastSentAt))
@@ -277,8 +289,8 @@ export function RemindersView() {
           tone="info"
         />
         <StatCard
-          label="Pencegahan Pesan Duplikat"
-          value="Aktif (Zero Duplikasi)"
+          label={t('Pencegahan Pesan Duplikat')}
+          value={t('Aktif (Zero Duplikasi)')}
           tone="success"
         />
       </div>
@@ -286,8 +298,8 @@ export function RemindersView() {
       {/* Filter & Kontrol Pencarian */}
       <Panel className="p-5">
         <div className="mb-4">
-          <h2 className="text-base font-semibold text-dd-ink">Riwayat Pengiriman Notifikasi WhatsApp</h2>
-          <p className="text-xs text-dd-muted">Seluruh pengiriman pesan dicatat dengan status pengiriman dan timestamp untuk menjamin nol pesan ganda.</p>
+          <h2 className="text-base font-semibold text-dd-ink">{t('Riwayat Pengiriman Notifikasi WhatsApp')}</h2>
+          <p className="text-xs text-dd-muted">{t('Seluruh pengiriman pesan dicatat dengan status pengiriman dan timestamp untuk menjamin nol pesan ganda.')}</p>
         </div>
 
         <FilterBar>
@@ -295,7 +307,7 @@ export function RemindersView() {
             <div className="w-full sm:w-64">
               <input
                 type="text"
-                placeholder="Cari nomor HP penerima..."
+                placeholder={t('Cari nomor HP penerima...')}
                 value={searchPhone}
                 onChange={(e) => {
                   setSearchPhone(e.target.value);
@@ -314,7 +326,7 @@ export function RemindersView() {
             >
               {reminderTypeOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.label)}
                 </option>
               ))}
             </select>
@@ -326,9 +338,9 @@ export function RemindersView() {
               }}
               className="rounded-md border border-dd-line bg-white px-3 py-1.5 text-sm outline-none focus:border-dd-forest"
             >
-              <option value="ALL">Semua Status</option>
-              <option value="SENT">Terkirim</option>
-              <option value="FAILED">Gagal</option>
+              <option value="ALL">{t('Semua Status')}</option>
+              <option value="SENT">{t('Terkirim')}</option>
+              <option value="FAILED">{t('Gagal')}</option>
             </select>
           </div>
         </FilterBar>
@@ -336,8 +348,8 @@ export function RemindersView() {
         {!loading && logs.length === 0 ? (
           <div className="mt-4">
             <AdminEmptyState
-              title="Belum Ada Log Pengingat"
-              description="Belum ada pesan WhatsApp yang tercatat atau cocok dengan filter pencarian saat ini."
+              title={t('Belum Ada Log Pengingat')}
+              description={t('Belum ada pesan WhatsApp yang tercatat atau cocok dengan filter pencarian saat ini.')}
             />
           </div>
         ) : (
@@ -351,10 +363,10 @@ export function RemindersView() {
               columns={[
                 {
                   id: 'sentAt',
-                  header: 'Waktu Kirim',
+                  header: t('Waktu Kirim'),
                   cell: (item) => (
                     <span className="whitespace-nowrap font-mono text-xs text-dd-muted">
-                      {new Intl.DateTimeFormat('id-ID', {
+                      {new Intl.DateTimeFormat(localeIntl(bahasa), {
                         dateStyle: 'medium',
                         timeStyle: 'short',
                       }).format(new Date(item.sentAt))}
@@ -363,7 +375,7 @@ export function RemindersView() {
                 },
                 {
                   id: 'recipient',
-                  header: 'Penerima',
+                  header: t('Penerima'),
                   cell: (item) => {
                     const typeLabelMap: Record<string, string> = {
                       CUSTOMER: 'Pelanggan',
@@ -377,14 +389,14 @@ export function RemindersView() {
                     return (
                       <div>
                         <div className="font-medium text-dd-ink">{item.recipientPhone}</div>
-                        <div className="text-xs text-dd-muted">{typeLabel}</div>
+                        <div className="text-xs text-dd-muted">{t(typeLabel)}</div>
                       </div>
                     );
                   },
                 },
                 {
                   id: 'reminderType',
-                  header: 'Tipe Pengingat',
+                  header: t('Tipe Pengingat'),
                   cell: (item) => {
                     const type = item.reminderType;
                     const typeLabel =
@@ -396,14 +408,14 @@ export function RemindersView() {
 
                     return (
                       <Badge tone={tone}>
-                        {typeLabel}
+                        {t(typeLabel)}
                       </Badge>
                     );
                   },
                 },
                 {
                   id: 'status',
-                  header: 'Status',
+                  header: t('Status'),
                   cell: (item) => {
                     const { label, tone } = formatReminderStatus(item.status);
                     return <Badge tone={tone}>{label}</Badge>;
@@ -411,7 +423,7 @@ export function RemindersView() {
                 },
                 {
                   id: 'detail',
-                  header: 'Ringkasan Pesan',
+                  header: t('Ringkasan Pesan'),
                   cell: (item) => {
                     const preview = item.payload?.textPreview || '-';
                     return (

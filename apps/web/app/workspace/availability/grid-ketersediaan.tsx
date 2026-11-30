@@ -10,6 +10,7 @@ import {
 import { localDateKey, zonedLocalDateTime } from '@/lib/class-time';
 import { Button } from '../../components/actions';
 import { useAppFeedback } from '../../components/app-feedback';
+import { localeIntl, tr, useBahasa } from '../../lib/bahasa';
 
 /** Tiga blok jam yang dipilih instruktur; tiap blok disimpan sebagai satu baris ketersediaan. */
 export const BLOK_JAM = [
@@ -64,6 +65,7 @@ export function GridKetersediaan({
   now?: () => number;
 }) {
   const feedback = useAppFeedback();
+  const { t, bahasa } = useBahasa();
   const hariIni = localDateKey(new Date(now()), branch.timezone);
   // Bawaan minggu depan: jadwal biasanya disusun untuk minggu berikutnya.
   const [awal, setAwal] = useState(() => tambahHari(seninDari(hariIni), 7));
@@ -97,7 +99,7 @@ export function GridKetersediaan({
       );
       setGalat('');
     } catch (error) {
-      setGalat(availabilityFailure(error) ?? 'Ketersediaan belum bisa dimuat. Periksa koneksi, lalu coba lagi.');
+      setGalat(availabilityFailure(error) ?? tr('Ketersediaan belum bisa dimuat. Periksa koneksi, lalu coba lagi.'));
     }
   }, [awal, branch.id, branch.timezone, client]);
 
@@ -140,15 +142,15 @@ export function GridKetersediaan({
       }
       feedback.showToast({
         tone: 'success',
-        title: 'Ketersediaan terkirim',
-        message: `${terkirim} blok jam di ${branch.name} sudah terlihat oleh admin.`,
+        title: t('Ketersediaan terkirim'),
+        message: t('{n} blok jam di {cabang} sudah terlihat oleh admin.', { n: terkirim, cabang: branch.name }),
       });
       setDipilih(new Set());
       await muat();
       onTersimpan();
     } catch (error) {
       setGalat(
-        `${terkirim > 0 ? `${terkirim} blok sudah terkirim. ` : ''}${availabilityFailure(error) ?? 'Pengiriman terputus.'} Tekan Kirim lagi untuk sisanya.`,
+        `${terkirim > 0 ? `${t('{n} blok sudah terkirim.', { n: terkirim })} ` : ''}${availabilityFailure(error) ?? t('Pengiriman terputus.')} ${t('Tekan Kirim lagi untuk sisanya.')}`,
       );
       await muat();
     } finally {
@@ -157,7 +159,7 @@ export function GridKetersediaan({
   };
 
   const labelHari = (tanggal: string, panjang = false) =>
-    new Intl.DateTimeFormat('id-ID', {
+    new Intl.DateTimeFormat(localeIntl(bahasa), {
       weekday: panjang ? 'long' : 'short',
       day: 'numeric',
       month: 'short',
@@ -168,17 +170,17 @@ export function GridKetersediaan({
     <section aria-labelledby="grid-ketersediaan" className="space-y-4 rounded-2xl border border-dd-line/80 bg-white p-5">
       <div className="space-y-1">
         <h2 id="grid-ketersediaan" className="m-0 text-lg font-semibold text-dd-ink">
-          Kapan Anda bisa mengajar?
+          {t('Kapan Anda bisa mengajar?')}
         </h2>
         <p className="m-0 text-base text-dd-muted">
-          Tekan kotak hari dan jam, lalu Kirim. Pagi 07.00 sampai 11.00, Siang 11.00 sampai 15.00, Sore 15.00 sampai 20.00.
+          {t('Tekan kotak hari dan jam, lalu Kirim. Pagi 07.00 sampai 11.00, Siang 11.00 sampai 15.00, Sore 15.00 sampai 20.00.')}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" aria-label="Pilih minggu">
+      <div className="flex flex-wrap items-center gap-2" aria-label={t('Pilih minggu')}>
         <button
           type="button"
-          aria-label="Minggu sebelumnya"
+          aria-label={t('Minggu sebelumnya')}
           onClick={() => setAwal((a) => tambahHari(a, -7))}
           disabled={awal <= seninDari(hariIni)}
           className="grid size-12 place-items-center rounded-dd-md border border-dd-border-interactive bg-white text-dd-ink disabled:opacity-40"
@@ -186,11 +188,11 @@ export function GridKetersediaan({
           <ChevronLeft className="size-5" aria-hidden="true" />
         </button>
         <p className="m-0 min-w-0 flex-1 text-center text-base font-semibold text-dd-ink" aria-live="polite">
-          {labelHari(hari[0]!)} sampai {labelHari(hari[6]!)}
+          {t('{mulai} sampai {selesai}', { mulai: labelHari(hari[0]!), selesai: labelHari(hari[6]!) })}
         </p>
         <button
           type="button"
-          aria-label="Minggu berikutnya"
+          aria-label={t('Minggu berikutnya')}
           onClick={() => setAwal((a) => tambahHari(a, 7))}
           className="grid size-12 place-items-center rounded-dd-md border border-dd-border-interactive bg-white text-dd-ink"
         >
@@ -207,11 +209,11 @@ export function GridKetersediaan({
           className="text-base"
           onClick={() => setDipilih((lama) => new Set([...lama, ...salinan]))}
         >
-          Sama seperti minggu lalu ({salinan.length} blok)
+          {t('Sama seperti minggu lalu ({n} blok)', { n: salinan.length })}
         </Button>
       )}
 
-      <div role="grid" aria-label="Ketersediaan per hari" className="grid gap-2">
+      <div role="grid" aria-label={t('Ketersediaan per hari')} className="grid gap-2">
         {hari.map((tanggal) => (
           <div role="row" key={tanggal} className="grid grid-cols-[minmax(84px,1fr)_repeat(3,minmax(0,1fr))] items-center gap-2">
             <span role="rowheader" className="text-base font-semibold text-dd-ink">
@@ -228,7 +230,7 @@ export function GridKetersediaan({
                   type="button"
                   role="gridcell"
                   aria-pressed={sudah || pilih}
-                  aria-label={`${labelHari(tanggal, true)} ${blok.label}${sudah ? ', sudah diajukan' : ''}`}
+                  aria-label={`${labelHari(tanggal, true)} ${t(blok.label)}${sudah ? t(', sudah diajukan') : ''}`}
                   disabled={tutup || sibuk}
                   onClick={() => ubah(kunci)}
                   className={`min-h-12 rounded-dd-md border-2 px-1 text-base font-semibold transition-colors motion-reduce:transition-none ${
@@ -241,7 +243,7 @@ export function GridKetersediaan({
                           : 'border-dd-line bg-white text-dd-ink hover:border-dd-forest'
                   }`}
                 >
-                  {blok.label}
+                  {t(blok.label)}
                 </button>
               );
             })}
@@ -260,11 +262,11 @@ export function GridKetersediaan({
         fullWidth
         disabled={dipilih.size === 0}
         loading={sibuk}
-        loadingLabel="Mengirim…"
+        loadingLabel={t('Mengirim…')}
         className="text-base"
         onClick={() => void kirim()}
       >
-        {dipilih.size > 0 ? `Kirim ${dipilih.size} blok jam` : 'Pilih kotak dulu'}
+        {dipilih.size > 0 ? t('Kirim {n} blok jam', { n: dipilih.size }) : t('Pilih kotak dulu')}
       </Button>
     </section>
   );

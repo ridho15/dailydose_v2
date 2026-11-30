@@ -14,6 +14,7 @@ import { DataTable, type DataTableColumn } from '../components/admin/admin-ui';
 import { Modal, useAppFeedback } from '../components/app-feedback';
 import { Textarea, TextInput } from '../components/forms';
 import { LifecycleDialog, type LifecycleAction } from '../components/admin/lifecycle-dialog';
+import { useBahasa } from '../lib/bahasa';
 
 type Editing =
   | { kind: 'studio'; studio: Studio }
@@ -40,6 +41,7 @@ export function StudioVenueList({
   onFailure?(message: string): void;
   onAddRoom?(studioId: string): void;
 }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const [internalStudios, setInternalStudios] = useState<Studio[]>([]);
   const [editing, setEditing] = useState<Editing>(null);
@@ -73,7 +75,7 @@ export function StudioVenueList({
         .listStudios(branchId, { includeInactive: true })
         .then(setInternalStudios)
         .catch(() => {
-          onFailure?.('Area Studio dan Ruangan belum dapat dimuat.');
+          onFailure?.(t('Area Studio dan Ruangan belum dapat dimuat.'));
         });
     }
   }, [branchId, propStudios, client, onFailure]);
@@ -104,12 +106,12 @@ export function StudioVenueList({
     }
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Aktifkan area studio?',
-      message: `${studio.name} akan tersedia lagi untuk jadwal kelas.`,
-      confirmLabel: 'Aktifkan',
+      title: t('Aktifkan area studio?'),
+      message: t('{nama} akan tersedia lagi untuk jadwal kelas.', { nama: studio.name }),
+      confirmLabel: t('Aktifkan'),
     });
     if (!accepted) return;
-    await run(() => client.updateStudio(studio.id, { name: studio.name, active: true }), 'Area studio diaktifkan.');
+    await run(() => client.updateStudio(studio.id, { name: studio.name, active: true }), t('Area studio diaktifkan.'));
   };
 
   const deleteStudio = (studio: Studio) => setLifecycle({ kind: 'studio', studio, action: 'delete' });
@@ -121,14 +123,14 @@ export function StudioVenueList({
     }
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Aktifkan ruangan?',
-      message: `${room.name} akan tersedia lagi untuk jadwal kelas.`,
-      confirmLabel: 'Aktifkan',
+      title: t('Aktifkan ruangan?'),
+      message: t('{nama} akan tersedia lagi untuk jadwal kelas.', { nama: room.name }),
+      confirmLabel: t('Aktifkan'),
     });
     if (!accepted) return;
     await run(
       () => client.updateRoom(room.id, { name: room.name, capacity: room.capacity ?? undefined, active: true }),
-      'Ruangan diaktifkan.',
+      t('Ruangan diaktifkan.'),
     );
   };
 
@@ -146,7 +148,7 @@ export function StudioVenueList({
       }
       void run(
         () => client.updateStudio(editing.studio.id, payload),
-        'Area studio diperbarui.',
+        t('Area studio diperbarui.'),
       );
     } else {
       void run(
@@ -155,7 +157,7 @@ export function StudioVenueList({
             name: name.trim(),
             capacity: capacity.trim() ? Number(capacity) : undefined,
           }),
-        'Ruangan diperbarui.',
+        t('Ruangan diperbarui.'),
       );
     }
   };
@@ -172,8 +174,8 @@ export function StudioVenueList({
     return (
       <div className="mt-4">
         <EmptyState
-          title="Belum ada Area Studio"
-          description="Tambahkan Area Studio pada Studio/Cabang aktif."
+          title={t('Belum ada Area Studio')}
+          description={t('Tambahkan Area Studio pada Studio/Cabang aktif.')}
         />
       </div>
     );
@@ -181,7 +183,7 @@ export function StudioVenueList({
   const columns: DataTableColumn<Studio>[] = [
     {
       id: 'area',
-      header: 'Area Studio',
+      header: t('Area Studio'),
       cell: (studio) => (
         <div>
           <strong className="block text-sm font-semibold text-dd-ink">{studio.name}</strong>
@@ -191,13 +193,12 @@ export function StudioVenueList({
     },
     {
       id: 'equipment',
-      header: 'Equipment & Kontak',
+      header: t('Equipment & Kontak'),
       cell: (studio) => (
         <div className="space-y-0.5 text-xs text-dd-muted">
-          <p>{studio.equipmentText || 'Equipment belum dicatat'}</p>
+          <p>{studio.equipmentText || t('Equipment belum dicatat')}</p>
           {studio.contactPhoneE164 && (
-            <p>
-              Kontak: <span className="font-medium text-dd-ink">{studio.contactPhoneE164}</span>
+            <p>{t('Kontak:')}{' '}<span className="font-medium text-dd-ink">{studio.contactPhoneE164}</span>
             </p>
           )}
         </div>
@@ -205,7 +206,7 @@ export function StudioVenueList({
     },
     {
       id: 'rooms',
-      header: 'Daftar Ruangan & Kapasitas',
+      header: t('Daftar Ruangan & Kapasitas'),
       cell: (studio) => (
         <div className="space-y-1.5">
           {(studio.rooms ?? []).length > 0 ? (
@@ -217,46 +218,42 @@ export function StudioVenueList({
                 >
                   <span className={room.active ? 'font-medium text-dd-ink' : 'text-dd-muted'}>
                     {room.name} · {room.code}
-                    {!room.active && ' (nonaktif)'}
+                    {!room.active && t(' (nonaktif)')}
                   </span>
                   <div className="flex items-center gap-2">
                     <span className="text-dd-muted">
-                      {room.capacity ? `Kapasitas ${room.capacity}` : 'Tanpa batas khusus'}
+                      {room.capacity ? t('Kapasitas {n}', { n: room.capacity }) : t('Tanpa batas khusus')}
                     </span>
                     {canManage && (
                       <div className="flex items-center gap-1">
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={`Ubah ruangan ${room.name}`}
+                          aria-label={t('Ubah ruangan {nama}', { nama: room.name })}
                           disabled={busy}
                           onClick={() => {
                             setName(room.name);
                             setCapacity(room.capacity ? String(room.capacity) : '');
                             setEditing({ kind: 'room', studio, room });
                           }}
-                        >
-                          Ubah
-                        </Button>
+                        >{t('Ubah')}</Button>
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={`${room.active ? 'Nonaktifkan' : 'Aktifkan'} ruangan ${room.name}`}
+                          aria-label={room.active ? t('Nonaktifkan ruangan {nama}', { nama: room.name }) : t('Aktifkan ruangan {nama}', { nama: room.name })}
                           disabled={busy}
                           onClick={() => void toggleRoom(room)}
                         >
-                          {room.active ? 'Nonaktifkan' : 'Aktifkan'}
+                          {room.active ? t('Nonaktifkan') : t('Aktifkan')}
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           className="text-dd-danger hover:text-dd-danger"
-                          aria-label={`Hapus ruangan ${room.name}`}
+                          aria-label={t('Hapus ruangan {nama}', { nama: room.name })}
                           disabled={busy}
                           onClick={() => deleteRoom(room)}
-                        >
-                          Hapus
-                        </Button>
+                        >{t('Hapus')}</Button>
                       </div>
                     )}
                   </div>
@@ -264,23 +261,23 @@ export function StudioVenueList({
               ))}
             </ul>
           ) : (
-            <span className="text-xs italic text-dd-muted">Belum ada ruangan</span>
+            <span className="text-xs italic text-dd-muted">{t('Belum ada ruangan')}</span>
           )}
         </div>
       ),
     },
     {
       id: 'status',
-      header: 'Status',
+      header: t('Status'),
       cell: (studio) => (
         <StatusBadge tone={studio.active ? 'success' : 'neutral'}>
-          {studio.active ? 'Aktif' : 'Nonaktif'}
+          {studio.active ? t('Aktif') : t('Nonaktif')}
         </StatusBadge>
       ),
     },
     {
       id: 'actions',
-      header: 'Aksi',
+      header: t('Aksi'),
       className: 'whitespace-nowrap',
       cell: (studio) => {
         const handleAddRoom = onAddRoom
@@ -303,9 +300,7 @@ export function StudioVenueList({
                 variant="secondary"
                 disabled={busy}
                 onClick={handleAddRoom}
-              >
-                + Ruangan
-              </Button>
+              >{t('+ Ruangan')}</Button>
             )}
             <Button
               size="sm"
@@ -317,25 +312,21 @@ export function StudioVenueList({
                 setPhone(studio.contactPhoneE164 ?? '');
                 setEditing({ kind: 'studio', studio });
               }}
-            >
-              Ubah area
-            </Button>
+            >{t('Ubah area')}</Button>
             <Button
               size="sm"
               variant={studio.active ? 'secondary' : 'secondary'}
               disabled={busy}
               onClick={() => void toggleStudio(studio)}
             >
-              {studio.active ? 'Nonaktifkan' : 'Aktifkan kembali'}
+              {studio.active ? t('Nonaktifkan') : t('Aktifkan kembali')}
             </Button>
             <Button
               size="sm"
               variant="danger"
               disabled={busy}
               onClick={() => deleteStudio(studio)}
-            >
-              Hapus
-            </Button>
+            >{t('Hapus')}</Button>
           </div>
         ) : (
           <span className="text-xs text-dd-muted">-</span>
@@ -362,10 +353,10 @@ export function StudioVenueList({
       }
       feedback.showToast({
         tone: 'success',
-        title: 'Area studio ditambahkan',
-        message: `${newStudioName} siap digunakan.`,
+        title: t('Area studio ditambahkan'),
+        message: t('{nama} siap digunakan.', { nama: newStudioName }),
       });
-      await onChanged?.('Area Studio berhasil ditambahkan.');
+      await onChanged?.(t('Area Studio berhasil ditambahkan.'));
     } catch (err) {
       onFailure?.(masterFailureMessage(err));
     } finally {
@@ -390,10 +381,10 @@ export function StudioVenueList({
       }
       feedback.showToast({
         tone: 'success',
-        title: 'Ruangan ditambahkan',
-        message: `${newRoomName} siap digunakan.`,
+        title: t('Ruangan ditambahkan'),
+        message: t('{nama} siap digunakan.', { nama: newRoomName }),
       });
-      await onChanged?.('Ruangan berhasil ditambahkan.');
+      await onChanged?.(t('Ruangan berhasil ditambahkan.'));
     } catch (err) {
       onFailure?.(masterFailureMessage(err));
     } finally {
@@ -407,12 +398,10 @@ export function StudioVenueList({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-dd-line pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-semibold text-dd-ink">Area Studio &amp; Ruangan</h3>
-              <StatusBadge tone="info">{studios.length} area</StatusBadge>
+              <h3 className="text-base font-semibold text-dd-ink">{t('Area Studio & Ruangan')}</h3>
+              <StatusBadge tone="info">{t('{n} area', { n: studios.length })}</StatusBadge>
             </div>
-            <p className="mt-1 text-xs text-dd-muted">
-              Kelola area studio dan kapasitas ruangan di cabang ini.
-            </p>
+            <p className="mt-1 text-xs text-dd-muted">{t('Kelola area studio dan kapasitas ruangan di cabang ini.')}</p>
           </div>
           {canManage && branchId && (
             <div className="flex items-center gap-2">
@@ -430,9 +419,7 @@ export function StudioVenueList({
                     setIsCreateRoomOpen(true);
                   }
                 }}
-              >
-                + Ruangan
-              </Button>
+              >{t('+ Ruangan')}</Button>
               <Button
                 size="sm"
                 disabled={busy}
@@ -443,9 +430,7 @@ export function StudioVenueList({
                   setNewStudioPhone('');
                   setIsCreateStudioOpen(true);
                 }}
-              >
-                + Tambah Area Studio
-              </Button>
+              >{t('+ Tambah Area Studio')}</Button>
             </div>
           )}
         </div>
@@ -454,8 +439,8 @@ export function StudioVenueList({
       <div className="mt-4">
         {studios.length === 0 ? (
           <EmptyState
-            title="Belum ada Area Studio"
-            description="Tambahkan Area Studio pertama untuk cabang ini."
+            title={t('Belum ada Area Studio')}
+            description={t('Tambahkan Area Studio pertama untuk cabang ini.')}
             action={
               allowCreate && canManage && branchId ? (
                 <Button
@@ -467,9 +452,7 @@ export function StudioVenueList({
                     setNewStudioPhone('');
                     setIsCreateStudioOpen(true);
                   }}
-                >
-                  + Tambah Area Studio
-                </Button>
+                >{t('+ Tambah Area Studio')}</Button>
               ) : undefined
             }
           />
@@ -481,7 +464,7 @@ export function StudioVenueList({
       {/* Modal Edit Studio / Room */}
       <Modal
         open={editing !== null}
-        title={editing?.kind === 'room' ? 'Ubah ruangan' : 'Ubah area studio'}
+        title={editing?.kind === 'room' ? t('Ubah ruangan') : t('Ubah area studio')}
         description={
           editing
             ? `${editing.kind === 'room' ? `${editing.studio.name} · ${editing.room.code}` : editing.studio.code}`
@@ -491,18 +474,14 @@ export function StudioVenueList({
         onClose={() => setEditing(null)}
         footer={
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" disabled={busy} onClick={() => setEditing(null)}>
-              Batal
-            </Button>
-            <Button loading={busy} disabled={!canSave} onClick={save}>
-              Simpan perubahan
-            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setEditing(null)}>{t('Batal')}</Button>
+            <Button loading={busy} disabled={!canSave} onClick={save}>{t('Simpan perubahan')}</Button>
           </div>
         }
       >
         <div className="grid gap-4">
           <TextInput
-            label={editing?.kind === 'room' ? 'Nama ruangan' : 'Nama area'}
+            label={editing?.kind === 'room' ? t('Nama ruangan') : t('Nama area')}
             value={name}
             maxLength={120}
             onChange={(event) => setName(event.target.value)}
@@ -510,13 +489,13 @@ export function StudioVenueList({
           {editing?.kind === 'studio' ? (
             <>
               <Textarea
-                label="Equipment"
+                label={t('Equipment')}
                 value={equipment}
                 maxLength={500}
                 onChange={(event) => setEquipment(event.target.value)}
               />
               <TextInput
-                label="Nomor kontak (opsional)"
+                label={t('Nomor kontak (opsional)')}
                 placeholder="+628…"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
@@ -524,12 +503,12 @@ export function StudioVenueList({
             </>
           ) : (
             <TextInput
-              label="Kapasitas (opsional)"
+              label={t('Kapasitas (opsional)')}
               type="number"
               min={1}
               max={100}
               value={capacity}
-              error={capacityValid ? undefined : 'Kapasitas 1–100.'}
+              error={capacityValid ? undefined : t('Kapasitas 1–100.')}
               onChange={(event) => setCapacity(event.target.value)}
             />
           )}
@@ -539,7 +518,7 @@ export function StudioVenueList({
       {/* Modal Tambah Area Studio (untuk allowCreate) */}
       <Modal
         open={isCreateStudioOpen}
-        title="Tambah Area Studio"
+        title={t('Tambah Area Studio')}
         busy={busy}
         onClose={() => setIsCreateStudioOpen(false)}
         footer={
@@ -548,43 +527,39 @@ export function StudioVenueList({
               variant="secondary"
               disabled={busy}
               onClick={() => setIsCreateStudioOpen(false)}
-            >
-              Batal
-            </Button>
+            >{t('Batal')}</Button>
             <Button
               type="submit"
               form="create-studio-form"
               loading={busy}
               disabled={!newStudioCode.trim() || !newStudioName.trim()}
-            >
-              Simpan Area Studio
-            </Button>
+            >{t('Simpan Area Studio')}</Button>
           </div>
         }
       >
         <form id="create-studio-form" onSubmit={submitCreateStudio} className="grid gap-4">
           <TextInput
-            label="Kode area"
-            placeholder="Contoh: MAIN"
+            label={t('Kode area')}
+            placeholder={t('Contoh: MAIN')}
             required
             value={newStudioCode}
             onChange={(e) => setNewStudioCode(e.target.value)}
           />
           <TextInput
-            label="Nama area"
-            placeholder="Main Studio"
+            label={t('Nama area')}
+            placeholder={t('Main Studio')}
             required
             value={newStudioName}
             onChange={(e) => setNewStudioName(e.target.value)}
           />
           <TextInput
-            label="Equipment (opsional)"
-            placeholder="Reformer, Mat, Foam Roller"
+            label={t('Equipment (opsional)')}
+            placeholder={t('Reformer, Mat, Foam Roller')}
             value={newStudioEquipment}
             onChange={(e) => setNewStudioEquipment(e.target.value)}
           />
           <TextInput
-            label="Nomor kontak (opsional)"
+            label={t('Nomor kontak (opsional)')}
             placeholder="+628…"
             value={newStudioPhone}
             onChange={(e) => setNewStudioPhone(e.target.value)}
@@ -595,7 +570,7 @@ export function StudioVenueList({
       {/* Modal Tambah Ruangan (untuk allowCreate) */}
       <Modal
         open={isCreateRoomOpen}
-        title="Tambah Ruangan"
+        title={t('Tambah Ruangan')}
         busy={busy}
         onClose={() => setIsCreateRoomOpen(false)}
         footer={
@@ -604,25 +579,19 @@ export function StudioVenueList({
               variant="secondary"
               disabled={busy}
               onClick={() => setIsCreateRoomOpen(false)}
-            >
-              Batal
-            </Button>
+            >{t('Batal')}</Button>
             <Button
               type="submit"
               form="create-room-form"
               loading={busy}
               disabled={!newRoomStudioId || !newRoomCode.trim() || !newRoomName.trim()}
-            >
-              Simpan Ruangan
-            </Button>
+            >{t('Simpan Ruangan')}</Button>
           </div>
         }
       >
         <form id="create-room-form" onSubmit={submitCreateRoom} className="grid gap-4">
           {studios.length > 1 && (
-            <label className="grid gap-1.5 text-sm font-semibold text-dd-ink">
-              Area Studio
-              <select
+            <label className="grid gap-1.5 text-sm font-semibold text-dd-ink">{t('Area Studio')}<select
                 className="min-h-11 rounded-dd-md border border-dd-line bg-white px-3 py-2 text-sm text-dd-ink"
                 value={newRoomStudioId}
                 onChange={(e) => setNewRoomStudioId(e.target.value)}
@@ -636,21 +605,21 @@ export function StudioVenueList({
             </label>
           )}
           <TextInput
-            label="Kode ruangan"
-            placeholder="Contoh: R1"
+            label={t('Kode ruangan')}
+            placeholder={t('Contoh: R1')}
             required
             value={newRoomCode}
             onChange={(e) => setNewRoomCode(e.target.value)}
           />
           <TextInput
-            label="Nama ruangan"
-            placeholder="Ruang Reformer A"
+            label={t('Nama ruangan')}
+            placeholder={t('Ruang Reformer A')}
             required
             value={newRoomName}
             onChange={(e) => setNewRoomName(e.target.value)}
           />
           <TextInput
-            label="Kapasitas (opsional)"
+            label={t('Kapasitas (opsional)')}
             type="number"
             min={1}
             max={100}

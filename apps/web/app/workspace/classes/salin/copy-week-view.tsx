@@ -16,6 +16,7 @@ import { useAppFeedback } from '../../../components/app-feedback';
 import { Feedback, Skeleton } from '../../../ui';
 import { formatBranchDay, formatBranchTime, localDateKey, shiftWeek, weekWindow } from '../../../lib/class-time';
 import { useSessionContext } from '../../../session-context';
+import { tr, useBahasa } from '../../../lib/bahasa';
 import { EmptyWeeksNotice } from '../../empty-weeks-notice';
 import { DECISION_LABEL, planWeekCopy, runPool, summarizeCopy, type PlannedCopy } from '../../schedule-weeks';
 
@@ -40,6 +41,7 @@ export function CopyWeekView({
   initialNow?: Date;
 }) {
   const feedback = useAppFeedback();
+  const { t } = useBahasa();
   const sessionContext = useSessionContext();
   const branch = sessionContext?.activeBranch ?? (sessionContext?.session?.branches?.length === 1 ? sessionContext.session.branches[0] : null);
   const timezone = branch?.timezone ?? 'Asia/Jakarta';
@@ -75,7 +77,7 @@ export function CopyWeekView({
         ).flat();
         setPreview({ weeks, plan, workspace: source });
       } catch {
-        setError('Jadwal belum dapat dimuat. Periksa koneksi lalu coba lagi.');
+        setError(tr('Jadwal belum dapat dimuat. Periksa koneksi lalu coba lagi.'));
       } finally {
         setLoading(false);
       }
@@ -88,9 +90,13 @@ export function CopyWeekView({
     const items = preview.plan.filter((item) => item.decision.kind === 'CREATE');
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: `Buat ${items.length} kelas?`,
-      message: `Kelas baru dibuat untuk ${preview.weeks === 1 ? 'minggu depan' : `${preview.weeks} minggu ke depan`}. Kelas yang sudah ada tidak diubah.${publish ? ' Kelas dengan instruktur langsung diterbitkan.' : ' Kelas dibuat sebagai draf.'}`,
-      confirmLabel: `Buat ${items.length} kelas`,
+      title: t('Buat {n} kelas?', { n: items.length }),
+      message: `${
+        preview.weeks === 1
+          ? t('Kelas baru dibuat untuk minggu depan. Kelas yang sudah ada tidak diubah.')
+          : t('Kelas baru dibuat untuk {n} minggu ke depan. Kelas yang sudah ada tidak diubah.', { n: preview.weeks })
+      } ${publish ? t('Kelas dengan instruktur langsung diterbitkan.') : t('Kelas dibuat sebagai draf.')}`,
+      confirmLabel: t('Buat {n} kelas', { n: items.length }),
     });
     if (!accepted) return;
     setProgress({ done: 0, total: items.length });
@@ -126,12 +132,12 @@ export function CopyWeekView({
   };
 
   const className = (slot: ClassSlot) =>
-    preview?.workspace.classTypes.find((type) => type.id === slot.classTypeId)?.name ?? 'Kelas Pilates';
+    preview?.workspace.classTypes.find((type) => type.id === slot.classTypeId)?.name ?? t('Kelas Pilates');
 
   if (!branch)
-    return <Feedback kind="info">Pilih cabang aktif di bagian atas supaya jadwal cabang itu bisa disalin.</Feedback>;
+    return <Feedback kind="info">{t('Pilih cabang aktif di bagian atas supaya jadwal cabang itu bisa disalin.')}</Feedback>;
   if (!canManage)
-    return <Feedback kind="error">Anda tidak memiliki izin mengelola kelas di cabang ini.</Feedback>;
+    return <Feedback kind="error">{t('Anda tidak memiliki izin mengelola kelas di cabang ini.')}</Feedback>;
 
   const summary = preview ? summarizeCopy(preview.plan) : null;
   const notCreated = preview ? preview.plan.filter((item) => item.decision.kind !== 'CREATE') : [];
@@ -139,16 +145,16 @@ export function CopyWeekView({
   return (
     <section className="space-y-6" aria-labelledby="copy-week-title">
       <AdminPageHeader
-        title="Salin jadwal minggu"
+        title={t('Salin jadwal minggu')}
         titleId="copy-week-title"
-        description={`Salin kelas minggu ini (${thisWeek.label}) ke minggu berikutnya. Kelas yang sudah ada tidak diubah.`}
+        description={t('Salin kelas minggu ini ({minggu}) ke minggu berikutnya. Kelas yang sudah ada tidak diubah.', { minggu: thisWeek.label })}
         actions={
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/workspace/classes/rutin" className="text-sm font-semibold text-dd-forest">
-              Jadwal rutin
+              {t('Jadwal rutin')}
             </Link>
             <Link href="/workspace/classes" className="inline-flex items-center gap-1.5 text-sm font-semibold text-dd-forest">
-              <ArrowLeft className="size-4" aria-hidden="true" /> Kembali ke timetable
+              <ArrowLeft className="size-4" aria-hidden="true" /> {t('Kembali ke timetable')}
             </Link>
           </div>
         }
@@ -159,57 +165,57 @@ export function CopyWeekView({
       <Panel className="space-y-4 p-5">
         <div className="flex flex-wrap gap-3">
           <Button leadingIcon={<CopyPlus className="size-4" aria-hidden="true" />} disabled={loading || progress !== null} onClick={() => void buildPreview(1)}>
-            Salin minggu ini ke minggu depan
+            {t('Salin minggu ini ke minggu depan')}
           </Button>
           <Button variant="secondary" leadingIcon={<CopyPlus className="size-4" aria-hidden="true" />} disabled={loading || progress !== null} onClick={() => void buildPreview(4)}>
-            Salin ke empat minggu ke depan
+            {t('Salin ke empat minggu ke depan')}
           </Button>
         </div>
         {error && <Feedback kind="error">{error}</Feedback>}
-        {loading && <Skeleton label="Menyusun rencana salin" />}
+        {loading && <Skeleton label={t('Menyusun rencana salin')} />}
       </Panel>
 
       {preview && summary && (
-        <Panel className="space-y-4 p-5" role="region" aria-label="Rencana salin">
-          <h2 className="text-lg font-bold">Rencana salin</h2>
+        <Panel className="space-y-4 p-5" role="region" aria-label={t('Rencana salin')}>
+          <h2 className="text-lg font-bold">{t('Rencana salin')}</h2>
           {preview.plan.length === 0 ? (
-            <p className="text-sm text-dd-muted">Minggu ini belum punya kelas untuk disalin.</p>
+            <p className="text-sm text-dd-muted">{t('Minggu ini belum punya kelas untuk disalin.')}</p>
           ) : (
             <p className="text-base" role="status">
-              <strong>{summary.create} kelas akan dibuat</strong>
-              {summary.exists > 0 && `, ${summary.exists} sudah ada`}
-              {summary.conflicts > 0 && `, ${summary.conflicts} bentrok`}
-              {summary.past > 0 && `, ${summary.past} sudah lewat`}.
+              <strong>{t('{n} kelas akan dibuat', { n: summary.create })}</strong>
+              {summary.exists > 0 && t(', {n} sudah ada', { n: summary.exists })}
+              {summary.conflicts > 0 && t(', {n} bentrok', { n: summary.conflicts })}
+              {summary.past > 0 && t(', {n} sudah lewat', { n: summary.past })}.
             </p>
           )}
           {notCreated.length > 0 && (
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-dd-ink">Yang tidak akan dibuat</p>
+              <p className="text-sm font-semibold text-dd-ink">{t('Yang tidak akan dibuat')}</p>
               <ul className="m-0 list-none space-y-1 p-0 text-sm">
                 {notCreated.slice(0, 30).map((item, index) => (
                   <li key={`${item.source.id}-${index}`} className="text-dd-muted">
                     {formatBranchDay(localDateKey(item.startAt, timezone), timezone)} {formatBranchTime(item.startAt, timezone)} · {className(item.source)}:{' '}
                     <strong className={item.decision.kind === 'EXISTS' || item.decision.kind === 'PAST' ? 'text-dd-muted' : 'text-dd-danger'}>
-                      {DECISION_LABEL[item.decision.kind]}
+                      {t(DECISION_LABEL[item.decision.kind])}
                     </strong>
                   </li>
                 ))}
               </ul>
-              {notCreated.length > 30 && <p className="text-sm text-dd-muted">dan {notCreated.length - 30} lainnya.</p>}
+              {notCreated.length > 30 && <p className="text-sm text-dd-muted">{t('dan {n} lainnya.', { n: notCreated.length - 30 })}</p>}
             </div>
           )}
           {summary.create > 0 && (
             <>
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} />
-                Terbitkan kelas yang punya instruktur setelah dibuat
+                {t('Terbitkan kelas yang punya instruktur setelah dibuat')}
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button disabled={progress !== null} onClick={() => void execute()}>
-                  Buat {summary.create} kelas
+                  {t('Buat {n} kelas', { n: summary.create })}
                 </Button>
                 <Button variant="ghost" disabled={progress !== null} onClick={() => setPreview(null)}>
-                  Batal
+                  {t('Batal')}
                 </Button>
               </div>
             </>
@@ -219,16 +225,16 @@ export function CopyWeekView({
 
       {progress && (
         <p role="status" className="text-sm font-semibold">
-          Membuat kelas… {progress.done} dari {progress.total}
+          {t('Membuat kelas… {selesai} dari {total}', { selesai: progress.done, total: progress.total })}
         </p>
       )}
       {finished && (
         <Panel className="space-y-2 p-5" role="status">
-          <p className="font-semibold">{finished.created} kelas dibuat.</p>
+          <p className="font-semibold">{t('{n} kelas dibuat.', { n: finished.created })}</p>
           {failures.length > 0 && (
             <>
               <Feedback kind="error">
-                {failures.length} kelas tidak dapat dibuat (kemungkinan bentrok jadwal yang baru muncul): {failures.join(', ')}.
+                {t('{n} kelas tidak dapat dibuat (kemungkinan bentrok jadwal yang baru muncul): {daftar}.', { n: failures.length, daftar: failures.join(', ') })}
               </Feedback>
             </>
           )}

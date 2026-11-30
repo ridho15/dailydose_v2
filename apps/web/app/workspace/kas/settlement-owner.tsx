@@ -10,6 +10,7 @@ import {
 import { Button } from '../../components/actions';
 import { Modal } from '../../components/app-feedback';
 import { Feedback, Skeleton } from '../../ui';
+import { useBahasa } from '../../lib/bahasa';
 
 const rp = (n: number) => `${n < 0 ? '−' : ''}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
 
@@ -26,6 +27,7 @@ export function SettlementOwnerSection({
   periode: string;
   namaBulan: string;
 }) {
+  const { t } = useBahasa();
   const [data, setData] = useState<SettlementOwner | null>(null);
   const [gagal, setGagal] = useState('');
   const [aturPorsi, setAturPorsi] = useState(false);
@@ -39,11 +41,12 @@ export function SettlementOwnerSection({
       .catch((error) => {
         if (batal) return;
         setData(null);
-        setGagal(keuanganFailure(error, 'Settlement belum dapat dihitung. Coba muat ulang.'));
+        setGagal(t(keuanganFailure(error, 'Settlement belum dapat dihitung. Coba muat ulang.')));
       });
     return () => {
       batal = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t hanya menerjemahkan pesan, tidak perlu memuat ulang
   }, [client, periode]);
 
   useEffect(() => {
@@ -56,48 +59,46 @@ export function SettlementOwnerSection({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="settlement-title" className="m-0 text-xl font-semibold">
-            Settlement Super Owner · {namaBulan}
+            {t('Settlement Super Owner · {bulan}', { bulan: namaBulan })}
           </h2>
           <p className="m-0 mt-0.5 max-w-[68ch] text-[15px] text-dd-muted">
-            Yang dibayar cabang ke tiap Super Owner: hak laba sesuai porsi di cabang itu, ditambah
-            pengeluaran yang ia bayar dengan uang pribadi. Laba sama dengan Beranda Owner.
+            {t('Yang dibayar cabang ke tiap Super Owner: hak laba sesuai porsi di cabang itu, ditambah pengeluaran yang ia bayar dengan uang pribadi. Laba sama dengan Beranda Owner.')}
           </p>
         </div>
         <Button variant="secondary" onClick={() => setAturPorsi(true)}>
-          Atur porsi
+          {t('Atur porsi')}
         </Button>
       </div>
 
       {gagal && <Feedback kind="error">{gagal}</Feedback>}
-      {!data && !gagal && <Skeleton label="Menghitung settlement" />}
+      {!data && !gagal && <Skeleton label={t('Menghitung settlement')} />}
 
       {data && (
         <div className="grid gap-4">
           {data.labaBelumDibagiRp !== 0 && (
             <Feedback kind="warning">
-              Laba {rp(data.labaBelumDibagiRp)} dari cabang yang porsinya belum diatur belum dibagi.
-              Tekan Atur porsi.
+              {t('Laba {nominal} dari cabang yang porsinya belum diatur belum dibagi. Tekan Atur porsi.', { nominal: rp(data.labaBelumDibagiRp) })}
             </Feedback>
           )}
 
           {data.owners.length === 0 ? (
             <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-5 text-[15px] text-dd-muted">
-              Belum ada yang dibagi pada {namaBulan}. Atur porsi Super Owner per cabang dulu.
+              {t('Belum ada yang dibagi pada {bulan}. Atur porsi Super Owner per cabang dulu.', { bulan: namaBulan })}
             </p>
           ) : (
             <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
               {data.owners.map((o) => (
                 <li key={o.id} className="rounded-dd-lg border border-dd-line bg-white p-5">
-                  <p className="m-0 text-sm font-medium text-dd-muted">Dibayar ke {o.nama}</p>
+                  <p className="m-0 text-sm font-medium text-dd-muted">{t('Dibayar ke {nama}', { nama: o.nama })}</p>
                   <p
                     className={`m-0 mt-1 text-[26px] font-semibold tabular-nums ${o.totalRp < 0 ? 'text-dd-danger' : 'text-dd-forest'}`}
                   >
                     {rp(o.totalRp)}
                   </p>
                   <dl className="m-0 mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-sm">
-                    <dt className="text-dd-muted">Hak laba</dt>
+                    <dt className="text-dd-muted">{t('Hak laba')}</dt>
                     <dd className="m-0 text-right tabular-nums">{rp(o.hakRp)}</dd>
-                    <dt className="text-dd-muted">Reimburse pengeluaran</dt>
+                    <dt className="text-dd-muted">{t('Reimburse pengeluaran')}</dt>
                     <dd className="m-0 text-right tabular-nums">{rp(o.reimburseRp)}</dd>
                   </dl>
                 </li>
@@ -107,24 +108,24 @@ export function SettlementOwnerSection({
 
           <div className="overflow-x-auto rounded-dd-lg border border-dd-line bg-white px-5">
             <table className="w-full min-w-[640px] text-[15px]">
-              <caption className="sr-only">Settlement per cabang {namaBulan}</caption>
+              <caption className="sr-only">{t('Settlement per cabang {bulan}', { bulan: namaBulan })}</caption>
               <thead className="text-sm text-dd-muted">
                 <tr className="border-b border-dd-line">
-                  <th scope="col" className="py-3 pr-4 text-left font-medium">
-                    Cabang
+                  <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-left font-medium">
+                    {t('Cabang')}
                   </th>
-                  <th scope="col" className="py-3 pr-4 text-right font-medium">
-                    Laba
+                  <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
+                    {t('Laba')}
                   </th>
-                  <th scope="col" className="py-3 text-left font-medium">
-                    Dibayar cabang ke
+                  <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 text-left font-medium">
+                    {t('Dibayar cabang ke')}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-dd-line/70">
                 {data.cabang.map((c) => (
                   <tr key={c.branchId} className="align-top">
-                    <th scope="row" className="py-3 pr-4 text-left font-semibold">
+                    <th scope="row" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-left font-semibold">
                       {c.branchName}
                     </th>
                     <td
@@ -135,11 +136,11 @@ export function SettlementOwnerSection({
                     <td className="py-3">
                       {!c.porsiLengkap && (
                         <span className="block text-sm font-medium text-dd-warning">
-                          Porsi belum diatur; laba belum dibagi
+                          {t('Porsi belum diatur; laba belum dibagi')}
                         </span>
                       )}
                       {c.baris.length === 0 && c.porsiLengkap && (
-                        <span className="text-dd-muted">Tidak ada</span>
+                        <span className="text-dd-muted">{t('Tidak ada')}</span>
                       )}
                       <ul className="m-0 grid list-none gap-1 p-0">
                         {c.baris.map((b) => (
@@ -147,8 +148,8 @@ export function SettlementOwnerSection({
                             <span className="font-semibold">{b.nama}</span>{' '}
                             <span className="tabular-nums">{rp(b.totalRp)}</span>
                             <span className="block text-sm text-dd-muted">
-                              {b.persen > 0 ? `${b.persen}% laba ${rp(b.hakRp)}` : 'Tanpa porsi'}
-                              {b.reimburseRp > 0 ? ` + reimburse ${rp(b.reimburseRp)}` : ''}
+                              {b.persen > 0 ? t('{persen}% laba {nominal}', { persen: b.persen, nominal: rp(b.hakRp) }) : t('Tanpa porsi')}
+                              {b.reimburseRp > 0 ? ` + ${t('reimburse {nominal}', { nominal: rp(b.reimburseRp) })}` : ''}
                             </span>
                           </li>
                         ))}
@@ -184,6 +185,7 @@ function AturPorsi({
   onClose(): void;
   onSaved(): void;
 }) {
+  const { t } = useBahasa();
   const [cabang, setCabang] = useState<PorsiCabang[] | null>(null);
   const [owners, setOwners] = useState<{ id: string; nama: string }[]>([]);
   const [isian, setIsian] = useState<Record<string, Record<string, string>>>({});
@@ -236,12 +238,12 @@ function AturPorsi({
         }))
         .filter((p) => p.persen > 0);
       await client.simpanPorsi(branchId, porsi);
-      setPesan((p) => ({ ...p, [branchId]: { kind: 'status', text: 'Porsi tersimpan.' } }));
+      setPesan((p) => ({ ...p, [branchId]: { kind: 'status', text: t('Porsi tersimpan.') } }));
       onSaved();
     } catch (error) {
       setPesan((p) => ({
         ...p,
-        [branchId]: { kind: 'error', text: keuanganFailure(error, 'Porsi harus berjumlah 100%.') },
+        [branchId]: { kind: 'error', text: t(keuanganFailure(error, 'Porsi harus berjumlah 100%.')) },
       }));
     } finally {
       setSibuk(null);
@@ -251,12 +253,12 @@ function AturPorsi({
   return (
     <Modal
       open={open}
-      title="Porsi Super Owner per cabang"
-      description="Persentase laba tiap cabang untuk tiap Super Owner. Satu cabang berjumlah 100%; kosongkan semua untuk menghapus."
+      title={t('Porsi Super Owner per cabang')}
+      description={t('Persentase laba tiap cabang untuk tiap Super Owner. Satu cabang berjumlah 100%; kosongkan semua untuk menghapus.')}
       onClose={onClose}
     >
       {!cabang ? (
-        <Skeleton label="Memuat porsi" />
+        <Skeleton label={t('Memuat porsi')} />
       ) : (
         <ul className="m-0 grid list-none gap-4 p-0">
           {cabang.map((c) => {
@@ -291,7 +293,7 @@ function AturPorsi({
                   <span
                     className={`text-sm tabular-nums ${pas ? 'text-dd-muted' : 'font-semibold text-dd-danger'}`}
                   >
-                    Jumlah {total.toLocaleString('id-ID')}%
+                    {t('Jumlah {persen}%', { persen: total.toLocaleString('id-ID') })}
                   </span>
                   <Button
                     size="sm"
@@ -299,7 +301,7 @@ function AturPorsi({
                     loading={sibuk === c.branchId}
                     onClick={() => void simpan(c.branchId)}
                   >
-                    Simpan {c.branchName}
+                    {t('Simpan {cabang}', { cabang: c.branchName })}
                   </Button>
                 </div>
                 {pesan[c.branchId] && (

@@ -1,3 +1,4 @@
+import { trLabel } from './label-terjemahan';
 /** Label bahasa biasa untuk kode aksi audit; kode mentah tidak boleh tampil di layar. */
 const auditActionLabels: Record<string, string> = {
   'security.user_created': 'Akun staf dibuat',
@@ -224,14 +225,14 @@ export const hasAuditObjectLabel = (objectType: string) => objectType in auditOb
 /** Nama objek yang diubah; tipe yang belum dikenal ditulis apa adanya dengan huruf kapital awal. */
 export function auditObjectLabel(objectType?: string | null): string {
   if (!objectType) return '—';
-  return auditObjectLabels[objectType] ?? objectType.replace(/([a-z])([A-Z])/gu, '$1 $2');
+  return trLabel(auditObjectLabels[objectType] ?? objectType.replace(/([a-z])([A-Z])/gu, '$1 $2'));
 }
 
 /** Apakah kode aksi punya label tertulis (bukan hasil tebakan dari kodenya). */
 export const hasAuditActionLabel = (action: string) => action in auditActionLabels;
 
 export function auditActionLabel(action: string): string {
-  return (
+  return trLabel((
     auditActionLabels[action] ??
     action
       .replace(/^security\./, '')
@@ -241,7 +242,7 @@ export function auditActionLabel(action: string): string {
       .replace(/[._]+/g, ' ')
       .trim()
       .replace(/^./, (char) => char.toUpperCase())
-  );
+  ));
 }
 
 /** Label bahasa Indonesia baku untuk metrik operasional & finansial; istilah bahasa Inggris mentah tidak boleh tampil. */
@@ -263,9 +264,9 @@ const dashboardMetricLabels: Record<string, string> = {
 };
 
 export function metricLabel(key: string, rawLabel?: string): string {
-  if (dashboardMetricLabels[key]) return dashboardMetricLabels[key];
-  if (!rawLabel) return key;
-  return rawLabel
+  if (dashboardMetricLabels[key]) return trLabel(dashboardMetricLabels[key]);
+  if (!rawLabel) return trLabel(key);
+  return trLabel(rawLabel
     .replace(/\bGross sales\b/i, 'Penjualan kotor')
-    .replace(/\bCorrection\b/i, 'Koreksi');
+    .replace(/\bCorrection\b/i, 'Koreksi'));
 }

@@ -29,6 +29,7 @@ import { useSessionContext } from '../../session-context';
 import { roleSummary, statusLabels } from '../user-admin-controls';
 import { PasswordDialog, ProfileDialog, RoleDialog, StatusDialog } from './user-detail-dialogs';
 import { auditActionLabel } from '../../lib/audit-labels';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 type DetailAction = 'profile' | 'roles' | 'password' | 'status' | null;
 
@@ -70,6 +71,7 @@ export function UserDetailView({
   ledgerClient?: LedgerClient;
   capabilitiesOverride?: readonly string[];
 }) {
+  const { t, bahasa } = useBahasa();
   const context = useSessionContext();
   const isSelf = Boolean(context?.session?.id && context.session.id === id);
   const capabilities = capabilitiesOverride ?? context?.session?.capabilities ?? [];
@@ -169,15 +171,15 @@ export function UserDetailView({
     }
   };
 
-  if (loading && !user) return <Skeleton label="Memuat detail pengguna" />;
+  if (loading && !user) return <Skeleton label={t('Memuat detail pengguna')} />;
   if (notFound)
     return (
       <AdminPageState
         kind="error"
-        title="Pengguna tidak ditemukan"
-        description="Pengguna tidak tersedia atau berada di luar cakupan cabang Anda."
+        title={t('Pengguna tidak ditemukan')}
+        description={t('Pengguna tidak tersedia atau berada di luar cakupan cabang Anda.')}
         action={
-          <ButtonLink href="/users">Kembali ke Pengguna</ButtonLink>
+          <ButtonLink href="/users">{t('Kembali ke Pengguna')}</ButtonLink>
         }
       />
     );
@@ -185,17 +187,17 @@ export function UserDetailView({
     return (
       <AdminPageState
         kind={failure === 'FORBIDDEN' ? 'forbidden' : 'error'}
-        description={failureCopy[failure]}
-        action={<Button onClick={() => void load()}>Coba lagi</Button>}
+        description={t(failureCopy[failure])}
+        action={<Button onClick={() => void load()}>{t('Coba lagi')}</Button>}
       />
     );
   if (!user) return null;
   if (removed)
     return (
       <EmptyState
-        title="Akun telah dihapus"
-        description={`Akun ${user.displayName} dihapus permanen. Salinan datanya tersimpan di catatan audit.`}
-        action={<ButtonLink href="/users">Kembali ke Pengguna</ButtonLink>}
+        title={t('Akun telah dihapus')}
+        description={t('Akun {nama} dihapus permanen. Salinan datanya tersimpan di catatan audit.', { nama: user.displayName })}
+        action={<ButtonLink href="/users">{t('Kembali ke Pengguna')}</ButtonLink>}
       />
     );
 
@@ -208,12 +210,11 @@ export function UserDetailView({
         href="/users"
         className="inline-flex items-center gap-2 text-sm font-bold text-dd-forest no-underline hover:underline"
       >
-        <ArrowLeft className="size-4" /> Kembali ke Pengguna
-      </Link>
+        <ArrowLeft className="size-4" />{' '}{t('Kembali ke Pengguna')}</Link>
         <AdminPageHeader
           title={user.displayName}
           titleId="user-detail-title"
-          description="Profil, role, penugasan, keamanan akun, dan aktivitas audit dalam satu halaman."
+          description={t('Profil, role, penugasan, keamanan akun, dan aktivitas audit dalam satu halaman.')}
           badges={
             <>
               <StatusBadge
@@ -225,10 +226,10 @@ export function UserDetailView({
                       : 'warning'
                 }
               >
-                {statusLabels[user.status]}
+                {t(statusLabels[user.status])}
               </StatusBadge>
               <StatusBadge tone={canAdmin ? 'info' : 'neutral'}>
-                {canAdmin ? 'Dapat mengelola' : 'Hanya lihat'}
+                {canAdmin ? t('Dapat mengelola') : t('Hanya lihat')}
               </StatusBadge>
             </>
           }
@@ -238,45 +239,37 @@ export function UserDetailView({
             variant="secondary"
             leadingIcon={<RefreshCw className="size-4" aria-hidden="true" />}
             onClick={() => void load()}
-          >
-            Segarkan
-          </Button>
+          >{t('Segarkan')}</Button>
           {canManageUser && (
             <Button onClick={() => setAction('profile')}>
-              <UserRoundCog className="size-4" /> Edit profil
-            </Button>
+              <UserRoundCog className="size-4" />{' '}{t('Edit profil')}</Button>
           )}
           {canManageUser && (
             <Button variant="secondary" onClick={() => setAction('roles')}>
-              <ShieldCheck className="size-4" /> Kelola role
-            </Button>
+              <ShieldCheck className="size-4" />{' '}{t('Kelola role')}</Button>
           )}
           {canManageUser && user.status === 'ACTIVE' && (
             <Button variant="secondary" onClick={() => setAction('password')}>
-              <KeyRound className="size-4" /> Reset kata sandi
-            </Button>
+              <KeyRound className="size-4" />{' '}{t('Reset kata sandi')}</Button>
           )}
           {canManageUser && user.status !== 'PENDING_ACTIVATION' && !isSelf && (
             <Button
               variant={user.status === 'ACTIVE' ? 'danger' : 'secondary'}
               onClick={() => setAction('status')}
             >
-              {user.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan kembali'}
+              {user.status === 'ACTIVE' ? t('Nonaktifkan') : t('Aktifkan kembali')}
             </Button>
           )}
           {canDelete && (
             <Button variant="danger" onClick={() => setRemoving(true)}>
-              <Trash2 className="size-4" aria-hidden="true" /> Hapus akun
-            </Button>
+              <Trash2 className="size-4" aria-hidden="true" />{' '}{t('Hapus akun')}</Button>
           )}
           {user.audience === 'CUSTOMER' && (
             <ButtonLink
               variant="secondary"
               href={`/customers/${encodeURIComponent(user.id)}`}
               leadingIcon={<UserCheck className="size-4" aria-hidden="true" />}
-            >
-              Edit Profil Demografi Lengkap
-            </ButtonLink>
+            >{t('Edit Profil Demografi Lengkap')}</ButtonLink>
           )}
             </>
           }
@@ -286,25 +279,23 @@ export function UserDetailView({
       {customError ? (
         <Feedback kind="error">{customError}</Feedback>
       ) : failure ? (
-        <Feedback kind="error">{failureCopy[failure]}</Feedback>
+        <Feedback kind="error">{t(failureCopy[failure])}</Feedback>
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.42fr)]">
         <div className="grid gap-6">
           <Panel className="p-5 sm:p-6" aria-labelledby="overview-heading">
-            <h2 id="overview-heading" className="text-lg font-bold text-dd-ink">
-              Ringkasan
-            </h2>
+            <h2 id="overview-heading" className="text-lg font-bold text-dd-ink">{t('Ringkasan')}</h2>
             <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-              <DetailItem label="Nama tampilan" value={user.displayName} />
-              <DetailItem label="Username (ID Login)" value={user.username ? `@${user.username}` : '-'} />
-              <DetailItem label="Kontak" value={maskPhone(user.phoneE164)} />
-              <DetailItem label="Status" value={statusLabels[user.status]} />
-              <DetailItem label="Revisi data" value={`v${user.version}`} />
-              <DetailItem label="Dibuat" value={new Date(user.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} />
+              <DetailItem label={t('Nama tampilan')} value={user.displayName} />
+              <DetailItem label={t('Username (ID Login)')} value={user.username ? `@${user.username}` : '-'} />
+              <DetailItem label={t('Kontak')} value={t(maskPhone(user.phoneE164))} />
+              <DetailItem label={t('Status')} value={t(statusLabels[user.status])} />
+              <DetailItem label={t('Revisi data')} value={`v${user.version}`} />
+              <DetailItem label={t('Dibuat')} value={new Date(user.createdAt).toLocaleString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' })} />
               <DetailItem
-                label="Diperbarui"
-                value={new Date(user.updatedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}
+                label={t('Diperbarui')}
+                value={new Date(user.updatedAt).toLocaleString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' })}
               />
             </dl>
           </Panel>
@@ -312,30 +303,22 @@ export function UserDetailView({
           <Panel className="p-5 sm:p-6" aria-labelledby="roles-heading">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 id="roles-heading" className="text-lg font-bold text-dd-ink">
-                  Peran &amp; Cabang
-                </h2>
-                <p className="mt-1 text-sm text-dd-muted">
-                  Peran utama dapat diubah langsung; penugasan operasional mengikuti jadwal cabang.
-                </p>
+                <h2 id="roles-heading" className="text-lg font-bold text-dd-ink">{t('Peran & Cabang')}</h2>
+                <p className="mt-1 text-sm text-dd-muted">{t('Peran utama dapat diubah langsung; penugasan operasional mengikuti jadwal cabang.')}</p>
               </div>
-              <ButtonLink variant="secondary" size="sm" href="/users/roles-permissions">
-                Lihat matriks hak akses
-              </ButtonLink>
+              <ButtonLink variant="secondary" size="sm" href="/users/roles-permissions">{t('Lihat matriks hak akses')}</ButtonLink>
             </div>
-            <RoleList title="Role langsung" roles={directRoles} empty="Belum ada role langsung." />
+            <RoleList title={t('Role langsung')} roles={directRoles} empty={t('Belum ada role langsung.')} />
             <RoleList
-              title="Role dari penugasan"
+              title={t('Role dari penugasan')}
               roles={assignmentRoles}
-              empty="Tidak ada role berbasis penugasan."
+              empty={t('Tidak ada role berbasis penugasan.')}
             />
             {assignmentRoles.length > 0 && (
               <Link
                 className="mt-4 inline-flex text-sm font-bold text-dd-forest"
                 href="/assignments"
-              >
-                Kelola melalui halaman Penugasan
-              </Link>
+              >{t('Kelola melalui halaman Penugasan')}</Link>
             )}
           </Panel>
 
@@ -343,35 +326,25 @@ export function UserDetailView({
             <Panel className="p-5 sm:p-6" aria-labelledby="customer-sessions-heading">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 id="customer-sessions-heading" className="text-lg font-bold text-dd-ink">
-                    Paket &amp; Sesi
-                  </h2>
-                  <p className="mt-1 text-sm text-dd-muted">
-                    Saldo berasal dari ledger dan reservation aktif, bukan perhitungan browser.
-                  </p>
+                  <h2 id="customer-sessions-heading" className="text-lg font-bold text-dd-ink">{t('Paket & Sesi')}</h2>
+                  <p className="mt-1 text-sm text-dd-muted">{t('Saldo berasal dari ledger dan reservation aktif, bukan perhitungan browser.')}</p>
                 </div>
                 <ButtonLink
                   variant="secondary"
                   href={`/ledger?customerUserId=${encodeURIComponent(user.id)}`}
-                >
-                  Lihat seluruh paket pelanggan
-                </ButtonLink>
+                >{t('Lihat seluruh paket pelanggan')}</ButtonLink>
               </div>
               {sessionLoading ? (
                 <div className="mt-5">
-                  <Skeleton label="Memuat paket dan sesi pelanggan" />
+                  <Skeleton label={t('Memuat paket dan sesi pelanggan')} />
                 </div>
               ) : sessionError ? (
                 <div className="mt-5">
                   <Feedback kind="error">{sessionError}</Feedback>
-                  <Button className="mt-3" variant="secondary" onClick={() => void load()}>
-                    Coba lagi
-                  </Button>
+                  <Button className="mt-3" variant="secondary" onClick={() => void load()}>{t('Coba lagi')}</Button>
                 </div>
               ) : sessionPackages.length === 0 ? (
-                <p className="mt-5 rounded-dd-md bg-dd-surface-muted p-4 text-sm text-dd-muted">
-                  Pelanggan belum memiliki paket yang dapat ditampilkan.
-                </p>
+                <p className="mt-5 rounded-dd-md bg-dd-surface-muted p-4 text-sm text-dd-muted">{t('Pelanggan belum memiliki paket yang dapat ditampilkan.')}</p>
               ) : (
                 <ul className="mt-5 grid gap-3">
                   {sessionPackages.map((item) => (
@@ -379,33 +352,30 @@ export function UserDetailView({
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <strong className="text-dd-ink">
-                            {item.packageName ?? 'Paket pelanggan'}
+                            {item.packageName ?? t('Paket pelanggan')}
                           </strong>
                           <p className="mt-1 text-xs text-dd-muted">
-                            {item.branchName ?? 'Cabang'} · {item.classTypeName ?? 'Tipe kelas'} ·
-                            berakhir {new Date(item.expiryAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}
+                            {item.branchName ?? t('Cabang')} · {item.classTypeName ?? t('Tipe kelas')} · {t('berakhir {tanggal}', { tanggal: new Date(item.expiryAt).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' }) })}
                           </p>
                         </div>
                         <Badge tone={item.status === 'ACTIVE' ? 'success' : 'neutral'}>
                           {item.status === 'ACTIVE'
-                            ? 'Aktif'
+                            ? t('Aktif')
                             : item.status === 'EXPIRED'
-                              ? 'Berakhir'
-                              : 'Tidak aktif'}
+                              ? t('Berakhir')
+                              : t('Tidak aktif')}
                         </Badge>
                       </div>
                       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <SessionValue
-                          label="Sesi awal"
+                          label={t('Sesi awal')}
                           value={item.usage?.initialSessions ?? item.sessionCountSnapshot ?? 0}
                         />
-                        <SessionValue label="Terpakai" value={item.usage?.usedSessions ?? 0} />
-                        <SessionValue label="Tertahan" value={item.reserved} />
-                        <SessionValue label="Tersedia" value={item.available} highlight />
+                        <SessionValue label={t('Terpakai')} value={item.usage?.usedSessions ?? 0} />
+                        <SessionValue label={t('Tertahan')} value={item.reserved} />
+                        <SessionValue label={t('Tersedia')} value={item.available} highlight />
                       </dl>
-                      <ButtonLink className="mt-4" variant="ghost" href={`/ledger/${item.id}`}>
-                        Lihat detail
-                      </ButtonLink>
+                      <ButtonLink className="mt-4" variant="ghost" href={`/ledger/${item.id}`}>{t('Lihat detail')}</ButtonLink>
                     </li>
                   ))}
                 </ul>
@@ -417,12 +387,8 @@ export function UserDetailView({
             <Panel className="p-5 sm:p-6" aria-labelledby="identity-verification-heading">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 id="identity-verification-heading" className="text-lg font-bold text-dd-ink">
-                    Verifikasi Identitas
-                  </h2>
-                  <p className="mt-1 text-sm text-dd-muted">
-                    Status foto selfie pengguna (tanpa KTP). Akses review penuh dan pratinjau berkas tersedia melalui antrean verifikasi.
-                  </p>
+                  <h2 id="identity-verification-heading" className="text-lg font-bold text-dd-ink">{t('Verifikasi Identitas')}</h2>
+                  <p className="mt-1 text-sm text-dd-muted">{t('Status foto selfie pengguna (tanpa KTP). Akses review penuh dan pratinjau berkas tersedia melalui antrean verifikasi.')}</p>
                 </div>
                 {verification && (
                   <StatusBadge
@@ -435,36 +401,28 @@ export function UserDetailView({
                     }
                   >
                     {verification.verificationStatus === 'APPROVED'
-                      ? 'Terverifikasi'
+                      ? t('Terverifikasi')
                       : verification.verificationStatus === 'ACTION_REQUIRED'
-                        ? 'Perlu perbaikan'
-                        : 'Menunggu pemeriksaan'}
+                        ? t('Perlu perbaikan')
+                        : t('Menunggu pemeriksaan')}
                   </StatusBadge>
                 )}
               </div>
               {!canReadIdentity ? (
                 <div className="mt-4 space-y-3">
-                  <p className="text-sm text-dd-muted">
-                    Hak akses global verifikasi identitas diperlukan untuk memeriksa riwayat review. Anda dapat mengunggah dan mengelola dokumen langsung melalui profil pelanggan.
-                  </p>
+                  <p className="text-sm text-dd-muted">{t('Hak akses global verifikasi identitas diperlukan untuk memeriksa riwayat review. Anda dapat mengunggah dan mengelola dokumen langsung melalui profil pelanggan.')}</p>
                   <ButtonLink
                     href={`/customers/${encodeURIComponent(user.id)}`}
                     leadingIcon={<Upload className="size-4" aria-hidden="true" />}
-                  >
-                    Kelola Dokumen di Profil Pelanggan
-                  </ButtonLink>
+                  >{t('Kelola Dokumen di Profil Pelanggan')}</ButtonLink>
                 </div>
               ) : !verification ? (
                 <div className="mt-4 space-y-3">
-                  <p className="text-sm text-dd-muted">
-                    Dokumen verifikasi belum tersedia atau fitur review belum diaktifkan. Foto selfie dapat diunggah di profil pelanggan.
-                  </p>
+                  <p className="text-sm text-dd-muted">{t('Dokumen verifikasi belum tersedia atau fitur review belum diaktifkan. Foto selfie dapat diunggah di profil pelanggan.')}</p>
                   <ButtonLink
                     href={`/customers/${encodeURIComponent(user.id)}`}
                     leadingIcon={<Upload className="size-4" aria-hidden="true" />}
-                  >
-                    Unggah Dokumen Pelanggan
-                  </ButtonLink>
+                  >{t('Unggah Dokumen Pelanggan')}</ButtonLink>
                 </div>
               ) : (
                 <>
@@ -473,15 +431,14 @@ export function UserDetailView({
                       const document = verification.documents.find((item) => item.kind === kind);
                       return (
                         <div key={kind} className="rounded-dd-md border border-dd-line p-4">
-                          <strong>{kind === 'SELFIE' ? 'Selfie' : 'KTP depan'}</strong>
+                          <strong>{kind === 'SELFIE' ? t('Selfie') : t('KTP depan')}</strong>
                           <p className="mt-2 text-sm text-dd-muted">
                             {document
                               ? `${document.status} · ${document.uploadStatus} · ${document.scanStatus}`
-                              : 'Belum tersedia'}
+                              : t('Belum tersedia')}
                           </p>
                           {document?.rejectionReasonCode && (
-                            <p className="mt-1 text-xs text-dd-warning">
-                              Alasan: {document.rejectionReasonCode}
+                            <p className="mt-1 text-xs text-dd-warning">{t('Alasan:')}{' '}{document.rejectionReasonCode}
                             </p>
                           )}
                         </div>
@@ -492,16 +449,12 @@ export function UserDetailView({
                     <ButtonLink
                       href={`/identity-verifications?customerUserId=${encodeURIComponent(user.id)}`}
                       leadingIcon={<Eye className="size-4" aria-hidden="true" />}
-                    >
-                      Periksa dokumen
-                    </ButtonLink>
+                    >{t('Periksa dokumen')}</ButtonLink>
                     <ButtonLink
                       variant="ghost"
                       href={`/customers/${encodeURIComponent(user.id)}`}
                       leadingIcon={<Upload className="size-4" aria-hidden="true" />}
-                    >
-                      Kelola Dokumen Pelanggan
-                    </ButtonLink>
+                    >{t('Kelola Dokumen Pelanggan')}</ButtonLink>
                   </div>
                 </>
               )}
@@ -509,44 +462,32 @@ export function UserDetailView({
           )}
 
           <Panel className="p-5 sm:p-6" aria-labelledby="security-heading">
-            <h2 id="security-heading" className="text-lg font-bold text-dd-ink">
-              Keamanan akun
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-dd-muted">
-              Perubahan role dan deaktivasi mencabut sesi aktif. Reset kata sandi langsung
-              mengganti kata sandi pengguna; sampaikan kata sandi baru kepada pengguna secara aman.
-            </p>
+            <h2 id="security-heading" className="text-lg font-bold text-dd-ink">{t('Keamanan akun')}</h2>
+            <p className="mt-2 text-sm leading-6 text-dd-muted">{t('Perubahan role dan deaktivasi mencabut sesi aktif. Reset kata sandi langsung mengganti kata sandi pengguna; sampaikan kata sandi baru kepada pengguna secara aman.')}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Badge tone={user.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                {user.status === 'ACTIVE' ? 'Login diizinkan' : 'Login tidak aktif'}
+                {user.status === 'ACTIVE' ? t('Login diizinkan') : t('Login tidak aktif')}
               </Badge>
-              <Badge tone="info">Revisi data v{user.version}</Badge>
+              <Badge tone="info">{t('Revisi data v')}{user.version}</Badge>
             </div>
           </Panel>
         </div>
 
         <Panel className="self-start p-5 sm:p-6" aria-labelledby="audit-heading">
-          <h2 id="audit-heading" className="text-lg font-bold text-dd-ink">
-            Aktivitas Audit
-          </h2>
+          <h2 id="audit-heading" className="text-lg font-bold text-dd-ink">{t('Aktivitas Audit')}</h2>
           {!canAudit ? (
-            <p className="mt-3 text-sm text-dd-muted">
-              Izin audit diperlukan untuk melihat aktivitas.
-            </p>
+            <p className="mt-3 text-sm text-dd-muted">{t('Izin audit diperlukan untuk melihat aktivitas.')}</p>
           ) : audit.length === 0 ? (
-            <p className="mt-3 text-sm text-dd-muted">
-              Belum ada aktivitas yang dapat ditampilkan.
-            </p>
+            <p className="mt-3 text-sm text-dd-muted">{t('Belum ada aktivitas yang dapat ditampilkan.')}</p>
           ) : (
             <ol className="mt-5 grid gap-4">
               {audit.map((item) => (
                 <li key={item.id} className="border-l-2 border-dd-brass pl-4">
                   <strong className="block text-sm text-dd-ink">{auditActionLabel(item.action)}</strong>
                   <span className="mt-1 block text-xs text-dd-muted">
-                    {new Date(item.occurredAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}
+                    {new Date(item.occurredAt).toLocaleString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' })}
                   </span>
-                  <small className="mt-1 block break-all text-xs text-dd-muted">
-                    Referensi: {item.correlationId}
+                  <small className="mt-1 block break-all text-xs text-dd-muted">{t('Referensi:')}{' '}{item.correlationId}
                   </small>
                 </li>
               ))}
@@ -563,7 +504,7 @@ export function UserDetailView({
         onSubmit={(input) =>
           runMutation(async () => {
             await client.updateProfile(user.id, { ...input, expectedVersion: user.version });
-          }, 'Profil pengguna berhasil diperbarui.')
+          }, t('Profil pengguna berhasil diperbarui.'))
         }
       />
       <RoleDialog
@@ -576,7 +517,7 @@ export function UserDetailView({
         onSubmit={(roles, reason) =>
           runMutation(async () => {
             await client.updateRoles(user.id, roles, user.version, reason);
-          }, 'Role dan cakupan berhasil diperbarui. Seluruh sesi pengguna telah dicabut.')
+          }, t('Role dan cakupan berhasil diperbarui. Seluruh sesi pengguna telah dicabut.'))
         }
       />
       <PasswordDialog
@@ -586,7 +527,7 @@ export function UserDetailView({
         onSubmit={(newPassword) =>
           runMutation(
             () => client.resetPasswordDirect(user.id, newPassword),
-            'Kata sandi pengguna berhasil diperbarui.',
+            t('Kata sandi pengguna berhasil diperbarui.'),
           )
         }
       />
@@ -602,8 +543,8 @@ export function UserDetailView({
                 ? client.deactivate(user.id, user.version, reason)
                 : client.reactivate(user.id, user.version),
             user.status === 'ACTIVE'
-              ? 'Pengguna dinonaktifkan dan seluruh sesi dicabut.'
-              : 'Pengguna berhasil diaktifkan kembali.',
+              ? t('Pengguna dinonaktifkan dan seluruh sesi dicabut.')
+              : t('Pengguna berhasil diaktifkan kembali.'),
           )
         }
       />

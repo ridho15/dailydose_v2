@@ -6,6 +6,7 @@ import { Button } from '../components/actions';
 import { Modal } from '../components/app-feedback';
 import { Textarea, TextInput } from '../components/forms';
 import { financeFailureMessage, type OtherCostItem, type OtherCostUpdate } from './finance-client';
+import { useBahasa } from '../lib/bahasa';
 
 const CATEGORY = /^[A-Z][A-Z0-9_]{1,63}$/u;
 
@@ -21,6 +22,7 @@ export function OtherCostEditDialog({
   onClose(): void;
   onSaved(): void;
 }) {
+  const { t } = useBahasa();
   const [incurredOn, setIncurredOn] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
@@ -65,7 +67,7 @@ export function OtherCostEditDialog({
       onSaved();
       onClose();
     } catch (cause) {
-      setError(financeFailureMessage(cause));
+      setError(t(financeFailureMessage(cause)));
     } finally {
       setBusy(false);
     }
@@ -74,14 +76,14 @@ export function OtherCostEditDialog({
   return (
     <Modal
       open={cost !== null}
-      title="Ubah biaya operasional"
+      title={t('Ubah biaya operasional')}
       description={cost ? cost.branchName : undefined}
       busy={busy}
       onClose={onClose}
       footer={
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
-            Batal
+            {t('Batal')}
           </Button>
           <Button
             type="button"
@@ -89,33 +91,33 @@ export function OtherCostEditDialog({
             disabled={!valid || !changed}
             onClick={() => void save()}
           >
-            Simpan perubahan
+            {t('Simpan perubahan')}
           </Button>
         </div>
       }
     >
       <div className="grid gap-4">
         <TextInput
-          label="Tanggal pengeluaran"
+          label={t('Tanggal pengeluaran')}
           type="date"
           value={incurredOn}
           onChange={(event) => setIncurredOn(event.target.value)}
         />
         <TextInput
-          label="Kode kategori"
+          label={t('Kode kategori')}
           value={category}
           maxLength={64}
           onChange={(event) => setCategory(event.target.value.toUpperCase())}
-          description="Huruf besar, angka, dan garis bawah; diawali huruf."
+          description={t('Huruf besar, angka, dan garis bawah; diawali huruf.')}
         />
         <Textarea
-          label="Keterangan"
+          label={t('Keterangan')}
           value={description}
           maxLength={2000}
           onChange={(event) => setDescription(event.target.value)}
         />
         <TextInput
-          label="Nominal (Rp)"
+          label={t('Nominal (Rp)')}
           type="number"
           min={1}
           value={amount}

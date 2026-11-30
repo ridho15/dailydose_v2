@@ -9,6 +9,8 @@ import { PackageAccessService } from './package-access.service';
 import { buildPhoneSearchVariants } from '../identity/manajemen-pelanggan.service';
 import { NotificationWriterService } from '../notifications/notification-writer.service';
 import { EmailNotificationService } from '../email/email-notification.service';
+import { teks } from '../bahasa/bahasa';
+import { variabelDetailEmail } from '../bahasa/email-bahasa';
 import { ConfigGatedObjectStorageProvider } from './proof-providers';
 import { escapeXml, idBuktiBerlaku, jalurBuktiLokal, jenisBukti } from './bukti-aman';
 import { berlakuSampai } from '../foundation/masa-berlaku';
@@ -833,18 +835,29 @@ export class PaymentReviewService {
           nextStatus === 'APPROVED' ? 'SUCCESS' : nextStatus === 'ACTION_REQUIRED' ? 'WARNING' : 'DANGER';
         const title =
           nextStatus === 'APPROVED'
-            ? 'Pembayaran Disetujui'
+            ? teks('Pembayaran Disetujui')
             : nextStatus === 'ACTION_REQUIRED'
-              ? 'Bukti Pembayaran Perlu Tindakan'
-              : 'Pembayaran Ditolak';
+              ? teks('Bukti Pembayaran Perlu Tindakan')
+              : teks('Pembayaran Ditolak');
+        const paket = purchase.package.name;
         const message =
           nextStatus === 'APPROVED'
             ? perpanjangan?.appliedAt
-              ? `Pembayaran "${purchase.package.name}" telah disetujui. Masa aktif paket Anda bertambah ${perpanjangan.hari} hari.`
-              : `Pembayaran paket "${purchase.package.name}" telah disetujui. Paket Anda kini aktif.`
+              ? teks('Pembayaran "{paket}" telah disetujui. Masa aktif paket Anda bertambah {hari} hari.', {
+                  paket,
+                  hari: perpanjangan.hari,
+                })
+              : teks('Pembayaran paket "{paket}" telah disetujui. Paket Anda kini aktif.', { paket })
             : nextStatus === 'ACTION_REQUIRED'
-              ? `Bukti transfer paket "${purchase.package.name}" perlu diunggah ulang (${input.reasonCode ?? 'periksa kembali'}${input.note ? `: ${input.note}` : ''}).`
-              : `Pembayaran paket "${purchase.package.name}" ditolak (${input.reasonCode ?? 'tidak valid'}).`;
+              ? teks('Bukti transfer paket "{paket}" perlu diunggah ulang ({alasan}{catatan}).', {
+                  paket,
+                  alasan: input.reasonCode ?? teks('periksa kembali'),
+                  catatan: input.note ? `: ${input.note}` : '',
+                })
+              : teks('Pembayaran paket "{paket}" ditolak ({alasan}).', {
+                  paket,
+                  alasan: input.reasonCode ?? teks('tidak valid'),
+                });
 
         await this.notificationWriter
           .writeForUser(this.db, {
@@ -883,12 +896,17 @@ export class PaymentReviewService {
             nextStatus === 'APPROVED'
               ? `${publicBaseUrl}/packages`
               : `${publicBaseUrl}/orders/${id}`,
-          detail:
+          // `detail` tetap teks Indonesia; `detail_t`/`detail_v` dipakai saat kirim untuk bahasa akun penerima.
+          ...variabelDetailEmail(
             nextStatus === 'APPROVED'
               ? perpanjangan?.appliedAt
-                ? `Masa aktif paket Anda bertambah ${perpanjangan.hari} hari.`
-                : 'Paket Anda kini aktif dan siap digunakan.'
-              : `Alasan: ${input.reasonCode ?? 'lihat aplikasi'}${input.note ? ` — ${input.note}` : ''}`,
+                ? teks('Masa aktif paket Anda bertambah {hari} hari.', { hari: perpanjangan.hari })
+                : teks('Paket Anda kini aktif dan siap digunakan.')
+              : teks('Alasan: {alasan}{catatan}', {
+                  alasan: input.reasonCode ?? teks('lihat aplikasi'),
+                  catatan: input.note ? ` — ${input.note}` : '',
+                }),
+          ),
         },
         correlationId,
         occurrenceParts: ['payment-decide', id, decision],

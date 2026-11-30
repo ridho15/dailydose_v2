@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useSessionContext } from '../session-context';
 import { useStudioPreference } from '../components/public/public-experience';
+import { useBahasa } from '../lib/bahasa';
 
 const CENTRAL_WHATSAPP_E164 = '62895329736127';
 const CENTRAL_SUPPORT_EMAIL = 'halo@dailydosepilates.id';
@@ -35,6 +36,7 @@ export function EscalationCard({
   branchName,
   className = '',
 }: EscalationCardProps) {
+  const { t } = useBahasa();
   const sessionContext = useSessionContext();
   const studioPreference = useStudioPreference();
 
@@ -87,6 +89,7 @@ export function EscalationCard({
       : CENTRAL_SUPPORT_EMAIL;
   }, [currentBranch, activeBranch]);
 
+  // Label mentah tetap bahasa Indonesia untuk isi pesan WhatsApp/email ke studio; tampilan memakai t().
   const activeBranchLabel = currentBranch?.name || branchName || 'Studio Pusat';
 
   // Template Pesan WhatsApp
@@ -128,21 +131,22 @@ export function EscalationCard({
 
   return (
     <div
-      aria-label={`Jalur Eskalasi & Kontak Bantuan - ${contextTitle}`}
+      aria-label={t('Jalur Eskalasi & Kontak Bantuan - {judul}', { judul: t(contextTitle) })}
       className={`rounded-dd-sm border border-dd-forest/20 bg-gradient-to-br from-dd-forest/5 via-white to-dd-sand/10 p-5 md:p-6 text-dd-ink ${className}`}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full bg-dd-forest/10 px-3 py-1 text-xs font-semibold text-dd-forest">
             <PhoneCall className="size-3.5" aria-hidden="true" />
-            <span>Jalur Eskalasi Dukungan Resmi</span>
+            <span>{t('Jalur Eskalasi Dukungan Resmi')}</span>
           </div>
           <h3 className="text-base font-bold text-dd-ink md:text-lg">
-            Solusi Belum Berhasil? Hubungi Tim Dukungan Cabang
+            {t('Solusi Belum Berhasil? Hubungi Tim Dukungan Cabang')}
           </h3>
           <p className="text-xs text-dd-muted md:text-sm">
-            Jika kendala teknis atau operasional berlanjut setelah mengikuti solusi di atas, hubungi
-            admin studio cabang terkait atau kontak pusat.
+            {t(
+              'Jika kendala teknis atau operasional berlanjut setelah mengikuti solusi di atas, hubungi admin studio cabang terkait atau kontak pusat.',
+            )}
           </p>
         </div>
 
@@ -152,7 +156,7 @@ export function EscalationCard({
               htmlFor="escalation-branch-select"
               className="block text-[11px] font-semibold text-dd-muted uppercase"
             >
-              Pilih Cabang Terkait:
+              {t('Pilih Cabang Terkait:')}
             </label>
             <div className="relative mt-1">
               <select
@@ -177,28 +181,28 @@ export function EscalationCard({
       <div className="mt-4 rounded-dd-sm border border-dd-line/80 bg-white/80 p-3.5">
         <p className="flex items-center gap-1.5 text-xs font-bold text-dd-ink">
           <ShieldAlert className="size-4 text-dd-forest" aria-hidden="true" />
-          <span>Siapkan 5 Hal Ini Sebelum Menghubungi Admin:</span>
+          <span>{t('Siapkan 5 Hal Ini Sebelum Menghubungi Admin:')}</span>
         </p>
         <ul className="mt-2 grid grid-cols-1 gap-1.5 text-xs text-dd-muted sm:grid-cols-2 lg:grid-cols-3">
           <li className="flex items-center gap-1.5">
             <CheckCircle2 className="size-3.5 shrink-0 text-dd-forest" />
-            <span>1. Nama lengkap akun Anda</span>
+            <span>{t('1. Nama lengkap akun Anda')}</span>
           </li>
           <li className="flex items-center gap-1.5">
             <CheckCircle2 className="size-3.5 shrink-0 text-dd-forest" />
-            <span>2. Cabang &amp; studio yang dituju</span>
+            <span>{t('2. Cabang & studio yang dituju')}</span>
           </li>
           <li className="flex items-center gap-1.5">
             <CheckCircle2 className="size-3.5 shrink-0 text-dd-forest" />
-            <span>3. Waktu kejadian tepat</span>
+            <span>{t('3. Waktu kejadian tepat')}</span>
           </li>
           <li className="flex items-center gap-1.5">
             <CheckCircle2 className="size-3.5 shrink-0 text-dd-forest" />
-            <span>4. Kode / teks error persis</span>
+            <span>{t('4. Kode / teks error persis')}</span>
           </li>
           <li className="flex items-center gap-1.5 sm:col-span-2 lg:col-span-1">
             <CheckCircle2 className="size-3.5 shrink-0 text-dd-forest" />
-            <span>5. Tangkapan layar (*screenshot*)</span>
+            <span>{t('5. Tangkapan layar (*screenshot*)')}</span>
           </li>
         </ul>
       </div>
@@ -212,7 +216,7 @@ export function EscalationCard({
           className="inline-flex min-h-[42px] items-center gap-2 rounded-dd-sm bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1"
         >
           <MessageCircle className="size-4" aria-hidden="true" />
-          <span>Chat WhatsApp ({activeBranchLabel})</span>
+          <span>{t('Chat WhatsApp ({cabang})', { cabang: t(activeBranchLabel) })}</span>
         </a>
 
         <a
@@ -220,12 +224,11 @@ export function EscalationCard({
           className="inline-flex min-h-[42px] items-center gap-2 rounded-dd-sm border border-dd-line bg-white px-4 py-2 text-xs font-bold text-dd-ink shadow-sm transition hover:border-dd-forest hover:bg-dd-forest/5 focus:outline-none focus:ring-2 focus:ring-dd-forest focus:ring-offset-1"
         >
           <Mail className="size-4 text-dd-forest" aria-hidden="true" />
-          <span>Kirim Email Dukungan ({targetEmail})</span>
+          <span>{t('Kirim Email Dukungan ({email})', { email: targetEmail })}</span>
         </a>
 
         <span className="text-[11px] text-dd-muted">
-          *Bila kontak cabang tidak aktif, pesan otomatis diteruskan ke nomor &amp; email pusat
-          resmi.
+          {t('*Bila kontak cabang tidak aktif, pesan otomatis diteruskan ke nomor & email pusat resmi.')}
         </span>
       </div>
     </div>

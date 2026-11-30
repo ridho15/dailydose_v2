@@ -15,6 +15,7 @@ import { AssistedSaleDrawer } from '../purchases/assisted-sale-drawer';
 import { CustomerEditDrawer } from './customer-edit-drawer';
 import { setSessionHint } from '../api-clients/session-client';
 import { Edit3, Eye, EyeOff, KeyRound, LogIn, RefreshCw, ShoppingCart } from 'lucide-react';
+import { useBahasa } from '../lib/bahasa';
 
 export const customerStatusLabels: Record<string, string> = {
   ACTIVE: 'Aktif',
@@ -30,17 +31,17 @@ export const verificationStatusLabels: Record<string, string> = {
 };
 
 function MaskedHint() {
+  const { t } = useBahasa();
   return (
     <span
       className="mt-0.5 block text-xs text-dd-muted"
-      title="Pelanggan ini belum berkaitan dengan cabang Anda, jadi kontaknya disamarkan."
-    >
-      Kontak disamarkan
-    </span>
+      title={t('Pelanggan ini belum berkaitan dengan cabang Anda, jadi kontaknya disamarkan.')}
+    >{t('Kontak disamarkan')}</span>
   );
 }
 
 export function CustomersView() {
+  const { t } = useBahasa();
   const sessionContext = useSessionContext();
   const session = sessionContext?.session;
   const feedback = useOptionalAppFeedback();
@@ -125,7 +126,7 @@ export function CustomersView() {
         }
       } catch {
         if (!cancelled) {
-          setError('Data pelanggan belum dapat dimuat. Data halaman sebelumnya tetap dipertahankan.');
+          setError(t('Data pelanggan belum dapat dimuat. Data halaman sebelumnya tetap dipertahankan.'));
         }
       } finally {
         if (!cancelled) {
@@ -178,10 +179,10 @@ export function CustomersView() {
       const code = (failure as { code?: string }).code;
       setCreateError(
         code === 'IDENTITY_CONFLICT'
-          ? 'Email atau nomor telepon sudah terdaftar atas nama pelanggan lain. Gunakan data berbeda atau cari akun pelanggan di tabel.'
+          ? t('Email atau nomor telepon sudah terdaftar atas nama pelanggan lain. Gunakan data berbeda atau cari akun pelanggan di tabel.')
           : code === 'MFA_REQUIRED'
-            ? 'Verifikasi MFA Super Owner diperlukan untuk membuat pelanggan.'
-            : 'Pelanggan belum dapat dibuat. Pastikan format nomor telepon benar (+62... atau 08...).',
+            ? t('Verifikasi MFA Super Owner diperlukan untuk membuat pelanggan.')
+            : t('Pelanggan belum dapat dibuat. Pastikan format nomor telepon benar (+62... atau 08...).'),
       );
     } finally {
       setSubmitting(false);
@@ -191,9 +192,9 @@ export function CustomersView() {
   return (
     <section className="space-y-6" aria-labelledby="customers-title">
       <AdminPageHeader
-        title="Data Pelanggan"
+        title={t('Data Pelanggan')}
         titleId="customers-title"
-        description="Cari pelanggan dan lihat profil terpadu tanpa mengubah saldo atau transaksi di luar alur resmi."
+        description={t('Cari pelanggan dan lihat profil terpadu tanpa mengubah saldo atau transaksi di luar alur resmi.')}
         actions={
           canCreate ? (
             <Button
@@ -201,9 +202,7 @@ export function CustomersView() {
                 setCreateError('');
                 setShowCreate(true);
               }}
-            >
-              Buat pelanggan aktif
-            </Button>
+            >{t('Buat pelanggan aktif')}</Button>
           ) : undefined
         }
       />
@@ -215,8 +214,8 @@ export function CustomersView() {
           setCreateError('');
           setShowCreate(false);
         }}
-        title="Pendaftaran Pelanggan Baru"
-        description="Pendaftaran cepat member walk-in atau member baru studio."
+        title={t('Pendaftaran Pelanggan Baru')}
+        description={t('Pendaftaran cepat member walk-in atau member baru studio.')}
         className="max-w-xl"
       >
         <form
@@ -224,18 +223,17 @@ export function CustomersView() {
           className="space-y-4 py-2"
         >
           <div className="rounded-dd-md bg-dd-surface-muted/40 border border-dd-line/60 p-3 text-xs text-dd-ink">
-            <span className="font-bold text-dd-forest">⚡ Pendaftaran Cepat Member Walk-in:</span> Cukup isi Nama dan Nomor WhatsApp. Password dan akun langsung aktif otomatis.
+            <span className="font-bold text-dd-forest">{t('⚡ Pendaftaran Cepat Member Walk-in:')}</span>{' '}{t('Cukup isi Nama dan Nomor WhatsApp. Password dan akun langsung aktif otomatis.')}</div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextInput required label={t('Nama')} name="displayName" autoComplete="off" placeholder={t('Nama lengkap member')} />
+            <TextInput label={t('Email')} name="email" type="email" autoComplete="off" placeholder={t('opsional@email.com')} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <TextInput required label="Nama" name="displayName" autoComplete="off" placeholder="Nama lengkap member" />
-            <TextInput label="Email" name="email" type="email" autoComplete="off" placeholder="opsional@email.com" />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <TextInput required label="Telepon" name="phoneE164" placeholder="0812 3456 7890 atau +62..." />
+            <TextInput required label={t('Telepon')} name="phoneE164" placeholder={t('0812 3456 7890 atau +62...')} />
             <SearchSelect
-              label="Studio/Cabang pilihan"
+              label={t('Studio/Cabang pilihan')}
               name="preferredBranchId"
-              placeholder="Belum ditentukan"
+              placeholder={t('Belum ditentukan')}
               options={(session?.branches ?? []).map((branch) => ({
                 id: branch.id,
                 label: branch.name,
@@ -245,27 +243,25 @@ export function CustomersView() {
           <div className="grid gap-3 sm:grid-cols-2">
             <TextInput
               type="password"
-              label="Password awal"
+              label={t('Password awal')}
               name="password"
               minLength={8}
               maxLength={128}
               autoComplete="new-password"
-              placeholder="Kosongkan untuk dibuatkan otomatis"
+              placeholder={t('Kosongkan untuk dibuatkan otomatis')}
             />
             <TextInput
               type="password"
-              label="Ulangi password"
+              label={t('Ulangi password')}
               name="passwordConfirmation"
               minLength={8}
               maxLength={128}
               autoComplete="new-password"
-              placeholder="Kosongkan jika otomatis"
+              placeholder={t('Kosongkan jika otomatis')}
             />
           </div>
-          <TextInput label="Catatan (opsional)" name="reason" maxLength={500} placeholder="Catatan member baru" />
-          <Feedback kind="info">
-            Pelanggan langsung aktif. Sistem otomatis mengirimkan notifikasi aktivasi ke WhatsApp member.
-          </Feedback>
+          <TextInput label={t('Catatan (opsional)')} name="reason" maxLength={500} placeholder={t('Catatan member baru')} />
+          <Feedback kind="info">{t('Pelanggan langsung aktif. Sistem otomatis mengirimkan notifikasi aktivasi ke WhatsApp member.')}</Feedback>
           {createError && (
             <Feedback kind="error" onDismiss={() => setCreateError('')}>
               {createError}
@@ -280,28 +276,24 @@ export function CustomersView() {
                 setCreateError('');
                 setShowCreate(false);
               }}
-            >
-              Batal
-            </Button>
-            <Button type="submit" loading={submitting}>
-              Simpan pelanggan
-            </Button>
+            >{t('Batal')}</Button>
+            <Button type="submit" loading={submitting}>{t('Simpan pelanggan')}</Button>
           </div>
         </form>
       </Drawer>
       <div className="grid gap-3 rounded-dd-lg border border-dd-line bg-white p-4 sm:grid-cols-3">
         <SearchInput
-          label="Cari pelanggan"
+          label={t('Cari pelanggan')}
           compact
           value={q}
           onChange={(event) => {
             setQ(event.target.value);
             reset();
           }}
-          placeholder="Nama, email, telepon, barcode, ID"
+          placeholder={t('Nama, email, telepon, barcode, ID')}
         />
         <SelectInput
-          label="Status akun"
+          label={t('Status akun')}
           compact
           value={status}
           onChange={(event) => {
@@ -309,13 +301,13 @@ export function CustomersView() {
             reset();
           }}
         >
-          <option value="">Semua status akun</option>
-          <option value="ACTIVE">Aktif</option>
-          <option value="INACTIVE">Nonaktif</option>
-          <option value="PENDING_ACTIVATION">Menunggu</option>
+          <option value="">{t('Semua status akun')}</option>
+          <option value="ACTIVE">{t('Aktif')}</option>
+          <option value="INACTIVE">{t('Nonaktif')}</option>
+          <option value="PENDING_ACTIVATION">{t('Menunggu')}</option>
         </SelectInput>
         <SelectInput
-          label="Status verifikasi"
+          label={t('Status verifikasi')}
           compact
           value={verificationStatus}
           onChange={(event) => {
@@ -323,10 +315,10 @@ export function CustomersView() {
             reset();
           }}
         >
-          <option value="">Semua verifikasi</option>
-          <option value="APPROVED">Disetujui</option>
-          <option value="ACTION_REQUIRED">Perlu perbaikan</option>
-          <option value="PENDING">Menunggu</option>
+          <option value="">{t('Semua verifikasi')}</option>
+          <option value="APPROVED">{t('Disetujui')}</option>
+          <option value="ACTION_REQUIRED">{t('Perlu perbaikan')}</option>
+          <option value="PENDING">{t('Menunggu')}</option>
         </SelectInput>
       </div>
       <DataTable
@@ -334,12 +326,12 @@ export function CustomersView() {
         items={items}
         loading={loading && !items.length}
         rowKey={(item) => item.id}
-        emptyTitle="Tidak ada pelanggan yang cocok"
-        emptyDescription="Ubah kata kunci atau filter untuk melihat pelanggan lain."
+        emptyTitle={t('Tidak ada pelanggan yang cocok')}
+        emptyDescription={t('Ubah kata kunci atau filter untuk melihat pelanggan lain.')}
         columns={[
           {
             id: 'customer',
-            header: 'Pelanggan',
+            header: t('Pelanggan'),
             cell: (item) => (
               <>
                 <strong>{item.displayName}</strong>
@@ -350,14 +342,14 @@ export function CustomersView() {
           },
           {
             id: 'status',
-            header: 'Status',
+            header: t('Status'),
             cell: (item) => (
               <>
                 <StatusBadge tone={item.status === 'ACTIVE' ? 'success' : 'warning'}>
-                  {customerStatusLabels[item.status] ?? statusLabel(item.status)}
+                  {customerStatusLabels[item.status] ? t(customerStatusLabels[item.status]!) : statusLabel(item.status)}
                 </StatusBadge>
                 <div className="mt-1 text-xs text-dd-muted">
-                  {verificationStatusLabels[item.verificationStatus] ??
+                  {verificationStatusLabels[item.verificationStatus] ? t(verificationStatusLabels[item.verificationStatus]!) :
                     statusLabel(item.verificationStatus)}
                 </div>
               </>
@@ -365,7 +357,7 @@ export function CustomersView() {
           },
           {
             id: 'packages',
-            header: 'Paket & Sisa Sesi',
+            header: t('Paket & Sisa Sesi'),
             cell: (item) => {
               if (item.activePackages && item.activePackages.length > 0) {
                 return (
@@ -373,12 +365,9 @@ export function CustomersView() {
                     {item.activePackages.map((pkg) => (
                       <div key={pkg.id} className="text-xs leading-snug flex items-center gap-1.5 flex-wrap">
                         <span className="font-semibold text-dd-ink">{pkg.name}</span>
-                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 text-[11px] border border-emerald-200">
-                          Sisa {pkg.remainingSessions}/{pkg.totalSessions} sesi
-                        </span>
+                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 text-[11px] border border-emerald-200">{t('Sisa {sisa}/{total} sesi', { sisa: pkg.remainingSessions, total: pkg.totalSessions })}</span>
                         {pkg.isShareable && (
-                          <span className="inline-flex items-center rounded-full bg-purple-50 px-1.5 py-0.5 font-semibold text-purple-700 text-[10px] border border-purple-200">
-                            Family/Duet {pkg.sharedMemberCount ? `(${pkg.sharedMemberCount})` : ""}
+                          <span className="inline-flex items-center rounded-full bg-purple-50 px-1.5 py-0.5 font-semibold text-purple-700 text-[10px] border border-purple-200">{t('Family/Duet')}{' '}{pkg.sharedMemberCount ? `(${pkg.sharedMemberCount})` : ""}
                           </span>
                         )}
                       </div>
@@ -388,51 +377,49 @@ export function CustomersView() {
               }
               return (
                 <span className="text-xs text-dd-muted">
-                  {item.activePackageCount > 0 ? `${item.activePackageCount} paket aktif` : 'Belum ada paket'}
+                  {item.activePackageCount > 0 ? t('{n} paket aktif', { n: item.activePackageCount }) : t('Belum ada paket')}
                 </span>
               );
             },
           },
           {
             id: 'activity',
-            header: 'Aktivitas',
+            header: t('Aktivitas'),
             cell: (item) =>
-              `${item._count?.purchases ?? 0} order · ${item._count?.customerBookings ?? 0} booking`,
+              t('{order} order · {booking} booking', { order: item._count?.purchases ?? 0, booking: item._count?.customerBookings ?? 0 }),
           },
           {
             id: 'action',
-            header: <span className="sr-only">Tindakan</span>,
+            header: <span className="sr-only">{t('Tindakan')}</span>,
             cell: (item) => (
               <div className="flex items-center justify-end gap-1.5">
-                <ButtonLink variant="secondary" size="sm" href={`/customers/${item.id}`}>
-                  Lihat detail
-                </ButtonLink>
+                <ButtonLink variant="secondary" size="sm" href={`/customers/${item.id}`}>{t('Lihat detail')}</ButtonLink>
                 {canSell && saleBranches.length > 0 && item.status === 'ACTIVE' && (
                   <Button
                     variant="ghost"
                     size="sm"
-                    title="Jual paket langsung untuk pelanggan ini"
+                    title={t('Jual paket langsung untuk pelanggan ini')}
                     onClick={() => setSelectedForSale(item)}
                   >
                     <ShoppingCart className="size-3.5 text-dd-forest" />
-                    <span className="hidden xl:inline">Jual paket</span>
+                    <span className="hidden xl:inline">{t('Jual paket')}</span>
                   </Button>
                 )}
                 {!item.contactMasked && (canWrite || (canImpersonate && item.status === 'ACTIVE')) && (
                   <TableActionMenu
-                    ariaLabel={`Aksi pelanggan ${item.displayName}`}
+                    ariaLabel={t('Aksi pelanggan {nama}', { nama: item.displayName })}
                     items={[
                       ...(canWrite && !item.contactMasked
                         ? [
                             {
                               id: 'edit',
-                              label: 'Edit profil',
+                              label: t('Edit profil'),
                               icon: <Edit3 className="size-3.5 text-dd-muted" aria-hidden="true" />,
                               onClick: () => setSelectedForEdit(item),
                             },
                             {
                               id: 'password',
-                              label: 'Reset kata sandi',
+                              label: t('Reset kata sandi'),
                               icon: <KeyRound className="size-3.5 text-dd-muted" aria-hidden="true" />,
                               onClick: () => {
                                 setSelectedForPassword(item);
@@ -446,7 +433,7 @@ export function CustomersView() {
                         ? [
                             {
                               id: 'impersonate',
-                              label: 'Login sebagai Pelanggan',
+                              label: t('Login sebagai Pelanggan'),
                               icon: <LogIn className="size-3.5 text-dd-forest" aria-hidden="true" />,
                               onClick: () => {
                                 setSelectedForImpersonate(item);
@@ -473,7 +460,7 @@ export function CustomersView() {
                 {item.contactMasked && <MaskedHint />}
               </div>
               <StatusBadge tone={item.status === 'ACTIVE' ? 'success' : 'warning'}>
-                {customerStatusLabels[item.status] ?? statusLabel(item.status)}
+                {customerStatusLabels[item.status] ? t(customerStatusLabels[item.status]!) : statusLabel(item.status)}
               </StatusBadge>
             </div>
             {item.activePackages && item.activePackages.length > 0 ? (
@@ -483,56 +470,48 @@ export function CustomersView() {
                     <span className="truncate font-semibold flex items-center gap-1">
                       {pkg.name}
                       {pkg.isShareable && (
-                        <span className="text-[10px] text-purple-700 bg-purple-100/80 px-1 rounded font-normal">
-                          Family/Duet {pkg.sharedMemberCount ? `(${pkg.sharedMemberCount})` : ""}
+                        <span className="text-[10px] text-purple-700 bg-purple-100/80 px-1 rounded font-normal">{t('Family/Duet')}{' '}{pkg.sharedMemberCount ? `(${pkg.sharedMemberCount})` : ""}
                         </span>
                       )}
                     </span>
-                    <span className="text-emerald-800 font-bold shrink-0 bg-emerald-100/90 rounded px-1.5 py-0.5 text-[11px]">
-                      Sisa {pkg.remainingSessions}/{pkg.totalSessions} sesi
-                    </span>
+                    <span className="text-emerald-800 font-bold shrink-0 bg-emerald-100/90 rounded px-1.5 py-0.5 text-[11px]">{t('Sisa {sisa}/{total} sesi', { sisa: pkg.remainingSessions, total: pkg.totalSessions })}</span>
                   </div>
                 ))}
               </div>
             ) : (
               <p className="text-xs text-dd-muted">
-                {item.activePackageCount > 0 ? `${item.activePackageCount} paket aktif` : 'Belum ada paket aktif'}
+                {item.activePackageCount > 0 ? t('{n} paket aktif', { n: item.activePackageCount }) : t('Belum ada paket aktif')}
               </p>
             )}
             <p className="text-xs text-dd-muted">
-              {verificationStatusLabels[item.verificationStatus] ??
+              {verificationStatusLabels[item.verificationStatus] ? t(verificationStatusLabels[item.verificationStatus]!) :
                 statusLabel(item.verificationStatus)}{' '}
-              · {item._count?.purchases ?? 0} order ·{' '}
-              {item._count?.customerBookings ?? 0} booking
-            </p>
+              · {t('{order} order · {booking} booking', { order: item._count?.purchases ?? 0, booking: item._count?.customerBookings ?? 0 })}</p>
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <ButtonLink variant="secondary" size="sm" href={`/customers/${item.id}`}>
-                Lihat detail
-              </ButtonLink>
+              <ButtonLink variant="secondary" size="sm" href={`/customers/${item.id}`}>{t('Lihat detail')}</ButtonLink>
               {canSell && saleBranches.length > 0 && item.status === 'ACTIVE' && (
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => setSelectedForSale(item)}
                 >
-                  <ShoppingCart className="size-3.5 text-dd-forest" /> Jual paket
-                </Button>
+                  <ShoppingCart className="size-3.5 text-dd-forest" />{' '}{t('Jual paket')}</Button>
               )}
               {!item.contactMasked && (canWrite || (canImpersonate && item.status === 'ACTIVE')) && (
                 <TableActionMenu
-                  ariaLabel={`Aksi pelanggan ${item.displayName}`}
+                  ariaLabel={t('Aksi pelanggan {nama}', { nama: item.displayName })}
                   items={[
                     ...(canWrite && !item.contactMasked
                       ? [
                           {
                             id: 'edit',
-                            label: 'Edit profil',
+                            label: t('Edit profil'),
                             icon: <Edit3 className="size-3.5" aria-hidden="true" />,
                             onClick: () => setSelectedForEdit(item),
                           },
                           {
                             id: 'password',
-                            label: 'Reset kata sandi',
+                            label: t('Reset kata sandi'),
                             icon: <KeyRound className="size-3.5" aria-hidden="true" />,
                             onClick: () => {
                               setSelectedForPassword(item);
@@ -546,7 +525,7 @@ export function CustomersView() {
                       ? [
                           {
                             id: 'impersonate',
-                            label: 'Login sebagai Pelanggan',
+                            label: t('Login sebagai Pelanggan'),
                             icon: <LogIn className="size-3.5 text-dd-forest" aria-hidden="true" />,
                             onClick: () => {
                               setSelectedForImpersonate(item);
@@ -589,8 +568,8 @@ export function CustomersView() {
             setSelectedForSale(null);
             feedback?.showToast({
               tone: 'success',
-              title: 'Penjualan berhasil dicatat',
-              message: `Paket untuk ${customerName} berhasil diproses.`,
+              title: t('Penjualan berhasil dicatat'),
+              message: t('Paket untuk {nama} berhasil diproses.', { nama: customerName }),
             });
             setRefreshIndex((prev) => prev + 1);
           }}
@@ -608,8 +587,8 @@ export function CustomersView() {
           onSuccess={(updatedName) => {
             feedback?.showToast({
               tone: 'success',
-              title: 'Data pelanggan diperbarui',
-              message: `Profil ${updatedName || selectedForEdit.displayName} berhasil disimpan.`,
+              title: t('Data pelanggan diperbarui'),
+              message: t('Profil {nama} berhasil disimpan.', { nama: updatedName || selectedForEdit.displayName }),
             });
             setSelectedForEdit(null);
             setRefreshIndex((prev) => prev + 1);
@@ -621,8 +600,8 @@ export function CustomersView() {
       {selectedForPassword && (
         <Modal
           open={Boolean(selectedForPassword)}
-          title={`Reset Kata Sandi: ${selectedForPassword.displayName}`}
-          description={`Setel kata sandi baru untuk member ${selectedForPassword.displayName}. Member dapat langsung login ke portal member menggunakan kata sandi ini.`}
+          title={t('Reset Kata Sandi: {nama}', { nama: selectedForPassword.displayName })}
+          description={t('Setel kata sandi baru untuk member {nama}. Member dapat langsung login ke portal member menggunakan kata sandi ini.', { nama: selectedForPassword.displayName })}
           onClose={() => {
             setSelectedForPassword(null);
             setNewPassword('');
@@ -638,8 +617,8 @@ export function CustomersView() {
                 await customerClient.resetPassword(selectedForPassword.id, newPassword);
                 feedback?.showToast({
                   tone: 'success',
-                  title: 'Kata sandi direset',
-                  message: `Kata sandi untuk ${selectedForPassword.displayName} berhasil diperbarui.`,
+                  title: t('Kata sandi direset'),
+                  message: t('Kata sandi untuk {nama} berhasil diperbarui.', { nama: selectedForPassword.displayName }),
                 });
                 setSelectedForPassword(null);
                 setNewPassword('');
@@ -654,9 +633,7 @@ export function CustomersView() {
             {passwordError && <Feedback kind="error">{passwordError}</Feedback>}
             <div className="grid gap-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-dd-ink" htmlFor="quick-reset-password">
-                  Kata Sandi Baru (Min. 8 karakter)
-                </label>
+                <label className="text-xs font-bold text-dd-ink" htmlFor="quick-reset-password">{t('Kata Sandi Baru (Min. 8 karakter)')}</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -670,8 +647,7 @@ export function CustomersView() {
                   }}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-dd-forest hover:underline cursor-pointer"
                 >
-                  <RefreshCw className="size-3" /> Buat Sandi Acak
-                </button>
+                  <RefreshCw className="size-3" />{' '}{t('Buat Sandi Acak')}</button>
               </div>
               <div className="relative flex items-center">
                 <input
@@ -679,7 +655,7 @@ export function CustomersView() {
                   type={showPassword ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Masukkan kata sandi baru atau klik Buat Sandi Acak"
+                  placeholder={t('Masukkan kata sandi baru atau klik Buat Sandi Acak')}
                   minLength={8}
                   required
                   className="w-full rounded-dd-md border border-dd-line bg-white px-3 py-2 pr-10 text-sm text-dd-ink outline-none focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15"
@@ -689,7 +665,7 @@ export function CustomersView() {
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 text-dd-muted hover:text-dd-ink cursor-pointer"
                   tabIndex={-1}
-                  aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                  aria-label={showPassword ? t('Sembunyikan password') : t('Lihat password')}
                 >
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
@@ -704,16 +680,12 @@ export function CustomersView() {
                   setSelectedForPassword(null);
                   setNewPassword('');
                 }}
-              >
-                Batal
-              </Button>
+              >{t('Batal')}</Button>
               <Button
                 type="submit"
                 loading={passwordBusy}
                 disabled={!newPassword || newPassword.length < 8}
-              >
-                Simpan Kata Sandi
-              </Button>
+              >{t('Simpan Kata Sandi')}</Button>
             </div>
           </form>
         </Modal>
@@ -723,8 +695,8 @@ export function CustomersView() {
       {selectedForImpersonate && (
         <Modal
           open={Boolean(selectedForImpersonate)}
-          title={`Masuk sebagai ${selectedForImpersonate.displayName}`}
-          description={`Anda akan masuk ke portal pelanggan sebagai ${selectedForImpersonate.displayName} tanpa kata sandi untuk melihat saldo paket, riwayat sesi, dan data lainnya.`}
+          title={t('Masuk sebagai {nama}', { nama: selectedForImpersonate.displayName })}
+          description={t('Anda akan masuk ke portal pelanggan sebagai {nama} tanpa kata sandi untuk melihat saldo paket, riwayat sesi, dan data lainnya.', { nama: selectedForImpersonate.displayName })}
           onClose={() => {
             if (!impersonateBusy) {
               setSelectedForImpersonate(null);
@@ -734,9 +706,7 @@ export function CustomersView() {
         >
           <div className="space-y-4 py-2">
             {impersonateError && <Feedback kind="error">{impersonateError}</Feedback>}
-            <p className="text-sm text-dd-muted">
-              Sesi Super Owner di peramban ini akan dialihkan langsung ke tampilan portal pelanggan (Paket Saya).
-            </p>
+            <p className="text-sm text-dd-muted">{t('Sesi Super Owner di peramban ini akan dialihkan langsung ke tampilan portal pelanggan (Paket Saya).')}</p>
             <div className="flex justify-end gap-2 pt-3 border-t border-dd-line">
               <Button
                 type="button"
@@ -746,9 +716,7 @@ export function CustomersView() {
                   setSelectedForImpersonate(null);
                   setImpersonateError('');
                 }}
-              >
-                Batal
-              </Button>
+              >{t('Batal')}</Button>
               <Button
                 type="button"
                 loading={impersonateBusy}
@@ -763,13 +731,11 @@ export function CustomersView() {
                     setSessionHint();
                     window.location.href = '/account/packages';
                   } catch (cause: any) {
-                    setImpersonateError(cause?.message || 'Gagal masuk sebagai pelanggan.');
+                    setImpersonateError(cause?.message || t('Gagal masuk sebagai pelanggan.'));
                     setImpersonateBusy(false);
                   }
                 }}
-              >
-                Masuk Sekarang
-              </Button>
+              >{t('Masuk Sekarang')}</Button>
             </div>
           </div>
         </Modal>

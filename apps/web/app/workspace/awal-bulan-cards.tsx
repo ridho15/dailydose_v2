@@ -14,6 +14,7 @@ import { Button } from '../components/actions';
 import { useSessionContext } from '../session-context';
 import { Feedback } from '../ui';
 import { simpanBerkas } from './kas/transfer-honor';
+import { tr, useBahasa } from '../lib/bahasa';
 
 const rp = (n: number) => `${n < 0 ? '−' : ''}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
 
@@ -48,6 +49,7 @@ export function AwalBulanCards({
   now?: number;
 }) {
   const context = useSessionContext();
+  const { t } = useBahasa();
   const { tanggal, bulanLalu } = awalBulan(now);
   const aktif = tanggal <= HARI_AWAL_BULAN;
   const bisaTransfer = Boolean(
@@ -67,7 +69,7 @@ export function AwalBulanCards({
     let batal = false;
     client.transferHonor!()
       .then((r) => !batal && setTransfer(r))
-      .catch((e) => !batal && setGalat(keuanganFailure(e, 'Ringkasan honor belum dapat dimuat.')));
+      .catch((e) => !batal && setGalat(keuanganFailure(e, tr('Ringkasan honor belum dapat dimuat.'))));
     return () => {
       batal = true;
     };
@@ -78,7 +80,7 @@ export function AwalBulanCards({
     let batal = false;
     client.settlementOwner!(bulanLalu)
       .then((r) => !batal && setSettlement(r))
-      .catch((e) => !batal && setGalat(keuanganFailure(e, 'Settlement belum dapat dimuat.')));
+      .catch((e) => !batal && setGalat(keuanganFailure(e, tr('Settlement belum dapat dimuat.'))));
     return () => {
       batal = true;
     };
@@ -93,9 +95,9 @@ export function AwalBulanCards({
     try {
       const berkas = await client.unduhTransferHonor!();
       simpanBerkas(berkas.fileName, berkas.base64);
-      setPesan(`${berkas.fileName} terunduh: ${berkas.jumlahBaris} instruktur, ${rp(berkas.totalRp)}.`);
+      setPesan(t('{berkas} terunduh: {n} instruktur, {total}.', { berkas: berkas.fileName, n: berkas.jumlahBaris, total: rp(berkas.totalRp) }));
     } catch (e) {
-      setGalat(keuanganFailure(e, 'Berkas belum dapat dibuat.'));
+      setGalat(keuanganFailure(e, t('Berkas belum dapat dibuat.')));
     } finally {
       setSibuk(false);
     }
@@ -104,7 +106,7 @@ export function AwalBulanCards({
   return (
     <section aria-labelledby="awal-bulan-title" className="space-y-3">
       <h2 id="awal-bulan-title" className="m-0 text-xl font-semibold">
-        Awal bulan
+        {t('Awal bulan')}
       </h2>
       {galat && (
         <Feedback kind="error" onDismiss={() => setGalat('')}>
@@ -114,21 +116,21 @@ export function AwalBulanCards({
       <div className="grid gap-3 md:grid-cols-2">
         {bisaTransfer && (
           <article className="rounded-dd-lg border border-dd-line bg-white p-5">
-            <h3 className="m-0 text-[17px] font-semibold text-dd-ink">Transfer honor instruktur</h3>
+            <h3 className="m-0 text-[17px] font-semibold text-dd-ink">{t('Transfer honor instruktur')}</h3>
             {transfer ? (
               <>
                 <p className="m-0 mt-1 text-[26px] font-semibold tabular-nums text-dd-ink">
                   {rp(transfer.siapRp)}
                 </p>
                 <p className="m-0 mt-1 text-[15px] text-dd-muted">
-                  {transfer.jumlahSiap} instruktur siap ditransfer
+                  {t('{n} instruktur siap ditransfer', { n: transfer.jumlahSiap })}
                   {transfer.tanpaRekening > 0
-                    ? ` · ${transfer.tanpaRekening} belum punya rekening`
+                    ? t(' · {n} belum punya rekening', { n: transfer.tanpaRekening })
                     : ''}
                 </p>
               </>
             ) : (
-              <p className="m-0 mt-1 text-[15px] text-dd-muted">Menghitung honor…</p>
+              <p className="m-0 mt-1 text-[15px] text-dd-muted">{t('Menghitung honor…')}</p>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
@@ -137,14 +139,14 @@ export function AwalBulanCards({
                 leadingIcon={<Download className="size-4" aria-hidden="true" />}
                 onClick={() => void unduh()}
               >
-                Unduh Excel KlikBCA
+                {t('Unduh Excel KlikBCA')}
               </Button>
               {transfer && transfer.tanpaRekening > 0 && (
                 <Link
                   href="/workspace/kas#transfer-title"
                   className="inline-flex min-h-11 items-center rounded-dd-md border border-dd-border-interactive bg-white px-4 text-[15px] font-semibold text-dd-ink no-underline hover:border-dd-forest"
                 >
-                  Lengkapi rekening
+                  {t('Lengkapi rekening')}
                 </Link>
               )}
             </div>
@@ -153,7 +155,7 @@ export function AwalBulanCards({
         )}
         {bisaSettlement && (
           <article className="rounded-dd-lg border border-dd-line bg-white p-5">
-            <h3 className="m-0 text-[17px] font-semibold text-dd-ink">Settlement bulan lalu</h3>
+            <h3 className="m-0 text-[17px] font-semibold text-dd-ink">{t('Settlement bulan lalu')}</h3>
             {settlement ? (
               <ul className="m-0 mt-2 list-none space-y-1 p-0">
                 {settlement.owners.map((o) => (
@@ -164,19 +166,18 @@ export function AwalBulanCards({
                 ))}
                 {settlement.labaBelumDibagiRp !== 0 && (
                   <li className="text-sm text-dd-warning">
-                    {rp(settlement.labaBelumDibagiRp)} laba belum dibagi karena porsi cabang belum
-                    lengkap.
+                    {t('{nominal} laba belum dibagi karena porsi cabang belum lengkap.', { nominal: rp(settlement.labaBelumDibagiRp) })}
                   </li>
                 )}
               </ul>
             ) : (
-              <p className="m-0 mt-1 text-[15px] text-dd-muted">Menghitung settlement…</p>
+              <p className="m-0 mt-1 text-[15px] text-dd-muted">{t('Menghitung settlement…')}</p>
             )}
             <Link
               href="/workspace/kas#settlement-title"
               className="mt-4 inline-flex min-h-11 items-center rounded-dd-md border border-dd-border-interactive bg-white px-4 text-[15px] font-semibold text-dd-ink no-underline hover:border-dd-forest"
             >
-              Lihat rincian
+              {t('Lihat rincian')}
             </Link>
           </article>
         )}

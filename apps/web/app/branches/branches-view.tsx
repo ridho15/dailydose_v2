@@ -26,6 +26,7 @@ import { Skeleton } from '../ui';
 import { AdminPageHeader } from '../components/admin/admin-page-header';
 import { ADMIN_PAGE_SIZE, pageOffset } from '../lib/pagination';
 import { useBranchLifecycle } from './use-branch-lifecycle';
+import { useBahasa, tr } from '../lib/bahasa';
 
 const emptyPage: BranchManagementPage = {
   items: [],
@@ -34,9 +35,10 @@ const emptyPage: BranchManagementPage = {
 };
 
 const branchStatusLabel = (item: BranchManagementItem) =>
-  item.archivedAt ? 'Diarsipkan' : item.active ? 'Aktif' : 'Tidak aktif';
+  item.archivedAt ? tr('Diarsipkan') : item.active ? tr('Aktif') : tr('Tidak aktif');
 
 export function BranchesView() {
+  const { t } = useBahasa();
   const session = useSessionContext();
   const params = useSearchParams();
   const router = useTrackedRouter();
@@ -58,9 +60,9 @@ export function BranchesView() {
   const confirmDiscardCreate = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan pembuatan cabang?',
-      message: 'Input cabang yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang input',
+      title: t('Batalkan pembuatan cabang?'),
+      message: t('Input cabang yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang input'),
     });
   const closeCreate = async () => {
     if (!createDirty || (await confirmDiscardCreate())) {
@@ -106,7 +108,7 @@ export function BranchesView() {
         }
         setPage(result);
       })
-      .catch(() => setFailure('Daftar cabang belum dapat dimuat.'))
+      .catch(() => setFailure(t('Daftar cabang belum dapat dimuat.')))
       .finally(() => setLoading(false));
   };
 
@@ -118,66 +120,66 @@ export function BranchesView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canRead, q, status, cursor]);
 
-  if (!session || session.status === 'loading') return <Skeleton label="Memuat cabang" />;
+  if (!session || session.status === 'loading') return <Skeleton label={t('Memuat cabang')} />;
   if (!canRead)
     return (
       <AlertBanner
         tone="danger"
-        title="Akses cabang tidak tersedia"
-        message="Akun Anda tidak memiliki izin untuk melihat Manajemen Cabang."
+        title={t('Akses cabang tidak tersedia')}
+        message={t('Akun Anda tidak memiliki izin untuk melihat Manajemen Cabang.')}
       />
     );
 
   return (
     <section className="grid gap-5" aria-labelledby="branches-title">
       <AdminPageHeader
-        title="Manajemen Cabang"
+        title={t('Manajemen Cabang')}
         titleId="branches-title"
-        description="Kelola identitas studio, status operasional, dan dependency setiap cabang."
+        description={t('Kelola identitas studio, status operasional, dan dependency setiap cabang.')}
         actions={
           canManage ? (
             <Button
               leadingIcon={<Plus className="size-4" aria-hidden="true" />}
               onClick={() => setCreateOpen(true)}
             >
-              Buat cabang
+              {t('Buat cabang')}
             </Button>
           ) : undefined
         }
       />
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Total cabang" value={String(page.summary.total)} />
-        <StatCard label="Aktif" value={String(page.summary.active)} tone="success" />
-        <StatCard label="Tidak aktif" value={String(page.summary.inactive)} tone="neutral" />
+        <StatCard label={t('Total cabang')} value={String(page.summary.total)} />
+        <StatCard label={t('Aktif')} value={String(page.summary.active)} tone="success" />
+        <StatCard label={t('Tidak aktif')} value={String(page.summary.inactive)} tone="neutral" />
       </div>
       <Panel className="flex flex-wrap items-end gap-3 p-4">
         <SearchInput
-          label="Cari cabang"
+          label={t('Cari cabang')}
           value={q}
           onChange={(event) => replaceFilter('q', event.target.value)}
           leadingIcon={<Search className="size-4" aria-hidden="true" />}
           wrapperClassName="min-w-[240px] flex-1"
-          placeholder="Nama, kode, kota, atau area"
+          placeholder={t('Nama, kode, kota, atau area')}
         />
         <SelectInput
-          label="Status"
+          label={t('Status')}
           value={status}
           onChange={(event) => replaceFilter('status', event.target.value)}
           wrapperClassName="min-w-[180px]"
         >
-          <option value="">Semua status</option>
-          <option value="ACTIVE">Aktif</option>
-          <option value="INACTIVE">Tidak aktif</option>
-          <option value="ARCHIVED">Diarsipkan</option>
+          <option value="">{t('Semua status')}</option>
+          <option value="ACTIVE">{t('Aktif')}</option>
+          <option value="INACTIVE">{t('Tidak aktif')}</option>
+          <option value="ARCHIVED">{t('Diarsipkan')}</option>
         </SelectInput>
       </Panel>
-      {failure && <AlertBanner tone="danger" title="Cabang belum tersedia" message={failure} />}
+      {failure && <AlertBanner tone="danger" title={t('Cabang belum tersedia')} message={failure} />}
       <DataTable
         items={page.items}
         loading={loading}
         rowNumberOffset={pageOffset(cursorHistory.length)}
         rowKey={(item) => item.id}
-        rowDescription={(item) => `Buka detail ${item.name}`}
+        rowDescription={(item) => t('Buka detail {name}', { name: item.name })}
         onRowClick={(item) => router.push(`/workspace/branches/${item.code.toLowerCase()}`)}
         mobileCard={(item) => (
           <BranchCard
@@ -191,7 +193,7 @@ export function BranchesView() {
         columns={[
           {
             id: 'branch',
-            header: 'Cabang',
+            header: t('Cabang'),
             cell: (item) => (
               <div>
                 <strong>{item.name}</strong>
@@ -201,25 +203,25 @@ export function BranchesView() {
           },
           {
             id: 'location',
-            header: 'Lokasi',
+            header: t('Lokasi'),
             cell: (item) => {
               if (item.publicProfile?.area && item.publicProfile?.city) {
                 return `${item.publicProfile.area}, ${item.publicProfile.city}`;
               }
-              return item.publicProfile?.address || (item as { address?: string | null }).address || 'Lokasi belum diatur';
+              return item.publicProfile?.address || (item as { address?: string | null }).address || t('Lokasi belum diatur');
             },
           },
-          { id: 'timezone', header: 'Zona waktu', cell: (item) => item.timezone },
+          { id: 'timezone', header: t('Zona waktu'), cell: (item) => item.timezone },
           {
             id: 'status',
-            header: 'Status',
+            header: t('Status'),
             cell: (item) => (
               <Badge tone={item.active ? 'success' : 'neutral'}>{branchStatusLabel(item)}</Badge>
             ),
           },
           {
             id: 'action',
-            header: 'Tindakan',
+            header: t('Tindakan'),
             className: 'whitespace-nowrap',
             cell: (item) => (
               <div
@@ -232,16 +234,16 @@ export function BranchesView() {
                   variant="secondary"
                   leadingIcon={<Building2 className="size-4" aria-hidden="true" />}
                 >
-                  Detail
+                  {t('Detail')}
                 </ButtonLink>
                 {canManage && (
                   <TableActionMenu
-                    ariaLabel={`Aksi cabang ${item.name}`}
+                    ariaLabel={t('Aksi cabang {name}', { name: item.name })}
                     disabled={busy}
                     items={[
                       {
                         key: 'edit',
-                        label: 'Edit',
+                        label: t('Edit'),
                         icon: <Pencil className="size-4" aria-hidden="true" />,
                         onClick: () => setEditingBranch(item),
                       },
@@ -261,14 +263,14 @@ export function BranchesView() {
         pageSize={ADMIN_PAGE_SIZE}
         hasPrevious={cursorHistory.length > 0}
         hasNext={Boolean(page.page.nextCursor)}
-        totalLabel={`${page.items.length.toLocaleString('id-ID')} dari ${page.summary.total.toLocaleString('id-ID')} cabang`}
+        totalLabel={t('{jumlah} dari {total} cabang', { jumlah: page.items.length.toLocaleString('id-ID'), total: page.summary.total.toLocaleString('id-ID') })}
         onPrevious={() => movePage('previous')}
         onNext={() => movePage('next')}
       />
       <Drawer
         open={createOpen}
-        title="Buat cabang"
-        description="Kode cabang menjadi business identity dan tidak dapat diubah setelah dibuat."
+        title={t('Buat cabang')}
+        description={t('Kode cabang menjadi business identity dan tidak dapat diubah setelah dibuat.')}
         busy={busy}
         dirty={createDirty}
         onDirtyClose={confirmDiscardCreate}
@@ -279,10 +281,10 @@ export function BranchesView() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" disabled={busy} onClick={() => void closeCreate()}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button type="submit" form="branch-create-form" loading={busy}>
-              Simpan cabang
+              {t('Simpan cabang')}
             </Button>
           </div>
         }
@@ -297,15 +299,15 @@ export function BranchesView() {
               setCreateOpen(false);
               feedback.showToast({
                 tone: 'success',
-                title: 'Cabang dibuat',
-                message: `${created.name} siap dikonfigurasi.`,
+                title: t('Cabang dibuat'),
+                message: t('{name} siap dikonfigurasi.', { name: created.name }),
               });
               router.push(`/workspace/branches/${created.id}`);
             } catch {
               feedback.showAlert({
                 tone: 'danger',
-                title: 'Cabang belum dibuat',
-                message: 'Periksa kode, timezone, nomor WhatsApp, dan coba kembali.',
+                title: t('Cabang belum dibuat'),
+                message: t('Periksa kode, timezone, nomor WhatsApp, dan coba kembali.'),
               });
             } finally {
               setBusy(false);
@@ -317,17 +319,17 @@ export function BranchesView() {
       <Drawer
         open={Boolean(editingBranch)}
         className="max-w-xl"
-        title={editingBranch ? `Edit cabang: ${editingBranch.name}` : 'Edit cabang'}
-        description="Perbarui informasi nama cabang, zona waktu, dan WhatsApp support."
+        title={editingBranch ? t('Edit cabang: {name}', { name: editingBranch.name }) : t('Edit cabang')}
+        description={t('Perbarui informasi nama cabang, zona waktu, dan WhatsApp support.')}
         busy={busy}
         onClose={() => setEditingBranch(null)}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" disabled={busy} onClick={() => setEditingBranch(null)}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button type="submit" form="branch-edit-form" loading={busy}>
-              Simpan perubahan
+              {t('Simpan perubahan')}
             </Button>
           </div>
         }
@@ -352,15 +354,15 @@ export function BranchesView() {
                 setEditingBranch(null);
                 feedback.showToast({
                   tone: 'success',
-                  title: 'Cabang diperbarui',
-                  message: `Perubahan data cabang "${name}" berhasil disimpan.`,
+                  title: t('Cabang diperbarui'),
+                  message: t('Perubahan data cabang "{name}" berhasil disimpan.', { name }),
                 });
                 await load();
               } catch {
                 feedback.showAlert({
                   tone: 'danger',
-                  title: 'Gagal memperbarui cabang',
-                  message: 'Periksa kembali nama, zona waktu, dan format nomor WhatsApp.',
+                  title: t('Gagal memperbarui cabang'),
+                  message: t('Periksa kembali nama, zona waktu, dan format nomor WhatsApp.'),
                 });
               } finally {
                 setBusy(false);
@@ -369,29 +371,29 @@ export function BranchesView() {
           >
             <TextInput
               name="code"
-              label="Kode cabang"
+              label={t('Kode cabang')}
               defaultValue={editingBranch.code}
               disabled
-              description="Kode cabang adalah identitas permanen dan tidak dapat diubah."
+              description={t('Kode cabang adalah identitas permanen dan tidak dapat diubah.')}
             />
             <TextInput
               name="name"
-              label="Nama cabang"
+              label={t('Nama cabang')}
               defaultValue={editingBranch.name}
               required
             />
             <TextInput
               name="timezone"
-              label="Zona waktu"
+              label={t('Zona waktu')}
               defaultValue={editingBranch.timezone || 'Asia/Jakarta'}
               required
             />
             <TextInput
               name="supportWhatsappE164"
-              label="WhatsApp support"
+              label={t('WhatsApp support')}
               defaultValue={editingBranch.supportWhatsappE164 || ''}
               placeholder="+628123456789"
-              description="Gunakan format internasional E.164, misalnya +628123456789."
+              description={t('Gunakan format internasional E.164, misalnya +628123456789.')}
             />
           </form>
         )}
@@ -414,6 +416,7 @@ function BranchCard({
   onEdit?(item: BranchManagementItem): void;
   lifecycleItems?(item: BranchManagementItem): ActionMenuItem[];
 }) {
+  const { t } = useBahasa();
   return (
     <div className="grid gap-2">
       <div className="flex items-start justify-between gap-3">
@@ -426,7 +429,7 @@ function BranchCard({
       <p className="text-sm text-dd-muted">
         {item.publicProfile?.area && item.publicProfile?.city
           ? `${item.publicProfile.area}, ${item.publicProfile.city}`
-          : item.publicProfile?.address || (item as { address?: string | null }).address || 'Lokasi belum diatur'}
+          : item.publicProfile?.address || (item as { address?: string | null }).address || t('Lokasi belum diatur')}
       </p>
       <div
         className="mt-2 flex flex-wrap gap-2 border-t border-dd-line/50 pt-2"
@@ -437,18 +440,18 @@ function BranchCard({
           size="sm"
           variant="secondary"
         >
-          Detail
+          {t('Detail')}
         </ButtonLink>
         {canManage && (
           <TableActionMenu
-            ariaLabel={`Aksi cabang ${item.name}`}
+            ariaLabel={t('Aksi cabang {name}', { name: item.name })}
             disabled={busy}
             items={[
               ...(onEdit
                 ? [
                     {
                       key: 'edit',
-                      label: 'Edit',
+                      label: t('Edit'),
                       icon: <Pencil className="size-4" aria-hidden="true" />,
                       onClick: () => onEdit(item),
                     },
@@ -476,6 +479,7 @@ function BranchCreateForm({
     reason?: string;
   }): Promise<void>;
 }) {
+  const { t } = useBahasa();
   return (
     <form
       id="branch-create-form"
@@ -492,13 +496,13 @@ function BranchCreateForm({
         });
       }}
     >
-      <TextInput name="code" label="Kode cabang" placeholder="DD-BDG" required />
-      <TextInput name="name" label="Nama cabang" placeholder="Daily Dose Bandung" required />
-      <TextInput name="timezone" label="Zona waktu" defaultValue="Asia/Jakarta" required />
+      <TextInput name="code" label={t('Kode cabang')} placeholder="DD-BDG" required /> {/* i18n-abaikan: contoh kode */}
+      <TextInput name="name" label={t('Nama cabang')} placeholder="Daily Dose Bandung" required /> {/* i18n-abaikan: nama merek */}
+      <TextInput name="timezone" label={t('Zona waktu')} defaultValue="Asia/Jakarta" required />
       <TextInput
         name="supportWhatsappE164"
-        label="WhatsApp support"
-        description="Gunakan format E.164, misalnya +628123456789."
+        label={t('WhatsApp support')}
+        description={t('Gunakan format E.164, misalnya +628123456789.')}
         placeholder="+628123456789"
       />
     </form>

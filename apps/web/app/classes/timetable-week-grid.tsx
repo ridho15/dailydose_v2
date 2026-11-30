@@ -5,6 +5,7 @@ import { Check, Lock } from 'lucide-react';
 import type { ClassSlot } from '@/api-clients/class-slot-client';
 import { formatBranchTime } from '@/lib/class-time';
 import { geserDenganPanah, nadaKeterisian, type PosisiKalender } from './class-slot-presenters';
+import { localeIntl, useBahasa, type Bahasa } from '../lib/bahasa';
 
 /** Kelas yang ditampilkan di satu sel sebelum sisanya diringkas jadi "+N kelas lagi". */
 const BATAS_TAMPIL = 2;
@@ -20,9 +21,9 @@ function TitikEnam({ className = '' }: { className?: string }) {
   );
 }
 
-export function labelHari(hari: string) {
+export function labelHari(hari: string, bahasa: Bahasa = 'id') {
   const tanggal = new Date(`${hari}T12:00:00Z`);
-  const namaHari = new Intl.DateTimeFormat('id-ID', { weekday: 'short', timeZone: 'UTC' }).format(
+  const namaHari = new Intl.DateTimeFormat(localeIntl(bahasa), { weekday: 'short', timeZone: 'UTC' }).format(
     tanggal,
   );
   return `${namaHari} ${tanggal.getUTCDate()}`;
@@ -67,6 +68,7 @@ export function TimetableWeekGrid({
   /** Bila diisi, sel kosong bisa diklik untuk membuat kelas pada hari dan jam itu. */
   onCreateAt?(posisi: PosisiKalender): void;
 }) {
+  const { t, bahasa } = useBahasa();
   const [seret, setSeret] = useState<ClassSlot | null>(null);
   const [sasaran, setSasaran] = useState<string | null>(null);
   const [diangkat, setDiangkat] = useState<string | null>(null);
@@ -133,28 +135,28 @@ export function TimetableWeekGrid({
               : 'border border-dd-border-interactive bg-white p-[7px]';
 
     const angka = dibatalkan
-      ? 'Dibatalkan'
+      ? t('Dibatalkan')
       : nada === 'kosong'
-        ? `Kosong, 0/${slot.capacity}`
+        ? t('Kosong, 0/{kapasitas}', { kapasitas: slot.capacity })
         : nada === 'penuh'
-          ? `${slot.bookedCount}/${slot.capacity} penuh`
+          ? t('{terisi}/{kapasitas} penuh', { terisi: slot.bookedCount, kapasitas: slot.capacity })
           : `${slot.bookedCount}/${slot.capacity}`;
 
     const status = dibatalkan
-      ? 'kelas dibatalkan'
+      ? t('kelas dibatalkan')
       : bebas
         ? diangkat === slot.id
-          ? 'sedang dipindah, pakai panah lalu Enter'
-          : 'belum ada peserta, bisa dipindah'
-        : `${slot.bookedCount} peserta sudah booking, jadwal terkunci`;
+          ? t('sedang dipindah, pakai panah lalu Enter')
+          : t('belum ada peserta, bisa dipindah')
+        : t('{n} peserta sudah booking, jadwal terkunci', { n: slot.bookedCount });
 
     const isCheckedIn = Boolean(slot.instructorAttendance?.checkedInAt);
     const checkedInTime = slot.instructorAttendance?.checkedInAt
       ? formatBranchTime(new Date(slot.instructorAttendance.checkedInAt), slot.timezone)
       : null;
     const instructorStatus = isCheckedIn
-      ? `instruktur hadir pk ${checkedInTime}`
-      : 'instruktur belum check-in';
+      ? t('instruktur hadir pk {jam}', { jam: checkedInTime ?? '' })
+      : t('instruktur belum check-in');
 
     return (
       <button
@@ -195,10 +197,10 @@ export function TimetableWeekGrid({
           {isCheckedIn && (
             <span
               className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-dd-success-soft px-1 text-[10px] font-semibold text-dd-forest"
-              title={`Instruktur hadir pk ${checkedInTime}`}
+              title={t('Instruktur hadir pk {jam}', { jam: checkedInTime ?? '' })}
             >
               <Check className="size-2.5 stroke-[3]" aria-hidden="true" />
-              <span>Hadir</span>
+              <span>{t('Hadir')}</span>
             </span>
           )}
         </span>
@@ -213,7 +215,7 @@ export function TimetableWeekGrid({
           {slot.bookingCutoffHours != null && !dibatalkan && (
             <span
               className="rounded bg-dd-forest/10 px-1 py-0.2 text-[10px] font-semibold text-dd-forest"
-              title={`Batas booking: ${slot.bookingCutoffHours} jam sebelum kelas`}
+              title={t('Batas booking: {jam} jam sebelum kelas', { jam: slot.bookingCutoffHours })}
             >
               H-{Math.round(slot.bookingCutoffHours / 24) || 1}
             </span>
@@ -229,7 +231,7 @@ export function TimetableWeekGrid({
     <div
       className="min-w-[980px] overflow-hidden rounded-dd-md border border-dd-border-interactive bg-white"
       role="region"
-      aria-label="Kalender kelas tujuh hari"
+      aria-label={t('Kalender kelas tujuh hari')}
     >
       <div
         className="grid border-b border-dd-border-interactive bg-white"
@@ -243,8 +245,8 @@ export function TimetableWeekGrid({
               day === todayKey ? 'bg-dd-success-soft text-dd-forest' : 'text-dd-muted'
             }`}
           >
-            {labelHari(day)}
-            {day === todayKey && <span className="block">hari ini</span>}
+            {labelHari(day, bahasa)}
+            {day === todayKey && <span className="block">{t('hari ini')}</span>}
           </p>
         ))}
       </div>
@@ -291,17 +293,17 @@ export function TimetableWeekGrid({
                 {onCreateAt && diSini.length === 0 && !seret && (
                   <button
                     type="button"
-                    aria-label={`Buat kelas ${labelHari(day)} ${String(hour).padStart(2, '0')}.00`}
+                    aria-label={t('Buat kelas {hari} {jam}', { hari: labelHari(day, bahasa), jam: `${String(hour).padStart(2, '0')}.00` })}
                     onClick={() => onCreateAt({ hari: day, jam: hour })}
                     className="flex min-h-11 w-full flex-1 items-center justify-center rounded-[7px] text-[13px] font-bold text-dd-forest opacity-0 transition-opacity hover:bg-dd-success-soft hover:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f] motion-reduce:transition-none"
                   >
-                    + Kelas
+                    + {t('Kelas')}
                   </button>
                 )}
                 {jadiTujuan && (
                   <div className="flex min-h-[50px] w-full items-center justify-center rounded-[7px] border-2 border-dashed border-dd-forest bg-dd-success-soft p-1">
                     <span className="text-center text-[13px] font-bold text-dd-forest">
-                      Lepas di sini
+                      {t('Lepas di sini')}
                     </span>
                   </div>
                 )}
@@ -311,7 +313,7 @@ export function TimetableWeekGrid({
                     onClick={() => setSelPenuh((kini) => new Set(kini).add(kunci))}
                     className="w-full rounded-[7px] border border-dashed border-dd-border-interactive px-1 py-1 text-[13px] font-bold text-dd-forest transition hover:border-dd-forest focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
                   >
-                    +{tersembunyi} kelas lagi
+                    {t('+{n} kelas lagi', { n: tersembunyi })}
                   </button>
                 )}
               </div>
@@ -335,6 +337,7 @@ export function TimetableMoveBar({
   onSave(): void;
   onCancel(): void;
 }) {
+  const { t } = useBahasa();
   return (
     <div className="mt-3.5 flex flex-wrap items-start gap-3.5 rounded-dd-md border border-dd-border-interactive bg-white p-4">
       <svg
@@ -351,25 +354,23 @@ export function TimetableMoveBar({
       </svg>
       <div className="min-w-0 flex-[1_1_360px]">
         <p className="m-0 mb-2 text-base font-bold text-dd-ink">
-          Hanya kelas yang belum ada pesertanya bisa dipindah
+          {t('Hanya kelas yang belum ada pesertanya bisa dipindah')}
         </p>
         <div className="mb-2 flex flex-wrap gap-[18px]">
           <span className="flex items-center gap-[7px] text-[15px] text-dd-ink">
             <TitikEnam className="size-[15px] text-dd-forest" />
-            Titik enam, kelas kosong, bisa diseret
+            {t('Titik enam, kelas kosong, bisa diseret')}
           </span>
           <span className="flex items-center gap-[7px] text-[15px] text-dd-ink">
             <Lock className="size-[15px] text-dd-muted" strokeWidth={2.2} aria-hidden="true" />
-            Gembok, sudah ada peserta, jadwal terkunci
+            {t('Gembok, sudah ada peserta, jadwal terkunci')}
           </span>
         </div>
         <p className="m-0 mb-1.5 text-[15px] leading-normal text-dd-muted">
-          Begitu satu orang booking, kelas itu terkunci di jamnya. Memindahkannya berarti
-          memindahkan jadwal orang yang sudah menyiapkan waktunya, dan itu bukan keputusan yang
-          pantas diambil dengan seretan tangan.
+          {t('Begitu satu orang booking, kelas itu terkunci di jamnya. Memindahkannya berarti memindahkan jadwal orang yang sudah menyiapkan waktunya, dan itu bukan keputusan yang pantas diambil dengan seretan tangan.')}
         </p>
         <p className="m-0 text-[15px] text-dd-muted">
-          Tanpa tetikus: pilih kelas kosong, tekan Enter, lalu pakai tombol panah untuk memindahkan.
+          {t('Tanpa tetikus: pilih kelas kosong, tekan Enter, lalu pakai tombol panah untuk memindahkan.')}
         </p>
       </div>
       <div className="flex flex-wrap gap-2.5">
@@ -380,10 +381,10 @@ export function TimetableMoveBar({
           className="min-h-11 rounded-[9px] border-0 bg-dd-forest px-4 text-[15px] font-bold text-white transition hover:bg-dd-forest-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving
-            ? 'Menyimpan…'
+            ? t('Menyimpan…')
             : jumlahTertunda > 1
-              ? `Simpan ${jumlahTertunda} pemindahan`
-              : 'Simpan pemindahan'}
+              ? t('Simpan {n} pemindahan', { n: jumlahTertunda })
+              : t('Simpan pemindahan')}
         </button>
         <button
           type="button"
@@ -391,7 +392,7 @@ export function TimetableMoveBar({
           onClick={onCancel}
           className="min-h-11 rounded-[9px] border border-dd-border-interactive bg-white px-4 text-[15px] font-bold text-dd-ink transition hover:border-dd-forest disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Batalkan
+          {t('Batalkan')}
         </button>
       </div>
     </div>

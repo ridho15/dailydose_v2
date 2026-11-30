@@ -29,6 +29,7 @@ import {
 import { publicContainer } from '../components/public/public-styles';
 import { useSessionContext } from '../session-context';
 import { isCustomerOnlySession } from '../lib/session-audience';
+import { useBahasa } from '../lib/bahasa';
 import { EscalationCard } from './escalation-card';
 import {
   HELP_ERROR_CATALOG,
@@ -42,11 +43,22 @@ import {
   type HelpSection,
 } from './help-data';
 
+/** Teks saat halaman bantuan dimuat (dipakai sebagai fallback Suspense di page.tsx). */
+export function HelpLoadingFallback() {
+  const { t } = useBahasa();
+  return (
+    <div className="grid min-h-[60vh] place-items-center bg-[#FBF9F5] p-8 text-center text-sm font-medium text-dd-muted">
+      {t('Memuat Pusat Bantuan & Panduan Daily Dose…')}
+    </div>
+  );
+}
+
 interface HelpScreenshotViewerProps {
   screenshot?: HelpScreenshot;
 }
 
 function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
+  const { t } = useBahasa();
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [variant, setVariant] = useState<'primary' | 'secondary'>('primary');
 
@@ -72,10 +84,10 @@ function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dd-line/60 pb-3">
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wider text-dd-muted">
-              Tangkapan Layar Asli
+              {t('Tangkapan Layar Asli')}
             </span>
             <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-              Live Capture
+              {t('Tangkapan Langsung')}
             </span>
           </div>
 
@@ -91,7 +103,7 @@ function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
               }`}
             >
               <Laptop className="size-3.5" />
-              <span>Desktop</span>
+              <span>{t('Desktop')}</span>
             </button>
             <button
               type="button"
@@ -103,7 +115,7 @@ function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
               }`}
             >
               <Smartphone className="size-3.5" />
-              <span>Mobile</span>
+              <span>{t('Mobile')}</span>
             </button>
           </div>
         </div>
@@ -120,7 +132,7 @@ function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
                   : 'bg-dd-surface text-dd-muted hover:bg-dd-line hover:text-dd-ink'
               }`}
             >
-              1. Layar Utama
+              {t('1. Layar Utama')}
             </button>
             <button
               type="button"
@@ -131,13 +143,13 @@ function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
                   : 'bg-dd-surface text-dd-muted hover:bg-dd-line hover:text-dd-ink'
               }`}
             >
-              2. {screenshot.secondaryTitle ?? 'Layar Lanjutan'}
+              2. {t(screenshot.secondaryTitle ?? 'Layar Lanjutan')}
             </button>
           </div>
         )}
 
-        <h3 className="mt-3 text-xs sm:text-sm font-bold text-dd-ink">{currentTitle}</h3>
-        <p className="mt-1 text-xs text-dd-muted">{screenshot.description}</p>
+        <h3 className="mt-3 text-xs sm:text-sm font-bold text-dd-ink">{t(currentTitle)}</h3>
+        <p className="mt-1 text-xs text-dd-muted">{t(screenshot.description)}</p>
       </div>
 
       {/* Frame Gambar Screenshot Nyata */}
@@ -146,7 +158,7 @@ function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={currentUrl}
-            alt={`${currentTitle} (${device})`}
+            alt={t('{judul} ({perangkat})', { judul: t(currentTitle), perangkat: t(device) })}
             loading="lazy"
             className={`rounded object-contain shadow-xs transition-all duration-200 ${
               device === 'mobile' ? 'max-h-[360px] w-auto max-w-[220px]' : 'max-h-[280px] w-full'
@@ -155,7 +167,7 @@ function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
         </div>
         <div className="flex items-center justify-between border-t border-dd-line/60 bg-white px-3 py-1.5 text-[11px] text-dd-muted">
           <span>
-            Resolusi: {device === 'desktop' ? '1280 × 800 (Desktop)' : '390 × 844 (Mobile)'}
+            {t('Resolusi: {ukuran}', { ukuran: device === 'desktop' ? `1280 × 800 (${t('Desktop')})` : `390 × 844 (${t('Mobile')})` })}
           </span>
           <a
             href={currentUrl}
@@ -163,7 +175,7 @@ function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 font-semibold text-dd-forest hover:underline"
           >
-            <span>Buka Penuh</span>
+            <span>{t('Buka Penuh')}</span>
             <ExternalLink className="size-3" />
           </a>
         </div>
@@ -173,6 +185,7 @@ function HelpScreenshotViewer({ screenshot }: HelpScreenshotViewerProps) {
 }
 
 export function HelpView() {
+  const { t } = useBahasa();
   const searchParams = useSearchParams();
   const session = useSessionContext()?.session;
   const isStaff = Boolean(session && !isCustomerOnlySession(session));
@@ -213,56 +226,53 @@ export function HelpView() {
     }
   }, [activeRole]);
 
-  // Filter pencarian
+  // Filter pencarian: cocok dengan teks sumber (Indonesia) maupun teks yang sedang ditampilkan.
   const query = searchQuery.trim().toLowerCase();
+  const cocok = (teks: string) =>
+    teks.toLowerCase().includes(query) || t(teks).toLowerCase().includes(query);
 
   const filteredSections = useMemo(() => {
     if (!query) return sectionsForActiveRole;
     return sectionsForActiveRole.filter((section) => {
-      const matchTitle = section.title.toLowerCase().includes(query);
-      const matchPurpose = section.purpose.toLowerCase().includes(query);
-      const matchSteps = section.steps.some(
-        (s) => s.title.toLowerCase().includes(query) || s.description.toLowerCase().includes(query),
-      );
+      const matchTitle = cocok(section.title);
+      const matchPurpose = cocok(section.purpose);
+      const matchSteps = section.steps.some((s) => cocok(s.title) || cocok(s.description));
       const matchErrors = section.failureStates.some(
-        (e) =>
-          e.code.toLowerCase().includes(query) ||
-          e.title.toLowerCase().includes(query) ||
-          e.message.toLowerCase().includes(query),
+        (e) => e.code.toLowerCase().includes(query) || cocok(e.title) || cocok(e.message),
       );
-      const matchConstraints = section.constraints.some(
-        (c) => c.label.toLowerCase().includes(query) || c.limit.toLowerCase().includes(query),
-      );
+      const matchConstraints = section.constraints.some((c) => cocok(c.label) || cocok(c.limit));
       return matchTitle || matchPurpose || matchSteps || matchErrors || matchConstraints;
     });
-  }, [sectionsForActiveRole, query]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `cocok` hanya bergantung pada query dan t
+  }, [sectionsForActiveRole, query, t]);
 
   const filteredErrors = useMemo(() => {
     if (!query) return HELP_ERROR_CATALOG;
     return HELP_ERROR_CATALOG.filter(
       (err) =>
         err.code.toLowerCase().includes(query) ||
-        err.meaning.toLowerCase().includes(query) ||
-        err.commonCause.toLowerCase().includes(query) ||
-        err.resolution.toLowerCase().includes(query),
+        cocok(err.meaning) ||
+        cocok(err.commonCause) ||
+        cocok(err.resolution),
     );
-  }, [query]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `cocok` hanya bergantung pada query dan t
+  }, [query, t]);
 
   const filteredGlossary = useMemo(() => {
     if (!query) return HELP_GLOSSARY;
     return HELP_GLOSSARY.filter(
-      (item) =>
-        item.term.toLowerCase().includes(query) || item.definition.toLowerCase().includes(query),
+      (item) => cocok(item.term) || cocok(item.definition),
     );
-  }, [query]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `cocok` hanya bergantung pada query dan t
+  }, [query, t]);
 
   const filteredFaqs = useMemo(() => {
     if (!query) return HELP_FAQS;
     return HELP_FAQS.filter(
-      (faq) =>
-        faq.question.toLowerCase().includes(query) || faq.answer.toLowerCase().includes(query),
+      (faq) => cocok(faq.question) || cocok(faq.answer),
     );
-  }, [query]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `cocok` hanya bergantung pada query dan t
+  }, [query, t]);
 
   return (
     <div className="min-h-screen bg-[#FBF9F5] font-sans text-dd-ink antialiased">
@@ -271,7 +281,7 @@ export function HelpView() {
         href="#help-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-dd-sm focus:bg-dd-forest focus:px-4 focus:py-2 focus:text-white"
       >
-        Lewati ke konten utama
+        {t('Lewati ke konten utama')}
       </a>
 
       {/* Header Utama */}
@@ -282,18 +292,19 @@ export function HelpView() {
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-dd-forest/10 px-3 py-1 text-xs font-bold text-dd-forest">
                   <BookOpen className="size-3.5" aria-hidden="true" />
-                  Pusat Bantuan &amp; Panduan Terpusat
+                  {t('Pusat Bantuan & Panduan Terpusat')}
                 </span>
                 <span className="rounded-full border border-dd-line bg-dd-surface px-2.5 py-0.5 text-[11px] font-medium text-dd-muted">
-                  DailyDose v2
+                  DailyDose v2 {/* i18n-abaikan: nama produk */}
                 </span>
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-dd-ink sm:text-3xl md:text-4xl">
-                Panduan Resmi Aplikasi &amp; Penanganan Kendala
+                {t('Panduan Resmi Aplikasi & Penanganan Kendala')}
               </h1>
               <p className="max-w-2xl text-sm text-dd-muted sm:text-base">
-                Acuan alur operasional, angka batas sistem, dan solusi terverifikasi untuk
-                Pelanggan, Admin Meja Depan, dan Super Owner.
+                {t(
+                  'Acuan alur operasional, angka batas sistem, dan solusi terverifikasi untuk Pelanggan, Admin Meja Depan, dan Super Owner.',
+                )}
               </p>
             </div>
 
@@ -303,7 +314,7 @@ export function HelpView() {
                 href={isStaff ? '/workspace' : '/'}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-dd-sm border border-dd-line bg-white px-4 py-2 text-xs font-bold text-dd-ink shadow-sm transition hover:border-dd-forest hover:bg-dd-forest/5"
               >
-                <span>{isStaff ? 'Kembali ke Workspace' : 'Ke Beranda'}</span>
+                <span>{isStaff ? t('Kembali ke Workspace') : t('Ke Beranda')}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
@@ -313,7 +324,7 @@ export function HelpView() {
           <div className="mt-8">
             <div className="relative max-w-2xl">
               <label htmlFor="help-search-input" className="sr-only">
-                Cari panduan, kode error, atau istilah
+                {t('Cari panduan, kode error, atau istilah')}
               </label>
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-dd-muted" />
               <input
@@ -321,14 +332,14 @@ export function HelpView() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari solusi kendala (misal: cutoff H-24, foto buram, sesi habis, 4-mata)..."
+                placeholder={t('Cari solusi kendala (misal: cutoff H-24, foto buram, sesi habis, 4-mata)...')}
                 className="w-full rounded-dd-sm border border-dd-line bg-dd-surface py-3 pl-11 pr-10 text-sm text-dd-ink placeholder:text-dd-muted shadow-sm transition focus:border-dd-forest focus:bg-white focus:outline-none focus:ring-1 focus:ring-dd-forest"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Hapus pencarian"
+                  aria-label={t('Hapus pencarian')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-dd-muted hover:text-dd-ink"
                 >
                   <X className="size-4" />
@@ -337,9 +348,13 @@ export function HelpView() {
             </div>
             {query && (
               <p className="mt-2 text-xs text-dd-muted">
-                Menampilkan hasil pencarian untuk:{' '}
-                <strong className="text-dd-ink">"{searchQuery}"</strong> ({filteredSections.length}{' '}
-                alur, {filteredErrors.length} kode error, {filteredGlossary.length} glosarium).
+                {t('Menampilkan hasil pencarian untuk:')}{' '}
+                <strong className="text-dd-ink">"{searchQuery}"</strong>{' '}
+                {t('({alur} alur, {error} kode error, {glosarium} glosarium).', {
+                  alur: filteredSections.length,
+                  error: filteredErrors.length,
+                  glosarium: filteredGlossary.length,
+                })}
               </p>
             )}
           </div>
@@ -347,7 +362,7 @@ export function HelpView() {
           {/* Tiga Tab Audiens (Customer, Admin, Super Admin) */}
           <nav
             role="tablist"
-            aria-label="Pilih Audiens Panduan"
+            aria-label={t('Pilih Audiens Panduan')}
             className="mt-8 flex flex-wrap gap-2 border-b border-dd-line/60 pb-px"
           >
             <button
@@ -364,9 +379,9 @@ export function HelpView() {
               }`}
             >
               <UserCheck className="size-4" aria-hidden="true" />
-              <span>1. Pelanggan / Member</span>
+              <span>{t('1. Pelanggan / Member')}</span>
               <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-semibold text-dd-muted">
-                {HELP_SECTIONS_CUSTOMER.length} Alur
+                {t('{n} Alur', { n: HELP_SECTIONS_CUSTOMER.length })}
               </span>
             </button>
 
@@ -384,9 +399,9 @@ export function HelpView() {
               }`}
             >
               <ClipboardList className="size-4" aria-hidden="true" />
-              <span>2. Admin &amp; Operasional Cabang</span>
+              <span>{t('2. Admin & Operasional Cabang')}</span>
               <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-semibold text-dd-muted">
-                {HELP_SECTIONS_ADMIN.length} Alur
+                {t('{n} Alur', { n: HELP_SECTIONS_ADMIN.length })}
               </span>
             </button>
 
@@ -404,9 +419,9 @@ export function HelpView() {
               }`}
             >
               <LayoutDashboard className="size-4" aria-hidden="true" />
-              <span>3. Super Admin &amp; Pemilik</span>
+              <span>{t('3. Super Admin & Pemilik')}</span>
               <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-semibold text-dd-muted">
-                {HELP_SECTIONS_SUPER_ADMIN.length} Alur
+                {t('{n} Alur', { n: HELP_SECTIONS_SUPER_ADMIN.length })}
               </span>
             </button>
           </nav>
@@ -421,12 +436,11 @@ export function HelpView() {
             <div className="sticky top-6 space-y-6">
               <div className="rounded-dd-sm border border-dd-line/80 bg-white p-4 shadow-sm">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-dd-muted">
-                  Daftar Alur{' '}
                   {activeRole === 'customer'
-                    ? 'Member'
+                    ? t('Daftar Alur Member')
                     : activeRole === 'admin'
-                      ? 'Admin Cabang'
-                      : 'Super Admin'}
+                      ? t('Daftar Alur Admin Cabang')
+                      : t('Daftar Alur Super Admin')}
                 </h2>
                 <nav className="mt-3 flex flex-col space-y-1">
                   {filteredSections.map((sec) => (
@@ -435,7 +449,7 @@ export function HelpView() {
                       href={`#${sec.id}`}
                       className="block rounded-dd-sm px-3 py-2 text-xs font-medium text-dd-ink transition hover:bg-black/5 hover:text-dd-forest"
                     >
-                      <span className="line-clamp-1">{sec.title}</span>
+                      <span className="line-clamp-1">{t(sec.title)}</span>
                     </a>
                   ))}
                   <div className="my-2 border-t border-dd-line/60" />
@@ -443,37 +457,38 @@ export function HelpView() {
                     href="#bagian-umum-glosarium"
                     className="block rounded-dd-sm px-3 py-2 text-xs font-medium text-dd-muted hover:bg-black/5 hover:text-dd-ink"
                   >
-                    Glosarium Istilah
+                    {t('Glosarium Istilah')}
                   </a>
                   <a
                     href="#bagian-umum-error"
                     className="block rounded-dd-sm px-3 py-2 text-xs font-medium text-dd-muted hover:bg-black/5 hover:text-dd-ink"
                   >
-                    Tabel Kode Error
+                    {t('Tabel Kode Error')}
                   </a>
                   <a
                     href="#bagian-umum-khusus"
                     className="block rounded-dd-sm px-3 py-2 text-xs font-medium text-dd-muted hover:bg-black/5 hover:text-dd-ink"
                   >
-                    Solusi Masalah Khas
+                    {t('Solusi Masalah Khas')}
                   </a>
                   <a
                     href="#bagian-umum-faq"
                     className="block rounded-dd-sm px-3 py-2 text-xs font-medium text-dd-muted hover:bg-black/5 hover:text-dd-ink"
                   >
-                    FAQ
+                    {t('FAQ')}
                   </a>
                 </nav>
               </div>
 
               {/* Box Info Bantuan Pusat Cepat */}
               <div className="rounded-dd-sm border border-dd-forest/20 bg-dd-forest/5 p-4 text-xs">
-                <p className="font-bold text-dd-forest">Kontak Pusat Resmi:</p>
+                <p className="font-bold text-dd-forest">{t('Kontak Pusat Resmi:')}</p>
                 <p className="mt-1 text-dd-muted">
-                  WhatsApp: <strong className="text-dd-ink">+62 895-3297-36127</strong>
+                  {t('WhatsApp:')} <strong className="text-dd-ink">+62 895-3297-36127</strong>
                 </p>
                 <p className="text-dd-muted">
-                  Email: <strong className="text-dd-ink">halo@dailydosepilates.id</strong>
+                  {/* i18n-abaikan: alamat email */}
+                  {t('Email:')} <strong className="text-dd-ink">halo@dailydosepilates.id</strong>
                 </p>
               </div>
             </div>
@@ -490,16 +505,16 @@ export function HelpView() {
               {filteredSections.length === 0 ? (
                 <div className="rounded-dd-sm border border-dd-line bg-white p-8 text-center">
                   <AlertCircle className="mx-auto size-8 text-dd-muted" />
-                  <h3 className="mt-2 text-sm font-bold text-dd-ink">Tidak ada alur yang cocok</h3>
+                  <h3 className="mt-2 text-sm font-bold text-dd-ink">{t('Tidak ada alur yang cocok')}</h3>
                   <p className="mt-1 text-xs text-dd-muted">
-                    Coba kata kunci lain atau periksa tab audiens lainnya.
+                    {t('Coba kata kunci lain atau periksa tab audiens lainnya.')}
                   </p>
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     className="mt-4 inline-flex items-center rounded-dd-sm bg-dd-forest px-4 py-2 text-xs font-bold text-white hover:bg-dd-forest/90"
                   >
-                    Reset Pencarian
+                    {t('Reset Pencarian')}
                   </button>
                 </div>
               ) : (
@@ -513,20 +528,20 @@ export function HelpView() {
                     <div className="border-b border-dd-line/60 pb-5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-dd-forest/10 px-2.5 py-0.5 text-[11px] font-bold text-dd-forest uppercase">
-                          {section.badge}
+                          {t(section.badge)}
                         </span>
                         <span className="text-xs text-dd-muted">
-                          Hak Akses: <strong className="text-dd-ink">{section.requiredRole}</strong>
+                          {t('Hak Akses:')} <strong className="text-dd-ink">{t(section.requiredRole)}</strong>
                         </span>
                       </div>
                       <h2 className="mt-2 text-xl font-bold tracking-tight text-dd-ink sm:text-2xl">
-                        {section.title}
+                        {t(section.title)}
                       </h2>
                       <p className="mt-1 text-xs text-dd-muted sm:text-sm">
-                        <strong className="text-dd-ink">Tujuan:</strong> {section.purpose}
+                        <strong className="text-dd-ink">{t('Tujuan:')}</strong> {t(section.purpose)}
                       </p>
                       <p className="mt-1 text-xs text-dd-muted">
-                        <strong className="text-dd-ink">Prasyarat:</strong> {section.prerequisites}
+                        <strong className="text-dd-ink">{t('Prasyarat:')}</strong> {t(section.prerequisites)}
                       </p>
                     </div>
 
@@ -535,7 +550,7 @@ export function HelpView() {
                       {/* Langkah Demi Langkah */}
                       <div className="space-y-4">
                         <h3 className="text-xs font-bold uppercase tracking-wider text-dd-muted">
-                          Langkah Demi Langkah
+                          {t('Langkah Demi Langkah')}
                         </h3>
                         <ol className="m-0 list-none space-y-3 p-0">
                           {section.steps.map((step) => (
@@ -548,14 +563,14 @@ export function HelpView() {
                               </span>
                               <div className="space-y-1">
                                 <h4 className="text-xs font-bold text-dd-ink sm:text-sm">
-                                  {step.title}
+                                  {t(step.title)}
                                 </h4>
                                 <p className="text-xs text-dd-muted leading-relaxed">
-                                  {step.description}
+                                  {t(step.description)}
                                 </p>
                                 {step.tips && (
                                   <p className="text-[11px] text-dd-forest italic">
-                                    💡 Tips: {step.tips}
+                                    💡 {t('Tips:')} {t(step.tips)}
                                   </p>
                                 )}
                               </div>
@@ -575,17 +590,17 @@ export function HelpView() {
                         <div className="flex items-center gap-2 text-emerald-800">
                           <CheckCircle2 className="size-4 shrink-0 text-emerald-700" />
                           <h3 className="text-xs font-bold uppercase tracking-wider">
-                            Hasil Berhasil
+                            {t('Hasil Berhasil')}
                           </h3>
                         </div>
                         <h4 className="mt-2 text-sm font-bold text-emerald-950">
-                          {section.successState.title}
+                          {t(section.successState.title)}
                         </h4>
                         <p className="mt-1 text-xs text-emerald-900 leading-relaxed">
-                          {section.successState.message}
+                          {t(section.successState.message)}
                         </p>
                         <p className="mt-2 border-t border-emerald-200/80 pt-2 text-[11px] font-medium text-emerald-800">
-                          ➡️ Langkah Selanjutnya: {section.successState.nextStep}
+                          ➡️ {t('Langkah Selanjutnya:')} {t(section.successState.nextStep)}
                         </p>
                       </div>
 
@@ -594,7 +609,7 @@ export function HelpView() {
                         <div className="flex items-center gap-2 text-amber-900">
                           <AlertTriangle className="size-4 shrink-0 text-amber-700" />
                           <h3 className="text-xs font-bold uppercase tracking-wider">
-                            Hasil Gagal &amp; Penanganan
+                            {t('Hasil Gagal & Penanganan')}
                           </h3>
                         </div>
                         <div className="mt-2 space-y-3">
@@ -603,16 +618,16 @@ export function HelpView() {
                               <span className="font-mono text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">
                                 {fail.code}
                               </span>
-                              <h4 className="text-xs font-bold text-amber-950">{fail.title}</h4>
+                              <h4 className="text-xs font-bold text-amber-950">{t(fail.title)}</h4>
                               <p className="text-[11px] text-amber-900">
-                                <em>Pesan: "{fail.message}"</em>
+                                <em>{t('Pesan:')} "{t(fail.message)}"</em>
                               </p>
                               <p className="text-[11px] text-amber-800">
-                                <strong>Penyebab:</strong> {fail.cause}
+                                <strong>{t('Penyebab:')}</strong> {t(fail.cause)}
                               </p>
                               <ul className="m-0 list-disc pl-4 text-[11px] text-amber-900">
                                 {fail.stepsToResolve.map((st, i) => (
-                                  <li key={i}>{st}</li>
+                                  <li key={i}>{t(st)}</li>
                                 ))}
                               </ul>
                             </div>
@@ -626,7 +641,7 @@ export function HelpView() {
                       <div className="mt-6 rounded-dd-sm border border-dd-line/80 bg-dd-surface/40 p-4">
                         <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-dd-muted">
                           <Clock className="size-3.5 text-dd-forest" />
-                          <span>Pembatasan Resmi Sistem</span>
+                          <span>{t('Pembatasan Resmi Sistem')}</span>
                         </h3>
                         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                           {section.constraints.map((c, i) => (
@@ -635,16 +650,16 @@ export function HelpView() {
                               className="rounded border border-dd-line/60 bg-white p-3 text-xs"
                             >
                               <div className="flex items-center justify-between">
-                                <span className="font-bold text-dd-ink">{c.label}</span>
+                                <span className="font-bold text-dd-ink">{t(c.label)}</span>
                                 <span className="font-mono font-semibold text-dd-forest">
-                                  {c.limit}
+                                  {t(c.limit)}
                                 </span>
                               </div>
                               <p className="mt-1 text-[11px] text-dd-muted">
-                                <strong>Alasan:</strong> {c.reason}
+                                <strong>{t('Alasan:')}</strong> {t(c.reason)}
                               </p>
                               <p className="mt-0.5 text-[11px] text-dd-forest">
-                                <strong>Solusi / Jalur Alternatif:</strong> {c.alternative}
+                                <strong>{t('Solusi / Jalur Alternatif:')}</strong> {t(c.alternative)}
                               </p>
                             </div>
                           ))}
@@ -675,12 +690,11 @@ export function HelpView() {
                   <div className="flex items-center gap-2">
                     <FileText className="size-5 text-dd-forest" />
                     <h2 className="text-xl font-bold text-dd-ink">
-                      Glosarium Istilah Resmi Daily Dose
+                      {t('Glosarium Istilah Resmi Daily Dose')}
                     </h2>
                   </div>
                   <p className="mt-1 text-xs text-dd-muted sm:text-sm">
-                    Kamus istilah teknis dan operasional yang dipakai di seluruh modul Daily Dose
-                    Pilates.
+                    {t('Kamus istilah teknis dan operasional yang dipakai di seluruh modul Daily Dose Pilates.')}
                   </p>
 
                   <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -690,13 +704,13 @@ export function HelpView() {
                         className="rounded-dd-sm border border-dd-line/70 bg-dd-surface/30 p-3.5"
                       >
                         <div className="flex items-center justify-between">
-                          <h3 className="text-xs font-bold text-dd-ink">{item.term}</h3>
+                          <h3 className="text-xs font-bold text-dd-ink">{t(item.term)}</h3>
                           <span className="rounded bg-black/5 px-2 py-0.5 text-[10px] font-semibold text-dd-muted">
-                            {item.category}
+                            {t(item.category)}
                           </span>
                         </div>
                         <p className="mt-1.5 text-xs text-dd-muted leading-relaxed">
-                          {item.definition}
+                          {t(item.definition)}
                         </p>
                       </div>
                     ))}
@@ -711,23 +725,23 @@ export function HelpView() {
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="size-5 text-amber-700" />
                     <h2 className="text-xl font-bold text-dd-ink">
-                      Tabel Lengkap Kode Error &amp; Respons Sistem
+                      {t('Tabel Lengkap Kode Error & Respons Sistem')}
                     </h2>
                   </div>
                   <p className="mt-1 text-xs text-dd-muted sm:text-sm">
-                    Daftar seluruh kode masalah yang dikeluarkan server Daily Dose beserta penyebab
-                    dan cara penyelesaiannya.
+                    {t('Daftar seluruh kode masalah yang dikeluarkan server Daily Dose beserta penyebab dan cara penyelesaiannya.')}
                   </p>
 
                   <div className="mt-6 overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-dd-line bg-dd-surface/80 text-dd-muted uppercase">
-                          <th className="p-3 font-bold">Kode Error</th>
+                          <th className="p-3 font-bold">{t('Kode Error')}</th>
+                          {/* i18n-abaikan: singkatan protokol */}
                           <th className="p-3 font-bold">HTTP</th>
-                          <th className="p-3 font-bold">Arti Pesan</th>
-                          <th className="p-3 font-bold">Penyebab Umum</th>
-                          <th className="p-3 font-bold">Solusi Langkah Demi Langkah</th>
+                          <th className="p-3 font-bold">{t('Arti Pesan')}</th>
+                          <th className="p-3 font-bold">{t('Penyebab Umum')}</th>
+                          <th className="p-3 font-bold">{t('Solusi Langkah Demi Langkah')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-dd-line/60">
@@ -737,9 +751,9 @@ export function HelpView() {
                               {err.code}
                             </td>
                             <td className="p-3 font-mono text-dd-muted">{err.httpStatus}</td>
-                            <td className="p-3 font-semibold text-dd-ink">{err.meaning}</td>
-                            <td className="p-3 text-dd-muted">{err.commonCause}</td>
-                            <td className="p-3 text-dd-ink leading-relaxed">{err.resolution}</td>
+                            <td className="p-3 font-semibold text-dd-ink">{t(err.meaning)}</td>
+                            <td className="p-3 text-dd-muted">{t(err.commonCause)}</td>
+                            <td className="p-3 text-dd-ink leading-relaxed">{t(err.resolution)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -752,24 +766,24 @@ export function HelpView() {
                   id="bagian-umum-khusus"
                   className="scroll-mt-6 rounded-dd-sm border border-dd-line/80 bg-white p-6 sm:p-8 shadow-sm"
                 >
-                  <h2 className="text-xl font-bold text-dd-ink">Penanganan Masalah Khas</h2>
+                  <h2 className="text-xl font-bold text-dd-ink">{t('Penanganan Masalah Khas')}</h2>
                   <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
                     {/* Menu Tidak Muncul */}
                     <div className="rounded-dd-sm border border-dd-line p-4 space-y-2">
                       <div className="flex items-center gap-2 text-dd-forest">
                         <Menu className="size-4" />
                         <h3 className="text-xs font-bold uppercase tracking-wider">
-                          &quot;Menu Saya Tidak Muncul&quot;
+                          {'"'}{t('Menu Saya Tidak Muncul')}{'"'}
                         </h3>
                       </div>
                       <p className="text-xs text-dd-muted leading-relaxed">
-                        Staf Front Desk dibatasi pada 4 menu utama (Hari Ini, Timetable, Booking,
-                        Kas). Menu lain memerlukan hak Manager/Finance/Owner serta pemilihan{' '}
-                        <strong>Cabang Aktif</strong> di topbar.
+                        {t(
+                          'Staf Front Desk dibatasi pada 4 menu utama (Hari Ini, Timetable, Booking, Kas). Menu lain memerlukan hak Manager/Finance/Owner serta pemilihan',
+                        )}{' '}
+                        <strong>{t('Cabang Aktif')}</strong> {t('di topbar.')}
                       </p>
                       <p className="text-[11px] text-dd-forest">
-                        <strong>Solusi:</strong> Pastikan Anda memilih cabang di dropdown topbar
-                        atas.
+                        <strong>{t('Solusi:')}</strong> {t('Pastikan Anda memilih cabang di dropdown topbar atas.')}
                       </p>
                     </div>
 
@@ -778,17 +792,16 @@ export function HelpView() {
                       <div className="flex items-center gap-2 text-dd-forest">
                         <KeyRound className="size-4" />
                         <h3 className="text-xs font-bold uppercase tracking-wider">
-                          &quot;Sesi Berakhir / Habis&quot;
+                          {'"'}{t('Sesi Berakhir / Habis')}{'"'}
                         </h3>
                       </div>
                       <p className="text-xs text-dd-muted leading-relaxed">
-                        Access token berlaku 15 menit dan diperbarui otomatis via Refresh Token (30
-                        hari). Jika token dipakai bersamaan di browser lain, sistem mencabut sesi
-                        demi keamanan.
+                        {t(
+                          'Access token berlaku 15 menit dan diperbarui otomatis via Refresh Token (30 hari). Jika token dipakai bersamaan di browser lain, sistem mencabut sesi demi keamanan.',
+                        )}
                       </p>
                       <p className="text-[11px] text-dd-forest">
-                        <strong>Solusi:</strong> Masuk kembali melalui halaman /sign-in untuk
-                        membuat sesi baru.
+                        <strong>{t('Solusi:')}</strong> {t('Masuk kembali melalui halaman /sign-in untuk membuat sesi baru.')}
                       </p>
                     </div>
 
@@ -797,16 +810,17 @@ export function HelpView() {
                       <div className="flex items-center gap-2 text-dd-forest">
                         <WifiOff className="size-4" />
                         <h3 className="text-xs font-bold uppercase tracking-wider">
-                          &quot;Koneksi Offline &amp; Gangguan&quot;
+                          {'"'}{t('Koneksi Offline & Gangguan')}{'"'}
                         </h3>
                       </div>
                       <p className="text-xs text-dd-muted leading-relaxed">
-                        Sistem dilengkapi <em>Kunci Anti-Duplikasi Otomatis</em>. Jika jaringan
-                        terputus saat checkout atau booking, kuota Anda tidak akan terpotong ganda
-                        saat tombol ditekan ulang.
+                        {t('Sistem dilengkapi')} <em>{t('Kunci Anti-Duplikasi Otomatis')}</em>.{' '}
+                        {t(
+                          'Jika jaringan terputus saat checkout atau booking, kuota Anda tidak akan terpotong ganda saat tombol ditekan ulang.',
+                        )}
                       </p>
                       <p className="text-[11px] text-dd-forest">
-                        <strong>Solusi:</strong> Periksa koneksi internet, lalu muat ulang halaman.
+                        <strong>{t('Solusi:')}</strong> {t('Periksa koneksi internet, lalu muat ulang halaman.')}
                       </p>
                     </div>
                   </div>
@@ -819,7 +833,7 @@ export function HelpView() {
                 >
                   <div className="flex items-center gap-2">
                     <HelpCircle className="size-5 text-dd-forest" />
-                    <h2 className="text-xl font-bold text-dd-ink">Pertanyaan Umum (FAQ)</h2>
+                    <h2 className="text-xl font-bold text-dd-ink">{t('Pertanyaan Umum (FAQ)')}</h2>
                   </div>
 
                   <div className="mt-6 space-y-4">
@@ -829,11 +843,11 @@ export function HelpView() {
                         className="group rounded-dd-sm border border-dd-line bg-dd-surface/30 p-4 transition open:bg-white"
                       >
                         <summary className="flex cursor-pointer items-center justify-between text-xs sm:text-sm font-bold text-dd-ink">
-                          <span>{faq.question}</span>
+                          <span>{t(faq.question)}</span>
                           <ChevronDown className="size-4 text-dd-muted transition-transform group-open:rotate-180" />
                         </summary>
                         <p className="mt-3 text-xs text-dd-muted leading-relaxed border-t border-dd-line/40 pt-3">
-                          {faq.answer}
+                          {t(faq.answer)}
                         </p>
                       </details>
                     ))}

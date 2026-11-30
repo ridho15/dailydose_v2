@@ -29,22 +29,24 @@ import { useSessionContext } from '../session-context';
 import type { HeroCarouselPayload, HeroSlideItem } from '@/api-clients/account-client';
 import { contentFailure, request } from './content-api';
 import { FaqEditor } from './faq-editor';
+import { useBahasa, tr } from '../lib/bahasa';
 
 const field =
   'min-h-11 w-full rounded-dd-md border border-dd-line bg-white px-3.5 py-2 text-sm text-dd-ink focus:border-dd-forest focus:outline-none focus:ring-1 focus:ring-dd-forest transition';
 
 const PRESET_IMAGES = [
-  { label: 'Reformer Hero (Default)', value: '/images/public/landing/hero-pilates.png' },
-  { label: 'Reformer Group Class', value: '/images/public/classes/reformer-pilates.png' },
+  { label: 'Reformer Hero (Bawaan)', value: '/images/public/landing/hero-pilates.png' },
+  { label: 'Kelas Grup Reformer', value: '/images/public/classes/reformer-pilates.png' },
   { label: 'Cadillac & Tower Pilates', value: '/images/public/classes/cadillac-pilates.png' },
-  { label: 'Studio Showcase Reception', value: '/images/public/landing/studio-showcase.png' },
-  { label: 'Mat Pilates Studio', value: '/images/public/classes/mat-pilates.png' },
-  { label: 'Chair Pilates Equipment', value: '/images/public/classes/chair-pilates.png' },
+  { label: 'Area Resepsionis Studio', value: '/images/public/landing/studio-showcase.png' },
+  { label: 'Studio Mat Pilates', value: '/images/public/classes/mat-pilates.png' },
+  { label: 'Alat Chair Pilates', value: '/images/public/classes/chair-pilates.png' },
 ];
 
 export { contentFailure };
 
 export function PublicContentManagementView() {
+  const { t } = useBahasa();
   const session = useSessionContext()?.session;
   const feedback = useAppFeedback();
   const [activeTab, setActiveTab] = useState<'slider' | 'faq'>('slider');
@@ -95,7 +97,7 @@ export function PublicContentManagementView() {
           });
         }
       })
-      .catch(() => setError('Konten publik belum dapat dimuat.'));
+      .catch(() => setError(tr('Konten publik belum dapat dimuat.')));
   }, []);
 
   useEffect(() => {
@@ -109,13 +111,13 @@ export function PublicContentManagementView() {
     // Validate type
     const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!validTypes.includes(file.type)) {
-      setError('Format file tidak didukung. Harap pilih gambar bertipe JPG, PNG, atau WEBP.');
+      setError(t('Format file tidak didukung. Harap pilih gambar bertipe JPG, PNG, atau WEBP.'));
       return;
     }
 
     // Validate size (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
-      setError('Ukuran file terlalu besar. Maksimal ukuran gambar adalah 5 MB.');
+      setError(t('Ukuran file terlalu besar. Maksimal ukuran gambar adalah 5 MB.'));
       return;
     }
 
@@ -141,21 +143,21 @@ export function PublicContentManagementView() {
             setImagePreviewUrl(uploadRes.url);
             const input = document.getElementById('slideImageSrcInput') as HTMLInputElement;
             if (input) input.value = uploadRes.url;
-            setSuccessMessage('Gambar custom berhasil diunggah!');
+            setSuccessMessage(t('Gambar custom berhasil diunggah!'));
           }
         } catch {
-          setError('Gagal mengunggah file gambar ke server.');
+          setError(t('Gagal mengunggah file gambar ke server.'));
         } finally {
           setUploadingImage(false);
         }
       };
       reader.onerror = () => {
-        setError('Gagal membaca file gambar lokal.');
+        setError(t('Gagal membaca file gambar lokal.'));
         setUploadingImage(false);
       };
       reader.readAsDataURL(file);
     } catch {
-      setError('Terjadi kesalahan saat memproses gambar.');
+      setError(t('Terjadi kesalahan saat memproses gambar.'));
       setUploadingImage(false);
     }
   }
@@ -171,11 +173,11 @@ export function PublicContentManagementView() {
         body: JSON.stringify({ payload: sliderConfig }),
       });
       setSuccessMessage(
-        'Slider beranda tersimpan. Halaman utama memperbarui tampilannya dalam beberapa menit (cache situs).',
+        t('Slider beranda tersimpan. Halaman utama memperbarui tampilannya dalam beberapa menit (cache situs).'),
       );
       await load();
     } catch (cause) {
-      setError(contentFailure(cause, 'Gagal menyimpan konfigurasi slider.'));
+      setError(contentFailure(cause, t('Gagal menyimpan konfigurasi slider.')));
     } finally {
       setBusy(false);
     }
@@ -185,19 +187,19 @@ export function PublicContentManagementView() {
   async function resetSlider() {
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Kembalikan ke slide bawaan?',
-      message: 'Isi slider yang tersimpan tidak lagi dipakai situs; beranda memakai slide bawaan.',
-      confirmLabel: 'Kembalikan',
+      title: t('Kembalikan ke slide bawaan?'),
+      message: t('Isi slider yang tersimpan tidak lagi dipakai situs; beranda memakai slide bawaan.'),
+      confirmLabel: t('Kembalikan'),
     });
     if (!accepted) return;
     setBusy(true);
     setError('');
     try {
       await request('/public-content-management/HERO_CAROUSEL/reset', { method: 'POST', body: JSON.stringify({}) });
-      setSuccessMessage('Beranda kembali memakai slide bawaan.');
+      setSuccessMessage(t('Beranda kembali memakai slide bawaan.'));
       await load();
     } catch (cause) {
-      setError(contentFailure(cause, 'Slider belum dapat dikembalikan ke bawaan.'));
+      setError(contentFailure(cause, t('Slider belum dapat dikembalikan ke bawaan.')));
     } finally {
       setBusy(false);
     }
@@ -228,9 +230,9 @@ export function PublicContentManagementView() {
   async function deleteSlide(index: number) {
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Hapus slide?',
-      message: 'Slide dihapus dari daftar ini. Simpan slider untuk menerapkannya di situs.',
-      confirmLabel: 'Hapus slide',
+      title: t('Hapus slide?'),
+      message: t('Slide dihapus dari daftar ini. Simpan slider untuk menerapkannya di situs.'),
+      confirmLabel: t('Hapus slide'),
     });
     if (!accepted) return;
     const updated = sliderConfig.slides
@@ -298,7 +300,7 @@ export function PublicContentManagementView() {
     return error ? (
       <Feedback kind="error">{error}</Feedback>
     ) : (
-      <Skeleton label="Memuat Manajemen Konten Publik" />
+      <Skeleton label={t('Memuat Manajemen Konten Publik')} />
     );
   }
 
@@ -306,12 +308,12 @@ export function PublicContentManagementView() {
     <main className="space-y-6" aria-labelledby="content-mgmt-title">
       <div className="space-y-4">
         <AdminPageHeader
-          title="Manajemen Konten Publik"
-          description="Kelola banner carousel beranda dan FAQ halaman kelas Daily Dose Pilates. Perubahan langsung tampil di situs setelah disimpan."
+          title={t('Manajemen Konten Publik')}
+          description={t('Kelola banner carousel beranda dan FAQ halaman kelas Daily Dose Pilates. Perubahan langsung tampil di situs setelah disimpan.')}
           titleId="content-mgmt-title"
           actions={
             <ButtonLink href="/" target="_blank" variant="secondary" className="inline-flex items-center gap-1.5">
-              <span>Lihat Halaman Utama</span>
+              <span>{t('Lihat Halaman Utama')}</span>
               <ExternalLink className="size-3.5" />
             </ButtonLink>
           }
@@ -329,7 +331,7 @@ export function PublicContentManagementView() {
             }`}
           >
             <Sliders className="size-4" />
-            Hero Carousel Beranda ({sliderConfig.slides.length} Slide)
+            {t('Hero Carousel Beranda ({length} Slide)', { length: sliderConfig.slides.length })}
           </button>
           <button
             type="button"
@@ -341,7 +343,7 @@ export function PublicContentManagementView() {
             }`}
           >
             <HelpCircle className="size-4" />
-            FAQ Halaman Kelas
+            {t('FAQ Halaman Kelas')}
           </button>
         </div>
       </div>
@@ -356,21 +358,19 @@ export function PublicContentManagementView() {
           <div className="rounded-dd-xl border border-dd-line bg-white p-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-dd-line/60 pb-4">
               <div>
-                <h2 className="text-lg font-bold text-dd-ink">Pengaturan Slider Beranda</h2>
+                <h2 className="text-lg font-bold text-dd-ink">{t('Pengaturan Slider Beranda')}</h2>
                 <p className="mt-0.5 text-xs text-dd-muted">
-                  Atur waktu rotasi banner otomatis dan kelola slide yang aktif di halaman depan.
-                  Beranda situs berbahasa Inggris: tulis judul, deskripsi, dan tombol dalam bahasa
-                  Inggris.
+                  {t('Atur waktu rotasi banner otomatis dan kelola slide yang aktif di halaman depan. Beranda situs berbahasa Inggris: tulis judul, deskripsi, dan tombol dalam bahasa Inggris.')}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {liveHero && (
                   <Button variant="secondary" disabled={busy} onClick={() => void resetSlider()}>
-                    Kembalikan ke Bawaan
+                    {t('Kembalikan ke Bawaan')}
                   </Button>
                 )}
                 <Button disabled={busy} loading={busy} onClick={() => void saveSlider()}>
-                  Simpan & Tampilkan di Website
+                  {t('Simpan & Tampilkan di Website')}
                 </Button>
               </div>
             </div>
@@ -378,8 +378,7 @@ export function PublicContentManagementView() {
             {perluTerjemahan && (
               <div className="mt-4">
                 <Feedback kind="warning">
-                  Slide di bawah adalah isi lama berbahasa Indonesia dan belum tampil di beranda.
-                  Terjemahkan teksnya ke bahasa Inggris, lalu tekan Simpan &amp; Tampilkan di Website.
+                  {t('Slide di bawah adalah isi lama berbahasa Indonesia dan belum tampil di beranda. Terjemahkan teksnya ke bahasa Inggris, lalu tekan Simpan & Tampilkan di Website.')}
                 </Feedback>
               </div>
             )}
@@ -395,14 +394,14 @@ export function PublicContentManagementView() {
                   className="size-4 rounded text-dd-forest focus:ring-dd-forest"
                 />
                 <div>
-                  <span className="block text-xs font-bold text-dd-ink">Auto-play Aktif</span>
-                  <span className="text-[11px] text-dd-muted">Slide berganti otomatis</span>
+                  <span className="block text-xs font-bold text-dd-ink">{t('Auto-play Aktif')}</span>
+                  <span className="text-[11px] text-dd-muted">{t('Slide berganti otomatis')}</span>
                 </div>
               </label>
 
               <div>
                 <label className="block text-[13px] font-bold text-dd-forest mb-1">
-                  Durasi Tiap Slide (Detik)
+                  {t('Durasi Tiap Slide (Detik)')}
                 </label>
                 <select
                   value={sliderConfig.intervalMs / 1000}
@@ -414,20 +413,19 @@ export function PublicContentManagementView() {
                   }
                   className={field}
                 >
-                  <option value={3}>3 Detik (Cepat)</option>
-                  <option value={4}>4 Detik</option>
-                  <option value={5}>5 Detik (Ideal)</option>
-                  <option value={6}>6 Detik (Standar)</option>
-                  <option value={8}>8 Detik (Santai)</option>
-                  <option value={10}>10 Detik</option>
+                  <option value={3}>{t('3 Detik (Cepat)')}</option>
+                  <option value={4}>{t('4 Detik')}</option>
+                  <option value={5}>{t('5 Detik (Ideal)')}</option>
+                  <option value={6}>{t('6 Detik (Standar)')}</option>
+                  <option value={8}>{t('8 Detik (Santai)')}</option>
+                  <option value={10}>{t('10 Detik')}</option>
                 </select>
               </div>
 
               <div className="flex items-center justify-between rounded-dd-lg border border-dd-line bg-dd-surface-muted p-3">
-                <span className="text-xs text-dd-muted">Slide Aktif Ditampilkan:</span>
+                <span className="text-xs text-dd-muted">{t('Slide Aktif Ditampilkan:')}</span>
                 <span className="text-sm font-bold text-dd-forest">
-                  {sliderConfig.slides.filter((s) => s.active).length} dari{' '}
-                  {sliderConfig.slides.length} Slide
+                  {t('{aktif} dari {length} Slide', { aktif: sliderConfig.slides.filter((s) => s.active).length, length: sliderConfig.slides.length })}
                 </span>
               </div>
             </div>
@@ -437,14 +435,14 @@ export function PublicContentManagementView() {
           <div className="rounded-dd-xl border border-dd-line bg-white p-6">
             <div className="flex items-center justify-between border-b border-dd-line/60 pb-4">
               <div>
-                <h3 className="text-base font-bold text-dd-ink">Daftar Slide Banner</h3>
+                <h3 className="text-base font-bold text-dd-ink">{t('Daftar Slide Banner')}</h3>
                 <p className="mt-0.5 text-xs text-dd-muted">
-                  Gunakan tombol panah untuk mengatur urutan tampilan di beranda.
+                  {t('Gunakan tombol panah untuk mengatur urutan tampilan di beranda.')}
                 </p>
               </div>
               {!showSlideForm && (
                 <Button size="sm" onClick={openCreateForm} leadingIcon={<Plus className="size-4" />}>
-                  Tambah Slide Baru
+                  {t('Tambah Slide Baru')}
                 </Button>
               )}
             </div>
@@ -459,7 +457,7 @@ export function PublicContentManagementView() {
                   <div className="flex items-center gap-2">
                     <ImageIcon className="size-5 text-dd-forest" />
                     <strong className="text-base font-bold text-dd-forest">
-                      {editingSlide ? 'Edit Slide Banner' : 'Tambah Slide Baru'}
+                      {editingSlide ? t('Edit Slide Banner') : t('Tambah Slide Baru')}
                     </strong>
                   </div>
                   <button
@@ -479,9 +477,9 @@ export function PublicContentManagementView() {
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[13px] font-bold text-dd-forest flex items-center gap-1.5">
                       <Upload className="size-3.5 text-dd-forest" />
-                      Unggah Gambar Kustom / Manual (Dari Laptop/HP)
+                      {t('Unggah Gambar Kustom / Manual (Dari Laptop/HP)')}
                     </span>
-                    <span className="text-[11px] text-dd-muted">Format: JPG, PNG, WEBP · Maks: 5 MB</span>
+                    <span className="text-[11px] text-dd-muted">{t('Format: JPG, PNG, WEBP · Maks: 5 MB')}</span>
                   </div>
 
                   <div
@@ -509,7 +507,7 @@ export function PublicContentManagementView() {
                             src={imagePreviewUrl}
                             fill
                             sizes="64px"
-                            alt="Preview banner"
+                            alt={t('Preview banner')}
                             className="object-cover"
                           />
                         ) : (
@@ -521,13 +519,13 @@ export function PublicContentManagementView() {
                       <div>
                         <strong className="block text-xs font-bold text-dd-ink">
                           {uploadingImage
-                            ? 'Sedang mengunggah gambar...'
+                            ? t('Sedang mengunggah gambar...')
                             : imagePreviewUrl
-                              ? 'Foto banner siap digunakan'
-                              : 'Tarik & lepas file gambar ke sini'}
+                              ? t('Foto banner siap digunakan')
+                              : t('Tarik & lepas file gambar ke sini')}
                         </strong>
                         <p className="text-[11px] text-dd-muted">
-                          Rekomendasi rasio horizontal 16:9 atau foto studio resolusi tajam
+                          {t('Rekomendasi rasio horizontal 16:9 atau foto studio resolusi tajam')}
                         </p>
                       </div>
                     </div>
@@ -552,7 +550,7 @@ export function PublicContentManagementView() {
                         leadingIcon={<Upload className="size-3.5" />}
                         onClick={() => fileInputRef.current?.click()}
                       >
-                        {uploadingImage ? 'Mengunggah...' : 'Pilih File dari Komputer'}
+                        {uploadingImage ? t('Mengunggah...') : t('Pilih File dari Komputer')}
                       </Button>
                     </div>
                   </div>
@@ -562,7 +560,7 @@ export function PublicContentManagementView() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-[13px] font-bold text-dd-forest mb-1">
-                      Atau Pilih Preset Gambar Studio
+                      {t('Atau Pilih Preset Gambar Studio')}
                     </label>
                     <select
                       name="imagePreset"
@@ -577,10 +575,10 @@ export function PublicContentManagementView() {
                         }
                       }}
                     >
-                      <option value="">-- Pilih dari Preset Studio --</option>
+                      <option value="">{t('-- Pilih dari Preset Studio --')}</option>
                       {PRESET_IMAGES.map((p) => (
                         <option key={p.value} value={p.value}>
-                          {p.label}
+                          {t(p.label)}
                         </option>
                       ))}
                     </select>
@@ -588,12 +586,12 @@ export function PublicContentManagementView() {
 
                   <div>
                     <label className="block text-[13px] font-bold text-dd-forest mb-1">
-                      Badge / Tag Promosi (Opsional)
+                      {t('Badge / Tag Promosi (Opsional)')}
                     </label>
                     <input
                       name="badge"
                       defaultValue={editingSlide?.badge ?? ''}
-                      placeholder="Contoh: Promo Spesial Member Baru"
+                      placeholder={t('Contoh: Promo Spesial Member Baru')}
                       className={field}
                     />
                   </div>
@@ -601,7 +599,7 @@ export function PublicContentManagementView() {
 
                 <div>
                   <label className="block text-[13px] font-bold text-dd-forest mb-1">
-                    Path / URL Gambar Terpilih *
+                    {t('Path / URL Gambar Terpilih *')}
                   </label>
                   <input
                     id="slideImageSrcInput"
@@ -609,7 +607,7 @@ export function PublicContentManagementView() {
                     required
                     value={imagePreviewUrl}
                     onChange={(e) => setImagePreviewUrl(e.target.value)}
-                    placeholder="/images/public/... atau URL gambar"
+                    placeholder={t('/images/public/... atau URL gambar')}
                     className={field}
                   />
                 </div>
@@ -617,25 +615,25 @@ export function PublicContentManagementView() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-[13px] font-bold text-dd-forest mb-1">
-                      Judul Utama *
+                      {t('Judul Utama *')}
                     </label>
                     <input
                       name="title"
                       required
                       defaultValue={editingSlide?.title ?? ''}
-                      placeholder="Contoh: Stronger Body."
+                      placeholder={t('Contoh: Stronger Body.')}
                       className={field}
                     />
                   </div>
 
                   <div>
                     <label className="block text-[13px] font-bold text-dd-forest mb-1">
-                      Judul Highlight (Aksen Hijau)
+                      {t('Judul Highlight (Aksen Hijau)')}
                     </label>
                     <input
                       name="highlightTitle"
                       defaultValue={editingSlide?.highlightTitle ?? ''}
-                      placeholder="Contoh: Calmer Mind."
+                      placeholder={t('Contoh: Calmer Mind.')}
                       className={field}
                     />
                   </div>
@@ -643,14 +641,14 @@ export function PublicContentManagementView() {
 
                 <div>
                   <label className="block text-[13px] font-bold text-dd-forest mb-1">
-                    Deskripsi Ringkas *
+                    {t('Deskripsi Ringkas *')}
                   </label>
                   <textarea
                     name="description"
                     required
                     rows={2}
                     defaultValue={editingSlide?.description ?? ''}
-                    placeholder="Tuliskan deskripsi penawaran atau informasi kelas..."
+                    placeholder={t('Tuliskan deskripsi penawaran atau informasi kelas...')}
                     className={field}
                   />
                 </div>
@@ -658,33 +656,33 @@ export function PublicContentManagementView() {
                 {/* CTAs */}
                 <div className="grid gap-4 sm:grid-cols-2 pt-2 border-t border-dd-line/60">
                   <div className="space-y-2">
-                    <span className="block text-xs font-bold text-dd-ink">Tombol Aksi Utama</span>
+                    <span className="block text-xs font-bold text-dd-ink">{t('Tombol Aksi Utama')}</span>
                     <input
                       name="primaryCtaLabel"
-                      defaultValue={editingSlide?.primaryCta?.label ?? 'Lihat Jadwal'}
-                      placeholder="Teks Tombol (cth: Lihat Jadwal)"
+                      defaultValue={editingSlide?.primaryCta?.label ?? t('Lihat Jadwal')}
+                      placeholder={t('Teks Tombol (cth: Lihat Jadwal)')}
                       className={field}
                     />
                     <input
                       name="primaryCtaHref"
                       defaultValue={editingSlide?.primaryCta?.href ?? '/classes#schedule'}
-                      placeholder="URL Tujuan (cth: /classes#schedule)"
+                      placeholder={t('URL Tujuan (cth: /classes#schedule)')}
                       className={field}
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <span className="block text-xs font-bold text-dd-ink">Tombol Aksi Sekunder</span>
+                    <span className="block text-xs font-bold text-dd-ink">{t('Tombol Aksi Sekunder')}</span>
                     <input
                       name="secondaryCtaLabel"
-                      defaultValue={editingSlide?.secondaryCta?.label ?? 'Lihat Paket'}
-                      placeholder="Teks Tombol (cth: Lihat Paket)"
+                      defaultValue={editingSlide?.secondaryCta?.label ?? t('Lihat Paket')}
+                      placeholder={t('Teks Tombol (cth: Lihat Paket)')}
                       className={field}
                     />
                     <input
                       name="secondaryCtaHref"
                       defaultValue={editingSlide?.secondaryCta?.href ?? '/packages'}
-                      placeholder="URL Tujuan (cth: /packages)"
+                      placeholder={t('URL Tujuan (cth: /packages)')}
                       className={field}
                     />
                   </div>
@@ -692,7 +690,7 @@ export function PublicContentManagementView() {
 
                 <div className="flex flex-wrap gap-2 pt-3">
                   <Button type="submit">
-                    {editingSlide ? 'Simpan Perubahan Slide' : 'Tambahkan Slide'}
+                    {editingSlide ? t('Simpan Perubahan Slide') : t('Tambahkan Slide')}
                   </Button>
                   <Button
                     type="button"
@@ -702,7 +700,7 @@ export function PublicContentManagementView() {
                       setEditingSlide(null);
                     }}
                   >
-                    Batal
+                    {t('Batal')}
                   </Button>
                 </div>
               </form>
@@ -712,7 +710,7 @@ export function PublicContentManagementView() {
             <div className="mt-5 space-y-3">
               {sliderConfig.slides.length === 0 ? (
                 <div className="rounded-dd-lg border border-dd-line bg-dd-surface-muted p-8 text-center text-sm text-dd-muted">
-                  Belum ada slide banner yang ditambahkan. Klik tombol &quot;Tambah Slide Baru&quot; di atas.
+                  {t('Belum ada slide banner yang ditambahkan. Klik tombol "Tambah Slide Baru" di atas.')}
                 </div>
               ) : (
                 sliderConfig.slides.map((slide, index) => (
@@ -759,7 +757,7 @@ export function PublicContentManagementView() {
                                 : 'bg-dd-surface-muted text-dd-muted'
                             }`}
                           >
-                            {slide.active ? 'Aktif' : 'Nonaktif'}
+                            {slide.active ? t('Aktif') : t('Nonaktif')}
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-dd-muted line-clamp-1 max-w-lg">
@@ -767,12 +765,12 @@ export function PublicContentManagementView() {
                         </p>
                         <div className="mt-1.5 flex items-center gap-3 text-[11px] text-dd-muted">
                           <span>
-                            Tombol 1:{' '}
+                            {t('Tombol 1:')}
                             <strong className="text-dd-ink">{slide.primaryCta?.label || '-'}</strong>
                           </span>
                           <span>•</span>
                           <span>
-                            Tombol 2:{' '}
+                            {t('Tombol 2:')}
                             <strong className="text-dd-ink">{slide.secondaryCta?.label || '-'}</strong>
                           </span>
                         </div>
@@ -785,7 +783,7 @@ export function PublicContentManagementView() {
                         type="button"
                         disabled={index === 0}
                         onClick={() => moveSlide(index, 'up')}
-                        aria-label="Geser ke atas"
+                        aria-label={t('Geser ke atas')}
                         className="rounded p-1.5 text-dd-muted hover:bg-dd-surface-muted hover:text-dd-ink disabled:opacity-30"
                       >
                         <ArrowUp className="size-4" />
@@ -794,7 +792,7 @@ export function PublicContentManagementView() {
                         type="button"
                         disabled={index === sliderConfig.slides.length - 1}
                         onClick={() => moveSlide(index, 'down')}
-                        aria-label="Geser ke bawah"
+                        aria-label={t('Geser ke bawah')}
                         className="rounded p-1.5 text-dd-muted hover:bg-dd-surface-muted hover:text-dd-ink disabled:opacity-30"
                       >
                         <ArrowDown className="size-4" />
@@ -804,19 +802,19 @@ export function PublicContentManagementView() {
                         variant="secondary"
                         onClick={() => toggleSlideActive(index)}
                       >
-                        {slide.active ? 'Nonaktifkan' : 'Aktifkan'}
+                        {slide.active ? t('Nonaktifkan') : t('Aktifkan')}
                       </Button>
                       <Button
                         size="sm"
                         variant="secondary"
                         onClick={() => openEditForm(slide)}
                       >
-                        Edit
+                        {t('Edit')}
                       </Button>
                       <button
                         type="button"
                         onClick={() => void deleteSlide(index)}
-                        aria-label="Hapus slide"
+                        aria-label={t('Hapus slide')}
                         className="rounded p-1.5 text-dd-danger hover:bg-dd-danger-soft"
                       >
                         <Trash2 className="size-4" />

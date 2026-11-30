@@ -9,13 +9,14 @@ import {
 } from '@/api-clients/ulasan-instruktur-client';
 import { Button } from '../actions';
 import { Textarea } from '../forms';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 const LABEL_BINTANG = ['Kurang', 'Cukup', 'Baik', 'Sangat baik', 'Luar biasa'] as const;
 const MAKS_KOMENTAR = 1000;
 
-function waktuKelas(item: UlasanTertunda) {
+function waktuKelas(item: UlasanTertunda, locale: string) {
   try {
-    return new Intl.DateTimeFormat('id-ID', {
+    return new Intl.DateTimeFormat(locale, {
       weekday: 'long',
       day: 'numeric',
       month: 'short',
@@ -42,6 +43,7 @@ export function UlasanInstruktur({
   /** Versi rapat untuk lembar booking. */
   ringkas?: boolean;
 }) {
+  const { t, bahasa } = useBahasa();
   const [antrean, setAntrean] = useState<UlasanTertunda[] | null>(null);
   const [rating, setRating] = useState(0);
   const [komentar, setKomentar] = useState('');
@@ -67,7 +69,7 @@ export function UlasanInstruktur({
   if (!item) {
     return terkirim ? (
       <p role="status" className="m-0 text-sm font-semibold text-dd-forest">
-        Terima kasih, ulasan Anda sudah kami terima.
+        {t('Terima kasih, ulasan Anda sudah kami terima.')}
       </p>
     ) : null;
   }
@@ -91,7 +93,7 @@ export function UlasanInstruktur({
       setTerkirim(!lewati);
       lanjut();
     } catch {
-      setGalat('Ulasan belum terkirim. Coba lagi sebentar.');
+      setGalat(t('Ulasan belum terkirim. Coba lagi sebentar.'));
     } finally {
       setSibuk(false);
     }
@@ -103,15 +105,15 @@ export function UlasanInstruktur({
       className={`rounded-dd-xl border border-dd-line bg-white ${ringkas ? 'p-4' : 'p-5'}`}
     >
       <Judul id={judulId} className="m-0 text-base font-semibold text-dd-ink">
-        Bagaimana kelas bersama {item.namaInstruktur}?
+        {t('Bagaimana kelas bersama {nama}?', { nama: item.namaInstruktur })}
       </Judul>
       <p className="mt-1 mb-0 text-sm text-dd-muted">
-        {item.namaKelas} · {waktuKelas(item)}
+        {item.namaKelas} · {waktuKelas(item, localeIntl(bahasa))}
         {item.namaCabang ? ` · ${item.namaCabang}` : ''}
       </p>
 
       <fieldset className="mt-3 border-0 p-0" disabled={sibuk}>
-        <legend className="sr-only">Nilai untuk {item.namaInstruktur}</legend>
+        <legend className="sr-only">{t('Nilai untuk {nama}', { nama: item.namaInstruktur })}</legend>
         <div className="flex items-center gap-1">
           {LABEL_BINTANG.map((label, i) => {
             const nilai = i + 1;
@@ -128,7 +130,7 @@ export function UlasanInstruktur({
                   checked={rating === nilai}
                   onChange={() => setRating(nilai)}
                   className="sr-only"
-                  aria-label={`${nilai} bintang, ${label}`}
+                  aria-label={t('{n} bintang, {label}', { n: nilai, label: t(label) })}
                 />
                 <Star
                   aria-hidden="true"
@@ -139,21 +141,21 @@ export function UlasanInstruktur({
             );
           })}
           <span className="ml-2 text-sm font-semibold text-dd-ink" aria-hidden="true">
-            {rating ? LABEL_BINTANG[rating - 1] : ''}
+            {rating ? t(LABEL_BINTANG[rating - 1]!) : ''}
           </span>
         </div>
       </fieldset>
 
       {rating > 0 && (
         <Textarea
-          label="Catatan (opsional)"
+          label={t('Catatan (opsional)')}
           wrapperClassName="mt-3"
           className="min-h-20"
           maxLength={MAKS_KOMENTAR}
           value={komentar}
           disabled={sibuk}
           onChange={(e) => setKomentar(e.target.value)}
-          placeholder="Apa yang paling membantu, atau yang bisa lebih baik?"
+          placeholder={t('Apa yang paling membantu, atau yang bisa lebih baik?')}
         />
       )}
 
@@ -165,12 +167,12 @@ export function UlasanInstruktur({
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="sm" disabled={sibuk || rating === 0} onClick={() => void kirim(false)}>
-          Kirim ulasan
+          {t('Kirim ulasan')}
         </Button>
         <Button size="sm" variant="ghost" disabled={sibuk} onClick={() => void kirim(true)}>
-          Lewati
+          {t('Lewati')}
         </Button>
-        <span className="text-xs text-dd-muted">Hanya dibaca tim studio.</span>
+        <span className="text-xs text-dd-muted">{t('Hanya dibaca tim studio.')}</span>
       </div>
     </section>
   );

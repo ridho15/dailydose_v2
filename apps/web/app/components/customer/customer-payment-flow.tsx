@@ -32,6 +32,7 @@ import { compressImageIfNeeded } from '@/lib/image-compression';
 import { AlertBanner, useAppFeedback } from '../app-feedback';
 import { formatRupiah } from '../../lib/formatters';
 import { useStudioPreference } from '../public/public-experience';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 const uploadStageLabels = {
   IDLE: '',
@@ -49,6 +50,7 @@ export function CustomerPaymentFlow({
   order: CustomerOrder;
   onUpdated(order: CustomerOrder): void;
 }) {
+  const { t, bahasa } = useBahasa();
   const feedback = useAppFeedback();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
@@ -93,7 +95,7 @@ export function CustomerPaymentFlow({
   const activePaymentAccount = order.paymentAccount ?? null;
 
   const expiryFormatter = useMemo(() => {
-    return new Intl.DateTimeFormat('id-ID', {
+    return new Intl.DateTimeFormat(localeIntl(bahasa), {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -103,7 +105,7 @@ export function CustomerPaymentFlow({
       timeZoneName: 'short',
       ...(order.branchTimezone ? { timeZone: order.branchTimezone } : {}),
     });
-  }, [order.branchTimezone]);
+  }, [order.branchTimezone, bahasa]);
 
   const remaining = useMemo(
     () => (order.expiresAt ? Math.max(0, order.expiresAt.getTime() - now) : 0),
@@ -119,6 +121,7 @@ export function CustomerPaymentFlow({
     remaining > 0 &&
     (paymentAccountAvailable || paymentMethod === 'QRIS');
   const paymentCode = formatPaymentCode(order.paymentUniqueCode);
+  // Pesan WhatsApp untuk CS studio: sengaja tetap bahasa Indonesia. i18n-abaikan
   const waMessage = `Halo Daily Dose Pilates, saya ingin konfirmasi pembayaran pesanan:\n- Paket: ${order.packageName}\n- No. Pesanan: ${order.id}\n- Nominal: ${formatRupiah(order.payableAmountRp)}\n- Metode: ${paymentMethod === 'QRIS' ? 'QRIS Instan' : 'Transfer Bank'}\nMohon dibantu verifikasi ya. Terima kasih!`;
   // Nomor WhatsApp cabang pesanan; bila tidak ada, nomor resmi studio.
   const studio = useStudioPreference();
@@ -139,10 +142,10 @@ export function CustomerPaymentFlow({
   };
   const durationLabel =
     duration.hours > 0
-      ? `${duration.hours} jam ${duration.minutes} menit`
+      ? t('{jam} jam {menit} menit', { jam: duration.hours, menit: duration.minutes })
       : duration.minutes > 0
-        ? `${duration.minutes} menit`
-        : `${duration.seconds} detik`;
+        ? t('{menit} menit', { menit: duration.minutes })
+        : t('{detik} detik', { detik: duration.seconds });
 
   const copyToClipboard = async (
     value: string,
@@ -164,12 +167,12 @@ export function CustomerPaymentFlow({
         document.body.removeChild(el);
       }
       setCopiedField(field);
-      feedback.showToast({ tone: 'success', title: `${label} disalin` });
+      feedback.showToast({ tone: 'success', title: t('{label} disalin', { label: t(label) }) });
       window.setTimeout(() => {
         setCopiedField((prev) => (prev === field ? null : prev));
       }, 2000);
     } catch {
-      feedback.showToast({ tone: 'danger', title: `Gagal menyalin ${label.toLowerCase()}` });
+      feedback.showToast({ tone: 'danger', title: t('Gagal menyalin {label}', { label: t(label).toLowerCase() }) });
     }
   };
 
@@ -194,7 +197,7 @@ export function CustomerPaymentFlow({
       if (!['image/jpeg', 'image/png', 'application/pdf'].includes(blob.type)) {
         setProofPreviewUrl('');
         setProofPreviewType(blob.type);
-        setProofPreviewError('Format bukti pembayaran tidak didukung untuk preview.');
+        setProofPreviewError(t('Format bukti pembayaran tidak didukung untuk preview.'));
         return;
       }
       setProofPreviewType(blob.type);
@@ -212,35 +215,42 @@ export function CustomerPaymentFlow({
       {order.status === 'ACTION_REQUIRED' && (
         <AlertBanner
           tone="warning"
-          title="Bukti pembayaran perlu diperbaiki"
-          message={
+          title={t('Bukti pembayaran perlu diperbaiki')}
+          message={t(
             orderReasonLabels[order.decisionReasonCode ?? ''] ??
-            'Unggah bukti pengganti pada pesanan yang sama.'
-          }
+            'Unggah bukti pengganti pada pesanan yang sama.',
+          )}
         />
       )}
       {order.status === 'PENDING' && (
         <AlertBanner
           tone="info"
-          title="Pembayaran sedang diperiksa"
-          message="Bukti sudah diterima. Pemeriksaan bukti pembayaran biasanya memakan waktu 15–30 menit pada jam kerja studio (07.00 – 21.00 WIB). Anda akan menerima notifikasi begitu paket aktif."
+          title={t('Pembayaran sedang diperiksa')}
+          message={t('Bukti sudah diterima. Pemeriksaan bukti pembayaran biasanya memakan waktu 15–30 menit pada jam kerja studio (07.00 – 21.00 WIB). Anda akan menerima notifikasi begitu paket aktif.')}
         />
       )}
       {order.status === 'APPROVED' && (
         <AlertBanner
           tone="success"
-          title={order.extension ? 'Perpanjangan masa aktif disetujui' : 'Pembayaran disetujui'}
+          title={order.extension ? t('Perpanjangan masa aktif disetujui') : t('Pembayaran disetujui')}
           message={
             order.extension
-              ? `Masa berlaku ${order.extension.targetPackageName ?? 'paket Anda'} bertambah ${order.extension.days} hari${
-                  order.extension.validUntilAfter
-                    ? ` hingga ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(order.extension.validUntilAfter))}`
-                    : ''
-                }.`
-              : 'Paket sudah aktif dan dapat digunakan untuk booking kelas.'
+              ? order.extension.validUntilAfter
+                ? t('Masa berlaku {paket} bertambah {hari} hari hingga {tanggal}.', {
+                    paket: order.extension.targetPackageName ?? t('paket Anda'),
+                    hari: order.extension.days,
+                    tanggal: new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(
+                      new Date(order.extension.validUntilAfter),
+                    ),
+                  })
+                : t('Masa berlaku {paket} bertambah {hari} hari.', {
+                    paket: order.extension.targetPackageName ?? t('paket Anda'),
+                    hari: order.extension.days,
+                  })
+              : t('Paket sudah aktif dan dapat digunakan untuk booking kelas.')
           }
           action={{
-            label: 'Lihat Paket Saya',
+            label: t('Lihat Paket Saya'),
             onSelect: () => window.location.assign('/account/packages'),
           }}
         />
@@ -248,18 +258,20 @@ export function CustomerPaymentFlow({
       {order.status === 'EXPIRED' && (
         <AlertBanner
           tone="danger"
-          title="Pesanan kedaluwarsa"
-          message="Batas transfer sudah berakhir. Buat pesanan baru untuk memperoleh nominal pembayaran baru."
+          title={t('Pesanan kedaluwarsa')}
+          message={t('Batas transfer sudah berakhir. Buat pesanan baru untuk memperoleh nominal pembayaran baru.')}
         />
       )}
       {order.status === 'REJECTED' && (
         <AlertBanner
           tone="danger"
-          title="Pembayaran ditolak"
+          title={t('Pembayaran ditolak')}
           message={
             order.decisionReasonCode && orderReasonLabels[order.decisionReasonCode]
-              ? `Alasan penolakan: ${orderReasonLabels[order.decisionReasonCode]}. Anda dapat membuat pesanan baru atau menghubungi studio untuk bantuan.`
-              : 'Bukti pembayaran ditolak oleh tim verifikasi. Anda dapat membuat pesanan baru atau menghubungi studio untuk informasi lebih lanjut.'
+              ? t('Alasan penolakan: {alasan}. Anda dapat membuat pesanan baru atau menghubungi studio untuk bantuan.', {
+                  alasan: t(orderReasonLabels[order.decisionReasonCode]!),
+                })
+              : t('Bukti pembayaran ditolak oleh tim verifikasi. Anda dapat membuat pesanan baru atau menghubungi studio untuk informasi lebih lanjut.')
           }
         />
       )}
@@ -269,18 +281,18 @@ export function CustomerPaymentFlow({
           onDismiss={() => setFailure(undefined)}
           title={
             failure.stage === 'ISSUING'
-              ? 'Upload belum dapat disiapkan'
+              ? t('Upload belum dapat disiapkan')
               : failure.stage === 'UPLOADING'
-                ? 'File belum selesai diunggah'
+                ? t('File belum selesai diunggah')
                 : failure.stage === 'SCANNING'
-                  ? 'Pemeriksaan file belum selesai'
+                  ? t('Pemeriksaan file belum selesai')
                   : failure.stage === 'ATTACHING'
-                    ? 'Bukti belum terhubung ke pesanan'
-                    : 'Upload belum berhasil'
+                    ? t('Bukti belum terhubung ke pesanan')
+                    : t('Upload belum berhasil')
           }
-          message={`${failure.message}${
+          message={`${t(failure.message)}${
             failure.correlationReference
-              ? ` Referensi bantuan: ${failure.correlationReference}.`
+              ? ` ${t('Referensi bantuan: {ref}.', { ref: failure.correlationReference })}`
               : ''
           }`}
         />
@@ -296,7 +308,7 @@ export function CustomerPaymentFlow({
             aria-labelledby="order-summary-title"
           >
             <p className="text-[13px] font-bold text-ed-green">
-              Ringkasan pesanan
+              {t('Ringkasan pesanan')}
             </p>
             <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -308,22 +320,25 @@ export function CustomerPaymentFlow({
                 </h2>
                 <p className="mt-1 text-sm text-ed-muted">
                   {order.extension
-                    ? `${order.branchName} · perpanjang ${order.extension.targetPackageName ?? 'paket'} ${order.extension.days} hari`
-                    : `${order.branchName} · ${order.sessionCount} sesi · ${order.durationDays} hari`}
+                    ? `${order.branchName} · ${t('perpanjang {paket} {hari} hari', {
+                        paket: order.extension.targetPackageName ?? t('paket'),
+                        hari: order.extension.days,
+                      })}`
+                    : `${order.branchName} · ${t('{n} sesi', { n: order.sessionCount })} · ${t('{n} hari', { n: order.durationDays })}`}
                 </p>
               </div>
               <span className="rounded-none border border-ed-line bg-ed-tint px-2.5 py-0.5 text-[13px] font-bold text-ed-forest">
-                {orderStatusLabels[order.status]}
+                {t(orderStatusLabels[order.status])}
               </span>
             </div>
             <dl className="mt-6 divide-y divide-ed-line rounded-none border border-ed-line">
               <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="text-sm text-ed-muted">Harga paket</dt>
+                <dt className="text-sm text-ed-muted">{t('Harga paket')}</dt>
                 <dd className="font-semibold text-ed-ink">{formatRupiah(order.baseAmountRp)}</dd>
               </div>
               {order.promotion && (
                 <div className="flex items-center justify-between gap-4 px-4 py-3">
-                  <dt className="text-sm text-ed-muted">Promo paket · {order.promotion.name}</dt>
+                  <dt className="text-sm text-ed-muted">{t('Promo paket')} · {order.promotion.name}</dt>
                   <dd className="font-semibold text-ed-forest">
                     -{formatRupiah(order.promotion.discountRp)}
                   </dd>
@@ -331,7 +346,7 @@ export function CustomerPaymentFlow({
               )}
               {order.voucher && (
                 <div className="flex items-center justify-between gap-4 px-4 py-3">
-                  <dt className="text-sm text-ed-muted">Diskon voucher · {order.voucher.code}</dt>
+                  <dt className="text-sm text-ed-muted">{t('Diskon voucher')} · {order.voucher.code}</dt>
                   <dd className="font-semibold text-ed-forest">
                     -{formatRupiah(order.voucher.discountRp)}
                   </dd>
@@ -339,11 +354,11 @@ export function CustomerPaymentFlow({
               )}
               <div className="flex items-center justify-between gap-4 bg-ed-tint/50 px-4 py-4">
                 <dt>
-                  <span className="block font-semibold text-ed-ink">Total tagihan</span>
+                  <span className="block font-semibold text-ed-ink">{t('Total tagihan')}</span>
                   <span className="mt-1 block text-xs text-ed-muted">
                     {paymentCode
-                      ? `Termasuk kode unik pesanan ${paymentCode}`
-                      : 'Nominal transfer pas'}
+                      ? t('Termasuk kode unik pesanan {kode}', { kode: paymentCode })
+                      : t('Nominal transfer pas')}
                   </span>
                 </dt>
                 <dd className="font-serif text-2xl font-normal text-ed-forest">
@@ -362,21 +377,21 @@ export function CustomerPaymentFlow({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ed-line pb-4">
                 <div>
                   <p className="text-[13px] font-bold text-ed-green">
-                    LANGKAH 1, TRANSFER TEPAT SEJUMLAH INI
+                    {t('LANGKAH 1, TRANSFER TEPAT SEJUMLAH INI')}
                   </p>
                   <h2
                     id="step-1-title"
                     className="font-serif mt-1 text-xl font-normal tracking-tight text-ed-ink"
                   >
                     {paymentMethod === 'BANK_TRANSFER'
-                      ? 'Transfer Bank (Manual)'
-                      : 'Pembayaran QRIS'}
+                      ? t('Transfer Bank (Manual)')
+                      : t('Pembayaran QRIS')}
                   </h2>
                 </div>
                 <div
                   className="flex rounded-none border border-ed-line bg-ed-tint/50 p-1"
                   role="tablist"
-                  aria-label="Pilihan Metode Pembayaran"
+                  aria-label={t('Pilihan Metode Pembayaran')}
                 >
                   <button
                     type="button"
@@ -390,7 +405,7 @@ export function CustomerPaymentFlow({
                     }`}
                   >
                     <Smartphone className="size-4" />
-                    <span>Transfer Bank</span>
+                    <span>{t('Transfer Bank')}</span>
                   </button>
                   <button
                     type="button"
@@ -404,7 +419,7 @@ export function CustomerPaymentFlow({
                     }`}
                   >
                     <QrCode className="size-4" />
-                    <span>QRIS Instan</span>
+                    <span>{t('QRIS Instan')}</span>
                   </button>
                 </div>
               </div>
@@ -415,7 +430,7 @@ export function CustomerPaymentFlow({
                   <div className="flex flex-wrap items-center justify-between gap-4 rounded-none border border-ed-line bg-ed-tint/30 p-4">
                     <div>
                       <span className="block text-[13px] font-bold text-ed-muted">
-                        Nominal Transfer
+                        {t('Nominal Transfer')}
                       </span>
                       <strong
                         className="mt-1 block font-sans text-[30px] font-semibold leading-tight text-ed-ink sm:text-[32px]"
@@ -434,17 +449,17 @@ export function CustomerPaymentFlow({
                         )
                       }
                       className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-none bg-[#396552] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#2c4e3f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#396552] cursor-pointer"
-                      aria-label="Salin nominal"
+                      aria-label={t('Salin nominal')}
                     >
                       {copiedField === 'nominal' ? (
                         <>
                           <Check className="size-4 text-emerald-300" aria-hidden="true" />
-                          <span>Tersalin ✓</span>
+                          <span>{t('Tersalin ✓')}</span>
                         </>
                       ) : (
                         <>
                           <Clipboard className="size-4" aria-hidden="true" />
-                          <span>Salin nominal</span>
+                          <span>{t('Salin nominal')}</span>
                         </>
                       )}
                     </button>
@@ -457,8 +472,7 @@ export function CustomerPaymentFlow({
                       aria-hidden="true"
                     />
                     <p className="leading-relaxed">
-                      Tiga angka terakhir adalah kode pesanan dan transfer harus pas agar verifikasi
-                      pembayaran berjalan lancar.
+                      {t('Tiga angka terakhir adalah kode pesanan dan transfer harus pas agar verifikasi pembayaran berjalan lancar.')}
                     </p>
                   </div>
 
@@ -468,7 +482,7 @@ export function CustomerPaymentFlow({
                       <div className="flex flex-wrap items-center justify-between gap-4">
                         <div>
                           <span className="block text-[13px] font-bold text-ed-muted">
-                            Rekening Tujuan ({activePaymentAccount.bankName})
+                            {t('Rekening Tujuan ({bank})', { bank: activePaymentAccount.bankName })}
                           </span>
                           <strong
                             className="mt-1 block font-mono text-xl font-bold tracking-wider text-ed-ink sm:text-2xl"
@@ -477,7 +491,7 @@ export function CustomerPaymentFlow({
                             {activePaymentAccount.accountNumber}
                           </strong>
                           <span className="mt-0.5 block text-xs text-ed-muted">
-                            a.n. {activePaymentAccount.accountHolderName}
+                            {t('a.n. {nama}', { nama: activePaymentAccount.accountHolderName })}
                           </span>
                         </div>
                         <button
@@ -490,17 +504,17 @@ export function CustomerPaymentFlow({
                             )
                           }
                           className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-none border border-[#396552] bg-white px-4 py-2.5 text-xs font-semibold text-[#396552] transition hover:bg-[#e9eee6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#396552] cursor-pointer"
-                          aria-label="Salin nomor rekening"
+                          aria-label={t('Salin nomor rekening')}
                         >
                           {copiedField === 'account' ? (
                             <>
                               <Check className="size-4 text-emerald-700" aria-hidden="true" />
-                              <span>Tersalin ✓</span>
+                              <span>{t('Tersalin ✓')}</span>
                             </>
                           ) : (
                             <>
                               <Clipboard className="size-4" aria-hidden="true" />
-                              <span>Salin nomor rekening</span>
+                              <span>{t('Salin nomor rekening')}</span>
                             </>
                           )}
                         </button>
@@ -508,7 +522,7 @@ export function CustomerPaymentFlow({
                     </div>
                   ) : (
                     <div className="rounded-none border border-ed-line bg-white p-4 text-sm text-ed-ink" role="alert">
-                      Rekening tujuan cabang ini belum tersedia. Jangan transfer dulu; hubungi studio lewat WhatsApp di bawah.
+                      {t('Rekening tujuan cabang ini belum tersedia. Jangan transfer dulu; hubungi studio lewat WhatsApp di bawah.')}
                     </div>
                   )}
                 </div>
@@ -520,13 +534,14 @@ export function CustomerPaymentFlow({
                       <span>QRIS</span>
                       <span className="text-rose-300">·</span>
                       <span className="font-semibold text-rose-800">
-                        Standar Pembayaran Nasional
+                        {t('Standar Pembayaran Nasional')}
                       </span>
                     </div>
                     <h3 className="font-serif mt-2 text-xl font-normal tracking-tight text-ed-ink">
-                      Scan QRIS Instan
+                      {t('Scan QRIS Instan')}
                     </h3>
                     <p className="text-xs text-ed-muted">
+                      {/* i18n-abaikan: kode merchant */}
                       NMID: ID1020038829101 · Daily Dose Pilates {order.branchName}
                     </p>
                   </div>
@@ -536,14 +551,14 @@ export function CustomerPaymentFlow({
                       <QrisSvgPattern />
                       <div className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold text-ed-forest">
                         <CheckCircle2 className="size-3.5 text-ed-forest" />
-                        <span>Nominal Otomatis Terdeteksi</span>
+                        <span>{t('Nominal Otomatis Terdeteksi')}</span>
                       </div>
                     </div>
 
                     <div className="mt-4 flex w-full items-center justify-between rounded-none border border-ed-line bg-white p-3">
                       <div>
                         <span className="text-[13px] font-bold text-ed-muted">
-                          Nominal Pembayaran
+                          {t('Nominal Pembayaran')}
                         </span>
                         <strong className="block font-sans text-lg font-semibold text-ed-forest">
                           {formatRupiah(order.payableAmountRp)}
@@ -559,26 +574,26 @@ export function CustomerPaymentFlow({
                           )
                         }
                         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border border-ed-line px-3 py-2 text-xs font-semibold text-ed-ink hover:bg-ed-tint cursor-pointer"
-                        aria-label="Salin nominal"
+                        aria-label={t('Salin nominal')}
                       >
                         <Clipboard className="size-3.5" />
-                        <span>Salin</span>
+                        <span>{t('Salin')}</span>
                       </button>
                     </div>
                   </div>
 
                   <div className="space-y-1.5 text-xs text-ed-muted">
-                    <p className="font-semibold text-ed-ink">Langkah Pembayaran:</p>
+                    <p className="font-semibold text-ed-ink">{t('Langkah Pembayaran:')}</p>
                     <ol className="list-decimal list-inside space-y-1 pl-1">
-                      <li>Buka aplikasi m-Banking atau E-Wallet Anda.</li>
+                      <li>{t('Buka aplikasi m-Banking atau E-Wallet Anda.')}</li>
                       <li>
-                        Pilih menu <strong>Scan QR / Bayar QRIS</strong>.
+                        {t('Pilih menu')} <strong>{t('Scan QR / Bayar QRIS')}</strong>.
                       </li>
-                      <li>Scan kode QR di atas (atau screenshot jika pakai 1 HP).</li>
+                      <li>{t('Scan kode QR di atas (atau screenshot jika pakai 1 HP).')}</li>
                       <li>
-                        Pastikan penerima <strong>DAILY DOSE PILATES</strong> dan nominal sesuai.
+                        {t('Pastikan penerima')} <strong>DAILY DOSE PILATES</strong> {t('dan nominal sesuai.')} {/* i18n-abaikan: nama merek */}
                       </li>
-                      <li>Selesaikan pembayaran &amp; simpan bukti pembayaran.</li>
+                      <li>{t('Selesaikan pembayaran & simpan bukti pembayaran.')}</li>
                     </ol>
                   </div>
                 </div>
@@ -598,19 +613,18 @@ export function CustomerPaymentFlow({
                 </span>
                 <div>
                   <p className="text-[13px] font-bold text-ed-green">
-                    LANGKAH 2, UNGGAH BUKTI TRANSFER
+                    {t('LANGKAH 2, UNGGAH BUKTI TRANSFER')}
                   </p>
                   <h2
                     id="step-2-title"
                     className="font-serif mt-1 text-lg font-normal tracking-tight text-ed-ink"
                   >
                     {order.status === 'ACTION_REQUIRED'
-                      ? 'Unggah bukti pengganti'
-                      : 'Unggah bukti transfer'}
+                      ? t('Unggah bukti pengganti')
+                      : t('Unggah bukti transfer')}
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-ed-muted sm:text-sm">
-                    Format JPEG, PNG, atau PDF · Maksimal 10 MB. Pastikan nominal dan tujuan
-                    transfer terlihat jelas.
+                    {t('Format JPEG, PNG, atau PDF · Maksimal 10 MB. Pastikan nominal dan tujuan transfer terlihat jelas.')}
                   </p>
                 </div>
               </div>
@@ -622,10 +636,10 @@ export function CustomerPaymentFlow({
                 >
                   <UploadCloud className="size-8 text-ed-green" aria-hidden="true" />
                   <span className="mt-2.5 inline-flex min-h-[44px] items-center justify-center rounded-none bg-ed-forest px-5 py-2.5 text-xs font-semibold text-white shadow-none hover:bg-ed-deep">
-                    Ambil foto atau pilih dari galeri
+                    {t('Ambil foto atau pilih dari galeri')}
                   </span>
                   <span className="mt-2 text-xs text-ed-muted">
-                    Format JPEG, PNG, atau PDF · Maksimal 10 MB
+                    {t('Format JPEG, PNG, atau PDF · Maksimal 10 MB')}
                   </span>
                   <input
                     id="proof-upload-input"
@@ -643,7 +657,7 @@ export function CustomerPaymentFlow({
                       if (!allowedMimes.includes(selected.type)) {
                         setFailure({
                           code: 'PAYMENT_PROOF_MIME_MISMATCH',
-                          message: 'Format file tidak didukung. Harap pilih gambar JPEG, PNG, atau PDF.',
+                          message: t('Format file tidak didukung. Harap pilih gambar JPEG, PNG, atau PDF.'),
                           correlationReference: undefined,
                           retryable: false,
                           stage: undefined,
@@ -655,7 +669,7 @@ export function CustomerPaymentFlow({
                       if (selected.size > 10_000_000) {
                         setFailure({
                           code: 'PAYMENT_PROOF_TOO_LARGE',
-                          message: 'Ukuran file melebihi 10 MB.',
+                          message: t('Ukuran file melebihi 10 MB.'),
                           correlationReference: undefined,
                           retryable: false,
                           stage: undefined,
@@ -674,7 +688,7 @@ export function CustomerPaymentFlow({
                 {preview && (
                   <Image
                     src={preview}
-                    alt="Preview bukti pembayaran"
+                    alt={t('Preview bukti pembayaran')}
                     width={720}
                     height={420}
                     unoptimized
@@ -687,7 +701,7 @@ export function CustomerPaymentFlow({
                     <div className="min-w-0">
                       <strong className="block truncate text-sm text-ed-ink">{file.name}</strong>
                       <span className="text-xs text-ed-muted">
-                        {(file.size / 1024 / 1024).toFixed(2)} MB
+                        {(file.size / 1024 / 1024).toFixed(2)} MB {/* i18n-abaikan: satuan */}
                       </span>
                     </div>
                     <Button
@@ -701,18 +715,18 @@ export function CustomerPaymentFlow({
                         setFailure(undefined);
                       }}
                     >
-                      Ganti file
+                      {t('Ganti file')}
                     </Button>
                   </div>
                 )}
 
                 <p className="mt-4 min-h-5 text-sm text-ed-muted" aria-live="polite" role="status">
                   {busy && uploadSession
-                    ? uploadStageLabels[uploadSession.stage]
+                    ? t(uploadStageLabels[uploadSession.stage])
                     : !file
-                      ? 'Pilih bukti pembayaran terlebih dahulu.'
+                      ? t('Pilih bukti pembayaran terlebih dahulu.')
                       : failure?.retryable
-                        ? 'File tetap tersimpan pada halaman ini. Coba lagi untuk melanjutkan.'
+                        ? t('File tetap tersimpan pada halaman ini. Coba lagi untuk melanjutkan.')
                         : ''}
                 </p>
 
@@ -724,8 +738,8 @@ export function CustomerPaymentFlow({
                   loading={busy}
                   loadingLabel={
                     uploadSession
-                      ? uploadStageLabels[uploadSession.stage]
-                      : 'Menyiapkan upload aman…'
+                      ? t(uploadStageLabels[uploadSession.stage])
+                      : t('Menyiapkan upload aman…')
                   }
                   className="mt-4"
                   onClick={async () => {
@@ -747,10 +761,10 @@ export function CustomerPaymentFlow({
                       setUploadSession(undefined);
                       feedback.showToast({
                         tone: 'success',
-                        title: 'Bukti pembayaran diterima',
-                        message: `Status kini Menunggu pemeriksaan Finance.${
+                        title: t('Bukti pembayaran diterima'),
+                        message: `${t('Status kini Menunggu pemeriksaan Finance.')}${
                           updated.correlationReference
-                            ? ` Referensi: ${updated.correlationReference}.`
+                            ? ` ${t('Referensi: {ref}.', { ref: updated.correlationReference })}`
                             : ''
                         }`,
                       });
@@ -761,7 +775,7 @@ export function CustomerPaymentFlow({
                     }
                   }}
                 >
-                  {failure?.retryable ? 'Coba lagi' : 'Kirim bukti transfer'}
+                  {failure?.retryable ? t('Coba lagi') : t('Kirim bukti transfer')}
                 </Button>
               </div>
             </section>
@@ -782,20 +796,20 @@ export function CustomerPaymentFlow({
                 </span>
                 <div>
                   <p className="text-[13px] font-bold text-amber-800">
-                    BATAS WAKTU PEMBAYARAN
+                    {t('BATAS WAKTU PEMBAYARAN')}
                   </p>
                   <h2
                     id="expiry-card-title"
                     className="font-serif mt-1 text-lg font-normal tracking-tight text-amber-950"
                   >
-                    {remaining > 0 ? `${durationLabel} tersisa` : 'Batas transfer berakhir'}
+                    {remaining > 0 ? t('{durasi} tersisa', { durasi: durationLabel }) : t('Batas transfer berakhir')}
                   </h2>
                 </div>
               </div>
 
               <div className="mt-4 rounded-none border border-amber-200 bg-white p-3.5 text-xs text-amber-950">
                 <span className="block font-bold text-amber-800">
-                  Batas Waktu Transfer
+                  {t('Batas Waktu Transfer')}
                 </span>
                 <time
                   className="mt-1 block text-sm font-bold text-ed-ink"
@@ -803,13 +817,12 @@ export function CustomerPaymentFlow({
                 >
                   {order.expiresAt
                     ? expiryFormatter.format(order.expiresAt)
-                    : 'Waktu server belum tersedia'}
+                    : t('Waktu server belum tersedia')}
                 </time>
               </div>
 
               <p className="mt-3 text-xs leading-relaxed text-amber-900/90">
-                Jika melewati batas waktu ini, pesanan akan otomatis dibatalkan dan kode pembayaran
-                kedaluwarsa. Anda perlu membuat pesanan baru.
+                {t('Jika melewati batas waktu ini, pesanan akan otomatis dibatalkan dan kode pembayaran kedaluwarsa. Anda perlu membuat pesanan baru.')}
               </p>
 
               <div className="mt-5 border-t border-amber-200/80 pt-4">
@@ -820,7 +833,7 @@ export function CustomerPaymentFlow({
                   className="flex w-full items-center justify-center gap-2 rounded-none bg-[#208346] hover:bg-[#1a6e3a] px-4 py-2.5 text-xs font-semibold text-white shadow-none transition-colors sm:text-sm"
                 >
                   <MessageCircle className="size-4" />
-                  <span>Konfirmasi via WhatsApp CS</span>
+                  <span>{t('Konfirmasi via WhatsApp CS')}</span>
                 </a>
               </div>
             </section>
@@ -844,10 +857,10 @@ export function CustomerPaymentFlow({
                       id="payment-proof-title"
                       className="font-serif text-lg font-normal tracking-tight text-ed-ink"
                     >
-                      Bukti pembayaran yang dikirim
+                      {t('Bukti pembayaran yang dikirim')}
                     </h2>
                     <p className="mt-1 text-sm text-ed-muted">
-                      {proofStatusLabel(order.paymentProofStatus)}
+                      {t(proofStatusLabel(order.paymentProofStatus))}
                     </p>
                   </div>
                 </div>
@@ -859,7 +872,7 @@ export function CustomerPaymentFlow({
                       leadingIcon={<X className="size-4" aria-hidden="true" />}
                       onClick={closeProofPreview}
                     >
-                      Tutup preview
+                      {t('Tutup preview')}
                     </Button>
                   )}
                   <Button
@@ -867,11 +880,11 @@ export function CustomerPaymentFlow({
                     variant="secondary"
                     disabled={!proofReady || proofPreviewLoading}
                     loading={proofPreviewLoading}
-                    loadingLabel="Memuat bukti…"
+                    loadingLabel={t('Memuat bukti…')}
                     onClick={() => void loadProofPreview()}
                     leadingIcon={<Eye className="size-4" aria-hidden="true" />}
                   >
-                    {proofPreviewUrl ? 'Terbitkan ulang preview' : 'Lihat bukti pembayaran'}
+                    {proofPreviewUrl ? t('Terbitkan ulang preview') : t('Lihat bukti pembayaran')}
                   </Button>
                 </div>
               </div>
@@ -880,11 +893,9 @@ export function CustomerPaymentFlow({
                 <div className="mt-4 flex items-start gap-2.5 rounded-none border border-ed-line bg-ed-tint/60 p-3.5 text-xs text-ed-forest sm:text-sm">
                   <Clock3 className="size-4 shrink-0 text-ed-forest mt-0.5" />
                   <div>
-                    <p className="font-semibold text-ed-ink">Estimasi verifikasi: 15–30 menit</p>
+                    <p className="font-semibold text-ed-ink">{t('Estimasi verifikasi: 15–30 menit')}</p>
                     <p className="mt-0.5 text-ed-muted">
-                      Tim Finance memverifikasi transaksi setiap hari pukul 07.00 – 21.00 WIB. Begitu
-                      diverifikasi, saldo paket Anda otomatis bertambah dan siap dipakai untuk memesan
-                      kelas.
+                      {t('Tim Finance memverifikasi transaksi setiap hari pukul 07.00 – 21.00 WIB. Begitu diverifikasi, saldo paket Anda otomatis bertambah dan siap dipakai untuk memesan kelas.')}
                     </p>
                   </div>
                 </div>
@@ -894,8 +905,8 @@ export function CustomerPaymentFlow({
                 <div className="mt-5">
                   <AlertBanner
                     tone="danger"
-                    title="Bukti belum dapat ditampilkan"
-                    message={proofPreviewError}
+                    title={t('Bukti belum dapat ditampilkan')}
+                    message={t(proofPreviewError)}
                     onDismiss={() => setProofPreviewError('')}
                   />
                 </div>
@@ -906,22 +917,22 @@ export function CustomerPaymentFlow({
                   tabIndex={-1}
                   className="mt-5 outline-none focus-visible:ring-1 focus-visible:ring-ed-forest"
                   role="region"
-                  aria-label="Preview bukti pembayaran"
+                  aria-label={t('Preview bukti pembayaran')}
                 >
                   {proofPreviewType.startsWith('image/') ? (
                     <img
                       src={proofPreviewUrl}
-                      alt="Bukti pembayaran yang dikirim"
+                      alt={t('Bukti pembayaran yang dikirim')}
                       className="max-h-[34rem] w-full rounded-none border border-ed-line bg-white object-contain"
                     />
                   ) : (
                     <object
                       data={proofPreviewUrl}
                       type={proofPreviewType}
-                      title="Bukti pembayaran yang dikirim"
+                      title={t('Bukti pembayaran yang dikirim')}
                       className="h-[34rem] w-full rounded-none border border-ed-line bg-white"
                     >
-                      <p>Preview PDF tidak didukung browser ini.</p>
+                      <p>{t('Preview PDF tidak didukung browser ini.')}</p>
                     </object>
                   )}
                 </div>
@@ -933,8 +944,8 @@ export function CustomerPaymentFlow({
                     aria-live="polite"
                   >
                     {proofReady
-                      ? 'Pilih “Lihat bukti pembayaran” untuk membuka file privat Anda.'
-                      : proofUnavailableLabel(order.paymentProofStatus)}
+                      ? t('Pilih “Lihat bukti pembayaran” untuk membuka file privat Anda.')
+                      : t(proofUnavailableLabel(order.paymentProofStatus))}
                   </div>
                 )
               )}
@@ -948,7 +959,7 @@ export function CustomerPaymentFlow({
           {order.status === 'APPROVED' && (
             <>
               <ButtonLink href="/account/packages" variant="secondary">
-                Lihat Paket Saya
+                {t('Lihat Paket Saya')}
               </ButtonLink>
               <ButtonLink
                 href={
@@ -957,7 +968,7 @@ export function CustomerPaymentFlow({
                     : '/classes#schedule'
                 }
               >
-                Booking kelas
+                {t('Booking kelas')}
               </ButtonLink>
             </>
           )}
@@ -965,7 +976,7 @@ export function CustomerPaymentFlow({
             <ButtonLink
               href={`/checkout?package=${encodeURIComponent(order.packageId)}&branch=${encodeURIComponent(order.branchId)}${order.continuationSlotId ? `&slot=${encodeURIComponent(order.continuationSlotId)}` : ''}`}
             >
-              Buat pesanan baru
+              {t('Buat pesanan baru')}
             </ButtonLink>
           )}
           {order.status === 'REJECTED' && (
@@ -976,12 +987,12 @@ export function CustomerPaymentFlow({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Hubungi studio via WhatsApp
+                {t('Hubungi studio via WhatsApp')}
               </ButtonLink>
               <ButtonLink
                 href={`/checkout?package=${encodeURIComponent(order.packageId)}&branch=${encodeURIComponent(order.branchId)}${order.continuationSlotId ? `&slot=${encodeURIComponent(order.continuationSlotId)}` : ''}`}
               >
-                Buat pesanan baru
+                {t('Buat pesanan baru')}
               </ButtonLink>
             </>
           )}
@@ -1040,13 +1051,14 @@ function proofUnavailableLabel(status: CustomerOrder['paymentProofStatus']) {
 
 
 function QrisSvgPattern() {
+  const { t } = useBahasa();
   return (
     <svg
       width="180"
       height="180"
       viewBox="0 0 160 160"
       className="size-44 select-none"
-      aria-label="QRIS Code Daily Dose Pilates"
+      aria-label={t('Kode QRIS Daily Dose Pilates')}
       role="img"
     >
       <rect width="160" height="160" fill="white" />

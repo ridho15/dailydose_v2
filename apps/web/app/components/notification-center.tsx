@@ -11,6 +11,7 @@ import {
 } from '@/api-clients/notification-client';
 import { useSessionContext } from '../session-context';
 import { Button, IconButton } from './actions';
+import { localeIntl, useBahasa } from '../lib/bahasa';
 
 const toneDot = {
   success: 'bg-dd-success',
@@ -33,6 +34,7 @@ export function NotificationCenter({
   onOpenChange?(open: boolean): void;
   client?: NotificationClient;
 }) {
+  const { t, bahasa } = useBahasa();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = useCallback(
@@ -153,7 +155,7 @@ export function NotificationCenter({
     <div className="relative" ref={root}>
       <IconButton
         ref={trigger}
-        label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'}
+        label={unread ? t('Notifikasi, {jumlah} belum dibaca', { jumlah: unread }) : t('Notifikasi')}
         variant="secondary"
         aria-expanded={open}
         aria-controls="global-notification-center"
@@ -174,13 +176,13 @@ export function NotificationCenter({
       {open && (
         <section
           id="global-notification-center"
-          aria-label="Pusat notifikasi"
+          aria-label={t('Pusat notifikasi')}
           className={`fixed inset-x-3 top-16 z-[80] overflow-hidden rounded-dd-lg border border-dd-line bg-white shadow-dd-float sm:absolute sm:inset-auto sm:right-0 sm:top-auto sm:mt-2 ${compact ? 'sm:w-[340px]' : 'sm:w-[390px]'}`}
         >
           <header className="flex items-center justify-between gap-3 border-b border-dd-line px-4 py-3">
             <div>
-              <strong className="block text-sm">Notifikasi</strong>
-              <span className="text-xs text-dd-muted">{unread} belum dibaca</span>
+              <strong className="block text-sm">{t('Notifikasi')}</strong>
+              <span className="text-xs text-dd-muted">{t('{jumlah} belum dibaca', { jumlah: unread })}</span>
             </div>
             {unread > 0 && (
               <Button
@@ -196,10 +198,10 @@ export function NotificationCenter({
                       setUnread(0);
                       setItems((current) => current.map((item) => ({ ...item, readAt })));
                     })
-                    .catch(() => setActionError('Notifikasi belum dapat diperbarui.'))
+                    .catch(() => setActionError(t('Notifikasi belum dapat diperbarui.')))
                 }
               >
-                Tandai semua
+                {t('Tandai semua')}
               </Button>
             )}
           </header>
@@ -212,12 +214,12 @@ export function NotificationCenter({
             {status === 'loading' && items.length === 0 && (
               <div className="grid place-items-center gap-2 p-8 text-sm text-dd-muted">
                 <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" />
-                Memuat notifikasi…
+                {t('Memuat notifikasi…')}
               </div>
             )}
             {status === 'error' && (
               <div className="p-6 text-center">
-                <p className="text-sm text-dd-muted">Notifikasi belum dapat dimuat.</p>
+                <p className="text-sm text-dd-muted">{t('Notifikasi belum dapat dimuat.')}</p>
                 <Button
                   className="mt-3"
                   variant="secondary"
@@ -225,16 +227,16 @@ export function NotificationCenter({
                   leadingIcon={<RefreshCw className="size-4" aria-hidden="true" />}
                   onClick={() => void refresh()}
                 >
-                  Coba lagi
+                  {t('Coba lagi')}
                 </Button>
               </div>
             )}
             {(status === 'ready' || status === 'idle') && items.length === 0 && (
               <div className="p-8 text-center">
                 <Bell className="mx-auto size-6 text-dd-muted" />
-                <strong className="mt-3 block text-sm">Belum ada notifikasi</strong>
+                <strong className="mt-3 block text-sm">{t('Belum ada notifikasi')}</strong>
                 <p className="mt-1 text-xs leading-5 text-dd-muted">
-                  Pembaruan penting akan muncul di sini.
+                  {t('Pembaruan penting akan muncul di sini.')}
                 </p>
               </div>
             )}
@@ -253,11 +255,11 @@ export function NotificationCenter({
                   aria-hidden="true"
                 />
                 <span className="min-w-0">
-                  <strong className="block text-sm">{item.title}</strong>
-                  <span className="mt-1 block text-xs leading-5 text-dd-muted">{item.message}</span>
+                  <strong className="block text-sm">{t(item.title)}</strong>
+                  <span className="mt-1 block text-xs leading-5 text-dd-muted">{t(item.message)}</span>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <time className="block text-[12px] text-dd-muted" dateTime={item.createdAt}>
-                      {new Intl.DateTimeFormat('id-ID', {
+                      {new Intl.DateTimeFormat(localeIntl(bahasa), {
                         dateStyle: 'medium',
                         timeStyle: 'short',
                       }).format(new Date(item.createdAt))}
@@ -290,11 +292,11 @@ export function NotificationCenter({
                       });
                       setNextCursor(page.page.nextCursor);
                     })
-                    .catch(() => setActionError('Halaman notifikasi berikutnya gagal dimuat.'))
+                    .catch(() => setActionError(t('Halaman notifikasi berikutnya gagal dimuat.')))
                     .finally(() => setLoadingMore(false));
                 }}
               >
-                {loadingMore ? 'Memuat…' : 'Muat lebih banyak'}
+                {loadingMore ? t('Memuat…') : t('Muat lebih banyak')}
               </button>
             )}
           </div>
@@ -304,7 +306,7 @@ export function NotificationCenter({
             onClick={() => setOpen(false)}
             className="flex min-h-11 w-full items-center justify-center gap-1.5 border-t border-dd-line bg-dd-surface-muted/60 px-4 text-xs font-semibold text-dd-forest no-underline transition-colors hover:bg-dd-surface-muted"
           >
-            <span>Lihat semua notifikasi</span>
+            <span>{t('Lihat semua notifikasi')}</span>
             <ArrowRight className="size-3.5" />
           </Link>
         </section>

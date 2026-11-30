@@ -13,6 +13,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
+import { useBahasa } from '../lib/bahasa';
 
 export const controlClassName =
   'min-h-[44px] w-full rounded-dd-md border border-dd-border-interactive bg-white px-3 py-2 font-sans text-sm text-dd-ink transition placeholder:text-dd-muted/75 hover:border-dd-forest focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f] disabled:cursor-not-allowed disabled:bg-dd-surface-muted disabled:text-dd-muted aria-[invalid=true]:border-dd-danger aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-dd-danger/20';
@@ -98,6 +99,8 @@ export function FormField({
   variant?: FieldVariant;
   children: ReactNode;
 }) {
+  const { t } = useBahasa();
+  const teks = (isi: ReactNode) => (typeof isi === 'string' ? t(isi) : isi);
   return (
     <div className={`grid min-w-0 gap-1.5 ${className}`}>
       <label
@@ -109,16 +112,16 @@ export function FormField({
             : 'text-sm font-semibold text-dd-ink')
         }
       >
-        {label}
+        {t(label)}
         {required && (
           <span className="ml-1 text-dd-danger" aria-hidden="true">
             *
           </span>
         )}
       </label>
-      {description && <FieldHint>{description}</FieldHint>}
+      {description && <FieldHint>{teks(description)}</FieldHint>}
       {children}
-      {error && <FieldError>{error}</FieldError>}
+      {error && <FieldError>{teks(error)}</FieldError>}
     </div>
   );
 }
@@ -382,6 +385,7 @@ export function SearchSelect({
   onRetry,
   onChange,
 }: SearchSelectProps) {
+  const { t } = useBahasa();
   const editorial = variant === 'editorial';
   const id = useId();
   const listId = `${id}-listbox`;
@@ -477,7 +481,7 @@ export function SearchSelect({
             required={required && !currentValue}
             disabled={disabled}
             value={query}
-            placeholder={open ? searchPlaceholder : placeholder}
+            placeholder={open ? t(searchPlaceholder) : t(placeholder)}
             className={`${controlFor(variant, compact)} ${prefix ? 'pl-[4.6rem] font-medium text-dd-ink' : 'pl-9'} pr-16`}
             onFocus={() => {
               setOpen(true);
@@ -520,7 +524,7 @@ export function SearchSelect({
             <button
               type="button"
               className="absolute right-9 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full border-0 bg-transparent text-dd-muted hover:bg-dd-surface-muted"
-              aria-label={`Hapus pilihan ${label}`}
+              aria-label={t('Hapus pilihan {label}', { label: label ? t(label) : '' })}
               onClick={() => {
                 commit(undefined);
                 inputRef.current?.focus();
@@ -542,25 +546,25 @@ export function SearchSelect({
           >
             {loading && (
               <p className="flex items-center gap-2 px-3 py-3 text-sm text-dd-muted" role="status">
-                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> Memuat…
+                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> {t('Memuat…')}
               </p>
             )}
             {!loading && loadError && (
               <div className="p-3 text-sm text-dd-danger" role="alert">
-                <p>{loadError}</p>
+                <p>{t(loadError)}</p>
                 {onRetry && (
                   <button
                     type="button"
                     className="mt-2 font-semibold text-dd-forest underline"
                     onClick={onRetry}
                   >
-                    Coba lagi
+                    {t('Coba lagi')}
                   </button>
                 )}
               </div>
             )}
             {!loading && !loadError && visibleOptions.length === 0 && (
-              <p className="px-3 py-4 text-sm text-dd-muted">{emptyMessage}</p>
+              <p className="px-3 py-4 text-sm text-dd-muted">{t(emptyMessage)}</p>
             )}
             {!loadError &&
               visibleOptions.map((option, index) => (
@@ -603,7 +607,7 @@ export function SearchSelect({
                 className="mt-1 w-full rounded-dd-sm border-0 bg-dd-surface-muted px-3 py-2 text-sm font-semibold text-dd-forest"
                 onClick={onLoadMore}
               >
-                Muat berikutnya
+                {t('Muat berikutnya')}
               </button>
             )}
           </div>
@@ -684,6 +688,7 @@ export function AsyncMultiSearchSelect({
   onChange,
   ...props
 }: AsyncMultiSearchSelectProps) {
+  const { t } = useBahasa();
   const [knownOptions, setKnownOptions] = useState<SearchSelectOption[]>(selectedOptions);
 
   useEffect(() => {
@@ -700,7 +705,7 @@ export function AsyncMultiSearchSelect({
     <div className={props.wrapperClassName}>
       {name && value.map((item) => <input key={item} type="hidden" name={name} value={item} />)}
       {selected.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2" aria-label={`${props.label} terpilih`}>
+        <div className="mb-2 flex flex-wrap gap-2" aria-label={t('{label} terpilih', { label: props.label ? t(props.label) : '' })}>
           {selected.map((option) => (
             <span
               key={option.id}
@@ -710,7 +715,7 @@ export function AsyncMultiSearchSelect({
               <button
                 type="button"
                 className="grid size-5 place-items-center rounded-full border-0 bg-transparent"
-                aria-label={`Hapus ${option.label}`}
+                aria-label={t('Hapus {nama}', { nama: option.label })}
                 onClick={() => {
                   const next = value.filter((item) => item !== option.id);
                   onChange(
@@ -766,13 +771,14 @@ export function MultiSearchSelect({
   onChange,
   ...props
 }: MultiSearchSelectProps) {
+  const { t } = useBahasa();
   const selected = options.filter((option) => value.includes(option.id));
   const available = options.filter((option) => !value.includes(option.id));
   return (
     <div className={props.wrapperClassName}>
       {name && value.map((item) => <input key={item} type="hidden" name={name} value={item} />)}
       {selected.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2" aria-label={`${props.label} terpilih`}>
+        <div className="mb-2 flex flex-wrap gap-2" aria-label={t('{label} terpilih', { label: props.label ? t(props.label) : '' })}>
           {selected.map((option) => (
             <span
               key={option.id}
@@ -782,7 +788,7 @@ export function MultiSearchSelect({
               <button
                 type="button"
                 className="grid size-5 place-items-center rounded-full border-0 bg-transparent"
-                aria-label={`Hapus ${option.label}`}
+                aria-label={t('Hapus {nama}', { nama: option.label })}
                 onClick={() => {
                   const next = value.filter((item) => item !== option.id);
                   onChange(

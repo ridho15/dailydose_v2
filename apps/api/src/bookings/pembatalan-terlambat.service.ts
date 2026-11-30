@@ -25,6 +25,7 @@ import {
 import { tutupPembatalanUsang } from './tutup-pembatalan-usang';
 import { akhirHariWib, awalHariWib } from '../foundation/masa-berlaku';
 import { variasiHurufCari } from '../identity/manajemen-pelanggan.service';
+import { bahasaPengguna, terjemahkanServer } from '../bahasa/bahasa';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const KODE_SETUJU = 'LATE_CANCELLATION_APPROVED';
@@ -426,6 +427,7 @@ export class PembatalanTerlambatService {
 
         if (this.notificationWriter && row.booking?.userId) {
           const approved = keputusan === 'approve';
+          const bahasa = await bahasaPengguna(tx, row.booking.userId);
           await this.notificationWriter
             .writeForUser(tx, {
               userId: row.booking.userId,
@@ -433,10 +435,12 @@ export class PembatalanTerlambatService {
               eventKey: `late_cancel.decided:${id}:${keputusan}`,
               category: 'BOOKING',
               tone: approved ? 'SUCCESS' : 'DANGER',
-              title: approved ? 'Pembatalan Terlambat Disetujui' : 'Pembatalan Terlambat Ditolak',
+              title: terjemahkanServer(bahasa, approved ? 'Pembatalan Terlambat Disetujui' : 'Pembatalan Terlambat Ditolak'),
               message: approved
-                ? 'Permohonan pembatalan terlambat Anda telah disetujui. Sesi kelas Anda telah dikembalikan.'
-                : `Permohonan pembatalan terlambat Anda ditolak${note ? ` (${note})` : '.'}`,
+                ? terjemahkanServer(bahasa, 'Permohonan pembatalan terlambat Anda telah disetujui. Sesi kelas Anda telah dikembalikan.')
+                : note
+                  ? terjemahkanServer(bahasa, 'Permohonan pembatalan terlambat Anda ditolak ({catatan})', { catatan: note })
+                  : terjemahkanServer(bahasa, 'Permohonan pembatalan terlambat Anda ditolak.'),
               href: '/bookings',
             })
             .catch(() => {});

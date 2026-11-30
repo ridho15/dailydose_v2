@@ -33,6 +33,7 @@ import { browserMasterClient, type MasterClient } from '@/api-clients/master-cli
 import { EmptyState, Feedback, Skeleton, StatusBadge } from '../../ui';
 import { AdminPageHeader } from '../../components/admin/admin-page-header';
 import { useSessionContext } from '@/session-context';
+import { tr, useBahasa } from '../../lib/bahasa';
 
 type RoleDraft = {
   code: string;
@@ -72,7 +73,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 function categoryLabel(value: string) {
-  return CATEGORY_LABELS[value] ?? value.replaceAll('_', ' ').toLowerCase();
+  return CATEGORY_LABELS[value] ? tr(CATEGORY_LABELS[value]) : value.replaceAll('_', ' ').toLowerCase();
 }
 
 function initialUrlState() {
@@ -111,7 +112,7 @@ function errorMessage(code: string) {
     IDEMPOTENCY_KEY_REUSED: 'Intent penyimpanan telah berubah. Ulangi dari data terbaru.',
     REQUEST_FAILED: 'Permintaan gagal. Periksa koneksi lalu coba lagi.',
   };
-  return messages[code] ?? `Perubahan gagal (${code}).`;
+  return messages[code] ? tr(messages[code]) : tr('Perubahan gagal ({kode}).', { kode: code });
 }
 
 function capabilityMatches(item: CapabilityDefinition, search: string, category: string) {
@@ -137,6 +138,7 @@ export function RolePermissionsView({
   client?: IdentityClient;
   masterClient?: MasterClient;
 }) {
+  const { t } = useBahasa();
   const sessionContext = useSessionContext();
   const resolvedIdentityClient = identityClient ?? client ?? browserIdentityClient;
   const feedback = useAppFeedback();
@@ -354,9 +356,9 @@ export function RolePermissionsView({
     }
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Ganti role langsung user?',
-      message: `Role langsung ${userAccess.user.displayName} akan diganti dan seluruh session aktifnya dicabut. Role lifecycle/penugasan tidak berubah.`,
-      confirmLabel: 'Ganti role',
+      title: t('Ganti role langsung user?'),
+      message: t('Role langsung {nama} akan diganti dan seluruh session aktifnya dicabut. Role lifecycle/penugasan tidak berubah.', { nama: userAccess.user.displayName }),
+      confirmLabel: t('Ganti role'),
     });
     if (!accepted) return;
     try {
@@ -372,8 +374,8 @@ export function RolePermissionsView({
       await loadUser(userAccess.user.id);
       feedback.showToast({
         tone: 'success',
-        title: 'Role user diperbarui',
-        message: 'User wajib login ulang agar akses baru digunakan.',
+        title: t('Role user diperbarui'),
+        message: t('User wajib login ulang agar akses baru digunakan.'),
       });
     } catch (error) {
       setFailure(accessFailureCode(error));
@@ -383,30 +385,26 @@ export function RolePermissionsView({
   return (
     <section className="space-y-5" aria-labelledby="roles-permissions-title">
       <AdminPageHeader
-        title="Peran & Hak Akses"
+        title={t('Peran & Hak Akses')}
         titleId="roles-permissions-title"
-        description="Katalog peran bawaan sistem beserta izinnya, dan akses efektif pengguna. Peran dan izin ditetapkan sistem (hanya baca); membuat peran khusus dan pengecualian izin belum tersedia. Mengganti peran langsung pengguna mencabut sesi aktifnya."
+        description={t('Katalog peran bawaan sistem beserta izinnya, dan akses efektif pengguna. Peran dan izin ditetapkan sistem (hanya baca); membuat peran khusus dan pengecualian izin belum tersedia. Mengganti peran langsung pengguna mencabut sesi aktifnya.')}
         actions={
           <div className="grid justify-items-start gap-3 sm:justify-items-end">
             <div className="flex flex-wrap gap-2">
-              <StatusBadge tone="info">Peran bawaan sistem (hanya baca)</StatusBadge>
-              <StatusBadge tone="info">Khusus Super Owner</StatusBadge>
+              <StatusBadge tone="info">{t('Peran bawaan sistem (hanya baca)')}</StatusBadge>
+              <StatusBadge tone="info">{t('Khusus Super Owner')}</StatusBadge>
             </div>
             <div className="flex flex-wrap gap-2">
               <ButtonLink
                 href="/users"
                 variant="secondary"
                 trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />}
-              >
-                Daftar pengguna
-              </ButtonLink>
+              >{t('Daftar pengguna')}</ButtonLink>
               <ButtonLink
                 href="/audit"
                 variant="secondary"
                 trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />}
-              >
-                Audit akses
-              </ButtonLink>
+              >{t('Audit akses')}</ButtonLink>
             </div>
           </div>
         }
@@ -417,17 +415,17 @@ export function RolePermissionsView({
         items={[
           {
             value: 'roles',
-            label: 'Role & Izin',
+            label: t('Role & Izin'),
             count: roles.filter((role) => role.active).length,
           },
-          { value: 'users', label: 'Akses Pengguna' },
+          { value: 'users', label: t('Akses Pengguna') },
         ]}
         onChange={(value) => updateUrl({ tab: value as WorkspaceTab })}
       />
 
       {failure && <Feedback kind="error">{errorMessage(failure)}</Feedback>}
       {loading ? (
-        <Skeleton label="Memuat role dan izin" />
+        <Skeleton label={t('Memuat role dan izin')} />
       ) : failure === 'FORBIDDEN' ? null : (
         <>
           {urlState.tab === 'roles' && (
@@ -435,23 +433,22 @@ export function RolePermissionsView({
               <aside className="self-start rounded-dd-xl border border-dd-line bg-white p-4 xl:sticky xl:top-24">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-lg font-semibold">Katalog role</h2>
+                    <h2 className="text-lg font-semibold">{t('Katalog role')}</h2>
                     <p className="mt-1 text-xs text-dd-muted">
-                      {visibleRoles.length} role ditampilkan
-                    </p>
+                      {t('{n} role ditampilkan', { n: visibleRoles.length })}</p>
                   </div>
                 </div>
                 <div className="mt-4 grid gap-3">
                   <SearchInput
-                    label="Cari role"
+                    label={t('Cari role')}
                     compact
-                    placeholder="Nama atau kode role"
+                    placeholder={t('Nama atau kode role')}
                     value={roleSearch}
                     leadingIcon={<Search className="size-4" aria-hidden="true" />}
                     onChange={(event) => setRoleSearch(event.target.value)}
                   />
                   <SelectInput
-                    label="Tampilkan"
+                    label={t('Tampilkan')}
                     compact
                     value={roleFilter}
                     onChange={(event) => {
@@ -460,23 +457,23 @@ export function RolePermissionsView({
                       updateUrl({ roleFilter: value });
                     }}
                   >
-                    <option value="ACTIVE">Role aktif</option>
-                    <option value="SYSTEM">System role</option>
-                    <option value="CUSTOM">Custom role</option>
-                    <option value="INACTIVE">Role nonaktif</option>
+                    <option value="ACTIVE">{t('Role aktif')}</option>
+                    <option value="SYSTEM">{t('System role')}</option>
+                    <option value="CUSTOM">{t('Custom role')}</option>
+                    <option value="INACTIVE">{t('Role nonaktif')}</option>
                   </SelectInput>
                 </div>
                 <SearchSelect
                   wrapperClassName="mt-4 xl:hidden"
-                  label="Role terpilih"
+                  label={t('Role terpilih')}
                   value={
                     visibleRoles.some((role) => role.id === selectedRoleId) ? selectedRoleId : ''
                   }
-                  placeholder="Pilih role"
+                  placeholder={t('Pilih role')}
                   options={visibleRoles.map((role) => ({
                     id: role.id,
                     label: role.displayName,
-                    description: role.scope === 'GLOBAL' ? 'Cakupan global' : 'Cakupan per cabang',
+                    description: role.scope === 'GLOBAL' ? t('Cakupan global') : t('Cakupan per cabang'),
                   }))}
                   onChange={(value) => {
                     const role = visibleRoles.find((item) => item.id === value);
@@ -499,23 +496,20 @@ export function RolePermissionsView({
                       <span className="flex items-center justify-between gap-2">
                         <strong className="text-sm">{role.displayName}</strong>
                         <span className="flex items-center gap-2">
-                          {!role.active && <StatusBadge tone="neutral">Nonaktif</StatusBadge>}
+                          {!role.active && <StatusBadge tone="neutral">{t('Nonaktif')}</StatusBadge>}
                           {role.protected && <LockKeyhole className="size-4 text-dd-muted" />}
                         </span>
                       </span>
                       <span className="mt-1 block text-xs text-dd-muted">
-                        {role.scope === 'GLOBAL' ? 'Cakupan global' : 'Cakupan per cabang'} ·{' '}
-                        {role.affectedUsers} pengguna
-                      </span>
+                        {role.scope === 'GLOBAL' ? t('Cakupan global') : t('Cakupan per cabang')} ·{' '}
+                        {t('{n} pengguna', { n: role.affectedUsers })}</span>
                       <span className="mt-2 block font-mono text-[11px] text-dd-muted/80">
                         {role.code}
                       </span>
                     </button>
                   ))}
                   {visibleRoles.length === 0 && (
-                    <p className="rounded-dd-lg border border-dashed border-dd-line p-4 text-sm text-dd-muted">
-                      Tidak ada role yang sesuai dengan filter.
-                    </p>
+                    <p className="rounded-dd-lg border border-dashed border-dd-line p-4 text-sm text-dd-muted">{t('Tidak ada role yang sesuai dengan filter.')}</p>
                   )}
                 </div>
               </aside>
@@ -525,9 +519,7 @@ export function RolePermissionsView({
                   <section className="rounded-dd-xl border border-dd-line bg-white p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-[13px] font-bold text-dd-forest">
-                          Konfigurasi role
-                        </p>
+                        <p className="text-[13px] font-bold text-dd-forest">{t('Konfigurasi role')}</p>
                         <h2>{selectedRole?.displayName}</h2>
                         {selectedRole?.description && (
                           <p className="mt-2 max-w-2xl text-sm leading-6 text-dd-muted">
@@ -537,21 +529,21 @@ export function RolePermissionsView({
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <StatusBadge tone={selectedRole?.system ? 'info' : 'neutral'}>
-                          {selectedRole?.system ? 'System role' : 'Custom role'}
+                          {selectedRole?.system ? t('System role') : t('Custom role')}
                         </StatusBadge>
                         {selectedRole && !selectedRole.active && (
-                          <StatusBadge tone="neutral">Nonaktif</StatusBadge>
+                          <StatusBadge tone="neutral">{t('Nonaktif')}</StatusBadge>
                         )}
                       </div>
                     </div>
                     <dl className="mt-5 grid gap-3 sm:grid-cols-3">
-                        <Metadata label="Kode role" value={roleDraft.code} mono />
+                        <Metadata label={t('Kode role')} value={roleDraft.code} mono />
                         <Metadata
-                          label="Cakupan"
-                          value={roleDraft.scope === 'GLOBAL' ? 'Global' : 'Per cabang'}
+                          label={t('Cakupan')}
+                          value={roleDraft.scope === 'GLOBAL' ? t('Global') : t('Per cabang')}
                         />
                         <Metadata
-                          label="Pengguna aktif"
+                          label={t('Pengguna aktif')}
                           value={`${selectedRole?.affectedUsers ?? 0} pengguna`}
                         />
                       </dl>
@@ -562,9 +554,9 @@ export function RolePermissionsView({
                       <div className="min-w-64 flex-1">
                         <SearchInput
                           id="capability-search"
-                          label="Cari izin"
-                          description="Cari key, label, atau deskripsi."
-                          placeholder="Contoh: ledger:adjust"
+                          label={t('Cari izin')}
+                          description={t('Cari key, label, atau deskripsi.')}
+                          placeholder={t('Contoh: ledger:adjust')}
                           value={capabilitySearch}
                           leadingIcon={<Search className="size-4" />}
                           onChange={(event) => setCapabilitySearch(event.target.value)}
@@ -572,9 +564,9 @@ export function RolePermissionsView({
                       </div>
                       <SearchSelect
                         wrapperClassName="min-w-48"
-                        label="Kategori"
+                        label={t('Kategori')}
                         value={category}
-                        placeholder="Semua kategori"
+                        placeholder={t('Semua kategori')}
                         options={categories.map((value) => ({
                           id: value,
                           label: categoryLabel(value),
@@ -589,20 +581,16 @@ export function RolePermissionsView({
                             setCategory('');
                             setCapabilitySearch('');
                           }}
-                        >
-                          Bersihkan
-                        </Button>
+                        >{t('Bersihkan')}</Button>
                       )}
                     </div>
                     <p className="mt-4 text-sm text-dd-muted">
-                      {visibleCapabilities.length} dari {capabilities.length} capability ·{' '}
-                      {roleDraft.capabilityKeys.length} dipilih
-                    </p>
+                      {t('{n} dari {total} capability · {dipilih} dipilih', { n: visibleCapabilities.length, total: capabilities.length, dipilih: roleDraft.capabilityKeys.length })}</p>
                     <div className="mt-4">
                       <AlertBanner
                         tone="info"
-                        title="Izin peran bersifat tetap"
-                        message="Matriks ini hanya dapat dibaca. Kelola siapa yang memperoleh peran dan cakupannya melalui tab Akses Pengguna."
+                        title={t('Izin peran bersifat tetap')}
+                        message={t('Matriks ini hanya dapat dibaca. Kelola siapa yang memperoleh peran dan cakupannya melalui tab Akses Pengguna.')}
                       />
                     </div>
                     <div className="mt-4 grid gap-3">
@@ -616,8 +604,7 @@ export function RolePermissionsView({
                               <span>
                                 <strong className="text-sm">{categoryLabel(group)}</strong>
                                 <span className="ml-2 text-xs text-dd-muted">
-                                  {items.length} capability aktif
-                                </span>
+                                  {t('{n} capability aktif', { n: items.length })}</span>
                               </span>
                               <ChevronDown
                                 className="size-4 text-dd-muted transition group-open:rotate-180"
@@ -637,10 +624,10 @@ export function RolePermissionsView({
                                     <span className="flex flex-wrap items-center gap-2">
                                       <strong className="text-sm">{capability.label}</strong>
                                       {capability.sensitive && (
-                                        <StatusBadge tone="warning">Sensitif</StatusBadge>
+                                        <StatusBadge tone="warning">{t('Sensitif')}</StatusBadge>
                                       )}
                                       {capability.globalOnly && (
-                                        <StatusBadge tone="info">Hanya global</StatusBadge>
+                                        <StatusBadge tone="info">{t('Hanya global')}</StatusBadge>
                                       )}
                                     </span>
                                     <span className="mt-1 block text-xs leading-5 text-dd-muted">
@@ -657,8 +644,8 @@ export function RolePermissionsView({
                         ))}
                         {capabilityGroups.length === 0 && (
                           <EmptyState
-                            title="Izin tidak ditemukan"
-                            description="Ubah pencarian atau kategori untuk melihat izin role ini."
+                            title={t('Izin tidak ditemukan')}
+                            description={t('Ubah pencarian atau kategori untuk melihat izin role ini.')}
                           />
                         )}
                       </div>
@@ -666,8 +653,8 @@ export function RolePermissionsView({
                 </div>
               ) : (
                 <EmptyState
-                  title="Pilih atau buat role"
-                  description="Pilih role untuk melihat metadata dan izin."
+                  title={t('Pilih atau buat role')}
+                  description={t('Pilih role untuk melihat metadata dan izin.')}
                 />
               )}
             </section>
@@ -677,12 +664,9 @@ export function RolePermissionsView({
             <section className="rounded-dd-xl border border-dd-line bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-[13px] font-bold text-dd-forest">Akses efektif pengguna</p>
-                  <h2>Penugasan dan override</h2>
-                  <p className="mt-1 text-sm text-dd-muted">
-                    Penolakan akses lebih kuat daripada pemberian role. Override tetap aktif sampai
-                    dicabut.
-                  </p>
+                  <p className="text-[13px] font-bold text-dd-forest">{t('Akses efektif pengguna')}</p>
+                  <h2>{t('Penugasan dan override')}</h2>
+                  <p className="mt-1 text-sm text-dd-muted">{t('Penolakan akses lebih kuat daripada pemberian role. Override tetap aktif sampai dicabut.')}</p>
                 </div>
                 <UserRoundCog className="size-6 text-dd-forest" />
               </div>
@@ -690,9 +674,9 @@ export function RolePermissionsView({
                 <div className="min-w-0 flex-1">
                   <SearchInput
                     id="access-user-search"
-                    label="Cari pengguna"
-                    description="Cari nama, email, atau nomor telepon."
-                    placeholder="Nama pelanggan atau staf"
+                    label={t('Cari pengguna')}
+                    description={t('Cari nama, email, atau nomor telepon.')}
+                    placeholder={t('Nama pelanggan atau staf')}
                     value={userSearch}
                     onChange={(event) => setUserSearch(event.target.value)}
                   />
@@ -700,9 +684,7 @@ export function RolePermissionsView({
                 <Button
                   leadingIcon={<Search className="size-4" aria-hidden="true" />}
                   onClick={() => void searchUsers()}
-                >
-                  Cari pengguna
-                </Button>
+                >{t('Cari pengguna')}</Button>
               </div>
               {userOptions.length > 0 && (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -725,8 +707,8 @@ export function RolePermissionsView({
               {!userAccess && (
                 <div className="mt-6">
                   <EmptyState
-                    title="Pilih pengguna"
-                    description="Cari dan pilih pengguna untuk melihat role, cakupan, serta hak akses efektif."
+                    title={t('Pilih pengguna')}
+                    description={t('Cari dan pilih pengguna untuk melihat role, cakupan, serta hak akses efektif.')}
                   />
                 </div>
               )}
@@ -738,11 +720,10 @@ export function RolePermissionsView({
                         <h3>{userAccess.user.displayName}</h3>
                         <p className="text-xs text-dd-muted">
                           {userAccess.user.status === 'ACTIVE'
-                            ? 'Aktif'
+                            ? t('Aktif')
                             : userAccess.user.status === 'INACTIVE'
-                              ? 'Nonaktif'
-                              : 'Menunggu aktivasi'}{' '}
-                          · Versi {userAccess.user.version}
+                              ? t('Nonaktif')
+                              : t('Menunggu aktivasi')}{' '}{t('· Versi {versi}', { versi: userAccess.user.version })}
                         </p>
                       </div>
                       <Button
@@ -751,11 +732,9 @@ export function RolePermissionsView({
                         leadingIcon={<RefreshCw className="size-4" aria-hidden="true" />}
                         type="button"
                         onClick={() => void loadUser(userAccess.user.id)}
-                      >
-                        Segarkan
-                      </Button>
+                      >{t('Segarkan')}</Button>
                     </div>
-                    <h4 className="mt-5 text-sm">Role langsung</h4>
+                    <h4 className="mt-5 text-sm">{t('Role langsung')}</h4>
                     <div className="mt-2 grid gap-2">
                       {assignableRoles.map((role) => {
                         const assignments = roleAssignments.filter(
@@ -784,7 +763,7 @@ export function RolePermissionsView({
                             </div>
                             {role.scope === 'BRANCH' && (
                               <fieldset className="mt-3 grid gap-2">
-                                <legend className="text-xs font-bold">Cabang</legend>
+                                <legend className="text-xs font-bold">{t('Cabang')}</legend>
                                 {branches.map((branch) => (
                                   <label
                                     key={branch.id}
@@ -813,13 +792,13 @@ export function RolePermissionsView({
                     </div>
                     {userAccess.roleAssignments.some(({ source }) => source === 'ASSIGNMENT') && (
                       <div className="mt-4 rounded-dd-lg bg-dd-surface-muted p-3 text-sm">
-                        <strong>Role dari lifecycle/penugasan</strong>
+                        <strong>{t('Role dari lifecycle/penugasan')}</strong>
                         <ul className="mt-2 list-disc pl-5 text-dd-muted">
                           {userAccess.roleAssignments
                             .filter(({ source }) => source === 'ASSIGNMENT')
                             .map((item) => (
                               <li key={item.id}>
-                                {item.displayName} · {item.branch?.name ?? 'Global'}
+                                {item.displayName} · {item.branch?.name ?? t('Global')}
                               </li>
                             ))}
                         </ul>
@@ -829,8 +808,8 @@ export function RolePermissionsView({
                       <div className="mt-4">
                         <AlertBanner
                           tone="warning"
-                          title="Peran Akun Sendiri Terproteksi"
-                          message="Anda sedang membuka akun Anda sendiri. Sesuai kebijakan keamanan, perubahan peran Super Owner pada akun sendiri harus dilakukan oleh Super Owner lainnya untuk mencegah kehilangan akses sistem."
+                          title={t('Peran Akun Sendiri Terproteksi')}
+                          message={t('Anda sedang membuka akun Anda sendiri. Sesuai kebijakan keamanan, perubahan peran Super Owner pada akun sendiri harus dilakukan oleh Super Owner lainnya untuk mencegah kehilangan akses sistem.')}
                         />
                       </div>
                     )}
@@ -844,37 +823,27 @@ export function RolePermissionsView({
                             roles.find((role) => role.id === roleId)?.scope === 'BRANCH' && !branchId,
                         )
                       }
-                      title={isSelf ? 'Peran akun sendiri tidak dapat diubah' : undefined}
+                      title={isSelf ? t('Peran akun sendiri tidak dapat diubah') : undefined}
                       onClick={() => void saveUserRoles()}
-                    >
-                      Review perubahan role
-                    </Button>
+                    >{t('Review perubahan role')}</Button>
                   </section>
 
                   <section className="rounded-dd-lg border border-dd-line p-4">
-                      <h3>Hak akses override</h3>
-                      <p className="mt-2 text-sm text-dd-muted">
-                        Pengecualian izin per pengguna belum tersedia: izin ditetapkan sistem per
-                        peran. Bila seseorang perlu izin berbeda, ganti peran langsungnya.
-                      </p>
+                      <h3>{t('Hak akses override')}</h3>
+                      <p className="mt-2 text-sm text-dd-muted">{t('Pengecualian izin per pengguna belum tersedia: izin ditetapkan sistem per peran. Bila seseorang perlu izin berbeda, ganti peran langsungnya.')}</p>
                     </section>
 
                   <section className="rounded-dd-lg border border-dd-line p-4 xl:col-span-2">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h3>Hak akses efektif</h3>
+                      <h3>{t('Hak akses efektif')}</h3>
                       <ButtonLink
                         variant="secondary"
                         size="sm"
                         href={`/audit?targetUserId=${userAccess.user.id}`}
                         trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />}
-                      >
-                        Lihat audit pengguna
-                      </ButtonLink>
+                      >{t('Lihat audit pengguna')}</ButtonLink>
                     </div>
-                    <p className="mt-1 text-xs text-dd-muted">
-                      Hasil per izin dan cabang. Penolakan selalu mengalahkan role maupun pemberian
-                      akses.
-                    </p>
+                    <p className="mt-1 text-xs text-dd-muted">{t('Hasil per izin dan cabang. Penolakan selalu mengalahkan role maupun pemberian akses.')}</p>
                     <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                       {[
                         ...new Map(
@@ -899,16 +868,16 @@ export function RolePermissionsView({
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <strong className="font-mono text-xs">{grant.capability}</strong>
                               <StatusBadge tone={denied ? 'danger' : 'success'}>
-                                {denied ? 'Ditolak' : 'Diberikan'}
+                                {denied ? t('Ditolak') : t('Diberikan')}
                               </StatusBadge>
                             </div>
                             <p className="mt-2 text-xs text-dd-muted">
                               {branch} ·{' '}
                               {grant.source === 'SYSTEM_ROLE'
-                                ? 'System role'
+                                ? t('System role')
                                 : grant.source === 'CUSTOM_ROLE'
-                                  ? 'Custom role'
-                                  : 'Hak akses override'}
+                                  ? t('Custom role')
+                                  : t('Hak akses override')}
                             </p>
                           </article>
                         );

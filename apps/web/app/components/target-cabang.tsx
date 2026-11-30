@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Target } from 'lucide-react';
 import { apiFetch } from '../lib/api-client';
+import { useBahasa } from '../lib/bahasa';
 
 export interface PaceCabang {
   branchName: string | null;
@@ -43,6 +44,7 @@ export function TargetCabang({
   branchId: string | null | undefined;
   muat?: (branchId: string) => Promise<PaceCabang>;
 }) {
+  const { t } = useBahasa();
   const [data, setData] = useState<PaceCabang | null>(null);
 
   useEffect(() => {
@@ -72,11 +74,11 @@ export function TargetCabang({
           className="m-0 flex items-center gap-2 text-lg font-semibold text-dd-ink"
         >
           <Target className="size-5 text-dd-forest" aria-hidden="true" />
-          Target cabang bulan ini
+          {t('Target cabang bulan ini')}
         </h2>
         {nada && (
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${nada.kelas}`}>
-            {nada.label}
+            {t(nada.label)}
           </span>
         )}
       </div>
@@ -86,12 +88,12 @@ export function TargetCabang({
             <strong className="text-[22px] font-semibold text-dd-ink tabular-nums">
               {rp(pace.tercapaiRp)}
             </strong>{' '}
-            dari target {rp(pace.targetRp)}
+            {t('dari target {target}', { target: rp(pace.targetRp) })}
           </p>
           <div
             className="mt-2 h-2.5 overflow-hidden rounded-full bg-dd-line"
             role="progressbar"
-            aria-label="Capaian target"
+            aria-label={t('Capaian target')}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.min(100, Math.round(pace.tercapaiPersen))}
@@ -102,14 +104,18 @@ export function TargetCabang({
             />
           </div>
           <p className="m-0 mt-2 text-sm text-dd-muted">
-            {pace.tercapaiPersen.toLocaleString('id-ID')}% tercapai
+            {t('{persen}% tercapai', { persen: pace.tercapaiPersen.toLocaleString('id-ID') })}
             {pace.sisaRp > 0 && pace.lajuDibutuhkanRp !== null
-              ? ` · kurang ${rp(pace.sisaRp)}, perlu ${rp(pace.lajuDibutuhkanRp)} per hari selama ${pace.hariTersisa} hari lagi`
+              ? ` · ${t('kurang {sisa}, perlu {laju} per hari selama {hari} hari lagi', {
+                  sisa: rp(pace.sisaRp),
+                  laju: rp(pace.lajuDibutuhkanRp),
+                  hari: pace.hariTersisa,
+                })}`
               : ''}
           </p>
         </>
       ) : (
-        <p className="m-0 mt-2 text-[15px] text-dd-muted">{data.ringkasan}</p>
+        <p className="m-0 mt-2 text-[15px] text-dd-muted">{t(data.ringkasan)}</p>
       )}
     </section>
   );

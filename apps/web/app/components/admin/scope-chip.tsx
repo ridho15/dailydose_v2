@@ -3,20 +3,22 @@
 import { MapPin } from 'lucide-react';
 import { useSessionContext } from '../../session-context';
 import { usePageMeta } from './page-meta';
+import { useBahasa } from '../../lib/bahasa';
 
 /**
  * Chip "Cakupan: …" di header halaman. Halaman `topbar` menampilkan cabang aktif; halaman `global`
  * selalu mencakup semua cabang yang diizinkan (pemilih topbar dinonaktifkan di sana).
  */
 export function ScopeChip() {
+  const { t } = useBahasa();
   const page = usePageMeta();
   const context = useSessionContext();
   const session = context?.session;
   if (!page || !session) return null;
 
   const allLabel = session.capabilities.includes('branch:all')
-    ? 'Semua cabang'
-    : 'Semua cabang penugasan';
+    ? t('Semua cabang')
+    : t('Semua cabang penugasan');
   const label =
     page.branchScope === 'global' ? allLabel : (context?.activeBranch?.name ?? allLabel);
 
@@ -26,7 +28,7 @@ export function ScopeChip() {
       data-scope-chip
     >
       <MapPin className="size-3.5 text-dd-forest" aria-hidden="true" />
-      Cakupan: <strong className="text-dd-ink">{label}</strong>
+      {t('Cakupan:')} <strong className="text-dd-ink">{label}</strong>
     </span>
   );
 }

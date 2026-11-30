@@ -54,9 +54,10 @@ export function SignInView({
   const { returnTo, withReturnTo } = useReturnTo();
   const googleEnabled = Boolean(googleClientId());
   // Galat dari callback Akun HR Group (`/sign-in?hrg_error=...`), dibaca setelah hidrasi.
-  const [hrGroupError, setHrGroupError] = useState<string | null>(null);
+  const [hrGroupErrorCode, setHrGroupErrorCode] = useState<string | null>(null);
+  const hrGroupError = hrGroupErrorMessage(hrGroupErrorCode);
   useEffect(() => {
-    setHrGroupError(hrGroupErrorMessage(new URLSearchParams(window.location.search).get('hrg_error')));
+    setHrGroupErrorCode(new URLSearchParams(window.location.search).get('hrg_error'));
   }, []);
 
   const complete = useCallback(async () => {
@@ -176,7 +177,7 @@ export function SignInView({
               event.preventDefault();
               const form = new FormData(event.currentTarget);
               setReference(null);
-              setHrGroupError(null);
+              setHrGroupErrorCode(null);
               setState('loading');
               void client
                 .signInWithPassword(String(form.get('email')), String(form.get('password')))

@@ -5,7 +5,6 @@ import {
   deterministicKey,
   encryptEnvelope,
   maskEmail,
-  renderEmail,
   type EmailTemplateKey,
 } from '@dailydose/notification-core';
 import { RuntimeConfigService } from '../configuration/runtime-config.service';
@@ -13,6 +12,8 @@ import { PrismaService } from '../database/prisma.service';
 import { ApiProblem } from '../identity/security';
 import { NotificationTemplateService } from '../notifications/notification-template.service';
 import { EmailDeliveryError, EmailSender } from './email-sender';
+import { bahasaPengguna, type Bahasa } from '../bahasa/bahasa';
+import { renderEmailBahasa } from '../bahasa/email-bahasa';
 
 type Database = PrismaService | Prisma.TransactionClient;
 
@@ -182,7 +183,8 @@ export class EmailNotificationService implements OnApplicationBootstrap {
       // staf menerbitkan perubahan di antara enqueue dan percobaan kirim (mis. setelah retry), versi
       // terbaru itulah yang terpakai.
       const override = await this.templates.emailCopy(row.templateKey);
-      const rendered = renderEmail(row.templateKey as EmailTemplateKey, envelope.variables, override);
+      const bahasa = await this.bahasaPenerima(row.userId, envelope.to);
+      const rendered = renderEmailBahasa(bahasa, row.templateKey as EmailTemplateKey, envelope.variables, override);
       await this.sender.send({ to: envelope.to, ...rendered });
       this.accepted.push(Date.now());
       await this.finish(id, {
@@ -213,6 +215,23 @@ export class EmailNotificationService implements OnApplicationBootstrap {
         `[EMAIL FAILED] id=${id} template=${row.templateKey} attempt=${row.attemptCount}/${row.maxAttempts} code=${failure.code} retry=${canRetry}`,
       );
     }
+  }
+
+  /**
+   * Bahasa akun penerima: dari `userId` baris antrean, atau dari pemilik alamat email (email
+   * aktivasi/reset tidak membawa userId). Tanpa akun yang cocok: bahasa Indonesia.
+   */
+  private async bahasaPenerima(userId: string | null, to: string): Promise<Bahasa> {
+    if (typeof (this.db as unknown as { preferensiBahasa?: { findUnique?: unknown } }).preferensiBahasa?.findUnique !== 'function')
+      return 'id';
+    let id = userId;
+    if (!id && typeof this.db.user?.findUnique === 'function') {
+      const pemilik = await this.db.user
+        .findUnique({ where: { email: to.trim().toLowerCase() }, select: { id: true } })
+        .catch(() => null);
+      id = pemilik?.id ?? null;
+    }
+    return bahasaPengguna(this.db, id);
   }
 
   /** Percobaan ulang manual oleh operator; alasan dicatat di log bersama pelakunya. */

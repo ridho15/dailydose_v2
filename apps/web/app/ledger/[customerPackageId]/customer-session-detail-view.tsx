@@ -24,6 +24,7 @@ import { DateInput, TextInput } from '../../components/forms';
 import { useSessionContext } from '../../session-context';
 import { SharedPackageMembersDialog } from '../../components/shared-package-members-dialog';
 import { AssistedSaleDrawer } from '../../purchases/assisted-sale-drawer';
+import { useBahasa, localeIntl, bahasaAktif } from '../../lib/bahasa';
 
 const ledgerLabels: Record<string, string> = {
   PURCHASE: 'Aktivasi paket',
@@ -34,7 +35,7 @@ const ledgerLabels: Record<string, string> = {
 };
 
 const formatDate = (value: Date, withTime = false) =>
-  new Intl.DateTimeFormat('id-ID', {
+  new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     dateStyle: 'medium',
     ...(withTime ? { timeStyle: 'short' as const } : {}),
     timeZone: 'Asia/Jakarta',
@@ -44,6 +45,7 @@ const formatDate = (value: Date, withTime = false) =>
 const tanggalWibIso = (ms: number) => new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
 
 export function CustomerSessionDetailView({ id }: { id: string }) {
+  const { t } = useBahasa();
   const searchParams = useSearchParams();
   const router = useTrackedRouter();
   const requestedReturnTo = searchParams.get('returnTo');
@@ -94,7 +96,7 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
 
   const handleConfirmSync = async (reason: string) => {
     if (reason.trim().length < 5) {
-      setSyncError('Alasan sinkronisasi wajib diisi minimal 5 karakter.');
+      setSyncError(t('Alasan sinkronisasi wajib diisi minimal 5 karakter.'));
       return;
     }
     setSyncActing(true);
@@ -103,7 +105,7 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
       const res = await syncCustomerPackage(id, { reason: reason.trim() });
       setSyncDialogOpen(false);
       setNotice(
-        `Sinkronisasi berhasil diterapkan. Selisih (drift): ${res.drift > 0 ? "+" : ""}${res.drift} sesi. Saldo paket diperbarui.`,
+        t('Sinkronisasi berhasil diterapkan. Selisih (drift): {drift} sesi. Saldo paket diperbarui.', { drift: `${res.drift > 0 ? '+' : ''}${res.drift}` }),
       );
       await load();
     } catch (cause) {
@@ -156,10 +158,10 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
       setAction(null);
       setNotice(
         action === 'extend'
-          ? 'Masa berlaku paket diperpanjang.'
+          ? t('Masa berlaku paket diperpanjang.')
           : action === 'freeze'
-            ? 'Paket dibekukan.'
-            : 'Paket dibuka kembali.',
+            ? t('Paket dibekukan.')
+            : t('Paket dibuka kembali.'),
       );
       await load();
     } catch (cause) {
@@ -181,16 +183,16 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
     if (!loading) setLoadingMore(false);
   }, [loading]);
 
-  if (loading && !history) return <Skeleton label="Memuat detail sesi pelanggan" />;
+  if (loading && !history) return <Skeleton label={t('Memuat detail sesi pelanggan')} />;
   if (!history)
     return (
       <div className="space-y-4">
         <EmptyState
-          title="Detail sesi belum tersedia"
-          description={error || 'Paket pelanggan tidak ditemukan atau berada di luar cakupan Anda.'}
+          title={t('Detail sesi belum tersedia')}
+          description={error || t('Paket pelanggan tidak ditemukan atau berada di luar cakupan Anda.')}
         />
         <div className="text-center">
-          <Button onClick={() => void load()}>Coba lagi</Button>
+          <Button onClick={() => void load()}>{t('Coba lagi')}</Button>
         </div>
       </div>
     );
@@ -203,38 +205,38 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
         href={returnTo}
         leadingIcon={<ArrowLeft className="size-4" aria-hidden="true" />}
       >
-        Kembali ke Sesi Pelanggan
+        {t('Kembali ke Sesi Pelanggan')}
       </ButtonLink>
       <AdminPageHeader
-        title={balance.packageName ?? 'Paket pelanggan'}
+        title={balance.packageName ?? t('Paket pelanggan')}
         titleId="customer-session-detail-title"
-        description={`${balance.customer?.displayName ?? 'Pelanggan'} · ${balance.branchName ?? 'Cabang'} · ${balance.classTypeName ?? 'Tipe kelas'}`}
+        description={`${balance.customer?.displayName ?? t('Pelanggan')} · ${balance.branchName ?? t('Cabang')} · ${balance.classTypeName ?? t('Tipe kelas')}`}
         actions={
           <Button
             variant="secondary"
             leadingIcon={<RefreshCw className="size-4" aria-hidden="true" />}
             onClick={() => void load()}
           >
-            Perbarui
+            {t('Perbarui')}
           </Button>
         }
       />
       {error && <Feedback kind="error">{error}</Feedback>}
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Saldo sesi">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label={t('Saldo sesi')}>
         <StatCard
-          label="Sesi awal"
+          label={t('Sesi awal')}
           value={String(balance.usage?.initialSessions ?? balance.sessionCountSnapshot ?? 0)}
         />
-        <StatCard label="Sesi terpakai" value={String(balance.usage?.usedSessions ?? 0)} />
-        <StatCard label="Sesi tertahan" value={String(balance.reserved)} tone="warning" />
-        <StatCard label="Sesi tersedia" value={String(balance.available)} tone="success" />
+        <StatCard label={t('Sesi terpakai')} value={String(balance.usage?.usedSessions ?? 0)} />
+        <StatCard label={t('Sesi tertahan')} value={String(balance.reserved)} tone="warning" />
+        <StatCard label={t('Sesi tersedia')} value={String(balance.available)} tone="success" />
       </section>
       <Panel className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-dd-ink">Status paket</h2>
+            <h2 className="text-lg font-bold text-dd-ink">{t('Status paket')}</h2>
             <p className="mt-1 text-sm text-dd-muted">
-              Aktif {formatDate(balance.activationDate)} · berakhir {formatDate(balance.expiryAt)}
+              {t('Aktif {activationDate} · berakhir {expiryAt}', { activationDate: formatDate(balance.activationDate), expiryAt: formatDate(balance.expiryAt) })}
             </p>
           </div>
           <Badge
@@ -247,12 +249,12 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
             }
           >
             {balance.status === 'ACTIVE'
-              ? 'Aktif'
+              ? t('Aktif')
               : balance.status === 'EXPIRED'
-                ? 'Berakhir'
+                ? t('Berakhir')
                 : balance.status === 'FROZEN'
-                  ? 'Dibekukan'
-                  : 'Tidak aktif'}
+                  ? t('Dibekukan')
+                  : t('Tidak aktif')}
           </Badge>
         </div>
         {notice && (
@@ -261,14 +263,14 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
           </div>
         )}
         {canManagePackage && (
-          <div className="mt-4 flex flex-wrap gap-2" aria-label="Kelola paket">
+          <div className="mt-4 flex flex-wrap gap-2" aria-label={t('Kelola paket')}>
             {isSuperOwner && (
               <Button
                 variant="secondary"
                 data-testid="btn-open-sync-dialog"
                 onClick={() => void openSyncDialog()}
               >
-                Sinkronisasi Riwayat Sesi
+                {t('Sinkronisasi Riwayat Sesi')}
               </Button>
             )}
             {bolehJual &&
@@ -276,7 +278,7 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
               balance.ledgerBalance > 0 &&
               (balance.status === 'EXPIRED' || new Date(balance.expiryAt).getTime() <= Date.now()) && (
                 <Button data-testid="btn-perpanjang-berbayar" onClick={() => setJualPerpanjangan(true)}>
-                  Perpanjang berbayar (upload bukti)
+                  {t('Perpanjang berbayar (upload bukti)')}
                 </Button>
               )}
             {balance.status !== 'FROZEN' && balance.ledgerBalance > 0 && (
@@ -292,29 +294,29 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
                   setAction('extend');
                 }}
               >
-                Perpanjang masa berlaku
+                {t('Perpanjang masa berlaku')}
               </Button>
             )}
             {balance.status === 'ACTIVE' && (
               <Button variant="secondary" onClick={() => setAction('freeze')}>
-                Bekukan paket
+                {t('Bekukan paket')}
               </Button>
             )}
             {balance.status === 'FROZEN' && (
               <Button variant="secondary" onClick={() => setAction('unfreeze')}>
-                Buka kembali paket
+                {t('Buka kembali paket')}
               </Button>
             )}
             {balance.isShareable && (
               <Button variant="secondary" onClick={() => setManageMembersOpen(true)}>
-                Kelola Anggota Bersama ({balance.sharedMembers?.length ?? 0})
+                {t('Kelola Anggota Bersama ({jumlah})', { jumlah: balance.sharedMembers?.length ?? 0 })}
               </Button>
             )}
           </div>
         )}
         {balance.customer?.id && (
           <ButtonLink className="mt-4" variant="secondary" href={`/customers/${encodeURIComponent(balance.customer.id)}`}>
-            Buka detail pelanggan
+            {t('Buka detail pelanggan')}
           </ButtonLink>
         )}
         {bolehRefund && balance.ledgerBalance > 0 && balance.status !== 'EXPIRED' && (
@@ -323,7 +325,7 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
             variant="secondary"
             href={`/workspace/refunds/baru?paket=${encodeURIComponent(balance.id)}`}
           >
-            Refund paket
+            {t('Refund paket')}
           </ButtonLink>
         )}
       </Panel>
@@ -332,16 +334,16 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-dd-ink">Transparansi Riwayat Pemakaian Paket Bersama</h2>
-                <Badge tone="success">Paket Bersama</Badge>
+                <h2 className="text-lg font-bold text-dd-ink">{t('Transparansi Riwayat Pemakaian Paket Bersama')}</h2>
+                <Badge tone="success">{t('Paket Bersama')}</Badge>
               </div>
               <p className="mt-1 text-sm text-dd-muted">
-                Rincian transparansi utilisasi sesi antara pemilik utama dan seluruh anggota bersama terdaftar.
+                {t('Rincian transparansi utilisasi sesi antara pemilik utama dan seluruh anggota bersama terdaftar.')}
               </p>
             </div>
             {canManagePackage && (
               <Button variant="secondary" size="sm" onClick={() => setManageMembersOpen(true)}>
-                Kelola Anggota ({balance.sharedMembers?.length ?? 0}/4)
+                {t('Kelola Anggota ({jumlah}/4)', { jumlah: balance.sharedMembers?.length ?? 0 })}
               </Button>
             )}
           </div>
@@ -351,11 +353,11 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
               <table className="w-full text-left text-sm" data-testid="table-shared-utilization">
                 <thead className="border-b border-dd-line text-xs font-semibold uppercase text-dd-muted">
                   <tr>
-                    <th className="pb-2.5">Anggota</th>
-                    <th className="pb-2.5">Peran / Hubungan</th>
-                    <th className="pb-2.5 text-center">Sesi Terpakai</th>
-                    <th className="pb-2.5 text-center">Booking Aktif</th>
-                    <th className="pb-2.5 text-center">Total Pemakaian</th>
+                    <th className="pb-2.5">{t('Anggota')}</th>
+                    <th className="pb-2.5">{t('Peran / Hubungan')}</th>
+                    <th className="pb-2.5 text-center">{t('Sesi Terpakai')}</th>
+                    <th className="pb-2.5 text-center">{t('Booking Aktif')}</th>
+                    <th className="pb-2.5 text-center">{t('Total Pemakaian')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-dd-line/60">
@@ -371,13 +373,13 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
                         </Badge>
                       </td>
                       <td className="py-2.5 text-center font-semibold text-dd-forest">
-                        {u.attendedSessions} sesi
+                        {t('{attendedSessions} sesi', { attendedSessions: u.attendedSessions })}
                       </td>
                       <td className="py-2.5 text-center font-semibold text-dd-ink">
-                        {u.activeBookings} booking
+                        {t('{activeBookings} booking', { activeBookings: u.activeBookings })}
                       </td>
                       <td className="py-2.5 text-center font-semibold text-dd-ink">
-                        {u.totalBookings} kali
+                        {t('{totalBookings} kali', { totalBookings: u.totalBookings })}
                       </td>
                     </tr>
                   ))}
@@ -387,21 +389,21 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
           ) : (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-dd-sm border border-dd-line bg-dd-surface-muted/20 p-3">
-                <span className="text-xs font-bold text-dd-muted uppercase">Pemilik Utama</span>
+                <span className="text-xs font-bold text-dd-muted uppercase">{t('Pemilik Utama')}</span>
                 <p className="text-sm font-semibold text-dd-ink">{balance.customer?.displayName}</p>
                 <p className="text-xs text-dd-muted">{balance.customer?.phoneMasked}</p>
               </div>
               {(balance.sharedMembers ?? []).map((m) => (
                 <div key={m.id} className="rounded-dd-sm border border-dd-line bg-white p-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-dd-forest uppercase">Anggota Terdaftar</span>
-                    <Badge tone="neutral">{m.relationship || 'FAMILY'}</Badge>
+                    <span className="text-xs font-bold text-dd-forest uppercase">{t('Anggota Terdaftar')}</span>
+                    <Badge tone="neutral">{m.relationship || t('FAMILY')}</Badge>
                   </div>
                   <p className="text-sm font-semibold text-dd-ink mt-0.5">{m.displayName}</p>
                   <p className="text-xs text-dd-muted">{m.phoneMasked}</p>
                   {m.attendedSessions !== undefined && (
                     <p className="mt-1 text-xs text-dd-forest">
-                      {m.attendedSessions} sesi terpakai · {m.activeBookings ?? 0} booking aktif
+                      {t('{attendedSessions} sesi terpakai · {activeBookings} booking aktif', { attendedSessions: m.attendedSessions, activeBookings: m.activeBookings ?? 0 })}
                     </p>
                   )}
                 </div>
@@ -412,13 +414,13 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
       )}
       <Panel className="overflow-hidden">
         <div className="border-b border-dd-line px-5 py-4">
-          <h2 className="font-semibold text-dd-ink">Reservation aktif</h2>
+          <h2 className="font-semibold text-dd-ink">{t('Reservation aktif')}</h2>
           <p className="mt-1 text-sm text-dd-muted">
-            Sesi yang sedang ditahan oleh booking mendatang.
+            {t('Sesi yang sedang ditahan oleh booking mendatang.')}
           </p>
         </div>
         {history.reservations.items.length === 0 ? (
-          <p className="px-5 py-4 text-sm text-dd-muted">Tidak ada sesi yang sedang ditahan.</p>
+          <p className="px-5 py-4 text-sm text-dd-muted">{t('Tidak ada sesi yang sedang ditahan.')}</p>
         ) : (
           <ul className="divide-y divide-dd-line">
             {history.reservations.items.map((reservation) => (
@@ -428,36 +430,36 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
               >
                 <div>
                   <strong className="text-sm text-dd-ink">
-                    {reservation.className ?? 'Booking kelas'}
+                    {reservation.className ?? t('Booking kelas')}
                   </strong>
                   <p className="mt-1 text-xs text-dd-muted">
-                    {reservation.branchName ?? 'Cabang'} ·{' '}
+                    {reservation.branchName ?? t('Cabang')} ·{' '}
                     {reservation.startsAt
                       ? formatDate(reservation.startsAt, true)
-                      : 'Jadwal tidak tersedia'}
+                      : t('Jadwal tidak tersedia')}
                   </p>
                   {reservation.bookingStatus === 'ATTENDED' && (
                     <p className="mt-1 text-xs text-dd-muted">
-                      Sudah hadir. Sesi dipotong saat kelas diselesaikan.
+                      {t('Sudah hadir. Sesi dipotong saat kelas diselesaikan.')}
                     </p>
                   )}
                   {reservation.bookedByUser && (
                     <div className="mt-1.5 flex items-center gap-1.5">
                       <span className="text-xs font-semibold text-dd-forest">
-                        Dipesan oleh: {reservation.bookedByUser.displayName}
+                        {t('Dipesan oleh: {displayName}', { displayName: reservation.bookedByUser.displayName })}
                       </span>
                       <Badge tone={reservation.bookedByUser.isOwner ? 'success' : 'neutral'}>
-                        {reservation.bookedByUser.isOwner ? 'Pemilik' : 'Anggota Bersama'}
+                        {reservation.bookedByUser.isOwner ? t('Pemilik') : t('Anggota Bersama')}
                       </Badge>
                     </div>
                   )}
                 </div>
                 {reservation.bookingId ? (
                   <ButtonLink variant="ghost" href={`/bookings/${reservation.bookingId}`}>
-                    Lihat booking
+                    {t('Lihat booking')}
                   </ButtonLink>
                 ) : (
-                  <Badge tone="warning">{reservation.quantity} sesi tertahan</Badge>
+                  <Badge tone="warning">{t('{quantity} sesi tertahan', { quantity: reservation.quantity })}</Badge>
                 )}
               </li>
             ))}
@@ -468,21 +470,21 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
         <div className="border-b border-dd-line px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-dd-ink">Riwayat booking & jadwal kelas</h2>
+              <h2 className="font-semibold text-dd-ink">{t('Riwayat booking & jadwal kelas')}</h2>
               <p className="mt-1 text-sm text-dd-muted">
-                Semua pemesanan kelas yang pernah menggunakan paket ini (hadir, aktif, dan batal).
+                {t('Semua pemesanan kelas yang pernah menggunakan paket ini (hadir, aktif, dan batal).')}
               </p>
             </div>
             {history.bookingHistory && history.bookingHistory.length > 0 && (
               <Badge tone="neutral">
-                {history.bookingHistory.length} pemesanan
+                {t('{length} pemesanan', { length: history.bookingHistory.length })}
               </Badge>
             )}
           </div>
         </div>
         {!history.bookingHistory || history.bookingHistory.length === 0 ? (
           <p className="px-5 py-4 text-sm text-dd-muted">
-            Belum ada riwayat pemesanan kelas untuk paket ini.
+            {t('Belum ada riwayat pemesanan kelas untuk paket ini.')}
           </p>
         ) : (
           <ul className="divide-y divide-dd-line">
@@ -508,35 +510,35 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
                       }
                     >
                       {booking.bookingStatus === "ATTENDED"
-                        ? "Hadir"
+                        ? t('Hadir')
                         : booking.bookingStatus === "BOOKED"
-                          ? "Booking Aktif"
+                          ? t('Booking Aktif')
                           : booking.bookingStatus === "NO_SHOW"
-                            ? "Tidak Hadir"
-                            : "Dibatalkan"}
+                            ? t('Tidak Hadir')
+                            : t('Dibatalkan')}
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs text-dd-muted">
-                    {booking.branchName ?? "Semua Cabang"}
+                    {booking.branchName ?? t('Semua Cabang')}
                     {booking.startsAt
-                      ? ` · Jadwal: ${formatDate(booking.startsAt, true)}`
+                      ? t(' · Jadwal: {startsAt}', { startsAt: formatDate(booking.startsAt, true) })
                       : ""}
-                    {booking.instructorName ? ` · Instruktur: ${booking.instructorName}` : ""}
-                    {` · Dipesan pada ${formatDate(booking.bookedAt, true)}`}
+                    {booking.instructorName ? t(' · Instruktur: {instructorName}', { instructorName: booking.instructorName }) : ""}
+                    {t(' · Dipesan pada {bookedAt}', { bookedAt: formatDate(booking.bookedAt, true) })}
                   </p>
                   {booking.bookedByUser && (
                     <div className="mt-1.5 flex items-center gap-1.5">
                       <span className="text-xs text-dd-muted">
-                        Pemesan: <strong className="text-dd-ink">{booking.bookedByUser.displayName}</strong>
+                        {t('Pemesan:')}{' '}<strong className="text-dd-ink">{booking.bookedByUser.displayName}</strong>
                       </span>
                       <Badge tone={booking.bookedByUser.isOwner ? "success" : "neutral"}>
-                        {booking.bookedByUser.isOwner ? "Pemilik" : "Anggota Bersama"}
+                        {booking.bookedByUser.isOwner ? t('Pemilik') : t('Anggota Bersama')}
                       </Badge>
                     </div>
                   )}
                 </div>
                 <ButtonLink variant="ghost" size="sm" href={`/bookings/${booking.id}`}>
-                  Detail Booking
+                  {t('Detail Booking')}
                 </ButtonLink>
               </li>
             ))}
@@ -546,16 +548,16 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
 
       <Panel className="overflow-hidden">
         <div className="border-b border-dd-line px-5 py-4">
-          <h2 className="font-semibold text-dd-ink">Histori penggunaan sesi</h2>
+          <h2 className="font-semibold text-dd-ink">{t('Histori penggunaan sesi')}</h2>
           <p className="mt-1 text-sm text-dd-muted">
-            Urutan terbaru berdasarkan catatan sesi resmi.
+            {t('Urutan terbaru berdasarkan catatan sesi resmi.')}
           </p>
         </div>
         {history.entries.length === 0 ? (
           <div className="p-5">
             <EmptyState
-              title="Belum ada histori"
-              description="Perubahan sesi akan tampil di sini."
+              title={t('Belum ada histori')}
+              description={t('Perubahan sesi akan tampil di sini.')}
             />
           </div>
         ) : (
@@ -567,33 +569,33 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
               >
                 <div>
                   <strong className="text-sm text-dd-ink">
-                    {ledgerLabels[entry.type] ?? 'Perubahan sesi'}
+                    {t(ledgerLabels[entry.type] ?? 'Perubahan sesi')}
                   </strong>
                   <p className="mt-1 text-xs text-dd-muted">
-                    {entry.referenceLabel ?? 'Perubahan sesi'} ·{' '}
+                    {entry.referenceLabel ?? t('Perubahan sesi')} ·{' '}
                     {formatDate(entry.occurredAt, true)}
                     {entry.balanceAfter !== null && entry.balanceAfter !== undefined
-                      ? ` · saldo setelah transaksi ${entry.balanceAfter}`
+                      ? t(' · saldo setelah transaksi {balanceAfter}', { balanceAfter: entry.balanceAfter })
                       : ''}
                   </p>
                   {entry.usedByUser && (
                     <div className="mt-1.5 flex items-center gap-1.5">
                       <span className="text-xs font-semibold text-dd-forest">
-                        Digunakan oleh: {entry.usedByUser.displayName}
+                        {t('Digunakan oleh: {displayName}', { displayName: entry.usedByUser.displayName })}
                       </span>
                       <Badge tone={entry.usedByUser.isOwner ? 'success' : 'neutral'}>
-                        {entry.usedByUser.isOwner ? 'Pemilik' : 'Anggota Bersama'}
+                        {entry.usedByUser.isOwner ? t('Pemilik') : t('Anggota Bersama')}
                       </Badge>
                     </div>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
                   <strong className={entry.quantity >= 0 ? 'text-dd-success' : 'text-dd-danger'}>
-                    {entry.quantity > 0 ? `+${entry.quantity}` : entry.quantity} sesi
+                    {t('{jumlah} sesi', { jumlah: entry.quantity > 0 ? `+${entry.quantity}` : entry.quantity })}
                   </strong>
                   {entry.bookingId && (
                     <ButtonLink variant="ghost" href={`/bookings/${entry.bookingId}`}>
-                      Booking
+                      {t('Booking')}
                     </ButtonLink>
                   )}
                 </div>
@@ -605,7 +607,7 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
           <Pagination
             hasPrevious={cursor !== ''}
             hasNext={Boolean(history.nextCursor)}
-            totalLabel={loadingMore ? 'Memuat halaman…' : 'Histori penggunaan sesi'}
+            totalLabel={loadingMore ? t('Memuat halaman…') : t('Histori penggunaan sesi')}
             onPrevious={() => changePage(history.previousCursor ?? '')}
             onNext={() => history.nextCursor && changePage(history.nextCursor)}
           />
@@ -616,12 +618,12 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
           open
           branch={sessionContext?.activeBranch ?? (cabangJual.length === 1 ? cabangJual[0] : null)}
           branches={cabangJual}
-          customer={{ id: balance.customer.id, name: balance.customer.displayName ?? 'Member' }}
+          customer={{ id: balance.customer.id, name: balance.customer.displayName ?? t('Member') }}
           perpanjangTargetId={balance.id}
           onClose={() => setJualPerpanjangan(false)}
           onRecorded={() => {
             setJualPerpanjangan(false);
-            setNotice('Perpanjangan dicatat dan menunggu persetujuan di antrean Pembayaran. Paket aktif lagi setelah disetujui.');
+            setNotice(t('Perpanjangan dicatat dan menunggu persetujuan di antrean Pembayaran. Paket aktif lagi setelah disetujui.'));
           }}
         />
       )}
@@ -629,21 +631,21 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
         open={action !== null}
         title={
           action === 'extend'
-            ? 'Perpanjang masa berlaku paket'
+            ? t('Perpanjang masa berlaku paket')
             : action === 'freeze'
-              ? 'Bekukan paket pelanggan?'
-              : 'Buka kembali paket pelanggan?'
+              ? t('Bekukan paket pelanggan?')
+              : t('Buka kembali paket pelanggan?')
         }
         description={
           action === 'extend'
-            ? 'Masa berlaku bertambah dari tanggal berakhir saat ini (atau dari hari ini bila sudah lewat). Saldo sesi tidak berubah.'
+            ? t('Masa berlaku bertambah dari tanggal berakhir saat ini (atau dari hari ini bila sudah lewat). Saldo sesi tidak berubah.')
             : action === 'freeze'
-              ? 'Selama dibekukan pelanggan tidak dapat memesan kelas. Paket tidak dapat dibekukan bila masih ada booking mendatang.'
-              : 'Masa berlaku otomatis bertambah sepanjang paket dibekukan.'
+              ? t('Selama dibekukan pelanggan tidak dapat memesan kelas. Paket tidak dapat dibekukan bila masih ada booking mendatang.')
+              : t('Masa berlaku otomatis bertambah sepanjang paket dibekukan.')
         }
-        label="Alasan"
+        label={t('Alasan')}
         confirmLabel={
-          action === 'extend' ? 'Perpanjang' : action === 'freeze' ? 'Bekukan' : 'Buka kembali'
+          action === 'extend' ? t('Perpanjang') : action === 'freeze' ? t('Bekukan') : t('Buka kembali')
         }
         maxLength={500}
         busy={acting}
@@ -658,15 +660,15 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
           <div className="space-y-4">
             <div>
               <span className="block text-xs font-semibold text-dd-ink mb-1">
-                Tanggal Berakhir Saat Ini:
+                {t('Tanggal Berakhir Saat Ini:')}
               </span>
               <div className="text-xs font-mono text-dd-muted bg-dd-surface-muted p-2 rounded border border-dd-line">
-                {formatDate(history.balance.expiryAt)} ({history.balance.status === 'EXPIRED' ? 'Sudah Kedaluwarsa' : 'Masih Aktif'})
+                {formatDate(history.balance.expiryAt)} ({history.balance.status === 'EXPIRED' ? t('Sudah Kedaluwarsa') : t('Masih Aktif')})
               </div>
             </div>
 
             <DateInput
-              label="Pilih tanggal berakhir baru (bebas tanggal berapapun)"
+              label={t('Pilih tanggal berakhir baru (bebas tanggal berapapun)')}
               data-testid="input-extend-date"
               value={targetDate}
               onChange={(event) => {
@@ -677,7 +679,7 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
 
             <div>
               <span className="block text-xs font-semibold text-dd-muted mb-1.5">
-                Tombol Cepat Tambahan Hari:
+                {t('Tombol Cepat Tambahan Hari:')}
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {[14, 30, 60, 90].map((d) => (
@@ -693,7 +695,7 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
                     }}
                     className="rounded-dd-sm border border-dd-line bg-white px-2.5 py-1 text-xs font-semibold text-dd-ink hover:border-dd-forest hover:bg-dd-forest/5 transition"
                   >
-                    +{d} hari
+                    {t('+{d} hari', { d })}
                   </button>
                 ))}
               </div>
@@ -705,8 +707,8 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
               const diffDays = Math.round((selectedTime - currentExpiry) / 86400000);
               return (
                 <div className="rounded-dd-sm bg-emerald-50 border border-emerald-200 p-2 text-xs text-emerald-800">
-                  Paket akan diset hingga: <strong>{targetDate}</strong> (
-                  {diffDays > 0 ? `+${diffDays} hari` : diffDays < 0 ? `${diffDays} hari` : 'sama dengan tanggal saat ini'} dari masa berlaku saat ini)
+                  {t('Paket akan diset hingga:')}{' '}<strong>{targetDate}</strong> (
+                  {diffDays > 0 ? t('+{diffDays} hari', { diffDays }) : diffDays < 0 ? t('{diffDays} hari', { diffDays }) : t('sama dengan tanggal saat ini')}{' '}{t('dari masa berlaku saat ini)')}
                 </div>
               );
             })()}
@@ -727,10 +729,10 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
 
       <ReasonDialog
         open={syncDialogOpen}
-        title="Sinkronisasi Riwayat Sesi Paket (Super Admin)"
-        description="Fitur rekonsiliasi satu paket per pelanggan untuk memastikan saldo sisa dan status paket akurat dengan menghitung ulang dari seluruh riwayat kehadiran, booking, pembatalan, dan penyesuaian resmi."
-        label="Alasan Sinkronisasi (Wajib, min 5 karakter)"
-        confirmLabel="Terapkan Sinkronisasi"
+        title={t('Sinkronisasi Riwayat Sesi Paket (Super Admin)')}
+        description={t('Fitur rekonsiliasi satu paket per pelanggan untuk memastikan saldo sisa dan status paket akurat dengan menghitung ulang dari seluruh riwayat kehadiran, booking, pembatalan, dan penyesuaian resmi.')}
+        label={t('Alasan Sinkronisasi (Wajib, min 5 karakter)')}
+        confirmLabel={t('Terapkan Sinkronisasi')}
         maxLength={500}
         busy={syncActing}
         error={syncError}
@@ -743,25 +745,25 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
       >
         {syncLoading ? (
           <div className="py-4 text-center text-sm text-dd-muted">
-            Memuat perbandingan riwayat sesi…
+            {t('Memuat perbandingan riwayat sesi…')}
           </div>
         ) : syncPreview ? (
           <div className="space-y-4 mb-4 text-xs">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-dd-surface-muted/50 p-3 rounded-dd-sm border border-dd-line">
               <div>
-                <span className="text-dd-muted block">Hadir (ATTENDED)</span>
+                <span className="text-dd-muted block">{t('Hadir (ATTENDED)')}</span>
                 <strong className="text-dd-ink text-sm">{syncPreview.breakdown.attendedCount}</strong>
               </div>
               <div>
-                <span className="text-dd-muted block">Tidak Hadir (NO_SHOW)</span>
+                <span className="text-dd-muted block">{t('Tidak Hadir (NO_SHOW)')}</span>
                 <strong className="text-dd-ink text-sm">{syncPreview.breakdown.noShowCount}</strong>
               </div>
               <div>
-                <span className="text-dd-muted block">Booking Aktif (BOOKED)</span>
+                <span className="text-dd-muted block">{t('Booking Aktif (BOOKED)')}</span>
                 <strong className="text-dd-ink text-sm">{syncPreview.breakdown.bookedCount}</strong>
               </div>
               <div>
-                <span className="text-dd-muted block">Batal (CANCELLED)</span>
+                <span className="text-dd-muted block">{t('Batal (CANCELLED)')}</span>
                 <strong className="text-dd-ink text-sm">{syncPreview.breakdown.cancelledCount}</strong>
               </div>
             </div>
@@ -770,29 +772,29 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
               <table className="w-full text-left">
                 <thead className="bg-dd-surface-muted text-dd-muted border-b border-dd-line text-[11px] font-semibold uppercase">
                   <tr>
-                    <th className="py-2 px-3">Metrik</th>
-                    <th className="py-2 px-3 text-center">Tercatat Saat Ini</th>
-                    <th className="py-2 px-3 text-center">Hasil Hitung Riwayat</th>
-                    <th className="py-2 px-3 text-center">Perubahan / Drift</th>
+                    <th className="py-2 px-3">{t('Metrik')}</th>
+                    <th className="py-2 px-3 text-center">{t('Tercatat Saat Ini')}</th>
+                    <th className="py-2 px-3 text-center">{t('Hasil Hitung Riwayat')}</th>
+                    <th className="py-2 px-3 text-center">{t('Perubahan / Drift')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-dd-line/60">
                   <tr>
-                    <td className="py-2 px-3 font-medium">Sisa Sesi (Ledger)</td>
+                    <td className="py-2 px-3 font-medium">{t('Sisa Sesi (Ledger)')}</td>
                     <td className="py-2 px-3 text-center">{syncPreview.current.remainingSessions}</td>
                     <td className="py-2 px-3 text-center font-bold text-dd-forest">{syncPreview.calculated.remainingSessions}</td>
                     <td className="py-2 px-3 text-center font-semibold">
                       {syncPreview.drift === 0 ? (
-                        <span className="text-dd-muted">0 (Sesuai)</span>
+                        <span className="text-dd-muted">{t('0 (Sesuai)')}</span>
                       ) : syncPreview.drift > 0 ? (
-                        <span className="text-dd-success">+{syncPreview.drift} sesi</span>
+                        <span className="text-dd-success">{t('+{drift} sesi', { drift: syncPreview.drift })}</span>
                       ) : (
-                        <span className="text-dd-danger">{syncPreview.drift} sesi</span>
+                        <span className="text-dd-danger">{t('{drift} sesi', { drift: syncPreview.drift })}</span>
                       )}
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-2 px-3 font-medium">Sesi Terpakai</td>
+                    <td className="py-2 px-3 font-medium">{t('Sesi Terpakai')}</td>
                     <td className="py-2 px-3 text-center">{syncPreview.current.usedSessions}</td>
                     <td className="py-2 px-3 text-center font-bold">{syncPreview.calculated.usedSessions}</td>
                     <td className="py-2 px-3 text-center text-dd-muted">
@@ -802,7 +804,7 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-2 px-3 font-medium">Sesi Tersedia</td>
+                    <td className="py-2 px-3 font-medium">{t('Sesi Tersedia')}</td>
                     <td className="py-2 px-3 text-center">{syncPreview.current.availableSessions}</td>
                     <td className="py-2 px-3 text-center font-bold">{syncPreview.calculated.availableSessions}</td>
                     <td className="py-2 px-3 text-center text-dd-muted">
@@ -812,11 +814,11 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-2 px-3 font-medium">Status Paket</td>
+                    <td className="py-2 px-3 font-medium">{t('Status Paket')}</td>
                     <td className="py-2 px-3 text-center">{syncPreview.current.status}</td>
                     <td className="py-2 px-3 text-center font-bold">{syncPreview.calculated.status}</td>
                     <td className="py-2 px-3 text-center text-dd-muted">
-                      {syncPreview.current.status === syncPreview.calculated.status ? "Sama" : "Berubah"}
+                      {syncPreview.current.status === syncPreview.calculated.status ? t('Sama') : t('Berubah')}
                     </td>
                   </tr>
                 </tbody>
@@ -825,18 +827,18 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
 
             {syncPreview.syncSafe === false && (
               <div role="alert" className="rounded-dd-sm bg-red-50 border border-red-200 p-2.5 text-red-900">
-                <strong>Sinkronisasi tidak aman untuk paket ini.</strong>{' '}
+                <strong>{t('Sinkronisasi tidak aman untuk paket ini.')}</strong>{' '}
                 {syncPreview.syncUnsafeReason ??
-                  'Riwayatnya tidak lengkap di sistem, jadi saldo tidak boleh dihitung ulang dari booking.'}
+                  t('Riwayatnya tidak lengkap di sistem, jadi saldo tidak boleh dihitung ulang dari booking.')}
               </div>
             )}
             {syncPreview.hasDrift ? (
               <div className="rounded-dd-sm bg-amber-50 border border-amber-200 p-2.5 text-amber-900">
-                <strong>Perhatian:</strong> Ditemukan selisih (drift) antara histori transaksi dan saldo paket. Konfirmasi sinkronisasi akan menyesuaikan saldo paket ke nilai terhitung dan mencatat mutasi ledger penyesuaian manual.
+                <strong>{t('Perhatian:')}</strong>{' '}{t('Ditemukan selisih (drift) antara histori transaksi dan saldo paket. Konfirmasi sinkronisasi akan menyesuaikan saldo paket ke nilai terhitung dan mencatat mutasi ledger penyesuaian manual.')}
               </div>
             ) : (
               <div className="rounded-dd-sm bg-emerald-50 border border-emerald-200 p-2.5 text-emerald-900">
-                <strong>Informasi:</strong> Saldo tercatat saat ini sudah persis sama dengan riwayat transaksi.
+                <strong>{t('Informasi:')}</strong>{' '}{t('Saldo tercatat saat ini sudah persis sama dengan riwayat transaksi.')}
               </div>
             )}
           </div>

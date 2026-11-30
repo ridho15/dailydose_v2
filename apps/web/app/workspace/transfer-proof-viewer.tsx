@@ -14,6 +14,7 @@ import { Modal } from '../components/app-feedback';
 import { Textarea } from '../components/forms';
 import { Feedback, Skeleton } from '../ui';
 import { ProofImageViewer } from './payments/[id]/proof-image-viewer';
+import { localeIntl, tr, useBahasa } from '../lib/bahasa';
 
 export type KodeTolakTransfer =
   | 'PROOF_INVALID'
@@ -54,21 +55,27 @@ export const ALASAN_CEK_OTOMATIS: Record<string, string> = {
   GALAT_SISTEM: 'Cek otomatis gagal karena galat sistem.',
 };
 
-const jamWib = (iso: string) =>
-  new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(
+const jamWib = (iso: string, locale = 'id-ID') =>
+  new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(
     new Date(iso),
   );
 
 export function PenjelasanCekOtomatis({ cek }: { cek: CekOtomatisBukti }) {
+  const { t, bahasa } = useBahasa();
   if (cek.hasil === 'COCOK') return null;
   const terbaca = [
-    cek.nominalTerbaca.length ? `angka ${cek.nominalTerbaca.map((n) => n.toLocaleString('id-ID')).join(', ')}` : '',
-    cek.waktuTerbaca.length ? `waktu ${cek.waktuTerbaca.map(jamWib).join(', ')}` : '',
+    cek.nominalTerbaca.length
+      ? t('angka {daftar}', { daftar: cek.nominalTerbaca.map((n) => n.toLocaleString('id-ID')).join(', ') })
+      : '',
+    cek.waktuTerbaca.length
+      ? t('waktu {daftar}', { daftar: cek.waktuTerbaca.map((w) => jamWib(w, localeIntl(bahasa))).join(', ') })
+      : '',
   ].filter(Boolean);
   return (
     <Feedback kind="warning">
-      Belum disetujui otomatis: {ALASAN_CEK_OTOMATIS[cek.hasil] ?? cek.hasil}
-      {terbaca.length > 0 && ` Terbaca di foto: ${terbaca.join('; ')}.`} Periksa manual lalu putuskan.
+      {t('Belum disetujui otomatis: {alasan}', { alasan: t(ALASAN_CEK_OTOMATIS[cek.hasil] ?? cek.hasil) })}
+      {terbaca.length > 0 && ` ${t('Terbaca di foto: {daftar}.', { daftar: terbaca.join('; ') })}`}{' '}
+      {t('Periksa manual lalu putuskan.')}
     </Feedback>
   );
 }
@@ -95,6 +102,7 @@ export function TransferProofViewer({
   /** Mode periksa berurutan: lewati transfer ini dan buka berikutnya. */
   onLewati?(): void;
 }) {
+  const { t } = useBahasa();
   const [purchase, setPurchase] = useState<PaymentReviewItem | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [mime, setMime] = useState('');
@@ -124,11 +132,11 @@ export function TransferProofViewer({
         if (!bukti) {
           // QRIS yang dicatat staf boleh tanpa gambar; transfer bank wajib bukti (dicek ulang server).
           if (detail.purchase.paymentMethod === 'QRIS') setTerbuka(true);
-          else setGalat('Bukti transfer belum ada. Buka detail pembayaran untuk mengunggah bukti manual.');
+          else setGalat(tr('Bukti transfer belum ada. Buka detail pembayaran untuk mengunggah bukti manual.'));
           return;
         }
         if (bukti.scanStatus !== 'CLEAN') {
-          setGalat('Berkas bukti masih diperiksa sistem. Coba lagi beberapa saat lagi.');
+          setGalat(tr('Berkas bukti masih diperiksa sistem. Coba lagi beberapa saat lagi.'));
           return;
         }
         const blob = await client.loadProof(bukti.id);
@@ -153,7 +161,7 @@ export function TransferProofViewer({
   return (
     <Modal
       open={Boolean(purchaseId)}
-      title={`${purchase ? `Bukti transfer ${purchase.customer.displayName}` : 'Bukti transfer'}${posisi ? ` (${posisi})` : ''}`}
+      title={`${purchase ? t('Bukti transfer {nama}', { nama: purchase.customer.displayName }) : t('Bukti transfer')}${posisi ? ` (${posisi})` : ''}`}
       description={
         purchase
           ? `${purchase.packageNameSnapshot} · ${purchase.branch.name} · ${rp(nominal)}`
@@ -167,7 +175,7 @@ export function TransferProofViewer({
             {menolak ? (
               <>
                 <Button variant="secondary" onClick={() => setMenolak(false)}>
-                  Kembali
+                  {t('Kembali')}
                 </Button>
                 <Button
                   variant="danger"
@@ -183,26 +191,26 @@ export function TransferProofViewer({
                     })
                   }
                 >
-                  Tolak pembayaran
+                  {t('Tolak pembayaran')}
                 </Button>
               </>
             ) : (
               <>
                 {onLewati && (
                   <Button variant="ghost" onClick={onLewati}>
-                    Lewati
+                    {t('Lewati')}
                   </Button>
                 )}
                 <Button variant="secondary" onClick={() => setMenolak(true)}>
-                  Tolak
+                  {t('Tolak')}
                 </Button>
                 <Button
                   disabled={!terbuka}
-                  title={terbuka ? undefined : 'Tunggu sampai bukti tampil.'}
+                  title={terbuka ? undefined : t('Tunggu sampai bukti tampil.')}
                   leadingIcon={<CheckCircle2 className="size-4" aria-hidden="true" />}
                   onClick={() => onDecide({ keputusan: 'approve', purchase })}
                 >
-                  Setujui dan aktifkan paket
+                  {t('Setujui dan aktifkan paket')}
                 </Button>
               </>
             )}
@@ -211,40 +219,39 @@ export function TransferProofViewer({
       }
     >
       {galat && <Feedback kind="error">{galat}</Feedback>}
-      {!purchase && !galat && <Skeleton label="Membuka bukti transfer" />}
+      {!purchase && !galat && <Skeleton label={t('Membuka bukti transfer')} />}
       {purchase && purchase.paymentMethod === 'BANK_TRANSFER' && purchase.paymentUniqueCode != null && (
         <p className="m-0 text-[15px] text-dd-ink">
-          Cocokkan nominal <strong className="tabular-nums">{rp(nominal)}</strong> (kode unik{' '}
-          {String(purchase.paymentUniqueCode).padStart(3, '0')}) dengan mutasi rekening.
+          {t('Cocokkan nominal')} <strong className="tabular-nums">{rp(nominal)}</strong>{' '}
+          {t('(kode unik {kode}) dengan mutasi rekening.', { kode: String(purchase.paymentUniqueCode).padStart(3, '0') })}
         </p>
       )}
       {purchase?.cekOtomatis && <PenjelasanCekOtomatis cek={purchase.cekOtomatis} />}
       {purchase && !purchase.paymentProof && purchase.paymentMethod === 'QRIS' && (
         <Feedback kind="info">
-          QRIS ini dicatat staf di meja tanpa gambar bukti. Cocokkan nominalnya dengan riwayat QRIS
-          studio sebelum menyetujui.
+          {t('QRIS ini dicatat staf di meja tanpa gambar bukti. Cocokkan nominalnya dengan riwayat QRIS studio sebelum menyetujui.')}
         </Feedback>
       )}
       {url &&
         (mime === 'application/pdf' ? (
           <iframe
             src={url}
-            title={`Bukti transfer ${purchase?.customer.displayName ?? ''}`}
+            title={t('Bukti transfer {nama}', { nama: purchase?.customer.displayName ?? '' })}
             onLoad={() => setTerbuka(true)}
             className="mt-4 h-[60vh] w-full rounded-dd-lg border border-dd-border-interactive"
           />
         ) : (
           <ProofImageViewer
             src={url}
-            alt={`Bukti transfer ${purchase?.customer.displayName ?? ''}`}
+            alt={t('Bukti transfer {nama}', { nama: purchase?.customer.displayName ?? '' })}
             onLoad={() => setTerbuka(true)}
-            onError={() => setGalat('Gambar bukti tidak bisa ditampilkan. Buka detail pembayaran.')}
+            onError={() => setGalat(t('Gambar bukti tidak bisa ditampilkan. Buka detail pembayaran.'))}
           />
         ))}
       {menolak && (
         <div className="mt-4 grid gap-3 border-t border-dd-line pt-4">
-          <p className="m-0 text-[15px] font-semibold text-dd-ink">Pilih alasan penolakan</p>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Alasan penolakan">
+          <p className="m-0 text-[15px] font-semibold text-dd-ink">{t('Pilih alasan penolakan')}</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Alasan penolakan')}>
             {ALASAN_TOLAK_TRANSFER.map((a) => (
               <button
                 key={a.kode}
@@ -258,13 +265,13 @@ export function TransferProofViewer({
                     : 'border-dd-border-interactive bg-white text-dd-ink'
                 }`}
               >
-                {a.label}
+                {t(a.label)}
               </button>
             ))}
           </div>
-          {kode && <p className="m-0 text-sm text-dd-muted">Member akan membaca: {orderReasonLabels[kode]}</p>}
+          {kode && <p className="m-0 text-sm text-dd-muted">{t('Member akan membaca: {alasan}', { alasan: t(orderReasonLabels[kode] ?? kode) })}</p>}
           <Textarea
-            label={perluCatatan ? 'Catatan untuk member (wajib)' : 'Catatan untuk member (opsional)'}
+            label={perluCatatan ? t('Catatan untuk member (wajib)') : t('Catatan untuk member (opsional)')}
             value={catatan}
             maxLength={500}
             onChange={(event) => setCatatan(event.target.value)}

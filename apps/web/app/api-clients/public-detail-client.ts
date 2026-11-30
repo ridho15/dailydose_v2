@@ -10,6 +10,7 @@ import type {
 import { appLoading } from '../components/app-loading';
 import { publicApiStatus, publicGeneratedApi } from './public-api-client';
 import type { PublicPromotionPrice } from '../components/public/package-price';
+import { tr } from '../lib/bahasa';
 
 type EffectivePublicPrice = {
   effectivePriceRp: number;
@@ -244,6 +245,6 @@ export const publicDetailClient = {
 export function publicDetailFailure(error: unknown) {
   const status = publicApiStatus(error);
   if (status === 404) return 'NOT_FOUND';
-  if (status === 503) return 'Layanan sedang tidak tersedia. Silakan coba beberapa saat lagi.';
-  return 'Detail belum dapat dimuat. Periksa koneksi lalu coba lagi.';
+  if (status === 503) return tr('Layanan sedang tidak tersedia. Silakan coba beberapa saat lagi.');
+  return tr('Detail belum dapat dimuat. Periksa koneksi lalu coba lagi.');
 }

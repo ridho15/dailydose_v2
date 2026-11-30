@@ -203,8 +203,10 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     perangkat itu walau token akses sudah habis.
 29. Bahasa tampilan (30 November 2026): Indonesia (bawaan), Inggris, dan Mandarin (aksara sederhana).
     Tombol bahasa selalu terlihat di header dan halaman login, bisa diganti kapan saja, pilihan
-    disimpan 1 tahun. Diterjemahkan bertahap; daftar dan urutan tahap di
-    docs/sdlc/plans/2026-11-30-bahasa-tracker.md.
+    disimpan 1 tahun di browser dan, untuk akun yang login, di akun (tabel `preferensi_bahasa`) supaya
+    ikut ke perangkat lain. Semua halaman member, publik, dan staf sudah diterjemahkan. Notifikasi
+    aplikasi, WhatsApp, dan email memakai bahasa akun penerima (bawaan Indonesia). Pengecualian dan bukti
+    di docs/sdlc/plans/2026-11-30-bahasa-tracker.md.
 28. Foto profil (30 November 2026): setiap akun bisa mengunggah foto muka (kamera depan atau galeri;
     JPG/PNG/WEBP, minimal 160 x 160 piksel, maksimal 8 MB) sebagai foto profil. Terlihat oleh pemiliknya
     dan staf dengan izin data member/pengguna (untuk mengenali member di studio); tidak pernah oleh member

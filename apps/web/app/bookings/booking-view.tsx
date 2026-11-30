@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, CalendarCheck2, Plus, RefreshCw, Search } from 'lucide-react';
 import {
   bookingFailure,
+  bookingProblem,
   browserBookingClient,
   type BookingClient,
   type BookingCustomer,
@@ -32,9 +33,17 @@ import {
 } from '../components/admin/admin-ui';
 import { ADMIN_PAGE_SIZE, pageOffset } from '../lib/pagination';
 import { timezoneLabel } from '../classes/class-slot-presenters';
+import { localeIntl, useBahasa } from '../lib/bahasa';
 
 const newIntentKey = () => crypto.randomUUID();
 const shortId = (id: string) => id.slice(0, 8);
+
+/** Galat pembatalan yang diarahkan ke Penyesuaian Sesi (izin sakit kurang dari 12 jam, sesi sudah dipotong). */
+const PERLU_PENYESUAIAN_SESI = new Set([
+  'CANCELLATION_CUTOFF_PASSED',
+  'RESCHEDULE_CUTOFF_PASSED',
+  'BOOKING_SESSION_ALREADY_SETTLED',
+]);
 
 export function BookingView({
   client = browserBookingClient,
@@ -81,6 +90,8 @@ export function BookingView({
   initialRescheduleCursor?: string;
   onRescheduleCursorChange?(cursor?: string): void;
 }) {
+  const { t, bahasa } = useBahasa();
+  const formatWaktu = (value: Date, timeZone: string) => formatBookingTime(value, timeZone, localeIntl(bahasa));
   const [contextBranchId, setContextBranchId] = useActiveBranchState();
   const branchId = activeBranchId ?? contextBranchId;
   const sessionContext = useSessionContext();
@@ -158,6 +169,8 @@ export function BookingView({
   const [initialLoaded, setInitialLoaded] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<CustomerBookingRecord | null>(null);
   const [cancelError, setCancelError] = useState('');
+  // Kode galat (bukan teks) menentukan tautan Penyesuaian Sesi, supaya tetap muncul di semua bahasa.
+  const [cancelErrorCode, setCancelErrorCode] = useState('');
   const [message, setMessage] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const createDirty = Boolean(customerId || packageId || slotId);
@@ -344,14 +357,14 @@ export function BookingView({
       else if (bookingPage.summary?.total) setTotalItems(bookingPage.summary.total);
       setReschedules(reschedulePage.items);
       setRescheduleCursor(reschedulePage.nextCursor);
-      setMessage('Data booking siap digunakan.');
+      setMessage(t('Data booking siap digunakan.'));
     } catch (error) {
       const msg = await bookingFailure(error);
       setFailure(msg);
       feedback.showToast({
         tone: 'danger',
-        title: 'Gagal membuat booking',
-        message: msg,
+        title: t('Gagal membuat booking'),
+        message: t(msg),
       });
     } finally {
       setBusy(false);
@@ -424,10 +437,10 @@ export function BookingView({
       setReviewId('');
       setMessage(
         result.idempotentReplay
-          ? 'Permintaan reschedule ini sudah pernah diproses sebelumnya.'
+          ? t('Permintaan reschedule ini sudah pernah diproses sebelumnya.')
           : decision === 'approve'
-            ? 'Reschedule disetujui dan jadwal booking berhasil dipindahkan.'
-            : 'Reschedule ditolak; booking tetap berada pada kelas semula.',
+            ? t('Reschedule disetujui dan jadwal booking berhasil dipindahkan.')
+            : t('Reschedule ditolak; booking tetap berada pada kelas semula.'),
       );
       decisionKey.current = newIntentKey();
     } catch (error) {
@@ -458,9 +471,9 @@ export function BookingView({
     if (!selectedPackage || !selectedSlot || !selectedCustomer) return;
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Buat booking manual?',
-      message: `${selectedCustomer.displayName} akan memperoleh satu reservasi pada kelas terpilih dan saldo tersedia berkurang satu sesi.`,
-      confirmLabel: 'Buat booking',
+      title: t('Buat booking manual?'),
+      message: t('{nama} akan memperoleh satu reservasi pada kelas terpilih dan saldo tersedia berkurang satu sesi.', { nama: selectedCustomer.displayName }),
+      confirmLabel: t('Buat booking'),
     });
     if (!accepted) return;
     setBusy(true);
@@ -479,8 +492,8 @@ export function BookingView({
       await loadWorkspace();
       setMessage(
         booking.idempotentReplay
-          ? 'Booking sudah pernah dibuat sebelumnya (tidak ada reservasi ganda).'
-          : 'Booking dibuat; satu sesi telah direservasi.',
+          ? t('Booking sudah pernah dibuat sebelumnya (tidak ada reservasi ganda).')
+          : t('Booking dibuat; satu sesi telah direservasi.'),
       );
       intentKey.current = newIntentKey();
       setCustomerId('');
@@ -496,9 +509,9 @@ export function BookingView({
   const confirmDiscardCreate = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan booking manual?',
-      message: 'Pilihan pelanggan, paket, dan kelas akan dikosongkan.',
-      confirmLabel: 'Buang pilihan',
+      title: t('Batalkan booking manual?'),
+      message: t('Pilihan pelanggan, paket, dan kelas akan dikosongkan.'),
+      confirmLabel: t('Buang pilihan'),
     });
   const closeCreate = async () => {
     if (!createDirty || (await confirmDiscardCreate())) {
@@ -518,11 +531,11 @@ export function BookingView({
         if (!options.canCancel) {
           feedback.showToast({
             tone: 'warning',
-            title: 'Booking ini tidak bisa dibatalkan dari sini',
+            title: t('Booking ini tidak bisa dibatalkan dari sini'),
             message:
               options.unavailableReason === 'CANCELLATION_CUTOFF_PASSED'
-                ? 'Kelas mulai kurang dari 12 jam lagi. Buka kelasnya di Jadwal lalu klik X pada peserta untuk mengajukan pembatalan ke Manager atau Owner.'
-                : 'Status booking atau kelas sudah tidak memungkinkan pembatalan.',
+                ? t('Kelas mulai kurang dari 12 jam lagi. Buka kelasnya di Jadwal lalu klik X pada peserta untuk mengajukan pembatalan ke Manager atau Owner.')
+                : t('Status booking atau kelas sudah tidak memungkinkan pembatalan.'),
           });
           return;
         }
@@ -537,13 +550,16 @@ export function BookingView({
     if (!cancelTarget || !client.cancelAsStaff) return;
     setBusy(true);
     setCancelError('');
+    setCancelErrorCode('');
     try {
       await client.cancelAsStaff(cancelTarget.id, reason, crypto.randomUUID());
       setCancelTarget(null);
       await loadWorkspace();
-      setMessage('Booking dibatalkan. Kursi kembali tersedia dan sesi pelanggan tidak terpotong.');
+      setMessage(t('Booking dibatalkan. Kursi kembali tersedia dan sesi pelanggan tidak terpotong.'));
     } catch (error) {
-      setCancelError(await bookingFailure(error));
+      const masalah = await bookingProblem(error);
+      setCancelError(masalah.message);
+      setCancelErrorCode(masalah.code ?? '');
     } finally {
       setBusy(false);
     }
@@ -560,8 +576,8 @@ export function BookingView({
       setQrModalData({ booking, issue });
       setMessage(
         issue.idempotentReplay
-          ? 'Pass QR sebelumnya ditemukan kembali.'
-          : 'Pass QR berhasil dibuat.',
+          ? t('Pass QR sebelumnya ditemukan kembali.')
+          : t('Pass QR berhasil dibuat.'),
       );
     } catch (error) {
       setFailure(await bookingFailure(error));
@@ -592,8 +608,8 @@ export function BookingView({
       const failed = result.items.length - successes.length;
       setMessage(
         failed
-          ? `${successes.length} QR diterbitkan, ${failed} peserta memerlukan peninjauan.`
-          : `${successes.length} QR berhasil diterbitkan.`,
+          ? t('{n} QR diterbitkan, {gagal} peserta memerlukan peninjauan.', { n: successes.length, gagal: failed })
+          : t('{n} QR berhasil diterbitkan.', { n: successes.length }),
       );
     } catch (error) {
       setFailure(await bookingFailure(error));
@@ -622,7 +638,7 @@ export function BookingView({
         newIntentKey(),
       );
       setCheckInIssues((current) => ({ ...current, [booking.id]: result }));
-      setMessage('QR berhasil dicabut.');
+      setMessage(t('QR berhasil dicabut.'));
     } catch (error) {
       setFailure(await bookingFailure(error));
     } finally {
@@ -633,16 +649,16 @@ export function BookingView({
   return (
     <section className="grid gap-5" aria-labelledby="bookings-title">
       <AdminPageHeader
-        title="Manajemen Booking"
+        title={t('Manajemen Booking')}
         titleId="bookings-title"
-        description="Pilih pelanggan, paket, dan kelas yang tersedia. Sistem otomatis memvalidasi batas waktu, saldo sesi, kapasitas kelas, dan izin akses saat konfirmasi."
+        description={t('Pilih pelanggan, paket, dan kelas yang tersedia. Sistem otomatis memvalidasi batas waktu, saldo sesi, kapasitas kelas, dan izin akses saat konfirmasi.')}
         actions={
           <>
             {/* Nilai sebenarnya ada di RESCHEDULE_CUTOFF_HOURS (bawaan 24) dan belum pernah
                 dikirim ke web, jadi angka di sini masih ditulis tetap. Begitu konfigurasi itu
                 diekspos, ganti dengan nilai dari server agar label tidak bisa melenceng dari
                 aturan yang benar-benar ditegakkan. */}
-            <StatusBadge tone="warning">Batas reschedule 24 jam</StatusBadge>
+            <StatusBadge tone="warning">{t('Batas reschedule 24 jam')}</StatusBadge>
             <Button
               type="button"
               variant="secondary"
@@ -650,7 +666,7 @@ export function BookingView({
               disabled={busy || !canRead}
               onClick={() => void loadWorkspace()}
             >
-              Segarkan
+              {t('Segarkan')}
             </Button>
             {canCreate && (
               <Button
@@ -658,7 +674,7 @@ export function BookingView({
                 leadingIcon={<Plus className="size-4" aria-hidden="true" />}
                 onClick={() => (branchId ? setCreateOpen(true) : setPickBranchOpen(true))}
               >
-                Buat booking manual
+                {t('Buat booking manual')}
               </Button>
             )}
           </>
@@ -666,33 +682,33 @@ export function BookingView({
       />
       {!branchId && canCreate && (
         <Panel className="border-dd-brass/40 bg-dd-brass-soft/35 p-4 text-sm text-dd-warning">
-          Anda sedang melihat semua cabang. Saat membuat booking, Anda akan diminta memilih cabang terlebih dahulu. Untuk memproses reschedule atau menerbitkan QR check-in, pilih cabang pada pemilih di bagian atas halaman.
+          {t('Anda sedang melihat semua cabang. Saat membuat booking, Anda akan diminta memilih cabang terlebih dahulu. Untuk memproses reschedule atau menerbitkan QR check-in, pilih cabang pada pemilih di bagian atas halaman.')}
         </Panel>
       )}
       {!canRead && (
-        <Feedback kind="error">Anda tidak memiliki akses untuk melihat booking.</Feedback>
+        <Feedback kind="error">{t('Anda tidak memiliki akses untuk melihat booking.')}</Feedback>
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          label="Total booking"
+          label={t('Total booking')}
           value={summary.total.toLocaleString('id-ID')}
           loading={!initialLoaded || (busy && items.length === 0)}
         />
         <StatCard
-          label="Aktif"
+          label={t('Aktif')}
           value={summary.booked.toLocaleString('id-ID')}
           tone="success"
           loading={!initialLoaded || (busy && items.length === 0)}
         />
         <StatCard
-          label="Reschedule"
+          label={t('Reschedule')}
           value={summary.reschedulePending.toLocaleString('id-ID')}
           tone="warning"
           loading={!initialLoaded || (busy && items.length === 0)}
         />
         <StatCard
-          label="Sudah hadir"
+          label={t('Sudah hadir')}
           value={summary.attended.toLocaleString('id-ID')}
           loading={!initialLoaded || (busy && items.length === 0)}
         />
@@ -723,34 +739,34 @@ export function BookingView({
       {activeTab === 'bookings' && (
         <FilterBar>
           <SearchInput
-            label="Cari booking"
+            label={t('Cari booking')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Pelanggan, paket, kelas, atau studio"
+            placeholder={t('Pelanggan, paket, kelas, atau studio')}
             leadingIcon={<Search className="size-4" aria-hidden="true" />}
             wrapperClassName="min-w-64 flex-1"
           />
           <SelectInput
-            label="Status booking"
+            label={t('Status booking')}
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
             wrapperClassName="min-w-48"
           >
-            <option value="">Semua status</option>
-            <option value="BOOKED">Aktif</option>
-            <option value="RESCHEDULE_PENDING">Menunggu reschedule</option>
-            <option value="ATTENDED">Sudah hadir</option>
-            <option value="CANCELLED">Dibatalkan</option>
-            <option value="NO_SHOW">Tidak hadir</option>
+            <option value="">{t('Semua status')}</option>
+            <option value="BOOKED">{t('Aktif')}</option>
+            <option value="RESCHEDULE_PENDING">{t('Menunggu reschedule')}</option>
+            <option value="ATTENDED">{t('Sudah hadir')}</option>
+            <option value="CANCELLED">{t('Dibatalkan')}</option>
+            <option value="NO_SHOW">{t('Tidak hadir')}</option>
           </SelectInput>
           <DateInput
-            label="Dari tanggal"
+            label={t('Dari tanggal')}
             value={from}
             onChange={(event) => setFrom(event.target.value)}
             wrapperClassName="min-w-44"
           />
           <DateInput
-            label="Sampai tanggal"
+            label={t('Sampai tanggal')}
             value={until}
             onChange={(event) => setUntil(event.target.value)}
             wrapperClassName="min-w-44"
@@ -765,7 +781,7 @@ export function BookingView({
                 setUntil('');
               }}
             >
-              Reset filter
+              {t('Reset filter')}
             </Button>
           )}
         </FilterBar>
@@ -773,39 +789,43 @@ export function BookingView({
 
       <ReasonDialog
         open={Boolean(cancelTarget)}
-        title="Batalkan booking pelanggan?"
+        title={t('Batalkan booking pelanggan?')}
         description={
           cancelTarget
-            ? `Pemesanan #${cancelTarget.bookingNumber || cancelTarget.id.slice(0, 8)} · ${cancelTarget.customer?.displayName ?? 'Pelanggan'} · ${cancelTarget.classSlot?.classType.name ?? 'Kelas'}`
+            ? t('Pemesanan #{nomor} · {nama} · {kelas}', {
+                nomor: cancelTarget.bookingNumber || cancelTarget.id.slice(0, 8),
+                nama: cancelTarget.customer?.displayName ?? t('Pelanggan'),
+                kelas: cancelTarget.classSlot?.classType.name ?? t('Kelas'),
+              })
             : undefined
         }
-        label="Alasan pembatalan"
-        confirmLabel="Batalkan booking"
+        label={t('Alasan pembatalan')}
+        confirmLabel={t('Batalkan booking')}
         tone="danger"
         minLength={10}
         maxLength={200}
         busy={busy}
-        error={cancelError}
+        error={cancelError ? t(cancelError) : cancelError}
         onCancel={() => setCancelTarget(null)}
         onConfirm={(reason) => void cancelBooking(reason)}
       >
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 space-y-2 text-xs">
           <strong className="block text-[13px] font-bold text-amber-900">
-            Rincian Dampak Operasional:
+            {t('Rincian Dampak Operasional:')}
           </strong>
           <ul className="list-disc pl-4 space-y-1 text-amber-800">
-            <li>1 sesi kuota dikembalikan ke paket aktif pelanggan.</li>
-            <li>1 kursi kuota kelas langsung dibuka kembali untuk pemesanan lain.</li>
-            <li>Aksi ini dicatat permanen dalam jejak audit beserta identitas staf dan timestamp.</li>
+            <li>{t('1 sesi kuota dikembalikan ke paket aktif pelanggan.')}</li>
+            <li>{t('1 kursi kuota kelas langsung dibuka kembali untuk pemesanan lain.')}</li>
+            <li>{t('Aksi ini dicatat permanen dalam jejak audit beserta identitas staf dan timestamp.')}</li>
           </ul>
         </div>
-        {cancelError && (cancelError.includes('12 jam') || cancelError.includes('Penyesuaian Sesi')) && (
+        {cancelError && PERLU_PENYESUAIAN_SESI.has(cancelErrorCode) && (
           <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 space-y-2 text-xs">
             <strong className="block text-[13px] font-bold text-rose-900">
-              Pintasan Penyesuaian Sesi Medis:
+              {t('Pintasan Penyesuaian Sesi Medis:')}
             </strong>
             <p className="text-rose-800 leading-relaxed">
-              Untuk pembatalan mendesak karena izin sakit/surat dokter kurang dari 12 jam sebelum kelas, ajukan pengembalian sesi melalui menu Penyesuaian Sesi.
+              {t('Untuk pembatalan mendesak karena izin sakit/surat dokter kurang dari 12 jam sebelum kelas, ajukan pengembalian sesi melalui menu Penyesuaian Sesi.')}
             </p>
             <div className="pt-1">
               <Link
@@ -816,7 +836,7 @@ export function BookingView({
                 }
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-700 text-white font-medium text-xs hover:bg-rose-800 transition"
               >
-                <span>Buka Form Penyesuaian Sesi</span>
+                <span>{t('Buka Form Penyesuaian Sesi')}</span>
                 <ArrowRight className="size-3.5" />
               </Link>
             </div>
@@ -825,13 +845,13 @@ export function BookingView({
       </ReasonDialog>
       <Modal
         open={pickBranchOpen}
-        title="Pilih cabang"
-        description="Booking manual dibuat untuk satu cabang. Pilih cabang tempat kelas berlangsung."
+        title={t('Pilih cabang')}
+        description={t('Booking manual dibuat untuk satu cabang. Pilih cabang tempat kelas berlangsung.')}
         onClose={() => setPickBranchOpen(false)}
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setPickBranchOpen(false)}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               type="button"
@@ -842,17 +862,17 @@ export function BookingView({
                 setCreateOpen(true);
               }}
             >
-              Lanjutkan
+              {t('Lanjutkan')}
             </Button>
           </div>
         }
       >
         <SelectInput
-          label="Cabang"
+          label={t('Cabang')}
           value={pickedBranchId}
           onChange={(event) => setPickedBranchId(event.target.value)}
         >
-          <option value="">Pilih cabang</option>
+          <option value="">{t('Pilih cabang')}</option>
           {(sessionContext?.session?.branches ?? []).map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
@@ -862,8 +882,11 @@ export function BookingView({
       </Modal>
       <Modal
         open={Boolean(qrModalData)}
-        title="QR Pass & Kirim WhatsApp"
-        description={`QR Pass untuk ${qrModalData?.booking.customer?.displayName ?? 'Peserta'} pada kelas ${qrModalData?.booking.classSlot?.classType.name ?? ''}.`}
+        title={t('QR Pass & Kirim WhatsApp')}
+        description={t('QR Pass untuk {nama} pada kelas {kelas}.', {
+          nama: qrModalData?.booking.customer?.displayName ?? t('Peserta'),
+          kelas: qrModalData?.booking.classSlot?.classType.name ?? '',
+        })}
         onClose={() => {
           setQrModalData(null);
           setQrCopied(false);
@@ -878,7 +901,7 @@ export function BookingView({
                 setQrCopied(false);
               }}
             >
-              Tutup
+              {t('Tutup')}
             </Button>
             {qrModalData?.issue.passUrl && (
               <Button
@@ -891,10 +914,11 @@ export function BookingView({
                   setTimeout(() => setQrCopied(false), 2000);
                 }}
               >
-                {qrCopied ? 'Tersalin!' : 'Salin Link Pass'}
+                {qrCopied ? t('Tersalin!') : t('Salin Link Pass')}
               </Button>
             )}
             {(() => {
+              // i18n-abaikan: isi pesan WhatsApp ke member tetap bahasa Indonesia (dikirim staf studio).
               const waLink =
                 qrModalData?.issue.whatsappUrl ||
                 (qrModalData?.issue.passUrl
@@ -910,7 +934,7 @@ export function BookingView({
                   data-testid="btn-open-wa"
                   className="inline-flex min-h-11 items-center justify-center rounded-dd-md bg-[#25D366] hover:bg-[#20ba5a] px-4 text-xs font-bold text-white no-underline shadow-sm transition"
                 >
-                  Kirim via WhatsApp ↗
+                  {t('Kirim via WhatsApp ↗')}
                 </a>
               ) : null;
             })()}
@@ -920,21 +944,22 @@ export function BookingView({
         {qrModalData && (
           <div className="space-y-4 text-sm">
             <div className="rounded-dd-md border border-dd-line bg-dd-surface-muted p-3">
-              <p className="text-xs text-dd-muted">Link Pass Check-in:</p>
+              <p className="text-xs text-dd-muted">{t('Link Pass Check-in:')}</p>
               <p className="font-mono text-xs text-dd-ink break-all select-all mt-1">
-                {qrModalData.issue.passUrl ?? 'Belum tersedia'}
+                {qrModalData.issue.passUrl ?? t('Belum tersedia')}
               </p>
             </div>
             <p className="text-xs text-dd-muted leading-relaxed">
-              Klik tombol <strong>Kirim via WhatsApp ↗</strong> di bawah untuk langsung membuka chat WhatsApp dengan pesan berisi QR Pass ke peserta. Anda juga dapat menyalin tautan pass secara langsung.
+              {t('Klik tombol')} <strong>{t('Kirim via WhatsApp ↗')}</strong>{' '}
+              {t('di bawah untuk langsung membuka chat WhatsApp dengan pesan berisi QR Pass ke peserta. Anda juga dapat menyalin tautan pass secara langsung.')}
             </p>
           </div>
         )}
       </Modal>
       <Drawer
         open={createOpen && canCreate && Boolean(branchId)}
-        title="Buat booking manual"
-        description="Pilih pelanggan, paket aktif, dan kelas dalam cabang operasional."
+        title={t('Buat booking manual')}
+        description={t('Pilih pelanggan, paket aktif, dan kelas dalam cabang operasional.')}
         busy={busy}
         dirty={createDirty}
         onDirtyClose={confirmDiscardCreate}
@@ -952,7 +977,7 @@ export function BookingView({
               onClick={() => void closeCreate()}
               disabled={busy}
             >
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               type="submit"
@@ -961,7 +986,7 @@ export function BookingView({
               disabled={!selectedPackage || !selectedSlot || !selectedCustomer}
               leadingIcon={<Plus className="size-4" aria-hidden="true" />}
             >
-              Konfirmasi booking satu sesi
+              {t('Konfirmasi booking satu sesi')}
             </Button>
           </div>
         }
@@ -969,23 +994,23 @@ export function BookingView({
         <form
           id="assisted-booking-form"
           className="grid gap-4"
-          aria-label="Buat booking bantuan"
+          aria-label={t('Buat booking bantuan')}
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
           }}
         >
           <p className="text-sm leading-6 text-dd-muted">
-            Pilih pelanggan, paket aktif, dan kelas dalam cabang{' '}
-            <strong>{sessionContext?.activeBranch?.name ?? 'aktif'}</strong>. Sistem otomatis
-            memastikan sisa sesi member mencukupi dan kapasitas kelas masih tersedia.
+            {t('Pilih pelanggan, paket aktif, dan kelas dalam cabang')}{' '}
+            <strong>{sessionContext?.activeBranch?.name ?? t('aktif')}</strong>
+            {t('. Sistem otomatis memastikan sisa sesi member mencukupi dan kapasitas kelas masih tersedia.')}
           </p>
           <AsyncSearchSelect
-            label="Pelanggan"
+            label={t('Pelanggan')}
             value={customerId}
             disabled={busy || !branchId}
-            placeholder="Cari nama, no. HP, atau email pelanggan"
-            emptyMessage="Pelanggan tidak ditemukan. Pastikan ejaan nama atau nomor HP sesuai."
+            placeholder={t('Cari nama, no. HP, atau email pelanggan')}
+            emptyMessage={t('Pelanggan tidak ditemukan. Pastikan ejaan nama atau nomor HP sesuai.')}
             selectedOption={
               selectedCustomer
                 ? {
@@ -993,7 +1018,7 @@ export function BookingView({
                     label: selectedCustomer.displayName,
                     description:
                       selectedCustomer.phoneMasked ??
-                      `${selectedCustomer.eligiblePackageCount ?? 0} paket dapat digunakan`,
+                      t('{n} paket dapat digunakan', { n: selectedCustomer.eligiblePackageCount ?? 0 }),
                   }
                 : undefined
             }
@@ -1013,7 +1038,7 @@ export function BookingView({
                     id: c.id,
                     label: c.displayName,
                     description:
-                      c.phoneMasked ?? `${c.eligiblePackageCount ?? 0} paket dapat digunakan`,
+                      c.phoneMasked ?? t('{n} paket dapat digunakan', { n: c.eligiblePackageCount ?? 0 }),
                   }));
                 }
                 return [];
@@ -1042,21 +1067,21 @@ export function BookingView({
             }}
           />
           <SearchSelect
-            label="Paket pelanggan"
+            label={t('Paket pelanggan')}
             value={packageId}
             disabled={busy || !customerId || customerPackages.length === 0}
-            placeholder="Pilih paket aktif"
+            placeholder={t('Pilih paket aktif')}
             options={customerPackages.map((item) => {
               const isShared = (item.customerUserId ?? (item as any).customer?.id) !== customerId;
               const ownerPrefix = isShared
-                ? `[Paket Bersama: ${(item.customer as any)?.displayName ?? (item.customer as any)?.name ?? 'Pemilik'}] `
+                ? `${t('[Paket Bersama: {nama}]', { nama: (item.customer as any)?.displayName ?? (item.customer as any)?.name ?? t('Pemilik') })} `
                 : '';
               return {
                 id: item.id,
-                label: `${ownerPrefix}${item.packageName ?? item.name ?? 'Paket Aktif'} · ${item.available} sesi tersedia`,
+                label: `${ownerPrefix}${t('{paket} · {n} sesi tersedia', { paket: item.packageName ?? item.name ?? t('Paket Aktif'), n: item.available })}`,
                 description: item.classTypeName
-                  ? `${item.classTypeName} · Berlaku s/d ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(item.expiryAt)}`
-                  : `${item.reserved ?? 0} sesi direservasi`,
+                  ? `${item.classTypeName} · ${t('Berlaku s/d {tanggal}', { tanggal: new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(item.expiryAt) })}`
+                  : t('{n} sesi direservasi', { n: item.reserved ?? 0 }),
               };
             })}
             onChange={(value) => {
@@ -1066,13 +1091,13 @@ export function BookingView({
             }}
           />
           <SearchSelect
-            label="Kelas"
-            description="Kelas yang masih terbuka dalam 14 hari ke depan."
+            label={t('Kelas')}
+            description={t('Kelas yang masih terbuka dalam 14 hari ke depan.')}
             value={slotId}
             disabled={busy || !packageId || eligibleSlots.length === 0}
-            placeholder="Pilih jadwal kelas"
+            placeholder={t('Pilih jadwal kelas')}
             options={eligibleSlots.map((slot) => {
-              const timeStr = new Intl.DateTimeFormat('id-ID', {
+              const timeStr = new Intl.DateTimeFormat(localeIntl(bahasa), {
                 dateStyle: 'medium',
                 timeStyle: 'short',
                 timeZone: slot.timezone,
@@ -1081,8 +1106,8 @@ export function BookingView({
               const roomName = (slot as any).room?.name ?? (slot as any).roomName ?? (slot as any).studio?.name;
               return {
                 id: slot.id,
-                label: `${(slot as any).classType?.name ?? 'Kelas'} · ${timeStr}`,
-                description: `${roomName ? `${roomName} · ` : ''}${instructorName ? `${instructorName} · ` : ''}${slot.bookedCount}/${slot.capacity} peserta`,
+                label: `${(slot as any).classType?.name ?? t('Kelas')} · ${timeStr}`,
+                description: `${roomName ? `${roomName} · ` : ''}${instructorName ? `${instructorName} · ` : ''}${t('{terisi}/{kapasitas} peserta', { terisi: slot.bookedCount, kapasitas: slot.capacity })}`,
               };
             })}
             onChange={(value) => {
@@ -1092,60 +1117,61 @@ export function BookingView({
           />
           {customerId && customerPackages.length === 0 && (
             <Feedback kind="status" autoDismiss={false}>
-              Pelanggan ini belum memiliki paket aktif dengan saldo sesi yang bisa dipakai di cabang ini.
-              Paketnya mungkin sudah habis, dibekukan, atau dibeli untuk cabang lain. Bila memang belum
-              ada, catat pembelian paket lebih dulu melalui menu Pembayaran.
+              {t('Pelanggan ini belum memiliki paket aktif dengan saldo sesi yang bisa dipakai di cabang ini. Paketnya mungkin sudah habis, dibekukan, atau dibeli untuk cabang lain. Bila memang belum ada, catat pembelian paket lebih dulu melalui menu Pembayaran.')}
             </Feedback>
           )}
           {packageId && eligibleSlots.length === 0 && (
             <Feedback kind="status" autoDismiss={false}>
               {slots.length === 0
-                ? 'Belum ada kelas terbuka di cabang ini dalam 14 hari ke depan.'
-                : 'Tidak ada kelas yang cocok: tipe kelasnya harus sama dengan paket, dan kelas harus dimulai sebelum paket berakhir.'}
+                ? t('Belum ada kelas terbuka di cabang ini dalam 14 hari ke depan.')
+                : t('Tidak ada kelas yang cocok: tipe kelasnya harus sama dengan paket, dan kelas harus dimulai sebelum paket berakhir.')}
             </Feedback>
           )}
           {selectedPackage && selectedSlot && selectedCustomer && (
             <Panel
               className="border-dd-warning/30 bg-dd-warning-soft p-4 text-sm text-dd-warning"
-              aria-label="Konsekuensi reservasi"
+              aria-label={t('Konsekuensi reservasi')}
             >
-              <strong className="mb-1 block">Konsekuensi reservasi</strong>
-              <strong>{selectedCustomer.displayName}</strong> akan memakai paket aktif untuk kelas
-              pada{' '}
-              {new Intl.DateTimeFormat('id-ID', {
-                dateStyle: 'full',
-                timeStyle: 'short',
-                timeZone: selectedSlot.timezone,
-              }).format(selectedSlot.startAt)}{' '}
-              ({timezoneLabel(selectedSlot.timezone)}). Saldo tersedia berubah dari {selectedPackage.available}{' '}
-              menjadi {selectedPackage.available - 1}; kapasitas menjadi{' '}
-              {selectedSlot.bookedCount + 1}/{selectedSlot.capacity}. Tidak ada pemotongan saldo sesi permanen pada tahap booking (sesi hanya direservasi sementara).
+              <strong className="mb-1 block">{t('Konsekuensi reservasi')}</strong>
+              <strong>{selectedCustomer.displayName}</strong>{' '}
+              {t('akan memakai paket aktif untuk kelas pada {waktu} ({zona}). Saldo tersedia berubah dari {awal} menjadi {akhir}; kapasitas menjadi {terisi}/{kapasitas}. Tidak ada pemotongan saldo sesi permanen pada tahap booking (sesi hanya direservasi sementara).', {
+                waktu: new Intl.DateTimeFormat(localeIntl(bahasa), {
+                  dateStyle: 'full',
+                  timeStyle: 'short',
+                  timeZone: selectedSlot.timezone,
+                }).format(selectedSlot.startAt),
+                zona: timezoneLabel(selectedSlot.timezone),
+                awal: selectedPackage.available,
+                akhir: selectedPackage.available - 1,
+                terisi: selectedSlot.bookedCount + 1,
+                kapasitas: selectedSlot.capacity,
+              })}
             </Panel>
           )}
-          {failure && <Feedback kind="error" onDismiss={() => setFailure('')}>{failure}</Feedback>}
+          {failure && <Feedback kind="error" onDismiss={() => setFailure('')}>{t(failure)}</Feedback>}
         </form>
       </Drawer>
 
-      {busy && <Skeleton label="Memproses booking" />}
-      {!createOpen && failure && <Feedback kind="error" onDismiss={() => setFailure('')}>{failure}</Feedback>}
-      {message && !busy && <Feedback kind="status" onDismiss={() => setMessage('')}>{message}</Feedback>}
+      {busy && <Skeleton label={t('Memproses booking')} />}
+      {!createOpen && failure && <Feedback kind="error" onDismiss={() => setFailure('')}>{t(failure)}</Feedback>}
+      {message && !busy && <Feedback kind="status" onDismiss={() => setMessage('')}>{t(message)}</Feedback>}
       {canReview && activeTab === 'reschedules' && (
         <section aria-labelledby="reschedule-queue-title">
           <div className="mb-4">
             <h2 id="reschedule-queue-title" className="text-xl font-semibold text-dd-ink">
-              Antrean reschedule
+              {t('Antrean reschedule')}
             </h2>
             <p className="mt-1 text-sm text-dd-muted">
-              Permintaan tertua ditinjau lebih dahulu. Pilih cabang untuk mengambil keputusan.
+              {t('Permintaan tertua ditinjau lebih dahulu. Pilih cabang untuk mengambil keputusan.')}
             </p>
           </div>
           {reschedules.length === 0 ? (
             <EmptyState
-              title="Tidak ada permintaan reschedule tertunda"
-              description="Permintaan member yang masih menunggu persetujuan akan tampil di sini."
+              title={t('Tidak ada permintaan reschedule tertunda')}
+              description={t('Permintaan member yang masih menunggu persetujuan akan tampil di sini.')}
             />
           ) : (
-            <ul className="grid gap-3" aria-label="Antrean reschedule">
+            <ul className="grid gap-3" aria-label={t('Antrean reschedule')}>
               {reschedules.map((reschedule) => {
                 const source =
                   reschedule.sourceClassSlot ??
@@ -1161,49 +1187,49 @@ export function BookingView({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <strong className="block">
-                          {reschedule.customer?.displayName ?? 'Pelanggan'}
+                          {reschedule.customer?.displayName ?? t('Pelanggan')}
                         </strong>
                         <span className="mt-1 block text-xs text-dd-muted">
-                          {reschedule.customer?.phoneMasked ?? 'Kontak termasking'} ·{' '}
-                          {reschedule.branch?.name ?? 'Cabang'} ·{' '}
-                          {reschedule.package?.name ?? 'Paket pelanggan'}
+                          {reschedule.customer?.phoneMasked ?? t('Kontak termasking')} ·{' '}
+                          {reschedule.branch?.name ?? t('Cabang')} ·{' '}
+                          {reschedule.package?.name ?? t('Paket pelanggan')}
                         </span>
                       </div>
-                      <Badge tone="warning">Menunggu keputusan</Badge>
+                      <Badge tone="warning">{t('Menunggu keputusan')}</Badge>
                     </div>
                     <div className="mt-4 grid gap-3 rounded-dd-md bg-dd-surface-muted p-3 text-sm sm:grid-cols-2">
                       <div>
-                        <span className="block text-xs text-dd-muted">Jadwal asal</span>
+                        <span className="block text-xs text-dd-muted">{t('Jadwal asal')}</span>
                         <strong>
                           {source
-                            ? formatBookingTime(source.startAt, source.timezone)
-                            : 'Kelas sumber'}
+                            ? formatWaktu(source.startAt, source.timezone)
+                            : t('Kelas sumber')}
                         </strong>
                       </div>
                       <div>
-                        <span className="block text-xs text-dd-muted">Jadwal tujuan</span>
+                        <span className="block text-xs text-dd-muted">{t('Jadwal tujuan')}</span>
                         <strong>
                           {target
-                            ? formatBookingTime(target.startAt, target.timezone)
-                            : 'Kelas tujuan'}
+                            ? formatWaktu(target.startAt, target.timezone)
+                            : t('Kelas tujuan')}
                         </strong>
                       </div>
                     </div>
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <span className="text-xs text-dd-muted">
-                        Diajukan {formatBookingTime(reschedule.requestedAt, 'Asia/Jakarta')}
+                        {t('Diajukan {waktu}', { waktu: formatWaktu(reschedule.requestedAt, 'Asia/Jakarta') })}
                       </span>
                       <Button
                         type="button"
                         variant="secondary"
                         disabled={!canDecide || !branchId || busy}
-                        title={!branchId ? 'Pilih cabang untuk mengambil keputusan' : undefined}
+                        title={!branchId ? t('Pilih cabang untuk mengambil keputusan') : undefined}
                         onClick={() => {
                           setReviewId(reschedule.id);
                           decisionKey.current = newIntentKey();
                         }}
                       >
-                        Tinjau reschedule
+                        {t('Tinjau reschedule')}
                       </Button>
                     </div>
                   </li>
@@ -1218,19 +1244,18 @@ export function BookingView({
               disabled={busy}
               onClick={() => void loadMoreReschedules()}
             >
-              Muat reschedule berikutnya
+              {t('Muat reschedule berikutnya')}
             </Button>
           )}
           {reviewId && (
             <Panel
               className="grid gap-4 border-dd-warning/30 bg-dd-warning-soft p-4 text-sm text-dd-warning"
-              aria-label="Keputusan reschedule"
+              aria-label={t('Keputusan reschedule')}
             >
-              <strong>Keputusan reschedule</strong>
-              Persetujuan akan memindahkan jadwal booking ke kelas tujuan secara otomatis. Penolakan
-              akan mempertahankan booking di kelas semula tanpa mengubah kuota sesi paket.
+              <strong>{t('Keputusan reschedule')}</strong>
+              {t('Persetujuan akan memindahkan jadwal booking ke kelas tujuan secara otomatis. Penolakan akan mempertahankan booking di kelas semula tanpa mengubah kuota sesi paket.')}
               <SelectInput
-                label="Alasan penolakan"
+                label={t('Alasan penolakan')}
                 value={rejectionCode}
                 onChange={(event) =>
                   setRejectionCode(
@@ -1238,16 +1263,16 @@ export function BookingView({
                   )
                 }
               >
-                <option value="TARGET_UNAVAILABLE">Target tidak tersedia</option>
-                <option value="OUTSIDE_POLICY">Di luar kebijakan reschedule</option>
-                <option value="OUT_OF_SCOPE">Di luar cakupan cabang</option>
+                <option value="TARGET_UNAVAILABLE">{t('Target tidak tersedia')}</option>
+                <option value="OUTSIDE_POLICY">{t('Di luar kebijakan reschedule')}</option>
+                <option value="OUT_OF_SCOPE">{t('Di luar cakupan cabang')}</option>
               </SelectInput>
               <Button
                 type="button"
                 disabled={busy}
                 onClick={() => void decideReschedule('approve')}
               >
-                Setujui reschedule
+                {t('Setujui reschedule')}
               </Button>
               <Button
                 type="button"
@@ -1255,7 +1280,7 @@ export function BookingView({
                 disabled={busy}
                 onClick={() => void decideReschedule('reject')}
               >
-                Tolak reschedule
+                {t('Tolak reschedule')}
               </Button>
             </Panel>
           )}
@@ -1266,24 +1291,23 @@ export function BookingView({
           <div className="flex items-start gap-3">
             <CalendarCheck2 className="mt-0.5 size-6 text-dd-forest" aria-hidden="true" />
             <div>
-              <h2 className="text-xl font-semibold text-dd-ink">Check-in & Kehadiran</h2>
+              <h2 className="text-xl font-semibold text-dd-ink">{t('Check-in & Kehadiran')}</h2>
               <p className="mt-1 text-sm leading-6 text-dd-muted">
-                Booking yang sudah hadir tercatat pada tabel di bawah. Untuk memindai QR member
-                atau instruktur, buka halaman Check-in dengan cabang operasional yang sudah dipilih.
+                {t('Booking yang sudah hadir tercatat pada tabel di bawah. Untuk memindai QR member atau instruktur, buka halaman Check-in dengan cabang operasional yang sudah dipilih.')}
               </p>
               <Link
                 className="mt-4 inline-flex min-h-11 items-center rounded-dd-md border border-dd-forest bg-dd-forest px-4 text-sm font-bold text-white no-underline"
                 href="/workspace/check-in"
               >
-                Buka Check-in
+                {t('Buka Check-in')}
               </Link>
             </div>
           </div>
           <FilterBar>
             <SearchSelect
-              label="Jadwal kelas"
+              label={t('Jadwal kelas')}
               value={rosterSlotId}
-              placeholder="Semua jadwal"
+              placeholder={t('Semua jadwal')}
               wrapperClassName="min-w-56 flex-1"
               options={Array.from(
                 new Map(
@@ -1294,21 +1318,21 @@ export function BookingView({
               ).map((slot) => ({
                 id: slot.id,
                 label: slot.classType.name,
-                description: formatBookingTime(slot.startAt, slot.timezone),
+                description: formatWaktu(slot.startAt, slot.timezone),
               }))}
               onChange={setRosterSlotId}
             />
             <SelectInput
-              label="Status roster"
+              label={t('Status roster')}
               value={rosterStatus}
               onChange={(event) => setRosterStatus(event.target.value)}
               wrapperClassName="min-w-44"
             >
-              <option value="">Semua status</option>
-              <option value="BOOKED">Belum hadir</option>
-              <option value="ATTENDED">Sudah hadir</option>
-              <option value="CANCELLED">Dibatalkan</option>
-              <option value="NO_SHOW">Tidak hadir</option>
+              <option value="">{t('Semua status')}</option>
+              <option value="BOOKED">{t('Belum hadir')}</option>
+              <option value="ATTENDED">{t('Sudah hadir')}</option>
+              <option value="CANCELLED">{t('Dibatalkan')}</option>
+              <option value="NO_SHOW">{t('Tidak hadir')}</option>
             </SelectInput>
             {(search || rosterSlotId || rosterStatus) && (
               <Button
@@ -1320,13 +1344,13 @@ export function BookingView({
                   setRosterStatus('');
                 }}
               >
-                Reset roster
+                {t('Reset roster')}
               </Button>
             )}
           </FilterBar>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-dd-md border border-dd-line bg-dd-surface-muted p-3">
             <span className="text-sm text-dd-muted">
-              {selectedRosterIds.length} peserta dipilih
+              {t('{n} peserta dipilih', { n: selectedRosterIds.length })}
             </span>
             <Button
               type="button"
@@ -1339,14 +1363,14 @@ export function BookingView({
               }
               title={
                 !branchId
-                  ? 'Pilih cabang untuk menerbitkan QR'
+                  ? t('Pilih cabang untuk menerbitkan QR')
                   : !rosterSlotId
-                    ? 'Pilih jadwal untuk menerbitkan QR'
+                    ? t('Pilih jadwal untuk menerbitkan QR')
                     : undefined
               }
               onClick={() => void issueBulkCheckIn()}
             >
-              Terbitkan QR untuk peserta terpilih
+              {t('Terbitkan QR untuk peserta terpilih')}
             </Button>
           </div>
         </Panel>
@@ -1354,25 +1378,25 @@ export function BookingView({
       {(activeTab === 'bookings' || activeTab === 'attendance') && (
         <>
           <h2 className="text-xl font-semibold text-dd-ink">
-            {activeTab === 'attendance' ? 'Riwayat kehadiran' : 'Daftar booking'}
+            {activeTab === 'attendance' ? t('Riwayat kehadiran') : t('Daftar booking')}
           </h2>
           <DataTable
             rowNumberOffset={pageOffset(page - 1)}
             items={items}
             rowKey={(booking) => booking.id}
             loading={busy && items.length === 0}
-            emptyTitle="Belum ada booking"
-            emptyDescription="Tidak ada booking yang sesuai dengan cakupan dan filter saat ini."
+            emptyTitle={t('Belum ada booking')}
+            emptyDescription={t('Tidak ada booking yang sesuai dengan cakupan dan filter saat ini.')}
             columns={[
               {
                 id: 'customer',
-                header: 'Pelanggan',
+                header: t('Pelanggan'),
                 cell: (booking) => (
                   <div>
                     {activeTab === 'attendance' && (
                       <input
                         type="checkbox"
-                        aria-label={`Pilih ${booking.customer?.displayName ?? 'customer'}`}
+                        aria-label={t('Pilih {nama}', { nama: booking.customer?.displayName ?? 'customer' })}
                         className="mr-2 size-4 accent-dd-forest"
                         checked={selectedRosterIds.includes(booking.id)}
                         onChange={(event) =>
@@ -1385,7 +1409,7 @@ export function BookingView({
                       />
                     )}
                     <strong className="block">
-                      {booking.customer?.displayName ?? 'Pelanggan'}
+                      {booking.customer?.displayName ?? t('Pelanggan')}
                     </strong>
                     <span className="text-xs text-dd-muted">{booking.customer?.phoneMasked}</span>
                   </div>
@@ -1393,36 +1417,36 @@ export function BookingView({
               },
               {
                 id: 'class',
-                header: 'Kelas',
+                header: t('Kelas'),
                 cell: (booking) => (
                   <div>
                     <strong className="block">
-                      {booking.classSlot?.classType.name ?? 'Kelas'}
+                      {booking.classSlot?.classType.name ?? t('Kelas')}
                     </strong>
                     <span className="text-xs text-dd-muted">
                       {booking.classSlot
-                        ? formatBookingTime(booking.classSlot.startAt, booking.classSlot.timezone)
-                        : 'Jadwal tidak tersedia'}
+                        ? formatWaktu(booking.classSlot.startAt, booking.classSlot.timezone)
+                        : t('Jadwal tidak tersedia')}
                     </span>
                   </div>
                 ),
               },
               {
                 id: 'branch',
-                header: 'Studio',
-                cell: (booking) => booking.branch?.name ?? 'Studio',
+                header: t('Studio'),
+                cell: (booking) => booking.branch?.name ?? t('Studio'),
               },
               {
                 id: 'balance',
-                header: 'Sesi',
+                header: t('Sesi'),
                 cell: (booking) =>
                   booking.sessionBalance
-                    ? `${booking.sessionBalance.available} tersedia · ${booking.sessionBalance.reserved} direservasi`
-                    : 'Saldo tidak tersedia',
+                    ? t('{n} tersedia · {reservasi} direservasi', { n: booking.sessionBalance.available, reservasi: booking.sessionBalance.reserved })
+                    : t('Saldo tidak tersedia'),
               },
               {
                 id: 'status',
-                header: 'Status',
+                header: t('Status'),
                 cell: (booking) => (
                   <Badge
                     tone={
@@ -1435,13 +1459,13 @@ export function BookingView({
                             : 'info'
                     }
                   >
-                    {bookingStatusLabel(booking.status)}
+                    {t(bookingStatusLabel(booking.status))}
                   </Badge>
                 ),
               },
               {
                 id: 'action',
-                header: <span className="sr-only">Tindakan</span>,
+                header: <span className="sr-only">{t('Tindakan')}</span>,
                 cell: (booking) => {
                   const issue = checkInIssues[booking.id];
                   const menuItems = [
@@ -1449,7 +1473,7 @@ export function BookingView({
                       ? [
                           {
                             id: 'cancel',
-                            label: 'Batalkan booking',
+                            label: t('Batalkan booking'),
                             tone: 'danger' as const,
                             onClick: () => void requestCancel(booking),
                           },
@@ -1462,7 +1486,7 @@ export function BookingView({
                       ? [
                           {
                             id: 'revoke',
-                            label: 'Cabut QR',
+                            label: t('Cabut QR'),
                             tone: 'warning' as const,
                             onClick: () => void revokeCheckIn(booking),
                           },
@@ -1472,7 +1496,7 @@ export function BookingView({
                       ? [
                           {
                             id: 'whatsapp',
-                            label: 'Buka WhatsApp',
+                            label: t('Buka WhatsApp'),
                             href: issue.whatsappUrl,
                           },
                         ]
@@ -1481,12 +1505,12 @@ export function BookingView({
                       ? [
                           {
                             id: 'pass',
-                            label: 'Buka pass',
+                            label: t('Buka pass'),
                             href: issue.passUrl,
                           },
                           {
                             id: 'copy-link',
-                            label: 'Salin link pass',
+                            label: t('Salin link pass'),
                             onClick: () => void navigator.clipboard.writeText(issue.passUrl ?? ''),
                           },
                         ]
@@ -1499,7 +1523,7 @@ export function BookingView({
                         className="inline-flex min-h-11 items-center rounded-dd-md border border-dd-line px-3 text-xs font-semibold text-dd-forest no-underline hover:bg-dd-surface-muted"
                         href={`/workspace/bookings/${booking.id}?returnTo=${encodeURIComponent('/workspace/bookings')}`}
                       >
-                        Lihat detail
+                        {t('Lihat detail')}
                       </Link>
                       {booking.status === 'BOOKED' && canManageAttendance && branchId && (
                         issue ? (
@@ -1511,7 +1535,7 @@ export function BookingView({
                             className="!text-[#166534] !border-[#22c55e]/50 hover:!bg-[#f0fdf4]"
                             onClick={() => setQrModalData({ booking, issue })}
                           >
-                            Kirim WA ↗
+                            {t('Kirim WA ↗')}
                           </Button>
                         ) : (
                           <Button
@@ -1522,13 +1546,13 @@ export function BookingView({
                             data-testid="btn-issue-qr"
                             onClick={() => void issueCheckIn(booking)}
                           >
-                            Buat/Kirim QR
+                            {t('Buat/Kirim QR')}
                           </Button>
                         )
                       )}
                       {menuItems.length > 0 && (
                         <TableActionMenu
-                          ariaLabel={`Aksi booking ${shortId(booking.id)}`}
+                          ariaLabel={t('Aksi booking {kode}', { kode: shortId(booking.id) })}
                           disabled={busy}
                           items={menuItems}
                         />
@@ -1545,11 +1569,11 @@ export function BookingView({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <strong className="block">
-                      {booking.customer?.displayName ?? 'Pelanggan'}
+                      {booking.customer?.displayName ?? t('Pelanggan')}
                     </strong>
                     <span className="text-sm text-dd-muted">
-                      {booking.classSlot?.classType.name ?? 'Kelas'} ·{' '}
-                      {booking.branch?.name ?? 'Studio'}
+                      {booking.classSlot?.classType.name ?? t('Kelas')} ·{' '}
+                      {booking.branch?.name ?? t('Studio')}
                     </span>
                   </div>
                   <Badge
@@ -1561,13 +1585,13 @@ export function BookingView({
                           : 'info'
                     }
                   >
-                    {bookingStatusLabel(booking.status)}
+                    {t(bookingStatusLabel(booking.status))}
                   </Badge>
                 </div>
                 <p className="text-sm text-dd-muted">
                   {booking.classSlot
-                    ? formatBookingTime(booking.classSlot.startAt, booking.classSlot.timezone)
-                    : 'Jadwal tidak tersedia'}
+                    ? formatWaktu(booking.classSlot.startAt, booking.classSlot.timezone)
+                    : t('Jadwal tidak tersedia')}
                 </p>
                 {activeTab === 'attendance' && (
                   <label className="inline-flex items-center gap-2 text-sm text-dd-muted">
@@ -1583,7 +1607,7 @@ export function BookingView({
                         )
                       }
                     />
-                    Pilih peserta
+                    {t('Pilih peserta')}
                   </label>
                 )}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -1591,7 +1615,7 @@ export function BookingView({
                     className="inline-flex min-h-11 items-center justify-center rounded-dd-md border border-dd-line px-3 text-xs font-semibold text-dd-forest no-underline"
                     href={`/workspace/bookings/${booking.id}?returnTo=${encodeURIComponent('/workspace/bookings')}`}
                   >
-                    Lihat detail
+                    {t('Lihat detail')}
                   </Link>
                   {booking.status === 'BOOKED' && canManageAttendance && branchId && (
                     issue ? (
@@ -1603,7 +1627,7 @@ export function BookingView({
                         className="!text-[#166534] !border-[#22c55e]/50 hover:!bg-[#f0fdf4]"
                         onClick={() => setQrModalData({ booking, issue })}
                       >
-                        Kirim WA ↗
+                        {t('Kirim WA ↗')}
                       </Button>
                     ) : (
                       <Button
@@ -1614,18 +1638,18 @@ export function BookingView({
                         data-testid="mobile-btn-issue-qr"
                         onClick={() => void issueCheckIn(booking)}
                       >
-                        Buat/Kirim QR
+                        {t('Buat/Kirim QR')}
                       </Button>
                     )
                   )}
                   {booking.status === 'BOOKED' && canCancelBookings && client.cancelAsStaff && (
                     <TableActionMenu
-                      ariaLabel={`Aksi booking ${shortId(booking.id)}`}
+                      ariaLabel={t('Aksi booking {kode}', { kode: shortId(booking.id) })}
                       disabled={busy}
                       items={[
                         {
                           id: 'cancel',
-                          label: 'Batalkan booking',
+                          label: t('Batalkan booking'),
                           tone: 'danger' as const,
                           onClick: () => void requestCancel(booking),
                         },
@@ -1669,8 +1693,8 @@ function bookingStatusLabel(status: string) {
   );
 }
 
-function formatBookingTime(value: Date, timeZone: string) {
-  return new Intl.DateTimeFormat('id-ID', {
+function formatBookingTime(value: Date, timeZone: string, locale = 'id-ID') {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone,

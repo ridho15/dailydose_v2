@@ -6,6 +6,7 @@ import { Feedback } from '../../ui';
 import { Button } from '../actions';
 import { Modal } from '../app-feedback';
 import { TextInput } from '../forms';
+import { useBahasa } from '../../lib/bahasa';
 
 export interface EditablePaymentAccount {
   id: string;
@@ -24,6 +25,7 @@ export function PaymentAccountEditDialog({
   onClose(): void;
   onSaved(): void;
 }) {
+  const { t } = useBahasa();
   const [bankName, setBankName] = useState('');
   const [holder, setHolder] = useState('');
   const [number, setNumber] = useState('');
@@ -70,10 +72,10 @@ export function PaymentAccountEditDialog({
       const status = cause instanceof ApiError ? cause.status : 0;
       setError(
         status === 400 || status === 422
-          ? 'Data rekening belum valid. Nomor rekening harus 6–24 digit.'
+          ? t('Data rekening belum valid. Nomor rekening harus 6–24 digit.')
           : status === 403 || status === 404
-            ? 'Anda tidak memiliki izin mengubah rekening ini.'
-            : 'Rekening belum dapat disimpan. Coba lagi.',
+            ? t('Anda tidak memiliki izin mengubah rekening ini.')
+            : t('Rekening belum dapat disimpan. Coba lagi.'),
       );
     } finally {
       setBusy(false);
@@ -83,14 +85,14 @@ export function PaymentAccountEditDialog({
   return (
     <Modal
       open={account !== null}
-      title="Ubah rekening pembayaran"
-      description={account ? `Rekening saat ini: ${account.maskedAccountNumber}` : undefined}
+      title={t('Ubah rekening pembayaran')}
+      description={account ? t('Rekening saat ini: {nomor}', { nomor: account.maskedAccountNumber }) : undefined}
       busy={busy}
       onClose={onClose}
       footer={
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
-            Batal
+            {t('Batal')}
           </Button>
           <Button
             type="button"
@@ -98,35 +100,36 @@ export function PaymentAccountEditDialog({
             disabled={!valid || !changed}
             onClick={() => void save()}
           >
-            Simpan perubahan
+            {t('Simpan perubahan')}
           </Button>
         </div>
       }
     >
       <div className="grid gap-4">
         <TextInput
-          label="Nama bank"
+          label={t('Nama bank')}
           value={bankName}
           maxLength={64}
           onChange={(event) => setBankName(event.target.value)}
         />
         <TextInput
-          label="Nama pemilik rekening"
+          label={t('Nama pemilik rekening')}
           value={holder}
           maxLength={128}
           onChange={(event) => setHolder(event.target.value)}
         />
         <TextInput
-          label="Nomor rekening baru (opsional)"
+          label={t('Nomor rekening baru (opsional)')}
           value={number}
           inputMode="numeric"
           maxLength={30}
-          placeholder="Kosongkan bila nomor tidak berubah"
+          placeholder={t('Kosongkan bila nomor tidak berubah')}
           onChange={(event) => setNumber(event.target.value)}
         />
         <Feedback kind="info">
-          Pesanan yang sudah dibuat tetap memakai data rekening yang berlaku saat ini; pelanggan
-          berikutnya melihat data terbaru.
+          {t(
+            'Pesanan yang sudah dibuat tetap memakai data rekening yang berlaku saat ini; pelanggan berikutnya melihat data terbaru.',
+          )}
         </Feedback>
         {error && <Feedback kind="error">{error}</Feedback>}
       </div>

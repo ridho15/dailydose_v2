@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { bacaOpsional } from '../foundation/tabel-opsional';
 import { WhatsAppGatewayService } from './whatsapp-gateway.service';
+import { bahasaPengguna, tanggalServer, teks, teksUntuk, type Bahasa, type TeksAtauString, type TeksServer } from '../bahasa/bahasa';
 
 /**
  * Pesan WhatsApp otomatis ke member (keputusan pemilik 28 November 2026):
@@ -24,32 +25,28 @@ export const JENIS_AKUN_TERDAFTAR = 'AKUN_TERDAFTAR';
 export const JENIS_TERIMA_KASIH_BELI = 'PEMBELIAN_TERIMA_KASIH';
 export const JENIS_PENGINGAT_KELAS = 'PENGINGAT_KELAS_H24';
 
-export function pesanAkunTerdaftar(nama: string): string {
-  return [
-    `Halo Kak ${nama}`,
-    '',
-    'Akun Daily Dose Pilates Kakak sudah terdaftar.',
-    '',
-    'Mohon dibaca Syarat & Ketentuan paket di sini:',
-    TAUTAN_SYARAT,
-    '',
-    'Dengan membalas "Saya setuju", membeli paket, atau mengikuti sesi setelah WhatsApp ini, Kakak dianggap telah menyetujui Syarat & Ketentuan tersebut 🙏',
-    '',
-    'Terima kasih!',
-  ].join('\n');
+const AKUN_TERDAFTAR =
+  'Halo Kak {nama}\n\nAkun Daily Dose Pilates Kakak sudah terdaftar.\n\nMohon dibaca Syarat & Ketentuan paket di sini:\n{tautan}\n\n' +
+  'Dengan membalas "Saya setuju", membeli paket, atau mengikuti sesi setelah WhatsApp ini, Kakak dianggap telah menyetujui Syarat & Ketentuan tersebut 🙏\n\nTerima kasih!';
+const TERIMA_KASIH_BELI =
+  'Halo Kak {nama}\n\nTerima kasih sudah membeli paket {paket} di Daily Dose Pilates {cabang}.\n\n' +
+  'Dengan membeli paket ini dan mengikuti sesi di Daily Dose Pilates, Kakak telah menyetujui Syarat & Ketentuan berikut:\n{tautan}\n\nTerima kasih!';
+const PENGINGAT_KELAS =
+  'Halo Kak {nama}\n\nKami mengingatkan jadwal latihan Kakak besok:\n{kelas}{instruktur}\n{tanggal}, pukul {jam}\nDaily Dose Pilates {cabang}\n\n' +
+  'Pembatalan atau perubahan jadwal paling lambat 12 jam sebelum kelas. Sampai jumpa di studio!';
+
+/** Pesan akun baru; dirender ke bahasa akun penerima saat dikirim. */
+export const pesanAkunTerdaftarTeks = (nama: string): TeksServer => teks(AKUN_TERDAFTAR, { nama, tautan: TAUTAN_SYARAT });
+
+export function pesanAkunTerdaftar(nama: string, bahasa: Bahasa = 'id'): string {
+  return teksUntuk(bahasa, pesanAkunTerdaftarTeks(nama));
 }
 
-export function pesanTerimaKasihBeli(p: { nama: string; paket: string; cabang: string }): string {
-  return [
-    `Halo Kak ${p.nama}`,
-    '',
-    `Terima kasih sudah membeli paket ${p.paket} di Daily Dose Pilates ${p.cabang}.`,
-    '',
-    'Dengan membeli paket ini dan mengikuti sesi di Daily Dose Pilates, Kakak telah menyetujui Syarat & Ketentuan berikut:',
-    TAUTAN_SYARAT,
-    '',
-    'Terima kasih!',
-  ].join('\n');
+export const pesanTerimaKasihBeliTeks = (p: { nama: string; paket: string; cabang: string }): TeksServer =>
+  teks(TERIMA_KASIH_BELI, { ...p, tautan: TAUTAN_SYARAT });
+
+export function pesanTerimaKasihBeli(p: { nama: string; paket: string; cabang: string }, bahasa: Bahasa = 'id'): string {
+  return teksUntuk(bahasa, pesanTerimaKasihBeliTeks(p));
 }
 
 export function sapaanInstruktur(nama: string | null | undefined, gender: string | null | undefined): string {
@@ -58,28 +55,30 @@ export function sapaanInstruktur(nama: string | null | undefined, gender: string
   return `${pria ? 'Mr' : 'Miss'} ${nama.trim().split(/\s+/)[0]}`;
 }
 
-export function pesanPengingatKelas(p: {
+type DataPengingatKelas = {
   nama: string;
   kelas: string;
   instruktur: string;
   mulai: Date;
   zona: string;
   cabang: string;
-}): string {
-  const tanggal = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: p.zona }).format(p.mulai);
-  const jam = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: p.zona })
-    .format(p.mulai)
-    .replace(':', '.');
-  return [
-    `Halo Kak ${p.nama}`,
-    '',
-    'Kami mengingatkan jadwal latihan Kakak besok:',
-    `${p.kelas}${p.instruktur ? ` bersama ${p.instruktur}` : ''}`,
-    `${tanggal}, pukul ${jam}`,
-    `Daily Dose Pilates ${p.cabang}`,
-    '',
-    'Pembatalan atau perubahan jadwal paling lambat 12 jam sebelum kelas. Sampai jumpa di studio!',
-  ].join('\n');
+};
+
+export function pesanPengingatKelasTeks(p: DataPengingatKelas): TeksServer {
+  return teks(PENGINGAT_KELAS, {
+    nama: p.nama,
+    kelas: p.kelas,
+    instruktur: p.instruktur ? teks(' bersama {nama}', { nama: p.instruktur }) : '',
+    tanggal: tanggalServer(p.mulai, { weekday: 'long', day: 'numeric', month: 'long', timeZone: p.zona }),
+    jam: new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: p.zona })
+      .format(p.mulai)
+      .replace(':', '.'),
+    cabang: p.cabang,
+  });
+}
+
+export function pesanPengingatKelas(p: DataPengingatKelas, bahasa: Bahasa = 'id'): string {
+  return teksUntuk(bahasa, pesanPengingatKelasTeks(p));
 }
 
 const depan = (nama: string) => nama.trim().split(/\s+/)[0] || nama;
@@ -117,7 +116,9 @@ export class PesanOtomatisMemberService {
 
   private async kirim(o: {
     to: string;
-    text: string;
+    /** Akun penerima: menentukan bahasa pesan. */
+    userId?: string | null;
+    text: TeksAtauString;
     reminderType: string;
     branchId: string | null;
     sentAt: Date;
@@ -125,7 +126,7 @@ export class PesanOtomatisMemberService {
   }) {
     const hasil = await this.wa.sendMessage({
       to: o.to,
-      text: o.text,
+      text: teksUntuk(await bahasaPengguna(this.db, o.userId), o.text),
       recipientType: 'CUSTOMER',
       reminderType: o.reminderType,
       branchId: o.branchId,
@@ -156,7 +157,8 @@ export class PesanOtomatisMemberService {
       if (
         await this.kirim({
           to: a.phone!,
-          text: pesanAkunTerdaftar(depan(a.displayName)),
+          userId: a.id,
+          text: pesanAkunTerdaftarTeks(depan(a.displayName)),
           reminderType: JENIS_AKUN_TERDAFTAR,
           branchId: a.preferredBranchId,
           sentAt: now,
@@ -172,6 +174,7 @@ export class PesanOtomatisMemberService {
     const bisa = this.jalur();
     const beli: Array<{
       id: string;
+      userId?: string | null;
       branchId: string;
       user: { displayName: string; phone: string | null } | null;
       package: { name: string } | null;
@@ -180,6 +183,7 @@ export class PesanOtomatisMemberService {
       where: { status: 'PAID', paidAt: { gte: new Date(now.getTime() - JENDELA_BARU_MS), lte: now } },
       select: {
         id: true,
+        userId: true,
         branchId: true,
         user: { select: { displayName: true, phone: true } },
         package: { select: { name: true } },
@@ -193,7 +197,8 @@ export class PesanOtomatisMemberService {
       if (!p.user?.phone || !(await bisa(p.branchId))) continue;
       const ok = await this.kirim({
         to: p.user.phone,
-        text: pesanTerimaKasihBeli({
+        userId: p.userId,
+        text: pesanTerimaKasihBeliTeks({
           nama: depan(p.user.displayName),
           paket: p.package?.name ?? 'Daily Dose',
           cabang: p.branch?.name ?? '',
@@ -226,6 +231,7 @@ export class PesanOtomatisMemberService {
     const bisa = this.jalur();
     const booking: Array<{
       id: string;
+      userId?: string | null;
       user: { displayName: string; phone: string | null } | null;
       classSlot: {
         startAt: Date;
@@ -245,6 +251,7 @@ export class PesanOtomatisMemberService {
       },
       select: {
         id: true,
+        userId: true,
         user: { select: { displayName: true, phone: true } },
         classSlot: {
           select: {
@@ -267,7 +274,8 @@ export class PesanOtomatisMemberService {
       if (
         await this.kirim({
           to: b.user.phone,
-          text: pesanPengingatKelas({
+          userId: b.userId,
+          text: pesanPengingatKelasTeks({
             nama: depan(b.user.displayName),
             kelas: slot.classType?.name ?? 'Kelas',
             instruktur: sapaanInstruktur(slot.instructor?.displayName, slot.instructor?.profile?.gender),

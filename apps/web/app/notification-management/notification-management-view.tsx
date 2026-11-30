@@ -6,6 +6,7 @@ import { Textarea, TextInput } from '../components/forms';
 import { EmptyState, Feedback, Skeleton, StatusBadge } from '../ui';
 import { AdminPageHeader } from '../components/admin/admin-page-header';
 import { statusLabel } from '../lib/status-labels';
+import { useBahasa, tr } from '../lib/bahasa';
 
 const MAX_BODY = 1000;
 const MAX_EMAIL_SUBJECT = 200;
@@ -43,21 +44,21 @@ export function templateFailure(error: unknown, fallback: string) {
   if (failure?.code === 'VALIDATION_ERROR') {
     if (detail?.field === 'subject')
       return issue === 'TOO_LONG'
-        ? `Subjek email terlalu panjang (maksimal ${MAX_EMAIL_SUBJECT} karakter).`
-        : 'Subjek email tidak boleh kosong.';
+        ? tr('Subjek email terlalu panjang (maksimal {MAX_EMAIL_SUBJECT} karakter).', { MAX_EMAIL_SUBJECT })
+        : tr('Subjek email tidak boleh kosong.');
     if (detail?.field === 'intro')
       return issue === 'TOO_LONG'
-        ? `Paragraf pembuka terlalu panjang (maksimal ${MAX_EMAIL_INTRO} karakter).`
-        : 'Paragraf pembuka tidak boleh kosong.';
+        ? tr('Paragraf pembuka terlalu panjang (maksimal {MAX_EMAIL_INTRO} karakter).', { MAX_EMAIL_INTRO })
+        : tr('Paragraf pembuka tidak boleh kosong.');
     if (issue.startsWith('UNKNOWN_VARIABLE'))
-      return `Variabel {{${issue.split(':')[1] ?? ''}}} tidak dikenal untuk template ini. Pakai hanya variabel yang tercantum.`;
+      return tr('Variabel {{{variabel}}} tidak dikenal untuk template ini. Pakai hanya variabel yang tercantum.', { variabel: issue.split(':')[1] ?? '' });
     if (issue === 'MALFORMED_PLACEHOLDER')
-      return 'Ada kurung ganda {{ }} yang tidak lengkap. Tulis variabel seperti {{nama}}.';
-    if (issue === 'TOO_LONG') return `Isi pesan terlalu panjang (maksimal ${MAX_BODY} karakter).`;
-    if (issue === 'REQUIRED') return 'Isi pesan tidak boleh kosong.';
-    return 'Isi template belum valid.';
+      return tr('Ada kurung ganda {{ }} yang tidak lengkap. Tulis variabel seperti {{nama}}.');
+    if (issue === 'TOO_LONG') return tr('Isi pesan terlalu panjang (maksimal {MAX_BODY} karakter).', { MAX_BODY });
+    if (issue === 'REQUIRED') return tr('Isi pesan tidak boleh kosong.');
+    return tr('Isi template belum valid.');
   }
-  if (failure?.status === 403) return 'Anda tidak memiliki izin mengelola template notifikasi.';
+  if (failure?.status === 403) return tr('Anda tidak memiliki izin mengelola template notifikasi.');
   return fallback;
 }
 
@@ -91,6 +92,7 @@ function TemplateCard({
   busy: boolean;
   run(action: () => Promise<unknown>, success: string): Promise<boolean>;
 }) {
+  const { t } = useBahasa();
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState('');
   const [preview, setPreview] = useState('');
@@ -116,7 +118,7 @@ function TemplateCard({
           method: 'POST',
           body: JSON.stringify({}),
         }),
-      'Template kembali memakai teks bawaan.',
+      t('Template kembali memakai teks bawaan.'),
     );
 
   const showPreview = async () => {
@@ -129,7 +131,7 @@ function TemplateCard({
       setPreview(result.text);
     } catch (error) {
       setPreview('');
-      setPreviewError(templateFailure(error, 'Pratinjau belum dapat dibuat.'));
+      setPreviewError(templateFailure(error, t('Pratinjau belum dapat dibuat.')));
     }
   };
 
@@ -141,18 +143,18 @@ function TemplateCard({
           <p className="mt-0.5 text-sm text-dd-muted">{entry.description}</p>
         </div>
         <StatusBadge tone={live ? 'success' : 'neutral'}>
-          {live ? 'Memakai teks tersimpan' : 'Memakai teks bawaan'}
+          {live ? t('Memakai teks tersimpan') : t('Memakai teks bawaan')}
         </StatusBadge>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {!open && (
           <Button size="sm" variant="secondary" disabled={busy} onClick={startEditing}>
-            Ubah teks pesan
+            {t('Ubah teks pesan')}
           </Button>
         )}
         {live && (
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reset()}>
-            Kembali ke teks bawaan
+            {t('Kembali ke teks bawaan')}
           </Button>
         )}
       </div>
@@ -160,15 +162,15 @@ function TemplateCard({
       {open && (
         <div className="mt-4 grid gap-3 rounded-dd-md border border-dd-line bg-dd-surface-muted p-4">
           <Textarea
-            label="Isi pesan"
+            label={t('Isi pesan')}
             value={body}
             rows={9}
             maxLength={MAX_BODY}
             onChange={(event) => setBody(event.target.value)}
-            description={`${body.length}/${MAX_BODY} karakter. Gunakan *tebal* dan _miring_ gaya WhatsApp.`}
+            description={t('{length}/{MAX_BODY} karakter. Gunakan *tebal* dan _miring_ gaya WhatsApp.', { length: body.length, MAX_BODY })}
           />
           <p className="text-xs text-dd-muted">
-            Variabel yang tersedia:{' '}
+            {t('Variabel yang tersedia:')}
             {(entry.variables ?? []).map((name) => (
               <code key={name} className="mr-1.5 rounded bg-white px-1.5 py-0.5 font-mono">
                 {`{{${name}}}`}
@@ -178,7 +180,7 @@ function TemplateCard({
           {previewError && <Feedback kind="error">{previewError}</Feedback>}
           {preview && (
             <div>
-              <p className="mb-1 text-xs font-semibold text-dd-muted">Pratinjau (data contoh)</p>
+              <p className="mb-1 text-xs font-semibold text-dd-muted">{t('Pratinjau (data contoh)')}</p>
               <pre className="whitespace-pre-wrap rounded-dd-md border border-dd-line bg-white p-3 text-sm">
                 {preview}
               </pre>
@@ -186,7 +188,7 @@ function TemplateCard({
           )}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => void showPreview()}>
-              Pratinjau
+              {t('Pratinjau')}
             </Button>
             <Button
               size="sm"
@@ -197,21 +199,21 @@ function TemplateCard({
                 setPreview('');
               }}
             >
-              Muat teks bawaan
+              {t('Muat teks bawaan')}
             </Button>
             <Button
               size="sm"
               disabled={busy || body.trim().length === 0}
               onClick={() =>
-                void run(save, 'Template tersimpan dan dipakai pada pengiriman berikutnya.').then(
+                void run(save, t('Template tersimpan dan dipakai pada pengiriman berikutnya.')).then(
                   (ok) => ok && setOpen(false),
                 )
               }
             >
-              Simpan &amp; pakai
+              {t('Simpan & pakai')}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
-              Tutup
+              {t('Tutup')}
             </Button>
           </div>
         </div>
@@ -232,6 +234,7 @@ function EmailTemplateCard({
   busy: boolean;
   run(action: () => Promise<unknown>, success: string): Promise<boolean>;
 }) {
+  const { t } = useBahasa();
   const [open, setOpen] = useState(false);
   const [subject, setSubject] = useState('');
   const [intro, setIntro] = useState('');
@@ -259,7 +262,7 @@ function EmailTemplateCard({
           method: 'POST',
           body: JSON.stringify({}),
         }),
-      'Template kembali memakai teks bawaan.',
+      t('Template kembali memakai teks bawaan.'),
     );
 
   const showPreview = async () => {
@@ -272,7 +275,7 @@ function EmailTemplateCard({
       setPreview({ subject: result.subject, text: result.text });
     } catch (error) {
       setPreview(null);
-      setPreviewError(templateFailure(error, 'Pratinjau belum dapat dibuat.'));
+      setPreviewError(templateFailure(error, t('Pratinjau belum dapat dibuat.')));
     }
   };
 
@@ -286,21 +289,21 @@ function EmailTemplateCard({
           <p className="mt-0.5 text-sm text-dd-muted">{entry.description}</p>
         </div>
         <div className="flex items-center gap-2">
-          <StatusBadge tone="neutral">Email</StatusBadge>
+          <StatusBadge tone="neutral">{t('Email')}</StatusBadge>
           <StatusBadge tone={live ? 'success' : 'neutral'}>
-            {live ? 'Memakai teks tersimpan' : 'Memakai teks bawaan'}
+            {live ? t('Memakai teks tersimpan') : t('Memakai teks bawaan')}
           </StatusBadge>
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {!open && (
           <Button size="sm" variant="secondary" disabled={busy} onClick={startEditing}>
-            Ubah subjek & isi
+            {t('Ubah subjek & isi')}
           </Button>
         )}
         {live && (
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reset()}>
-            Kembali ke teks bawaan
+            {t('Kembali ke teks bawaan')}
           </Button>
         )}
       </div>
@@ -308,24 +311,24 @@ function EmailTemplateCard({
       {open && (
         <div className="mt-4 grid gap-3 rounded-dd-md border border-dd-line bg-dd-surface-muted p-4">
           <TextInput
-            label="Subjek email"
+            label={t('Subjek email')}
             value={subject}
             maxLength={MAX_EMAIL_SUBJECT}
             onChange={(event) => setSubject(event.target.value)}
-            description={`${subject.length}/${MAX_EMAIL_SUBJECT} karakter.`}
+            description={t('{length}/{MAX_EMAIL_SUBJECT} karakter.', { length: subject.length, MAX_EMAIL_SUBJECT })}
           />
           <Textarea
-            label="Paragraf pembuka"
+            label={t('Paragraf pembuka')}
             value={intro}
             rows={4}
             maxLength={MAX_EMAIL_INTRO}
             onChange={(event) => setIntro(event.target.value)}
-            description={`${intro.length}/${MAX_EMAIL_INTRO} karakter. Tombol aksi dan tautannya tetap dari sistem dan tidak bisa diubah di sini.`}
+            description={t('{length}/{MAX_EMAIL_INTRO} karakter. Tombol aksi dan tautannya tetap dari sistem dan tidak bisa diubah di sini.', { length: intro.length, MAX_EMAIL_INTRO })}
           />
           {previewError && <Feedback kind="error">{previewError}</Feedback>}
           {preview && (
             <div>
-              <p className="mb-1 text-xs font-semibold text-dd-muted">Pratinjau (data contoh)</p>
+              <p className="mb-1 text-xs font-semibold text-dd-muted">{t('Pratinjau (data contoh)')}</p>
               <div className="rounded-dd-md border border-dd-line bg-white p-3 text-sm">
                 <p className="m-0 font-semibold text-dd-ink">{preview.subject}</p>
                 <p className="mt-2 whitespace-pre-wrap text-dd-ink">{preview.text}</p>
@@ -334,7 +337,7 @@ function EmailTemplateCard({
           )}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => void showPreview()}>
-              Pratinjau
+              {t('Pratinjau')}
             </Button>
             <Button
               size="sm"
@@ -346,21 +349,21 @@ function EmailTemplateCard({
                 setPreview(null);
               }}
             >
-              Muat teks bawaan
+              {t('Muat teks bawaan')}
             </Button>
             <Button
               size="sm"
               disabled={busy || !complete}
               onClick={() =>
-                void run(save, 'Template tersimpan dan dipakai pada pengiriman berikutnya.').then(
+                void run(save, t('Template tersimpan dan dipakai pada pengiriman berikutnya.')).then(
                   (ok) => ok && setOpen(false),
                 )
               }
             >
-              Simpan &amp; pakai
+              {t('Simpan & pakai')}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
-              Tutup
+              {t('Tutup')}
             </Button>
           </div>
         </div>
@@ -371,6 +374,7 @@ function EmailTemplateCard({
 }
 
 export function NotificationManagementView() {
+  const { t } = useBahasa();
   const [data, setData] = useState<any>();
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -379,7 +383,7 @@ export function NotificationManagementView() {
     () =>
       api('/notification-management')
         .then(setData)
-        .catch(() => setError('Manajemen Notifikasi belum dapat dimuat.')),
+        .catch(() => setError(tr('Manajemen Notifikasi belum dapat dimuat.'))),
     [],
   );
   useEffect(() => void load(), [load]);
@@ -394,7 +398,7 @@ export function NotificationManagementView() {
       await load();
       return true;
     } catch (cause) {
-      setError(templateFailure(cause, 'Perubahan template belum dapat disimpan.'));
+      setError(templateFailure(cause, t('Perubahan template belum dapat disimpan.')));
       return false;
     } finally {
       setBusy(false);
@@ -405,7 +409,7 @@ export function NotificationManagementView() {
     return error ? (
       <Feedback kind="error">{error}</Feedback>
     ) : (
-      <Skeleton label="Memuat Manajemen Notifikasi" />
+      <Skeleton label={t('Memuat Manajemen Notifikasi')} />
     );
 
   const catalog: CatalogItem[] = data.catalog ?? [];
@@ -414,27 +418,26 @@ export function NotificationManagementView() {
   return (
     <section className="space-y-6">
       <AdminPageHeader
-        title="Manajemen Notifikasi"
-        description="Atur teks pesan pengingat WhatsApp yang dikirim ke pelanggan. Teks yang disimpan langsung dipakai pada pengiriman berikutnya; tanpa teks tersimpan, sistem memakai teks bawaan."
+        title={t('Manajemen Notifikasi')}
+        description={t('Atur teks pesan pengingat WhatsApp yang dikirim ke pelanggan. Teks yang disimpan langsung dipakai pada pengiriman berikutnya; tanpa teks tersimpan, sistem memakai teks bawaan.')}
       />
       {error && <Feedback kind="error">{error}</Feedback>}
       {message && <Feedback kind="status">{message}</Feedback>}
       <Feedback kind="info">
-        Jadwal dan pemantauan pengingat (H-7, H-3, H-1, dan ajakan perpanjang) ada di{' '}
+        {t('Jadwal dan pemantauan pengingat (H-7, H-3, H-1, dan ajakan perpanjang) ada di')}
         <Link className="font-semibold underline" href="/workspace/reminders">
-          Otomasi WA
+          {t('Otomasi WA')}
         </Link>
-        . Untuk email, hanya subjek dan paragraf pembuka yang dapat diedit; tombol aksi dan tautannya
-        selalu dari sistem. Status pengiriman email ada di{' '}
+        {t('. Untuk email, hanya subjek dan paragraf pembuka yang dapat diedit; tombol aksi dan tautannya selalu dari sistem. Status pengiriman email ada di')}
         <Link className="font-semibold underline" href="/operations">
-          Operasional
+          {t('Operasional')}
         </Link>
         .
       </Feedback>
       {catalog.length === 0 && (
         <EmptyState
-          title="Belum ada template"
-          description="Belum ada jenis pesan yang dapat diatur."
+          title={t('Belum ada template')}
+          description={t('Belum ada jenis pesan yang dapat diatur.')}
         />
       )}
       <ul className="grid list-none gap-4 p-0 lg:grid-cols-2">
@@ -449,16 +452,16 @@ export function NotificationManagementView() {
       </ul>
       <div className="rounded-dd-lg border border-dd-line bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold">Pengiriman terbaru</h2>
+          <h2 className="font-semibold">{t('Pengiriman terbaru')}</h2>
           <span className="text-xs text-dd-muted">
-            Terkirim {data.metrics?.DELIVERED ?? 0} · Gagal {data.metrics?.FAILED ?? 0}
+            {t('Terkirim {terkirim} · Gagal {gagal}', { terkirim: data.metrics?.DELIVERED ?? 0, gagal: data.metrics?.FAILED ?? 0 })}
           </span>
         </div>
         {!data.deliveries.length && (
           <div className="mt-3">
             <EmptyState
-              title="Belum ada pengiriman"
-              description="Pengiriman pengingat akan tercatat di sini setelah Otomasi WA berjalan."
+              title={t('Belum ada pengiriman')}
+              description={t('Pengiriman pengingat akan tercatat di sini setelah Otomasi WA berjalan.')}
             />
           </div>
         )}
@@ -468,7 +471,7 @@ export function NotificationManagementView() {
               <strong>{item.eventType}</strong>
               <div className="text-dd-muted">
                 {item.recipientMasked} · {statusLabel(item.status)}
-                {item.attemptCount > 1 ? ` · percobaan ${item.attemptCount}` : ''}
+                {item.attemptCount > 1 ? t(' · percobaan {attemptCount}', { attemptCount: item.attemptCount }) : ''}
               </div>
             </li>
           ))}
@@ -477,7 +480,7 @@ export function NotificationManagementView() {
           href="/operations"
           className="mt-4 inline-block font-semibold text-dd-forest hover:underline"
         >
-          Buka percobaan ulang dan antrean gagal di Operations
+          {t('Buka percobaan ulang dan antrean gagal di Operations')}
         </Link>
       </div>
     </section>

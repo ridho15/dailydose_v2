@@ -7,6 +7,7 @@ import { Modal } from '../../../components/app-feedback';
 import { SelectInput, Textarea, TextInput } from '../../../components/forms';
 import { formatRupiah } from '../../../lib/formatters';
 import { Feedback } from '../../../ui';
+import { localeIntl, tr, useBahasa } from '../../../lib/bahasa';
 
 /**
  * Koreksi pembelian yang sudah lunas, khusus Super Owner: batalkan (void) atau pindahkan ke member
@@ -45,12 +46,15 @@ const PESAN: Record<string, string> = {
 };
 
 const pesan = (error: unknown) =>
-  (error instanceof ApiError && error.code && PESAN[error.code]) ||
-  (error instanceof Error ? error.message : 'Koreksi gagal.');
+  tr(
+    (error instanceof ApiError && error.code && PESAN[error.code]) ||
+      (error instanceof Error ? error.message : 'Koreksi gagal.'),
+  );
 
 type Mode = 'void' | 'pindah' | null;
 
 export function KoreksiPembelian({ purchaseId, onSelesai }: { purchaseId: string; onSelesai(): void }) {
+  const { t, bahasa } = useBahasa();
   const [data, setData] = useState<Pratinjau | null>(null);
   const [mode, setMode] = useState<Mode>(null);
   const [langkah, setLangkah] = useState<1 | 2>(1);
@@ -64,7 +68,7 @@ export function KoreksiPembelian({ purchaseId, onSelesai }: { purchaseId: string
   const [gagal, setGagal] = useState('');
 
   const muat = () =>
-    apiFetch<Pratinjau>(`/purchases/${encodeURIComponent(purchaseId)}/koreksi`, { label: 'Memuat koreksi…' })
+    apiFetch<Pratinjau>(`/purchases/${encodeURIComponent(purchaseId)}/koreksi`, { label: t('Memuat koreksi…') })
       .then(setData)
       .catch(() => setData(null));
 
@@ -139,11 +143,11 @@ export function KoreksiPembelian({ purchaseId, onSelesai }: { purchaseId: string
 
   return (
     <div id="koreksi-pembelian" className="scroll-mt-24 space-y-3 border-t border-dd-line pt-4">
-      <p className="m-0 text-sm font-semibold text-dd-ink">Koreksi pembelian (Super Owner)</p>
+      <p className="m-0 text-sm font-semibold text-dd-ink">{t('Koreksi pembelian (Super Owner)')}</p>
       {lunas ? (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => buka('pindah')}>
-            Pindahkan ke member lain
+            {t('Pindahkan ke member lain')}
           </Button>
           <Button
             size="sm"
@@ -151,17 +155,17 @@ export function KoreksiPembelian({ purchaseId, onSelesai }: { purchaseId: string
             className="text-dd-danger hover:bg-dd-danger-soft hover:text-dd-danger"
             onClick={() => buka('void')}
           >
-            Batalkan pembelian
+            {t('Batalkan pembelian')}
           </Button>
         </div>
       ) : (
-        <p className="m-0 text-sm text-dd-muted">Hanya pembelian yang sudah lunas yang bisa dibatalkan atau dipindahkan.</p>
+        <p className="m-0 text-sm text-dd-muted">{t('Hanya pembelian yang sudah lunas yang bisa dibatalkan atau dipindahkan.')}</p>
       )}
       {data.riwayat.length > 0 && (
         <ul className="m-0 list-none space-y-1 p-0 text-xs text-dd-muted">
           {data.riwayat.map((r) => (
             <li key={r.id}>
-              {new Date(r.createdAt).toLocaleString('id-ID')} · {r.jenis} · {r.kodeAlasan}: {r.alasan}
+              {new Date(r.createdAt).toLocaleString(localeIntl(bahasa))} · {r.jenis} · {r.kodeAlasan}: {r.alasan}
             </li>
           ))}
         </ul>
@@ -169,22 +173,22 @@ export function KoreksiPembelian({ purchaseId, onSelesai }: { purchaseId: string
 
       <Modal
         open={mode !== null}
-        title={mode === 'void' ? 'Batalkan pembelian' : 'Pindahkan ke member lain'}
+        title={mode === 'void' ? t('Batalkan pembelian') : t('Pindahkan ke member lain')}
         description={`${data.invoiceNumber} · ${data.paket.name} · ${data.member.displayName}`}
         busy={sibuk}
         onClose={() => setMode(null)}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" disabled={sibuk} onClick={() => (langkah === 2 ? setLangkah(1) : setMode(null))}>
-              {langkah === 2 ? 'Kembali' : 'Batal'}
+              {langkah === 2 ? t('Kembali') : t('Batal')}
             </Button>
             {langkah === 1 ? (
               <Button disabled={!siap} onClick={() => setLangkah(2)}>
-                Lanjut
+                {t('Lanjut')}
               </Button>
             ) : (
               <Button disabled={sibuk} onClick={() => void jalankan()}>
-                {mode === 'void' ? 'Ya, batalkan pembelian' : 'Ya, pindahkan'}
+                {mode === 'void' ? t('Ya, batalkan pembelian') : t('Ya, pindahkan')}
               </Button>
             )}
           </div>
@@ -192,49 +196,49 @@ export function KoreksiPembelian({ purchaseId, onSelesai }: { purchaseId: string
       >
         <div className="grid gap-3 text-sm">
           <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1">
-            <dt className="text-dd-muted">Member</dt>
+            <dt className="text-dd-muted">{t('Member')}</dt>
             <dd className="m-0 font-semibold">{data.member.displayName}</dd>
-            <dt className="text-dd-muted">Paket</dt>
+            <dt className="text-dd-muted">{t('Paket')}</dt>
             <dd className="m-0">{data.paket.name}</dd>
-            <dt className="text-dd-muted">Nominal</dt>
+            <dt className="text-dd-muted">{t('Nominal')}</dt>
             <dd className="m-0">{formatRupiah(data.nominalRp)}</dd>
-            <dt className="text-dd-muted">Sisa sesi</dt>
+            <dt className="text-dd-muted">{t('Sisa sesi')}</dt>
             <dd className="m-0">{data.sisaSesi}</dd>
-            <dt className="text-dd-muted">Sesi terpakai</dt>
+            <dt className="text-dd-muted">{t('Sesi terpakai')}</dt>
             <dd className="m-0">{data.sesiTerpakai}</dd>
-            <dt className="text-dd-muted">Booking aktif</dt>
+            <dt className="text-dd-muted">{t('Booking aktif')}</dt>
             <dd className="m-0">{data.bookingAktif}</dd>
           </dl>
 
           {sebagian && (
             <Feedback kind="warning">
               {mode === 'void'
-                ? `${data.sesiTerpakai} sesi sudah terpakai, jadi pembelian ini dibatalkan sebagian: sisa sesi dinolkan, omzet tidak berubah.`
-                : `${data.sesiTerpakai} sesi sudah terpakai oleh ${data.member.displayName}. Riwayat itu tetap atas namanya; yang pindah sisa sesinya.`}
+                ? t('{n} sesi sudah terpakai, jadi pembelian ini dibatalkan sebagian: sisa sesi dinolkan, omzet tidak berubah.', { n: data.sesiTerpakai })
+                : t('{n} sesi sudah terpakai oleh {nama}. Riwayat itu tetap atas namanya; yang pindah sisa sesinya.', { n: data.sesiTerpakai, nama: data.member.displayName })}
             </Feedback>
           )}
           {data.bookingAktif > 0 && (
             <label className="flex items-start gap-2">
               <input type="checkbox" checked={batalkanBooking} onChange={(e) => setBatalkanBooking(e.target.checked)} />
-              <span>Batalkan {data.bookingAktif} booking aktif dari paket ini (wajib untuk melanjutkan).</span>
+              <span>{t('Batalkan {n} booking aktif dari paket ini (wajib untuk melanjutkan).', { n: data.bookingAktif })}</span>
             </label>
           )}
 
           {langkah === 1 ? (
             <>
               {mode === 'void' ? (
-                <SelectInput label="Kode alasan" value={kodeAlasan} onChange={(e) => setKodeAlasan(e.target.value)}>
+                <SelectInput label={t('Kode alasan')} value={kodeAlasan} onChange={(e) => setKodeAlasan(e.target.value)}>
                   {KODE_ALASAN.map((k) => (
                     <option key={k.value} value={k.value}>
-                      {k.label}
+                      {t(k.label)}
                     </option>
                   ))}
                 </SelectInput>
               ) : (
                 <div className="grid gap-2">
                   <TextInput
-                    label="Member tujuan"
-                    placeholder="Ketik nama atau nomor WhatsApp (min. 3 huruf)"
+                    label={t('Member tujuan')}
+                    placeholder={t('Ketik nama atau nomor WhatsApp (min. 3 huruf)')}
                     value={tujuan ? tujuan.label : cari}
                     onChange={(e) => {
                       setTujuan(null);
@@ -260,7 +264,7 @@ export function KoreksiPembelian({ purchaseId, onSelesai }: { purchaseId: string
                 </div>
               )}
               <Textarea
-                label="Alasan (minimal 20 karakter)"
+                label={t('Alasan (minimal 20 karakter)')}
                 rows={3}
                 value={alasan}
                 maxLength={500}
@@ -271,9 +275,15 @@ export function KoreksiPembelian({ purchaseId, onSelesai }: { purchaseId: string
             <Feedback kind="warning">
               {mode === 'void'
                 ? sebagian
-                  ? `Sisa ${data.sisaSesi} sesi akan dinolkan. Tindakan ini tercatat di audit dan tidak bisa dibatalkan dari layar.`
-                  : `Pembelian ${formatRupiah(data.nominalRp)} akan dibatalkan dan keluar dari omzet, dan paket ${data.member.displayName} tidak bisa dipakai lagi. Tindakan ini tercatat di audit.`
-                : `Pembelian dan paket akan dipindahkan dari ${data.member.displayName} ke ${tujuan?.label}. Nominal, tanggal bayar, dan masa berlaku tetap. Tindakan ini tercatat di audit.`}
+                  ? t('Sisa {n} sesi akan dinolkan. Tindakan ini tercatat di audit dan tidak bisa dibatalkan dari layar.', { n: data.sisaSesi })
+                  : t('Pembelian {nominal} akan dibatalkan dan keluar dari omzet, dan paket {nama} tidak bisa dipakai lagi. Tindakan ini tercatat di audit.', {
+                      nominal: formatRupiah(data.nominalRp),
+                      nama: data.member.displayName,
+                    })
+                : t('Pembelian dan paket akan dipindahkan dari {dari} ke {ke}. Nominal, tanggal bayar, dan masa berlaku tetap. Tindakan ini tercatat di audit.', {
+                    dari: data.member.displayName,
+                    ke: tujuan?.label ?? '',
+                  })}
             </Feedback>
           )}
           {gagal && <Feedback kind="error">{gagal}</Feedback>}

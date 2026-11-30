@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { MoreHorizontal } from 'lucide-react';
+import { useBahasa } from '../../lib/bahasa';
 
 export interface ActionMenuItem {
   id?: string;
@@ -31,9 +32,10 @@ export function TableActionMenu({
   align?: 'left' | 'right';
   disabled?: boolean;
 }) {
+  const { t } = useBahasa();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const effectiveLabel = ariaLabel || label;
+  const effectiveLabel = t(ariaLabel || label);
 
   const visibleItems = items.filter((item) => !item.hidden);
 
@@ -121,7 +123,7 @@ export function TableActionMenu({
                     }}
                   >
                     {item.icon && <span className="size-4 shrink-0 text-current">{item.icon}</span>}
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate">{t(item.label)}</span>
                   </Link>
                 ) : (
                   <button
@@ -136,7 +138,7 @@ export function TableActionMenu({
                     }}
                   >
                     {item.icon && <span className="size-4 shrink-0 text-current">{item.icon}</span>}
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate">{t(item.label)}</span>
                   </button>
                 )}
               </div>

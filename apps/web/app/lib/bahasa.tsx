@@ -2,11 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { KAMUS } from './kamus';
+import { simpanBahasaAkun } from '../api-clients/bahasa-akun-client';
 
 /**
  * Bahasa tampilan (keputusan pemilik 30 November 2026): Indonesia (bawaan), Inggris, Mandarin.
  * Bisa diganti kapan saja dari tombol bahasa di header; pilihan disimpan di cookie `dd_bahasa`
  * (1 tahun) supaya tetap sama di kunjungan berikutnya, untuk tamu maupun yang sudah login.
+ *
+ * Saat login, pilihan juga disimpan ke akun (PUT /me/language); browser tanpa cookie memakai bahasa
+ * akun dari sesi (`terapkanBahasaAkun`, dipanggil session-client setelah /me berhasil).
  *
  * Teks sumber di kode tetap bahasa Indonesia. `t('Teks Indonesia')` mengembalikan terjemahan dari
  * `KAMUS`; teks yang belum diterjemahkan tetap tampil dalam bahasa Indonesia (tidak pernah kosong).
@@ -34,11 +38,20 @@ const isi = (teks: string, variabel?: Variabel) =>
  */
 const DARI_INGGRIS = new Map(Object.entries(KAMUS).map(([id, e]) => [e.en, id]));
 
-/** Terjemahan murni (dipakai juga di luar React dan di tes). */
+/** Buang penanda konteks: `'Masuk||uang'` tampil sebagai "Masuk" dalam bahasa Indonesia. */
+const tanpaKonteks = (teks: string) => {
+  const i = teks.indexOf('||');
+  return i < 0 ? teks : teks.slice(0, i);
+};
+
+/**
+ * Terjemahan murni (dipakai juga di luar React dan di tes). Kata yang artinya bergantung konteks diberi
+ * penanda `||konteks` di kuncinya, mis. `t('Masuk||uang')` (Money in) vs `t('Masuk')` (Sign in).
+ */
 export function terjemahkan(bahasa: Bahasa, teks: string, variabel?: Variabel): string {
   const kunci = KAMUS[teks] ? teks : (DARI_INGGRIS.get(teks) ?? teks);
-  if (bahasa === 'id') return isi(kunci, variabel);
-  return isi(KAMUS[kunci]?.[bahasa] ?? teks, variabel);
+  if (bahasa === 'id') return isi(tanpaKonteks(kunci), variabel);
+  return isi(KAMUS[kunci]?.[bahasa] ?? tanpaKonteks(teks), variabel);
 }
 
 /**
@@ -56,6 +69,37 @@ export function bacaBahasaCookie(cookie: string): Bahasa | null {
   return (nilai as Bahasa | undefined) ?? null;
 }
 
+const EVENT_BAHASA_AKUN = 'dd-bahasa-akun';
+const bahasaValid = (b: unknown): b is Bahasa => b === 'id' || b === 'en' || b === 'zh';
+const tulisCookie = (b: Bahasa) => {
+  try {
+    document.cookie = `${COOKIE}=${b}; Path=/; Max-Age=${SETAHUN}; SameSite=Lax`;
+  } catch {
+    // Cookie diblokir: pilihan tetap berlaku sampai halaman ditutup.
+  }
+};
+
+/** True selama ada sesi login yang dimuat: ganti bahasa juga disimpan ke akun. */
+let akunMasuk = false;
+
+/**
+ * Dipanggil setelah sesi (/me) dimuat. Bila browser belum pernah memilih bahasa (tanpa cookie) dan
+ * akun punya bahasa tersimpan, bahasa akun dipakai dan dicatat di cookie. Pilihan di browser ini
+ * (cookie) selalu didahulukan.
+ */
+export function terapkanBahasaAkun(bahasaAkun: Bahasa | null | undefined): void {
+  akunMasuk = true;
+  if (typeof document === 'undefined' || !bahasaValid(bahasaAkun)) return;
+  if (bacaBahasaCookie(document.cookie)) return;
+  tulisCookie(bahasaAkun);
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<Bahasa>(EVENT_BAHASA_AKUN, { detail: bahasaAkun }));
+}
+
+/** Dipanggil saat logout / sesi berakhir: ganti bahasa berikutnya tidak lagi dikirim ke akun. */
+export function tandaiKeluarAkun(): void {
+  akunMasuk = false;
+}
+
 type Konteks = { bahasa: Bahasa; setBahasa: (b: Bahasa) => void; t: Terjemah };
 const BahasaContext = createContext<Konteks | null>(null);
 
@@ -66,6 +110,13 @@ export function BahasaProvider({ children, awal = 'id' }: { children: ReactNode;
   useEffect(() => {
     const tersimpan = bacaBahasaCookie(document.cookie);
     if (tersimpan && tersimpan !== bahasa) setState(tersimpan);
+    // Bahasa akun yang diterapkan setelah sesi dimuat (browser belum punya cookie).
+    const dariAkun = (e: Event) => {
+      const b = (e as CustomEvent<unknown>).detail;
+      if (bahasaValid(b)) setState(b);
+    };
+    window.addEventListener(EVENT_BAHASA_AKUN, dariAkun);
+    return () => window.removeEventListener(EVENT_BAHASA_AKUN, dariAkun);
   }, []);
 
   // Disetel saat render supaya `tr()` di fungsi non-React langsung memakai bahasa yang sedang tampil.
@@ -77,11 +128,8 @@ export function BahasaProvider({ children, awal = 'id' }: { children: ReactNode;
 
   const setBahasa = useCallback((b: Bahasa) => {
     setState(b);
-    try {
-      document.cookie = `${COOKIE}=${b}; Path=/; Max-Age=${SETAHUN}; SameSite=Lax`;
-    } catch {
-      // Cookie diblokir: pilihan tetap berlaku sampai halaman ditutup.
-    }
+    tulisCookie(b);
+    if (akunMasuk) simpanBahasaAkun(b);
   }, []);
 
   const nilai = useMemo<Konteks>(() => ({ bahasa, setBahasa, t: (teks, v) => terjemahkan(bahasa, teks, v) }), [bahasa, setBahasa]);

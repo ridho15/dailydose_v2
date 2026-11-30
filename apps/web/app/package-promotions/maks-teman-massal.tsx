@@ -13,6 +13,7 @@ import {
   promotionFailure,
   type KandidatMaksTeman,
 } from '@/api-clients/package-promotion-client';
+import { useBahasa, tr } from '../lib/bahasa';
 
 /** Batas yang sama dengan server (`MAKS_TEMAN_PAKET`). */
 export const MAKS_TEMAN = 5;
@@ -25,12 +26,12 @@ export type PaketTerpilih = Pick<
 
 /** Paket yang tidak aktif atau sudah berakhir masa jualnya: boleh diubah, tetapi diberi peringatan. */
 export function perluPeringatan(p: Pick<PaketTerpilih, 'effectiveState'>): string | null {
-  if (p.effectiveState === 'INACTIVE' || p.effectiveState === 'ARCHIVED') return 'Tidak aktif';
-  if (p.effectiveState === 'EXPIRED') return 'Berakhir';
+  if (p.effectiveState === 'INACTIVE' || p.effectiveState === 'ARCHIVED') return tr('Tidak aktif');
+  if (p.effectiveState === 'EXPIRED') return tr('Berakhir');
   return null;
 }
 
-const labelTeman = (n: number) => (n === 0 ? 'Tidak bawa teman' : `${n} teman`);
+const labelTeman = (n: number) => (n === 0 ? tr('Tidak bawa teman') : tr('{n} teman', { n }));
 
 /** Bar aksi yang muncul saat ada paket terpilih. */
 export function BarAksiMassal({
@@ -42,21 +43,22 @@ export function BarAksiMassal({
   onUbah(): void;
   onBatal(): void;
 }) {
+  const { t } = useBahasa();
   if (!jumlah) return null;
   return (
     <div
       role="region"
-      aria-label="Aksi untuk paket terpilih"
+      aria-label={t('Aksi untuk paket terpilih')}
       className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-dd-lg border border-dd-forest/30 bg-dd-surface p-3 shadow-lg"
     >
       <p className="m-0 text-sm font-semibold text-dd-ink" aria-live="polite">
-        {jumlah} paket dipilih
+        {t('{jumlah} paket dipilih', { jumlah })}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={onBatal}>
-          Batalkan pilihan
+          {t('Batalkan pilihan')}
         </Button>
-        <Button onClick={onUbah}>Ubah maksimal teman ({jumlah} paket)</Button>
+        <Button onClick={onUbah}>{t('Ubah maksimal teman ({jumlah} paket)', { jumlah })}</Button>
       </div>
     </div>
   );
@@ -80,6 +82,7 @@ export function DialogMaksTemanMassal({
   onKeluarkan(ids: string[]): void;
   onSaved(jumlah: number): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const [nilai, setNilai] = useState('');
   const [alasan, setAlasan] = useState('');
@@ -109,25 +112,25 @@ export function DialogMaksTemanMassal({
   return (
     <Drawer
       open={open}
-      title="Ubah maksimal teman per kelas"
+      title={t('Ubah maksimal teman per kelas')}
       onClose={onClose}
       busy={busy}
       dirty={nilai !== '' || alasan !== ''}
       onDirtyClose={() =>
         feedback.confirm({
           tone: 'warning',
-          title: 'Batalkan perubahan massal?',
-          message: 'Angka dan alasan yang sudah diisi akan hilang.',
-          confirmLabel: 'Buang perubahan',
+          title: t('Batalkan perubahan massal?'),
+          message: t('Angka dan alasan yang sudah diisi akan hilang.'),
+          confirmLabel: t('Buang perubahan'),
         })
       }
       footer={
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
-            Batal
+            {t('Batal')}
           </Button>
           <Button type="submit" form="maks-teman-massal-form" loading={busy} disabled={!bisaSimpan}>
-            Simpan untuk {paket.length} paket
+            {t('Simpan untuk {length} paket', { length: paket.length })}
           </Button>
         </div>
       }
@@ -152,9 +155,9 @@ export function DialogMaksTemanMassal({
             const daftar = paketGagalMassal(error);
             if (daftar.length) {
               setGagal(daftar);
-              setGalat('Tidak ada paket yang diubah. Perbaiki paket di bawah ini lalu simpan lagi.');
+              setGalat(t('Tidak ada paket yang diubah. Perbaiki paket di bawah ini lalu simpan lagi.'));
             } else {
-              setGalat(await promotionFailure(error, 'Perubahan belum tersimpan. Periksa koneksi lalu coba lagi.'));
+              setGalat(await promotionFailure(error, t('Perubahan belum tersimpan. Periksa koneksi lalu coba lagi.')));
             }
           } finally {
             setBusy(false);
@@ -163,7 +166,7 @@ export function DialogMaksTemanMassal({
       >
         <TextInput
           name="maksTemanMassal"
-          label="Maksimal teman per kelas"
+          label={t('Maksimal teman per kelas')}
           type="number"
           min={0}
           max={MAKS_TEMAN}
@@ -171,14 +174,14 @@ export function DialogMaksTemanMassal({
           inputMode="numeric"
           value={nilai}
           onChange={(event) => setNilai(event.target.value)}
-          error={nilai !== '' && !angkaValid ? `Isi angka bulat 0 sampai ${MAKS_TEMAN}.` : undefined}
-          description="0 = tidak boleh bawa teman, 2 = pemilik bisa datang bertiga. Tiap kursi teman memotong 1 sesi paket pemilik. Paket yang sudah dibeli member langsung memakai angka baru untuk booking berikutnya; booking yang sudah ada tidak berubah."
+          error={nilai !== '' && !angkaValid ? t('Isi angka bulat 0 sampai {MAKS_TEMAN}.', { MAKS_TEMAN }) : undefined}
+          description={t('0 = tidak boleh bawa teman, 2 = pemilik bisa datang bertiga. Tiap kursi teman memotong 1 sesi paket pemilik. Paket yang sudah dibeli member langsung memakai angka baru untuk booking berikutnya; booking yang sudah ada tidak berubah.')}
           required
         />
         <TextInput
           name="alasanMassal"
-          label="Alasan perubahan (Audit Log)"
-          placeholder="Contoh: TRIO PASS bisa datang bertiga"
+          label={t('Alasan perubahan (Audit Log)')}
+          placeholder={t('Contoh: TRIO PASS bisa datang bertiga')}
           value={alasan}
           onChange={(event) => setAlasan(event.target.value)}
           minLength={3}
@@ -186,9 +189,9 @@ export function DialogMaksTemanMassal({
           required
         />
 
-        {galat && <AlertBanner tone="danger" title="Perubahan dibatalkan" message={galat} />}
+        {galat && <AlertBanner tone="danger" title={t('Perubahan dibatalkan')} message={galat} />}
         {gagal.length > 0 && (
-          <ul className="m-0 grid gap-1 rounded-dd-md border border-dd-danger/40 bg-dd-danger/5 p-3 text-sm" aria-label="Paket yang gagal">
+          <ul className="m-0 grid gap-1 rounded-dd-md border border-dd-danger/40 bg-dd-danger/5 p-3 text-sm" aria-label={t('Paket yang gagal')}>
             {gagal.map((g) => (
               <li key={g.id}>
                 <strong>{nama.get(g.id) ?? g.id}</strong>: {ALASAN_GAGAL_MASSAL[g.issue] ?? g.issue}
@@ -199,11 +202,11 @@ export function DialogMaksTemanMassal({
         {perpanjangan.length > 0 && (
           <div className="grid gap-2 rounded-dd-md border border-dd-warning/40 bg-dd-warning/10 p-3 text-sm">
             <p className="m-0">
-              {perpanjangan.length} paket perpanjangan masa aktif tidak punya sesi, jadi tidak bisa membawa teman.
+              {t('{length} paket perpanjangan masa aktif tidak punya sesi, jadi tidak bisa membawa teman.', { length: perpanjangan.length })}
             </p>
             <div>
               <Button size="sm" variant="secondary" onClick={() => onKeluarkan(perpanjangan.map((p) => p.id))}>
-                Keluarkan {perpanjangan.length} paket perpanjangan
+                {t('Keluarkan {length} paket perpanjangan', { length: perpanjangan.length })}
               </Button>
             </div>
           </div>
@@ -211,15 +214,15 @@ export function DialogMaksTemanMassal({
         {peringatan.length > 0 && (
           <p className="m-0 flex items-start gap-2 rounded-dd-md border border-dd-warning/40 bg-dd-warning/10 p-3 text-sm">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {peringatan.length} paket berstatus Tidak aktif atau Berakhir ikut diubah. Pastikan memang disengaja.
+            {t('{length} paket berstatus Tidak aktif atau Berakhir ikut diubah. Pastikan memang disengaja.', { length: peringatan.length })}
           </p>
         )}
 
         <section aria-labelledby="ringkasan-massal-title" className="grid gap-2">
           <h3 id="ringkasan-massal-title" className="m-0 text-sm font-bold text-dd-ink">
-            Paket yang akan berubah ({paket.length})
+            {t('Paket yang akan berubah ({length})', { length: paket.length })}
             {angkaValid && berubah < paket.length && (
-              <span className="ml-1 font-normal text-dd-muted">· {paket.length - berubah} sudah bernilai {angka}</span>
+              <span className="ml-1 font-normal text-dd-muted">· {t('{jumlah} sudah bernilai {angka}', { jumlah: paket.length - berubah, angka })}</span>
             )}
           </h3>
           <ul className="m-0 grid max-h-80 list-none gap-0 overflow-y-auto rounded-dd-md border border-dd-line p-0">
@@ -230,7 +233,7 @@ export function DialogMaksTemanMassal({
                   <span className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium text-dd-ink">{p.name}</span>
                     {tanda && <Badge tone="warning">{tanda}</Badge>}
-                    {p.perpanjanganMasaAktif && <Badge tone="neutral">Perpanjangan</Badge>}
+                    {p.perpanjanganMasaAktif && <Badge tone="neutral">{t('Perpanjangan')}</Badge>}
                   </span>
                   <span className="tabular-nums text-dd-muted">
                     {labelTeman(p.maksTeman)} → <strong className="text-dd-ink">{angkaValid ? labelTeman(angka!) : '…'}</strong>

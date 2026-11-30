@@ -5,6 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { verificationClient } from '@/api-clients/identity-verification-client';
 import { RegisterView } from './register-view';
 
+// Tes ini memeriksa salinan berbahasa Inggris: render dalam bahasa EN (bawaan aplikasi bahasa Indonesia).
+vi.mock('../lib/bahasa', async (asli) => {
+  const m = await asli<typeof import('../lib/bahasa')>();
+  return { ...m, useBahasa: () => ({ bahasa: 'en' as const, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan('en', x, v) }) };
+});
+
 describe('customer self-registration', () => {
   it('requires the account fields, uses a safe POST fallback and has no axe violations', async () => {
     const view = render(<RegisterView />);

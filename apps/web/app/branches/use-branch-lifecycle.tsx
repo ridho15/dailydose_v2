@@ -7,6 +7,7 @@ import type { ActionMenuItem } from '../components/admin/admin-ui';
 import { LifecycleDialog, type LifecycleAction } from '../components/admin/lifecycle-dialog';
 import { lifecycleFailureMessage } from '../api-clients/lifecycle-client';
 import { browserBranchClient, type BranchManagementItem } from '@/api-clients/branch-client';
+import { tr } from '../lib/bahasa';
 
 type Target = Pick<BranchManagementItem, 'id' | 'name' | 'version' | 'active' | 'archivedAt'>;
 
@@ -23,23 +24,23 @@ export function useBranchLifecycle(
   const reactivate = async (branch: Target) => {
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: branch.archivedAt ? 'Buka arsip dan aktifkan cabang?' : 'Aktifkan kembali cabang?',
-      message: `Cabang "${branch.name}" akan kembali tersedia untuk konfigurasi dan operasi baru.`,
-      confirmLabel: 'Aktifkan kembali',
+      title: branch.archivedAt ? tr('Buka arsip dan aktifkan cabang?') : tr('Aktifkan kembali cabang?'),
+      message: tr('Cabang "{name}" akan kembali tersedia untuk konfigurasi dan operasi baru.', { name: branch.name }),
+      confirmLabel: tr('Aktifkan kembali'),
     });
     if (!accepted) return;
     try {
       await browserBranchClient.transition(branch.id, 'reactivate', { expectedVersion: branch.version });
       feedback.showToast({
         tone: 'success',
-        title: 'Status cabang diperbarui',
-        message: `Cabang "${branch.name}" berhasil diaktifkan kembali.`,
+        title: tr('Status cabang diperbarui'),
+        message: tr('Cabang "{name}" berhasil diaktifkan kembali.', { name: branch.name }),
       });
       await onChanged('reactivate');
     } catch (failure) {
       feedback.showAlert({
         tone: 'danger',
-        title: 'Gagal mengaktifkan cabang',
+        title: tr('Gagal mengaktifkan cabang'),
         message: await lifecycleFailureMessage(failure),
       });
     }
@@ -49,26 +50,26 @@ export function useBranchLifecycle(
     branch.archivedAt || !branch.active
       ? {
           key: 'reactivate',
-          label: branch.archivedAt ? 'Buka arsip & aktifkan' : 'Aktifkan',
+          label: branch.archivedAt ? tr('Buka arsip & aktifkan') : tr('Aktifkan'),
           icon: <Power className="size-4" aria-hidden="true" />,
           onClick: () => void reactivate(branch),
         }
       : {
           key: 'deactivate',
-          label: 'Nonaktifkan',
+          label: tr('Nonaktifkan'),
           icon: <Power className="size-4" aria-hidden="true" />,
           onClick: () => setTarget({ branch, action: 'deactivate' }),
         },
     {
       key: 'archive',
-      label: 'Arsipkan',
+      label: tr('Arsipkan'),
       icon: <Archive className="size-4" aria-hidden="true" />,
       hidden: Boolean(branch.archivedAt),
       onClick: () => setTarget({ branch, action: 'archive' }),
     },
     {
       key: 'delete',
-      label: 'Hapus',
+      label: tr('Hapus'),
       icon: <Trash2 className="size-4" aria-hidden="true" />,
       tone: 'danger',
       divider: true,
@@ -96,7 +97,7 @@ export function useBranchLifecycle(
         setTarget(null);
         feedback.showToast({
           tone: 'success',
-          title: deleted ? 'Cabang dihapus' : 'Status cabang diperbarui',
+          title: deleted ? tr('Cabang dihapus') : tr('Status cabang diperbarui'),
           message,
         });
         await onChanged(action);

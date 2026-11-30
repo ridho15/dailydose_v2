@@ -16,6 +16,7 @@ import { DateInput, SelectInput } from '../../../components/forms';
 import { Feedback, Skeleton } from '../../../ui';
 import { formatBranchTime, localDateKey, zonedLocalDateTime } from '../../../lib/class-time';
 import { useSessionContext } from '../../../session-context';
+import { localeIntl, useBahasa } from '../../../lib/bahasa';
 import { EmptyWeeksNotice } from '../../empty-weeks-notice';
 import {
   DECISION_LABEL,
@@ -40,10 +41,10 @@ const START_TIMES = Array.from({ length: 69 }, (_, index) => {
 });
 
 /** `2 Nov 2026` */
-const formatDate = (value: Date, timeZone: string) =>
-  new Intl.DateTimeFormat('id-ID', { timeZone, day: 'numeric', month: 'short', year: 'numeric' }).format(value);
-const formatWeekday = (value: Date, timeZone: string) =>
-  new Intl.DateTimeFormat('id-ID', { timeZone, weekday: 'short' }).format(value);
+const formatDate = (value: Date, timeZone: string, locale = 'id-ID') =>
+  new Intl.DateTimeFormat(locale, { timeZone, day: 'numeric', month: 'short', year: 'numeric' }).format(value);
+const formatWeekday = (value: Date, timeZone: string, locale = 'id-ID') =>
+  new Intl.DateTimeFormat(locale, { timeZone, weekday: 'short' }).format(value);
 
 interface Preview {
   plan: PlannedRecurring[];
@@ -64,6 +65,8 @@ export function RecurringScheduleView({
   initialNow?: Date;
 }) {
   const feedback = useAppFeedback();
+  const { t, bahasa } = useBahasa();
+  const locale = localeIntl(bahasa);
   const sessionContext = useSessionContext();
   const branch =
     sessionContext?.activeBranch ??
@@ -172,9 +175,12 @@ export function RecurringScheduleView({
     const items = preview.plan.filter((item) => item.decision.kind === 'CREATE');
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: `Buat ${items.length} kelas?`,
-      message: `Kelas dibuat dari ${formatDate(zonedLocalDateTime(preview.template.from, '12:00', timezone), timezone)} sampai ${formatDate(zonedLocalDateTime(preview.template.until, '12:00', timezone), timezone)}. Kelas yang sudah ada tidak diubah.${publish && preview.template.instructorUserId ? ' Kelas langsung diterbitkan.' : ' Kelas dibuat sebagai draf.'}`,
-      confirmLabel: `Buat ${items.length} kelas`,
+      title: t('Buat {n} kelas?', { n: items.length }),
+      message: `${t('Kelas dibuat dari {mulai} sampai {selesai}. Kelas yang sudah ada tidak diubah.', {
+        mulai: formatDate(zonedLocalDateTime(preview.template.from, '12:00', timezone), timezone, locale),
+        selesai: formatDate(zonedLocalDateTime(preview.template.until, '12:00', timezone), timezone, locale),
+      })} ${publish && preview.template.instructorUserId ? t('Kelas langsung diterbitkan.') : t('Kelas dibuat sebagai draf.')}`,
+      confirmLabel: t('Buat {n} kelas', { n: items.length }),
     });
     if (!accepted) return;
     setProgress({ done: 0, total: items.length });
@@ -182,7 +188,7 @@ export function RecurringScheduleView({
     let created = 0;
     const problems: string[] = [];
     await runPool(items, CONCURRENCY, async (item) => {
-      const label = `${formatDate(item.startAt, timezone)} ${formatBranchTime(item.startAt, timezone)}`;
+      const label = `${formatDate(item.startAt, timezone, locale)} ${formatBranchTime(item.startAt, timezone)}`;
       try {
         const slot = await client.create({
           branchId: branch.id,
@@ -209,27 +215,27 @@ export function RecurringScheduleView({
   };
 
   if (!branch)
-    return <Feedback kind="info">Pilih cabang aktif di bagian atas supaya jadwal rutin cabang itu bisa dibuat.</Feedback>;
+    return <Feedback kind="info">{t('Pilih cabang aktif di bagian atas supaya jadwal rutin cabang itu bisa dibuat.')}</Feedback>;
   if (!canManage)
-    return <Feedback kind="error">Anda tidak memiliki izin mengelola kelas di cabang ini.</Feedback>;
+    return <Feedback kind="error">{t('Anda tidak memiliki izin mengelola kelas di cabang ini.')}</Feedback>;
 
   const summary = preview ? summarizeCopy(preview.plan as never) : null;
   const notCreated = preview ? preview.plan.filter((item) => item.decision.kind !== 'CREATE') : [];
-  const className = (id: string) => options?.classTypes.find((type) => type.id === id)?.name ?? 'Kelas Pilates';
+  const className = (id: string) => options?.classTypes.find((type) => type.id === id)?.name ?? t('Kelas Pilates');
 
   return (
     <section className="space-y-6" aria-labelledby="recurring-title">
       <AdminPageHeader
-        title="Jadwal rutin"
+        title={t('Jadwal rutin')}
         titleId="recurring-title"
-        description="Isi hari, jam, studio, tipe kelas, dan instruktur sekali. Semua kelasnya dibuat sampai tiga bulan ke depan."
+        description={t('Isi hari, jam, studio, tipe kelas, dan instruktur sekali. Semua kelasnya dibuat sampai tiga bulan ke depan.')}
         actions={
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/workspace/classes/salin" className="text-sm font-semibold text-dd-forest">
-              Salin minggu
+              {t('Salin minggu')}
             </Link>
             <Link href="/workspace/classes" className="inline-flex items-center gap-1.5 text-sm font-semibold text-dd-forest">
-              <ArrowLeft className="size-4" aria-hidden="true" /> Kembali ke timetable
+              <ArrowLeft className="size-4" aria-hidden="true" /> {t('Kembali ke timetable')}
             </Link>
           </div>
         }
@@ -238,19 +244,19 @@ export function RecurringScheduleView({
       <EmptyWeeksNotice branchId={branch.id} timezone={timezone} initialNow={initialNow} refreshKey={refreshKey} />
 
       <Panel className="space-y-5 p-5">
-        {optionsError && <Feedback kind="error">{optionsError}</Feedback>}
-        {!options && !optionsError && <Skeleton label="Memuat pilihan jadwal" />}
+        {optionsError && <Feedback kind="error">{t(optionsError)}</Feedback>}
+        {!options && !optionsError && <Skeleton label={t('Memuat pilihan jadwal')} />}
         {options && (
           <>
             <fieldset className="grid gap-2">
-              <legend className="text-sm font-semibold text-dd-ink">Hari</legend>
+              <legend className="text-sm font-semibold text-dd-ink">{t('Hari')}</legend>
               <div className="flex flex-wrap gap-2">
                 {WEEKDAYS.map((day) => (
                   <button
                     key={day.value}
                     type="button"
                     aria-pressed={days.includes(day.value)}
-                    aria-label={day.long}
+                    aria-label={t(day.long)}
                     onClick={() => {
                       toggleDay(day.value);
                       changed();
@@ -261,14 +267,14 @@ export function RecurringScheduleView({
                         : 'border-dd-border-interactive bg-white text-dd-ink hover:bg-dd-surface-muted'
                     }`}
                   >
-                    {day.short}
+                    {t(day.short)}
                   </button>
                 ))}
               </div>
             </fieldset>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" onChange={changed}>
-              <SelectInput label="Jam mulai" value={startTime} onChange={(event) => setStartTime(event.target.value)}>
+              <SelectInput label={t('Jam mulai')} value={startTime} onChange={(event) => setStartTime(event.target.value)}>
                 {START_TIMES.map((time) => (
                   <option key={time.value} value={time.value}>
                     {time.label}
@@ -276,18 +282,18 @@ export function RecurringScheduleView({
                 ))}
               </SelectInput>
               <SelectInput
-                label="Durasi"
+                label={t('Durasi')}
                 value={String(durationMinutes)}
                 onChange={(event) => setDurationMinutes(Number(event.target.value))}
               >
                 {DURATIONS.map((minutes) => (
                   <option key={minutes} value={minutes}>
-                    {minutes} menit
+                    {t('{n} menit', { n: minutes })}
                   </option>
                 ))}
               </SelectInput>
-              <SelectInput label="Tipe kelas" value={classTypeId} onChange={(event) => setClassTypeId(event.target.value)}>
-                <option value="">Pilih tipe kelas</option>
+              <SelectInput label={t('Tipe kelas')} value={classTypeId} onChange={(event) => setClassTypeId(event.target.value)}>
+                <option value="">{t('Pilih tipe kelas')}</option>
                 {options.classTypes.map((type) => (
                   <option key={type.id} value={type.id}>
                     {type.name}
@@ -295,14 +301,14 @@ export function RecurringScheduleView({
                 ))}
               </SelectInput>
               <SelectInput
-                label="Studio"
+                label={t('Studio')}
                 value={studioId}
                 onChange={(event) => {
                   setStudioId(event.target.value);
                   setRoomId('');
                 }}
               >
-                <option value="">Pilih studio</option>
+                <option value="">{t('Pilih studio')}</option>
                 {options.studios.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
@@ -310,12 +316,12 @@ export function RecurringScheduleView({
                 ))}
               </SelectInput>
               <SelectInput
-                label="Ruangan"
+                label={t('Ruangan')}
                 value={roomId}
                 disabled={!studio || studio.rooms.length === 0}
                 onChange={(event) => setRoomId(event.target.value)}
               >
-                <option value="">Tanpa ruangan tertentu</option>
+                <option value="">{t('Tanpa ruangan tertentu')}</option>
                 {studio?.rooms.map((room) => (
                   <option key={room.id} value={room.id}>
                     {room.name}
@@ -323,66 +329,65 @@ export function RecurringScheduleView({
                 ))}
               </SelectInput>
               <SelectInput
-                label="Instruktur"
+                label={t('Instruktur')}
                 value={instructorUserId}
                 onChange={(event) => setInstructorUserId(event.target.value)}
               >
-                <option value="">Belum ditentukan</option>
+                <option value="">{t('Belum ditentukan')}</option>
                 {options.instructors.map((instructor) => (
                   <option key={instructor.id} value={instructor.id}>
                     {instructor.displayName}
                   </option>
                 ))}
               </SelectInput>
-              <DateInput label="Tanggal mulai" value={from} onChange={(event) => setFrom(event.target.value)} />
-              <DateInput label="Tanggal akhir" value={until} onChange={(event) => setUntil(event.target.value)} />
+              <DateInput label={t('Tanggal mulai')} value={from} onChange={(event) => setFrom(event.target.value)} />
+              <DateInput label={t('Tanggal akhir')} value={until} onChange={(event) => setUntil(event.target.value)} />
             </div>
 
-            {formError && <Feedback kind="error">{formError}</Feedback>}
+            {formError && <Feedback kind="error">{t(formError)}</Feedback>}
             <div>
               <Button
                 leadingIcon={<CalendarRange className="size-4" aria-hidden="true" />}
                 disabled={loading || progress !== null}
                 onClick={() => void buildPreview()}
               >
-                Lihat rencana
+                {t('Lihat rencana')}
               </Button>
             </div>
-            {loading && <Skeleton label="Menyusun rencana jadwal" />}
+            {loading && <Skeleton label={t('Menyusun rencana jadwal')} />}
           </>
         )}
       </Panel>
 
       {preview && summary && (
-        <Panel className="space-y-4 p-5" role="region" aria-label="Rencana jadwal rutin">
-          <h2 className="text-lg font-bold">Rencana jadwal rutin</h2>
+        <Panel className="space-y-4 p-5" role="region" aria-label={t('Rencana jadwal rutin')}>
+          <h2 className="text-lg font-bold">{t('Rencana jadwal rutin')}</h2>
           <p className="text-base" role="status">
-            <strong>{summary.create} kelas akan dibuat</strong>
-            {summary.exists > 0 && `, ${summary.exists} sudah ada`}
-            {summary.conflicts > 0 && `, ${summary.conflicts} bentrok`}
-            {summary.past > 0 && `, ${summary.past} sudah lewat`}.
+            <strong>{t('{n} kelas akan dibuat', { n: summary.create })}</strong>
+            {summary.exists > 0 && t(', {n} sudah ada', { n: summary.exists })}
+            {summary.conflicts > 0 && t(', {n} bentrok', { n: summary.conflicts })}
+            {summary.past > 0 && t(', {n} sudah lewat', { n: summary.past })}.
           </p>
           {preview.partialCheck && (
             <Feedback kind="info">
-              Jadwal cabang di rentang ini sangat padat, jadi tidak semua kelas yang sudah ada ikut diperiksa. Bentrok yang
-              terlewat tetap ditolak saat kelas dibuat dan akan disebutkan setelahnya.
+              {t('Jadwal cabang di rentang ini sangat padat, jadi tidak semua kelas yang sudah ada ikut diperiksa. Bentrok yang terlewat tetap ditolak saat kelas dibuat dan akan disebutkan setelahnya.')}
             </Feedback>
           )}
           {notCreated.length > 0 && (
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-dd-ink">Yang tidak akan dibuat</p>
+              <p className="text-sm font-semibold text-dd-ink">{t('Yang tidak akan dibuat')}</p>
               <ul className="m-0 list-none space-y-1 p-0 text-sm">
                 {notCreated.slice(0, 30).map((item) => (
                   <li key={item.startAt.toISOString()} className="text-dd-muted">
-                    {formatWeekday(item.startAt, timezone)} {formatDate(item.startAt, timezone)} {formatBranchTime(item.startAt, timezone)} ·{' '}
+                    {formatWeekday(item.startAt, timezone, locale)} {formatDate(item.startAt, timezone, locale)} {formatBranchTime(item.startAt, timezone)} ·{' '}
                     {className(item.classTypeId)}:{' '}
                     <strong className={item.decision.kind === 'EXISTS' || item.decision.kind === 'PAST' ? 'text-dd-muted' : 'text-dd-danger'}>
-                      {DECISION_LABEL[item.decision.kind]}
+                      {t(DECISION_LABEL[item.decision.kind])}
                     </strong>
                   </li>
                 ))}
               </ul>
-              {notCreated.length > 30 && <p className="text-sm text-dd-muted">dan {notCreated.length - 30} lainnya.</p>}
+              {notCreated.length > 30 && <p className="text-sm text-dd-muted">{t('dan {n} lainnya.', { n: notCreated.length - 30 })}</p>}
             </div>
           )}
           {summary.create > 0 && (
@@ -390,15 +395,15 @@ export function RecurringScheduleView({
               {preview.template.instructorUserId && (
                 <label className="flex items-center gap-2 text-sm font-medium">
                   <input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} />
-                  Terbitkan kelas setelah dibuat
+                  {t('Terbitkan kelas setelah dibuat')}
                 </label>
               )}
               <div className="flex flex-wrap gap-2">
                 <Button disabled={progress !== null} onClick={() => void execute()}>
-                  Buat {summary.create} kelas
+                  {t('Buat {n} kelas', { n: summary.create })}
                 </Button>
                 <Button variant="ghost" disabled={progress !== null} onClick={() => setPreview(null)}>
-                  Batal
+                  {t('Batal')}
                 </Button>
               </div>
             </>
@@ -408,15 +413,15 @@ export function RecurringScheduleView({
 
       {progress && (
         <p role="status" className="text-sm font-semibold">
-          Membuat kelas… {progress.done} dari {progress.total}
+          {t('Membuat kelas… {selesai} dari {total}', { selesai: progress.done, total: progress.total })}
         </p>
       )}
       {finished && (
         <Panel className="space-y-2 p-5" role="status">
-          <p className="font-semibold">{finished.created} kelas dibuat.</p>
+          <p className="font-semibold">{t('{n} kelas dibuat.', { n: finished.created })}</p>
           {failures.length > 0 && (
             <Feedback kind="error">
-              {failures.length} kelas tidak dapat dibuat (kemungkinan bentrok jadwal yang baru muncul): {failures.join(', ')}.
+              {t('{n} kelas tidak dapat dibuat (kemungkinan bentrok jadwal yang baru muncul): {daftar}.', { n: failures.length, daftar: failures.join(', ') })}
             </Feedback>
           )}
         </Panel>

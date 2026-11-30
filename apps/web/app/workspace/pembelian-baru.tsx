@@ -10,11 +10,15 @@ import {
 import { ringkasanPembelian } from '../lib/syarat-ketentuan';
 import { Feedback } from '../ui';
 import { nomorWhatsApp } from './renewal/renewal-view';
+import { tr, useBahasa } from '../lib/bahasa';
 
 export const TAUTAN_SYARAT = 'https://dailydosepilates.com/terms';
 const TAMPIL_AWAL = 5;
 
-/** Pesan terima kasih + persetujuan Syarat & Ketentuan untuk member yang baru membeli paket. */
+/**
+ * Pesan terima kasih + persetujuan Syarat & Ketentuan untuk member yang baru membeli paket.
+ * i18n-abaikan: isi pesan WhatsApp ke member tetap bahasa Indonesia (teks S&K resmi).
+ */
 export function pesanSyarat(p: Pick<PembelianBaru, 'namaMember' | 'namaPaket' | 'masaBerlakuHari' | 'perpanjangan'>) {
   const poin = ringkasanPembelian({
     masaBerlakuHari: p.masaBerlakuHari,
@@ -35,9 +39,9 @@ export function pesanSyarat(p: Pick<PembelianBaru, 'namaMember' | 'namaPaket' | 
 
 function waktuBayar(iso: string, now: number) {
   const hari = Math.floor((now - new Date(iso).getTime()) / 86_400_000);
-  if (hari <= 0) return 'hari ini';
-  if (hari === 1) return 'kemarin';
-  return `${hari} hari lalu`;
+  if (hari <= 0) return tr('hari ini');
+  if (hari === 1) return tr('kemarin');
+  return tr('{n} hari lalu', { n: hari });
 }
 
 /**
@@ -54,6 +58,7 @@ export function PembelianBaruCard({
   now: number;
   client?: PembelianBaruClient;
 }) {
+  const { t } = useBahasa();
   const [items, setItems] = useState<PembelianBaru[] | null>(null);
   const [siap, setSiap] = useState(true);
   const [galat, setGalat] = useState('');
@@ -67,7 +72,7 @@ export function PembelianBaruCard({
       setGalat('');
     } catch {
       setItems([]);
-      setGalat('Daftar pembelian baru gagal dimuat. Muat ulang halaman; bila masih gagal, hubungi pengembang.');
+      setGalat(tr('Daftar pembelian baru gagal dimuat. Muat ulang halaman; bila masih gagal, hubungi pengembang.'));
     }
   }, [branchId, client]);
 
@@ -81,7 +86,7 @@ export function PembelianBaruCard({
       const { terkirimPada } = await client.tandaiTerkirim(p.id);
       setItems((lama) => lama?.map((i) => (i.id === p.id ? { ...i, terkirimPada } : i)) ?? lama);
     } catch {
-      setGalat(`Chat WhatsApp untuk ${p.namaMember} terbuka, tetapi tanda "terkirim" gagal disimpan. Klik tombolnya lagi setelah mengirim.`);
+      setGalat(t('Chat WhatsApp untuk {nama} terbuka, tetapi tanda "terkirim" gagal disimpan. Klik tombolnya lagi setelah mengirim.', { nama: p.namaMember }));
     }
   };
 
@@ -93,10 +98,10 @@ export function PembelianBaruCard({
     <section aria-labelledby="pembelian-baru-title" className="space-y-3 rounded-dd-lg border border-dd-line bg-white p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="pembelian-baru-title" className="m-0 text-xl font-semibold text-dd-ink">
-          Pembelian baru
+          {t('Pembelian baru')}
         </h2>
         <p className="m-0 text-sm text-dd-muted">
-          {belum > 0 ? `${belum} belum dikirimi Syarat & Ketentuan` : 'Semua sudah dikirimi Syarat & Ketentuan'}
+          {belum > 0 ? t('{n} belum dikirimi Syarat & Ketentuan', { n: belum }) : t('Semua sudah dikirimi Syarat & Ketentuan')}
         </p>
       </div>
       {galat && (
@@ -106,7 +111,7 @@ export function PembelianBaruCard({
       )}
       {!siap && (
         <p className="m-0 text-sm text-dd-muted">
-          Tanda &quot;sudah dikirim&quot; belum aktif di server (tabel syarat_terkirim_wa belum dibuat), jadi daftar ini belum berkurang.
+          {t('Tanda "sudah dikirim" belum aktif di server (tabel syarat_terkirim_wa belum dibuat), jadi daftar ini belum berkurang.')}
         </p>
       )}
       <ul className="m-0 list-none divide-y divide-dd-line/70 p-0">
@@ -117,14 +122,14 @@ export function PembelianBaruCard({
               <div className="min-w-0">
                 <p className="m-0 font-semibold text-dd-ink">{p.namaMember}</p>
                 <p className="m-0 text-sm text-dd-muted">
-                  {p.namaPaket} · dibayar {waktuBayar(p.dibayarPada, now)}
+                  {p.namaPaket} · {t('dibayar {waktu}', { waktu: waktuBayar(p.dibayarPada, now) })}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 {p.terkirimPada && (
                   <span className="inline-flex items-center gap-1 text-sm font-semibold text-dd-forest">
                     <Check className="size-4" aria-hidden="true" />
-                    Terkirim
+                    {t('Terkirim')}
                   </span>
                 )}
                 {wa ? (
@@ -140,10 +145,10 @@ export function PembelianBaruCard({
                     }`}
                   >
                     <MessageCircle className="size-4" aria-hidden="true" />
-                    {p.terkirimPada ? 'Kirim ulang' : 'Kirim S&K lewat WhatsApp'}
+                    {p.terkirimPada ? t('Kirim ulang') : t('Kirim S&K lewat WhatsApp')}
                   </a>
                 ) : (
-                  <span className="text-sm text-dd-muted">Nomor WhatsApp belum ada</span>
+                  <span className="text-sm text-dd-muted">{t('Nomor WhatsApp belum ada')}</span>
                 )}
               </div>
             </li>
@@ -156,7 +161,7 @@ export function PembelianBaruCard({
           onClick={() => setSemua((s) => !s)}
           className="min-h-11 text-[15px] font-semibold text-dd-forest underline-offset-4 hover:underline"
         >
-          {semua ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${items.length})`}
+          {semua ? t('Tampilkan lebih sedikit') : t('Tampilkan semua ({n})', { n: items.length })}
         </button>
       )}
     </section>

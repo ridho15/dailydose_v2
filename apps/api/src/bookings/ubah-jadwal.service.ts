@@ -13,6 +13,7 @@ import { HITUNG_TERISI, terisi } from '../classes/terisi';
 import { paketBerlakuDi } from './cabang-paket';
 import { NotificationWriterService } from '../notifications/notification-writer.service';
 import { tutupUbahJadwalUsang } from './tutup-ubah-jadwal-usang';
+import { bahasaPengguna, tanggalServer, terjemahkanServer, teks } from '../bahasa/bahasa';
 
 export type RescheduleRequestReasonCode =
   | 'CUSTOMER_SCHEDULE_CONFLICT'
@@ -449,12 +450,13 @@ export class ReschedulesService {
         });
 
         if (this.notificationWriter) {
-          const targetName = reschedule.targetSlot?.classType?.name ?? 'Kelas';
-          const timeStr = new Intl.DateTimeFormat('id-ID', {
+          const bahasa = await bahasaPengguna(tx, principal.userId);
+          const targetName = reschedule.targetSlot?.classType?.name ?? teks('Kelas');
+          const timeStr = tanggalServer(targetSlot.startAt, {
             dateStyle: 'medium',
             timeStyle: 'short',
             timeZone: reschedule.targetSlot?.branch?.timezone || 'Asia/Jakarta',
-          }).format(targetSlot.startAt);
+          });
           void this.notificationWriter
             .writeForUser(tx, {
               userId: principal.userId,
@@ -462,8 +464,11 @@ export class ReschedulesService {
               eventKey: `reschedule.approved:${reschedule.id}`,
               category: 'SCHEDULE',
               tone: 'SUCCESS',
-              title: 'Jadwal sudah dipindah',
-              message: `Booking Anda pindah ke "${targetName}" pada ${timeStr}. Sesi paket tidak berubah.`,
+              title: terjemahkanServer(bahasa, 'Jadwal sudah dipindah'),
+              message: terjemahkanServer(bahasa, 'Booking Anda pindah ke "{kelas}" pada {waktu}. Sesi paket tidak berubah.', {
+                kelas: targetName,
+                waktu: timeStr,
+              }),
               href: '/account',
             })
             .catch(() => {});
@@ -672,14 +677,17 @@ export class ReschedulesService {
         });
 
         if (this.notificationWriter) {
+          const bahasa = await bahasaPengguna(tx, reschedule.booking.userId);
           if (decision === 'approve') {
-            const targetName = reschedule.targetSlot?.classType?.name ?? 'Kelas';
+            const targetName = reschedule.targetSlot?.classType?.name ?? teks('Kelas');
             const timeStr = reschedule.targetSlot?.startAt
-              ? new Intl.DateTimeFormat('id-ID', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                  timeZone: reschedule.targetSlot?.branch?.timezone || 'Asia/Jakarta',
-                }).format(reschedule.targetSlot.startAt)
+              ? teks(' pada {waktu}', {
+                  waktu: tanggalServer(reschedule.targetSlot.startAt, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                    timeZone: reschedule.targetSlot?.branch?.timezone || 'Asia/Jakarta',
+                  }),
+                })
               : '';
 
             void this.notificationWriter
@@ -689,19 +697,23 @@ export class ReschedulesService {
                 eventKey: `reschedule.approved:${reschedule.id}`,
                 category: 'SCHEDULE',
                 tone: 'SUCCESS',
-                title: 'Reschedule Disetujui',
-                message: `Permohonan pindah ke kelas "${targetName}"${timeStr ? ` pada ${timeStr}` : ''} telah disetujui. Sampai jumpa di kelas!`,
+                title: terjemahkanServer(bahasa, 'Reschedule Disetujui'),
+                message: terjemahkanServer(
+                  bahasa,
+                  'Permohonan pindah ke kelas "{kelas}"{waktu} telah disetujui. Sampai jumpa di kelas!',
+                  { kelas: targetName, waktu: timeStr },
+                ),
                 href: '/bookings',
               })
               .catch(() => {});
           } else {
             const reasonText =
               input.reasonCode === 'TARGET_UNAVAILABLE'
-                ? 'target kelas tidak tersedia atau penuh'
+                ? teks('target kelas tidak tersedia atau penuh')
                 : input.reasonCode === 'OUTSIDE_POLICY'
-                  ? 'di luar kebijakan reschedule'
+                  ? teks('di luar kebijakan reschedule')
                   : input.reasonCode === 'OUT_OF_SCOPE'
-                    ? 'di luar cakupan cabang'
+                    ? teks('di luar cakupan cabang')
                     : null;
 
             void this.notificationWriter
@@ -711,8 +723,12 @@ export class ReschedulesService {
                 eventKey: `reschedule.rejected:${reschedule.id}`,
                 category: 'SCHEDULE',
                 tone: 'WARNING',
-                title: 'Reschedule Belum Disetujui',
-                message: `Permohonan reschedule Anda belum dapat disetujui${reasonText ? ` karena ${reasonText}` : ''}. Booking tetap berada pada kelas semula.`,
+                title: terjemahkanServer(bahasa, 'Reschedule Belum Disetujui'),
+                message: terjemahkanServer(
+                  bahasa,
+                  'Permohonan reschedule Anda belum dapat disetujui{alasan}. Booking tetap berada pada kelas semula.',
+                  { alasan: reasonText ? teks(' karena {alasan}', { alasan: reasonText }) : '' },
+                ),
                 href: '/bookings',
               })
               .catch(() => {});

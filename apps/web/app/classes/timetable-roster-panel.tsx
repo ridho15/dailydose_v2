@@ -16,6 +16,7 @@ import { Button } from '../components/actions';
 import { Feedback } from '../ui';
 import { HapusPresensiInstruktur } from './koreksi-presensi-instruktur';
 import { BatalkanPeserta, type BatalClient } from './batalkan-peserta';
+import { bahasaAktif, localeIntl, terjemahkan, tr, useBahasa, type Bahasa } from '../lib/bahasa';
 
 type RosterClient = Pick<BookingClient, 'list'> &
   Partial<Pick<BookingClient, 'searchRosterCandidates' | 'create'> & BatalClient>;
@@ -78,15 +79,15 @@ export function pilihCalon(
     return {
       customer,
       paket: null,
-      kendala: `Paket habis ${tanggalPendek(new Date(terakhir.expiryAt), timeZone)}`,
+      kendala: tr('Paket habis {tanggal}', { tanggal: tanggalPendek(new Date(terakhir.expiryAt), timeZone) }),
     };
   }
   if (terakhir && terakhir.available <= 0) {
-    return { customer, paket: null, kendala: 'Sesi paket sudah habis' };
+    return { customer, paket: null, kendala: tr('Sesi paket sudah habis') };
   }
   if (cocokTipeSemua.length > cocokTipe.length)
-    return { customer, paket: null, kendala: 'Paketnya berlaku di cabang lain' };
-  return { customer, paket: null, kendala: 'Belum punya paket untuk kelas ini' };
+    return { customer, paket: null, kendala: tr('Paketnya berlaku di cabang lain') };
+  return { customer, paket: null, kendala: tr('Belum punya paket untuk kelas ini') };
 }
 
 /**
@@ -146,6 +147,7 @@ export function TimetableRosterPanel({
   /** Di dalam laci samping: judul dan waktu sudah ada di kepala laci, jadi tidak diulang. */
   dalamLaci?: boolean;
 }) {
+  const { t, bahasa } = useBahasa();
   const [peserta, setPeserta] = useState<CustomerBookingRecord[]>([]);
   const [failure, setFailure] = useState('');
   const [loading, setLoading] = useState(true);
@@ -159,7 +161,7 @@ export function TimetableRosterPanel({
       await onVerifyInstructor();
       onChanged();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : 'Gagal mencatat presensi instruktur.');
+      setFailure(error instanceof Error ? error.message : t('Gagal mencatat presensi instruktur.'));
     } finally {
       setVerifyingInstructor(false);
     }
@@ -198,7 +200,7 @@ export function TimetableRosterPanel({
 
   const penuh = slot.bookedCount >= slot.capacity;
 
-  const waktu = waktuKelas(slot);
+  const waktu = waktuKelas(slot, bahasa);
 
   const Wadah = dalamLaci ? 'div' : 'aside';
   return (
@@ -221,32 +223,30 @@ export function TimetableRosterPanel({
             </>
           )}
           <p className="m-0 mt-1 text-[15px] text-dd-muted">
-            {[studioName, instructorName, `${slot.bookedCount} dari ${slot.capacity} terisi`]
+            {[studioName, instructorName, t('{booked} dari {capacity} terisi', { booked: slot.bookedCount, capacity: slot.capacity })]
               .filter(Boolean)
               .join(' · ')}
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-dd-muted">Status instruktur:</span>
+            <span className="text-xs font-medium text-dd-muted">{t('Status instruktur:')}</span>
             {slot.instructorAttendance?.checkedInAt ? (
               <span
                 className="inline-flex items-center gap-1.5 rounded-full bg-dd-success-soft px-2.5 py-0.5 text-xs font-semibold text-dd-forest"
-                title={`Metode: ${slot.instructorAttendance.method === 'QR_SCAN' ? 'Scan QR' : 'Verifikasi Manual'}`}
+                title={t('Metode: {metode}', { metode: slot.instructorAttendance.method === 'QR_SCAN' ? t('Scan QR') : t('Verifikasi Manual') })}
               >
                 <Check className="size-3.5 stroke-[2.5]" aria-hidden="true" />
                 <span>
-                  Hadir pk{' '}
-                  {formatBranchTime(
-                    new Date(slot.instructorAttendance.checkedInAt),
-                    slot.timezone,
-                  )}{' '}
-                  ({slot.instructorAttendance.method === 'QR_SCAN' ? 'scan QR' : 'manual'})
+                  {t('Hadir pk {jam} ({metode})', {
+                    jam: formatBranchTime(new Date(slot.instructorAttendance.checkedInAt), slot.timezone),
+                    metode: slot.instructorAttendance.method === 'QR_SCAN' ? t('scan QR') : t('manual'),
+                  })}
                 </span>
               </span>
             ) : (
               <div className="inline-flex items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full bg-dd-surface-sunken px-2 py-0.5 text-xs font-medium text-dd-muted">
                   <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                  Belum check-in
+                  {t('Belum check-in')}
                 </span>
                 {canVerifyInstructor && onVerifyInstructor && slot.status !== 'CANCELLED' && (
                   <Button
@@ -257,7 +257,7 @@ export function TimetableRosterPanel({
                     disabled={verifyingInstructor}
                     onClick={handleVerifyInstructor}
                   >
-                    {verifyingInstructor ? 'Memverifikasi...' : 'Tandai hadir'}
+                    {verifyingInstructor ? t('Memverifikasi...') : t('Tandai hadir')}
                   </Button>
                 )}
               </div>
@@ -269,31 +269,32 @@ export function TimetableRosterPanel({
         </div>
         {canManageClass && (
           <Button variant="secondary" onClick={onManage}>
-            Atur kelas
+            {t('Atur kelas')}
           </Button>
         )}
       </div>
 
       {failure && (
         <div className="mt-4">
-          <Feedback kind="error">{failure}</Feedback>
+          <Feedback kind="error">{t(failure)}</Feedback>
         </div>
       )}
 
       <div className="mt-5 flex flex-wrap items-start gap-7">
         {slot.status === 'DRAFT' && (
           <div className="min-w-0 flex-[1_1_320px] rounded-dd-sm border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900">
-            <p className="font-semibold text-amber-950">Kelas masih berstatus Draf</p>
+            <p className="font-semibold text-amber-950">{t('Kelas masih berstatus Draf')}</p>
             <p className="mt-1 text-xs text-amber-800 leading-relaxed">
-              Publikasikan kelas melalui menu <strong>Atur kelas</strong> terlebih dahulu agar dapat menambahkan member ke dalam roster.
+              {t('Publikasikan kelas melalui menu')} <strong>{t('Atur kelas')}</strong>{' '}
+              {t('terlebih dahulu agar dapat menambahkan member ke dalam roster.')}
             </p>
           </div>
         )}
         {slot.status === 'CANCELLED' && (
           <div className="min-w-0 flex-[1_1_320px] rounded-dd-sm border border-red-200 bg-red-50/70 p-4 text-sm text-red-900">
-            <p className="font-semibold text-red-950">Kelas telah dibatalkan</p>
+            <p className="font-semibold text-red-950">{t('Kelas telah dibatalkan')}</p>
             <p className="mt-1 text-xs text-red-800 leading-relaxed">
-              Tidak dapat menambahkan member pada kelas yang sudah dibatalkan.
+              {t('Tidak dapat menambahkan member pada kelas yang sudah dibatalkan.')}
             </p>
           </div>
         )}
@@ -314,16 +315,16 @@ export function TimetableRosterPanel({
 
         <div className="min-w-0 flex-[1_1_320px]">
           <h3 className="m-0 mb-2.5 font-sans text-base font-bold text-dd-ink">
-            Peserta terdaftar
+            {t('Peserta terdaftar')}
           </h3>
           {loading ? (
-            <p className="m-0 text-[15px] text-dd-muted">Memuat peserta…</p>
+            <p className="m-0 text-[15px] text-dd-muted">{t('Memuat peserta…')}</p>
           ) : peserta.length === 0 ? (
             <p className="m-0 text-[15px] text-dd-muted">
-              Belum ada peserta. Kelas ini masih bisa diseret ke jam lain.
+              {t('Belum ada peserta. Kelas ini masih bisa diseret ke jam lain.')}
             </p>
           ) : (
-            <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Peserta terdaftar">
+            <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={t('Peserta terdaftar')}>
               {peserta.map((booking) => (
                 <li
                   key={booking.id}
@@ -333,27 +334,30 @@ export function TimetableRosterPanel({
                     <span className="flex items-center gap-2">
                       <span className="block text-base text-dd-ink">
                         {booking.kursiTeman
-                          ? booking.namaTeman || `Teman dari ${booking.customer?.displayName ?? 'member'}`
-                          : (booking.customer?.displayName ?? 'Member')}
+                          ? booking.namaTeman || t('Teman dari {nama}', { nama: booking.customer?.displayName ?? t('member') })
+                          : (booking.customer?.displayName ?? t('Member'))}
                       </span>
                       {booking.status === 'ATTENDED' && (
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                          Hadir
+                          {t('Hadir')}
                         </span>
                       )}
                     </span>
                     {booking.kursiTeman && booking.namaTeman && (
                       <span className="block text-sm text-dd-muted">
-                        Teman dari {booking.customer?.displayName ?? 'member'}
+                        {t('Teman dari {nama}', { nama: booking.customer?.displayName ?? t('member') })}
                       </span>
                     )}
                     {booking.sessionBalance && (
                       <span className="block text-sm text-dd-muted">
-                        Sisa {booking.sessionBalance.available} sesi
+                        {t('Sisa {n} sesi', { n: booking.sessionBalance.available })}
                         {(booking as any).package?.owner &&
                           (booking as any).package.owner.id !== booking.customerUserId && (
                             <span className="block text-xs text-dd-forest">
-                              Paket {(booking as any).package.name} (milik {(booking as any).package.owner.displayName})
+                              {t('Paket {paket} (milik {pemilik})', {
+                                paket: (booking as any).package.name,
+                                pemilik: (booking as any).package.owner.displayName,
+                              })}
                             </span>
                           )}
                       </span>
@@ -376,8 +380,7 @@ export function TimetableRosterPanel({
           )}
           {canRemove && (
             <p className="m-0 mt-3 text-sm text-dd-muted">
-              Tombol X membatalkan booking setelah konfirmasi. Lebih dari 12 jam sebelum kelas
-              langsung batal dan sesinya utuh; kurang dari itu perlu persetujuan Manager atau Owner.
+              {t('Tombol X membatalkan booking setelah konfirmasi. Lebih dari 12 jam sebelum kelas langsung batal dan sesinya utuh; kurang dari itu perlu persetujuan Manager atau Owner.')}
             </p>
           )}
         </div>
@@ -409,6 +412,7 @@ export function TambahPeserta({
   label?: string;
   autoFocus?: boolean;
 }) {
+  const { t } = useBahasa();
   const [query, setQuery] = useState('');
   const [hasil, setHasil] = useState<Calon[]>([]);
   const [mencari, setMencari] = useState(false);
@@ -491,7 +495,7 @@ export function TambahPeserta({
   return (
     <div className="min-w-0">
       <label htmlFor={inputId} className="mb-2 block text-[15px] font-bold text-dd-ink">
-        {label}
+        {t(label)}
       </label>
       <div
         className={`flex h-12 items-center gap-2.5 border border-dd-border-interactive bg-white px-3 focus-within:border-dd-forest ${
@@ -506,13 +510,13 @@ export function TambahPeserta({
           disabled={disabled}
           autoFocus={autoFocus}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={penuh ? 'Kelas sudah penuh' : 'Ketik nama atau nomor WhatsApp'}
+          placeholder={penuh ? t('Kelas sudah penuh') : t('Ketik nama atau nomor WhatsApp')}
           className="h-full min-w-0 flex-1 border-0 bg-transparent text-base text-dd-ink outline-none placeholder:text-dd-muted"
         />
       </div>
       {hasil.length > 0 && (
         <ul
-          aria-label="Hasil pencarian member"
+          aria-label={t('Hasil pencarian member')}
           className="m-0 list-none overflow-hidden rounded-b-dd-sm border border-t-0 border-dd-border-interactive p-0"
         >
           {hasil.map((calon, index) => (
@@ -526,9 +530,9 @@ export function TambahPeserta({
                     <span className="block text-base font-bold text-dd-muted">
                       {calon.customer.displayName}
                     </span>
-                    <span className="block text-sm text-dd-danger">{calon.kendala}</span>
+                    <span className="block text-sm text-dd-danger">{t(calon.kendala)}</span>
                   </span>
-                  <span className="shrink-0 text-sm text-dd-muted">Perlu paket</span>
+                  <span className="shrink-0 text-sm text-dd-muted">{t('Perlu paket')}</span>
                 </div>
               ) : (
                 <button
@@ -540,27 +544,27 @@ export function TambahPeserta({
                   <span className="min-w-0">
                     <span className="block text-base font-bold text-dd-ink">
                       {calon.teman
-                        ? `Teman dari ${calon.customer.displayName}`
+                        ? t('Teman dari {nama}', { nama: calon.customer.displayName })
                         : calon.customer.displayName}
                     </span>
                     <span className="block text-sm text-dd-forest">
-                      {calon.teman ? 'Kursi teman · ' : ''}
-                      {calon.paket?.packageName ?? calon.paket?.name ?? 'Paket aktif'} · sisa{' '}
-                      {calon.paket?.available}
+                      {calon.teman ? `${t('Kursi teman')} · ` : ''}
+                      {calon.paket?.packageName ?? calon.paket?.name ?? t('Paket aktif')} ·{' '}
+                      {t('sisa {n}', { n: calon.paket?.available ?? 0 })}
                       {calon.paket?.customer?.id &&
                         calon.paket.customer.id !== calon.customer.id && (
                           <span className="block text-xs font-semibold text-dd-forest/80">
-                            Milik {calon.paket.customer.displayName} (Paket Bersama)
+                            {t('Milik {nama} (Paket Bersama)', { nama: calon.paket.customer.displayName })}
                           </span>
                         )}
                     </span>
                   </span>
                   <span className="shrink-0 rounded-[6px] bg-dd-forest px-3 py-1.5 text-sm font-bold text-white">
                     {busyId === calon.customer.id
-                      ? 'Menambah…'
+                      ? t('Menambah…')
                       : calon.teman
-                        ? 'Tambah teman'
-                        : 'Tambah'}
+                        ? t('Tambah teman')
+                        : t('Tambah')}
                   </span>
                 </button>
               )}
@@ -570,34 +574,33 @@ export function TambahPeserta({
       )}
       {failure && (
         <div className="mt-2">
-          <Feedback kind="error">{failure}</Feedback>
+          <Feedback kind="error">{t(failure)}</Feedback>
         </div>
       )}
-      {mencari && <p className="m-0 mt-2 text-sm text-dd-muted">Mencari…</p>}
+      {mencari && <p className="m-0 mt-2 text-sm text-dd-muted">{t('Mencari…')}</p>}
       {query.trim().length >= MIN_HURUF && hasil.length === 0 && !disabled && !mencari && (
         <p className="m-0 mt-2 text-sm text-dd-muted">
-          Tidak ada member aktif bernama &ldquo;{query.trim()}&rdquo; yang belum terdaftar di kelas
-          ini. Coba nomor WhatsApp atau email-nya.
+          {t('Tidak ada member aktif bernama “{nama}” yang belum terdaftar di kelas ini. Coba nomor WhatsApp atau email-nya.', { nama: query.trim() })}
         </p>
       )}
       <p className="m-0 mt-2 text-sm text-dd-muted">
-        Satu klik langsung masuk daftar peserta. Sesi baru terpotong saat kelas selesai dan member
-        hadir.
+        {t('Satu klik langsung masuk daftar peserta. Sesi baru terpotong saat kelas selesai dan member hadir.')}
       </p>
     </div>
   );
 }
 
 /** Hari, tanggal, dan jam kelas menurut zona waktu cabang; dipakai juga sebagai keterangan laci. */
-export function waktuKelas(slot: Pick<ClassSlot, 'startAt' | 'endAt' | 'timezone'>) {
-  return `${tanggalPanjang(slot.startAt, slot.timezone)} · ${formatBranchTime(
-    slot.startAt,
-    slot.timezone,
-  )} sampai ${formatBranchTime(slot.endAt, slot.timezone)}`;
+export function waktuKelas(slot: Pick<ClassSlot, 'startAt' | 'endAt' | 'timezone'>, bahasa: Bahasa = bahasaAktif()) {
+  return terjemahkan(bahasa, '{tanggal} · {mulai} sampai {selesai}', {
+    tanggal: tanggalPanjang(slot.startAt, slot.timezone, bahasa),
+    mulai: formatBranchTime(slot.startAt, slot.timezone),
+    selesai: formatBranchTime(slot.endAt, slot.timezone),
+  });
 }
 
-function tanggalPanjang(value: Date, timeZone: string) {
-  return new Intl.DateTimeFormat('id-ID', {
+function tanggalPanjang(value: Date, timeZone: string, bahasa: Bahasa) {
+  return new Intl.DateTimeFormat(localeIntl(bahasa), {
     timeZone,
     weekday: 'long',
     day: 'numeric',
@@ -607,7 +610,7 @@ function tanggalPanjang(value: Date, timeZone: string) {
 }
 
 function tanggalPendek(value: Date, timeZone: string) {
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     timeZone,
     day: 'numeric',
     month: 'short',

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '../components/actions';
 import { Modal } from '../components/app-feedback';
 import { Textarea } from '../components/forms';
+import { useBahasa } from '../lib/bahasa';
 
 const MIN_ALASAN = 3;
 
@@ -15,6 +16,7 @@ export function HapusPresensiInstruktur({
   onHapus(alasan: string): Promise<boolean>;
   size?: 'sm' | 'md';
 }) {
+  const { t } = useBahasa();
   const [terbuka, setTerbuka] = useState(false);
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -32,18 +34,18 @@ export function HapusPresensiInstruktur({
   return (
     <>
       <Button size={size} variant="secondary" onClick={() => setTerbuka(true)}>
-        Hapus presensi
+        {t('Hapus presensi')}
       </Button>
       <Modal
         open={terbuka}
-        title="Hapus presensi instruktur?"
-        description="Untuk presensi yang salah catat. Honor kelas ini kembali 'belum terverifikasi' sampai presensi dicatat ulang. Tercatat di audit atas nama Anda."
+        title={t('Hapus presensi instruktur?')}
+        description={t("Untuk presensi yang salah catat. Honor kelas ini kembali 'belum terverifikasi' sampai presensi dicatat ulang. Tercatat di audit atas nama Anda.")}
         busy={sibuk}
         onClose={() => setTerbuka(false)}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" disabled={sibuk} onClick={() => setTerbuka(false)}>
-              Kembali
+              {t('Kembali')}
             </Button>
             <Button
               variant="danger"
@@ -51,18 +53,18 @@ export function HapusPresensiInstruktur({
               disabled={alasan.trim().length < MIN_ALASAN}
               onClick={() => void kirim()}
             >
-              Hapus presensi
+              {t('Hapus presensi')}
             </Button>
           </div>
         }
       >
         <Textarea
-          label="Alasan"
+          label={t('Alasan')}
           required
           maxLength={200}
           value={alasan}
           onChange={(e) => setAlasan(e.target.value)}
-          description={`Minimal ${MIN_ALASAN} huruf.`}
+          description={t('Minimal {n} huruf.', { n: MIN_ALASAN })}
           className="min-h-20"
         />
       </Modal>

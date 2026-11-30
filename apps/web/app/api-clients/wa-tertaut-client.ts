@@ -1,4 +1,5 @@
 import { apiFetch, ApiError } from '../lib/api-client';
+import { tr } from '../lib/bahasa';
 
 export type StatusWaTertaut = 'BELUM_TERSAMBUNG' | 'MENUNGGU_SCAN' | 'TERSAMBUNG' | 'TERPUTUS';
 
@@ -37,16 +38,16 @@ export function pesanGalatWa(error: unknown): string {
   const code = error instanceof ApiError ? error.code : undefined;
   switch (code) {
     case 'WA_LINK_NOT_CONFIGURED':
-      return 'Server belum disiapkan untuk WhatsApp otomatis (kunci WA_SESSION_KEY belum diisi). Hubungi pengembang.';
+      return tr('Server belum disiapkan untuk WhatsApp otomatis (kunci WA_SESSION_KEY belum diisi). Hubungi pengembang.');
     case 'WA_LINK_TABLE_MISSING':
-      return 'Server belum disiapkan untuk WhatsApp otomatis (tabel wa_tertaut_sesi belum dibuat). Hubungi pengembang.';
+      return tr('Server belum disiapkan untuk WhatsApp otomatis (tabel wa_tertaut_sesi belum dibuat). Hubungi pengembang.');
     case 'WA_LINK_ADMIN_ONLY':
-      return 'Hanya akun Admin cabang yang bisa menyambungkan WhatsApp otomatis.';
+      return tr('Hanya akun Admin cabang yang bisa menyambungkan WhatsApp otomatis.');
     case 'WA_LINK_NOT_CONNECTED':
-      return 'WhatsApp belum tersambung. Klik Sambungkan dan scan QR dulu.';
+      return tr('WhatsApp belum tersambung. Klik Sambungkan dan scan QR dulu.');
     case 'WA_LINK_SEND_FAILED':
-      return 'Pesan uji gagal terkirim. Pastikan HP Anda tersambung internet, lalu coba lagi.';
+      return tr('Pesan uji gagal terkirim. Pastikan HP Anda tersambung internet, lalu coba lagi.');
     default:
-      return 'Permintaan gagal. Muat ulang halaman; bila masih gagal, hubungi pengembang.';
+      return tr('Permintaan gagal. Muat ulang halaman; bila masih gagal, hubungi pengembang.');
   }
 }

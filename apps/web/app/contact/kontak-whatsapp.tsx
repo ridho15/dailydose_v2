@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { useStudioPreference } from '../components/public/public-experience';
+import { useBahasa } from '../lib/bahasa';
 
 const NOMOR_RESMI = process.env.NEXT_PUBLIC_OFFICIAL_WHATSAPP || '62895329736127';
 const TAUTAN_RESMI = `https://wa.me/${NOMOR_RESMI}?text=${encodeURIComponent(
@@ -15,6 +16,7 @@ const TAUTAN_RESMI = `https://wa.me/${NOMOR_RESMI}?text=${encodeURIComponent(
  * tanpa pindah halaman. Bila daftar cabang belum tersedia, tombol langsung membuka nomor resmi.
  */
 export function KontakWhatsapp() {
+  const { t } = useBahasa();
   const cabang = useStudioPreference()?.whatsappStudios ?? [];
   const [buka, setBuka] = useState(false);
   const tombolRef = useRef<HTMLButtonElement>(null);
@@ -34,7 +36,7 @@ export function KontakWhatsapp() {
   const tombolIsi = (
     <>
       <MessageCircle aria-hidden="true" className="mr-2 size-4" />
-      <span>Chat WhatsApp CS</span>
+      <span>{t('Chat WhatsApp CS')}</span>
     </>
   );
 
@@ -42,10 +44,10 @@ export function KontakWhatsapp() {
     <li className="grid gap-x-8 gap-y-3 border-b border-ed-line py-8 transition-colors duration-200 hover:bg-ed-tint md:grid-cols-[48px_minmax(0,0.9fr)_minmax(0,1.3fr)_auto] md:items-center">
       <span className="text-xs font-bold text-ed-green">03</span>
       <h3 className="m-0 text-[clamp(24px,2.4vw,34px)] leading-[1.1] font-medium tracking-[-0.05em]">
-        Bantuan &amp; Kontak
+        {t('Bantuan & Kontak')}
       </h3>
       <p className="m-0 text-[15px] leading-[1.65] text-ed-muted">
-        Hubungi kami langsung melalui WhatsApp studio atau kanal kontak resmi Daily Dose Pilates.
+        {t('Hubungi kami langsung melalui WhatsApp studio atau kanal kontak resmi Daily Dose Pilates.')}
       </p>
       <div className="flex flex-col items-start gap-5 md:items-end">
         {cabang.length > 1 ? (
@@ -70,7 +72,7 @@ export function KontakWhatsapp() {
           </a>
         )}
         <Link className="ed-link text-ed-green" href="/locations">
-          <span>Lihat kontak per studio</span>
+          <span>{t('Lihat kontak per studio')}</span>
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>
@@ -83,10 +85,10 @@ export function KontakWhatsapp() {
           className="mt-3 md:col-span-4"
         >
           <p id="kontak-wa-judul" className="m-0 text-[15px] font-semibold text-ed-ink">
-            Pilih studio yang ingin dihubungi
+            {t('Pilih studio yang ingin dihubungi')}
           </p>
           <p className="m-0 mt-1 text-sm text-ed-muted">
-            WhatsApp terbuka di tab baru dengan pesan yang siap dikirim.
+            {t('WhatsApp terbuka di tab baru dengan pesan yang siap dikirim.')}
           </p>
           <ul className="m-0 mt-4 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
             {cabang.map((studio) => (
@@ -106,7 +108,7 @@ export function KontakWhatsapp() {
                   </span>
                   {studio.studioSaya && (
                     <span className="shrink-0 text-xs font-semibold text-ed-forest">
-                      Studio Anda
+                      {t('Studio Anda')}
                     </span>
                   )}
                 </a>

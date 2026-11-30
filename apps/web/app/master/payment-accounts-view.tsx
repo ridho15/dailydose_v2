@@ -12,6 +12,7 @@ import {
   PaymentAccountEditDialog,
   type EditablePaymentAccount,
 } from '../components/admin/payment-account-edit-dialog';
+import { useBahasa } from '../lib/bahasa';
 
 interface PaymentAccount {
   id: string;
@@ -58,6 +59,7 @@ export function PaymentAccountsView({
   canManage?: boolean;
   onAccountsChange?: (count: number) => void;
 } = {}) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const context = useSessionContext();
   const [contextBranchId] = useActiveBranchState();
@@ -100,7 +102,7 @@ export function PaymentAccountsView({
       setItems(res.items);
       onAccountsChange?.(res.items.filter((a) => a.active).length);
     } catch {
-      setError('Rekening pembayaran belum dapat dimuat.');
+      setError(t('Rekening pembayaran belum dapat dimuat.'));
     } finally {
       setLoading(false);
     }
@@ -111,7 +113,7 @@ export function PaymentAccountsView({
     try {
       setDetail(await api(`/payment-accounts/${id}`));
     } catch {
-      setError('Detail rekening pembayaran belum dapat dimuat.');
+      setError(t('Detail rekening pembayaran belum dapat dimuat.'));
     } finally {
       setLoading(false);
     }
@@ -146,9 +148,9 @@ export function PaymentAccountsView({
     if (isCreateDirty) {
       const confirmed = await feedback.confirm({
         tone: 'warning',
-        title: 'Batalkan penambahan rekening?',
-        message: 'Informasi formulir yang sudah diisi akan dihapus.',
-        confirmLabel: 'Buang data',
+        title: t('Batalkan penambahan rekening?'),
+        message: t('Informasi formulir yang sudah diisi akan dihapus.'),
+        confirmLabel: t('Buang data'),
       });
       if (!confirmed) return;
     }
@@ -177,10 +179,10 @@ export function PaymentAccountsView({
       });
       setIsCreateModalOpen(false);
       setCreateForm(initialCreateForm);
-      setMessage('Rekening pembayaran berhasil ditambahkan.');
+      setMessage(t('Rekening pembayaran berhasil ditambahkan.'));
       await load();
     } catch {
-      setError('Rekening gagal dibuat. Periksa data, hak akses, dan rekening aktif cabang.');
+      setError(t('Rekening gagal dibuat. Periksa data, hak akses, dan rekening aktif cabang.'));
       setLoading(false);
     }
   };
@@ -193,20 +195,13 @@ export function PaymentAccountsView({
       {/* Header Panel */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[13px] font-bold text-dd-forest">
-            Master pembayaran
-          </p>
+          <p className="text-[13px] font-bold text-dd-forest">{t('Master pembayaran')}</p>
           <div className="mt-2 flex items-center gap-3">
-            <h2 id="payment-account-title" className="text-2xl font-semibold">
-              Rekening Pembayaran
-            </h2>
+            <h2 id="payment-account-title" className="text-2xl font-semibold">{t('Rekening Pembayaran')}</h2>
             <span className="rounded-full bg-dd-surface-muted px-2.5 py-0.5 text-xs font-medium text-dd-muted">
-              {items.length} rekening
-            </span>
+              {t('{n} rekening', { n: items.length })}</span>
           </div>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-dd-muted">
-            Satu rekening aktif per cabang. Nomor rekening selalu dimasking pada tampilan dan audit demi keamanan.
-          </p>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-dd-muted">{t('Satu rekening aktif per cabang. Nomor rekening selalu dimasking pada tampilan dan audit demi keamanan.')}</p>
         </div>
         {canManage && (
           <div className="flex items-center gap-2">
@@ -219,9 +214,7 @@ export function PaymentAccountsView({
                 setIsCreateModalOpen(true);
               }}
             >
-              <Plus className="mr-1.5 size-4" />
-              Tambah rekening
-            </Button>
+              <Plus className="mr-1.5 size-4" />{t('Tambah rekening')}</Button>
           </div>
         )}
       </div>
@@ -240,8 +233,8 @@ export function PaymentAccountsView({
       {/* Filter / Instant Search */}
       <div className="my-4 max-w-md">
         <SearchInput
-          label="Cari rekening pembayaran"
-          placeholder="Cari nama bank, pemilik, atau 4 digit rekening…"
+          label={t('Cari rekening pembayaran')}
+          placeholder={t('Cari nama bank, pemilik, atau 4 digit rekening…')}
           value={searchTerm}
           onChange={(event) => setSearchTerm(event.currentTarget.value)}
         />
@@ -250,10 +243,8 @@ export function PaymentAccountsView({
       {/* Full-Width CRUD Table */}
       {items.length === 0 ? (
         <div className="mt-4 rounded-dd-md border border-dashed border-dd-line p-8 text-center">
-          <p className="text-sm font-semibold text-dd-ink">Belum ada rekening pembayaran</p>
-          <p className="mt-1 text-xs text-dd-muted">
-            Tambahkan rekening bank untuk menerima transfer pembayaran pesanan paket pada cabang ini.
-          </p>
+          <p className="text-sm font-semibold text-dd-ink">{t('Belum ada rekening pembayaran')}</p>
+          <p className="mt-1 text-xs text-dd-muted">{t('Tambahkan rekening bank untuk menerima transfer pembayaran pesanan paket pada cabang ini.')}</p>
           {canManage && (
             <Button
               type="button"
@@ -266,30 +257,26 @@ export function PaymentAccountsView({
                 setIsCreateModalOpen(true);
               }}
             >
-              <Plus className="mr-1.5 size-4" />
-              Tambah rekening
-            </Button>
+              <Plus className="mr-1.5 size-4" />{t('Tambah rekening')}</Button>
           )}
         </div>
       ) : filteredItems.length === 0 ? (
         <div className="mt-4 rounded-dd-md border border-dashed border-dd-line p-8 text-center">
-          <p className="text-sm font-semibold text-dd-ink">Tidak ada rekening yang cocok</p>
-          <p className="mt-1 text-xs text-dd-muted">
-            Tidak ditemukan rekening dengan kata kunci &ldquo;{searchTerm}&rdquo;.
-          </p>
+          <p className="text-sm font-semibold text-dd-ink">{t('Tidak ada rekening yang cocok')}</p>
+          <p className="mt-1 text-xs text-dd-muted">{t('Tidak ditemukan rekening dengan kata kunci “{kata}”.', { kata: searchTerm })}</p>
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-dd-line text-[13px] text-dd-muted">
               <tr>
-                <th className="w-12 pb-3 pt-2 font-semibold pr-4">No</th>
-                <th className="min-w-[14rem] pb-3 pt-2 font-semibold pr-6">Bank &amp; No. Rekening</th>
-                <th className="min-w-[14rem] pb-3 pt-2 font-semibold pr-6">Nama Pemilik</th>
-                <th className="min-w-[8rem] pb-3 pt-2 font-semibold pr-6">Batas Pembayaran</th>
-                <th className="w-28 pb-3 pt-2 font-semibold pr-6">Status</th>
+                <th className="w-12 pb-3 pt-2 font-semibold pr-4">{t('No')}</th>
+                <th className="min-w-[14rem] pb-3 pt-2 font-semibold pr-6">{t('Bank & No. Rekening')}</th>
+                <th className="min-w-[14rem] pb-3 pt-2 font-semibold pr-6">{t('Nama Pemilik')}</th>
+                <th className="min-w-[8rem] pb-3 pt-2 font-semibold pr-6">{t('Batas Pembayaran')}</th>
+                <th className="w-28 pb-3 pt-2 font-semibold pr-6">{t('Status')}</th>
                 <th className="w-64 pb-3 pt-2 text-right font-semibold">
-                  <span className="sr-only">Aksi</span>
+                  <span className="sr-only">{t('Aksi')}</span>
                 </th>
               </tr>
             </thead>
@@ -304,10 +291,10 @@ export function PaymentAccountsView({
                     </div>
                   </td>
                   <td className="py-3.5 pr-6 text-sm text-dd-ink">{item.accountHolderName}</td>
-                  <td className="py-3.5 pr-6 text-xs text-dd-muted">{item.paymentWindowHours} jam</td>
+                  <td className="py-3.5 pr-6 text-xs text-dd-muted">{t('{n} jam', { n: item.paymentWindowHours })}</td>
                   <td className="py-3.5 pr-6">
                     <StatusBadge tone={item.active ? 'success' : 'neutral'}>
-                      {item.active ? 'Aktif' : 'Nonaktif'}
+                      {item.active ? t('Aktif') : t('Nonaktif')}
                     </StatusBadge>
                   </td>
                   <td className="py-3.5 text-right">
@@ -318,9 +305,7 @@ export function PaymentAccountsView({
                         size="sm"
                         disabled={loading}
                         onClick={() => void loadDetail(item.id)}
-                      >
-                        Lihat detail
-                      </Button>
+                      >{t('Lihat detail')}</Button>
                       {canManage && (
                         <Button
                           type="button"
@@ -328,9 +313,7 @@ export function PaymentAccountsView({
                           size="sm"
                           disabled={loading}
                           onClick={() => setEditing(item)}
-                        >
-                          Ubah
-                        </Button>
+                        >{t('Ubah')}</Button>
                       )}
                       {item.active ? (
                         <Button
@@ -342,9 +325,7 @@ export function PaymentAccountsView({
                             setReason('');
                             setConfirming({ item, action: 'deactivate' });
                           }}
-                        >
-                          Nonaktifkan
-                        </Button>
+                        >{t('Nonaktifkan')}</Button>
                       ) : (
                         <Button
                           type="button"
@@ -355,9 +336,7 @@ export function PaymentAccountsView({
                             setReason('');
                             setConfirming({ item, action: 'reactivate' });
                           }}
-                        >
-                          Aktifkan kembali
-                        </Button>
+                        >{t('Aktifkan kembali')}</Button>
                       )}
                       {canManage && (
                         <Button
@@ -365,12 +344,10 @@ export function PaymentAccountsView({
                           variant="ghost"
                           size="sm"
                           className="text-dd-danger hover:text-dd-danger"
-                          aria-label={`Hapus rekening ${item.bankName} ${item.maskedAccountNumber}`}
+                          aria-label={t('Hapus rekening {bank} {nomor}', { bank: item.bankName, nomor: item.maskedAccountNumber })}
                           disabled={loading}
                           onClick={() => setRemoving(item)}
-                        >
-                          Hapus
-                        </Button>
+                        >{t('Hapus')}</Button>
                       )}
                     </div>
                   </td>
@@ -384,16 +361,16 @@ export function PaymentAccountsView({
       {/* Modal Dialog Tambah Rekening */}
       <Modal
         open={isCreateModalOpen}
-        title="Tambah rekening pembayaran"
-        description="Rekening baru akan didaftarkan sebagai tujuan transfer pada cabang aktif."
+        title={t('Tambah rekening pembayaran')}
+        description={t('Rekening baru akan didaftarkan sebagai tujuan transfer pada cabang aktif.')}
         busy={loading}
         dirty={isCreateDirty}
         onDirtyClose={() =>
           feedback.confirm({
             tone: 'warning',
-            title: 'Batalkan penambahan rekening?',
-            message: 'Informasi formulir yang sudah diisi akan dihapus.',
-            confirmLabel: 'Buang data',
+            title: t('Batalkan penambahan rekening?'),
+            message: t('Informasi formulir yang sudah diisi akan dihapus.'),
+            confirmLabel: t('Buang data'),
           })
         }
         onClose={() => {
@@ -407,9 +384,7 @@ export function PaymentAccountsView({
               variant="secondary"
               disabled={loading}
               onClick={() => void handleCloseCreateModal()}
-            >
-              Batal
-            </Button>
+            >{t('Batal')}</Button>
             <Button
               type="button"
               variant="primary"
@@ -424,27 +399,22 @@ export function PaymentAccountsView({
                 createForm.reason.trim().length < 3
               }
               onClick={() => void handleCreateAccount()}
-            >
-              Simpan rekening
-            </Button>
+            >{t('Simpan rekening')}</Button>
           </div>
         }
       >
         <div className="grid gap-4">
           {activeBranch && (
-            <div className="rounded-dd-md bg-dd-surface-muted p-3 text-xs text-dd-muted">
-              Cabang aktif: <strong className="text-dd-ink">{activeBranch.name}</strong>{' '}
+            <div className="rounded-dd-md bg-dd-surface-muted p-3 text-xs text-dd-muted">{t('Cabang aktif:')}{' '}<strong className="text-dd-ink">{activeBranch.name}</strong>{' '}
               ({activeBranch.code})
             </div>
           )}
           {items.some((item) => item.active) && (
-            <Feedback kind="info">
-              Cabang ini saat ini telah memiliki rekening aktif. Sistem memberlakukan satu rekening aktif per cabang.
-            </Feedback>
+            <Feedback kind="info">{t('Cabang ini saat ini telah memiliki rekening aktif. Sistem memberlakukan satu rekening aktif per cabang.')}</Feedback>
           )}
           <TextInput
-            label="Kode bank"
-            placeholder="Contoh: BCA, MANDIRI, BNI"
+            label={t('Kode bank')}
+            placeholder={t('Contoh: BCA, MANDIRI, BNI')}
             value={createForm.bankCode}
             maxLength={32}
             onChange={(e) =>
@@ -453,17 +423,17 @@ export function PaymentAccountsView({
             required
           />
           <TextInput
-            label="Nama bank"
-            placeholder="Contoh: Bank Central Asia"
+            label={t('Nama bank')}
+            placeholder={t('Contoh: Bank Central Asia')}
             value={createForm.bankName}
             maxLength={64}
             onChange={(e) => setCreateForm((prev) => ({ ...prev, bankName: e.target.value }))}
             required
           />
           <TextInput
-            label="Nomor rekening"
+            label={t('Nomor rekening')}
             inputMode="numeric"
-            placeholder="Contoh: 1234567890"
+            placeholder={t('Contoh: 1234567890')}
             value={createForm.accountNumber}
             minLength={6}
             maxLength={24}
@@ -471,8 +441,8 @@ export function PaymentAccountsView({
             required
           />
           <TextInput
-            label="Nama penerima / pemilik rekening"
-            placeholder="Contoh: Daily Dose Pilates"
+            label={t('Nama penerima / pemilik rekening')}
+            placeholder={t('Contoh: Daily Dose Pilates')}
             value={createForm.accountHolderName}
             maxLength={128}
             onChange={(e) =>
@@ -481,7 +451,7 @@ export function PaymentAccountsView({
             required
           />
           <TextInput
-            label="Batas pembayaran (jam)"
+            label={t('Batas pembayaran (jam)')}
             type="number"
             min="1"
             max="168"
@@ -495,8 +465,8 @@ export function PaymentAccountsView({
             required
           />
           <TextInput
-            label="Alasan pembuatan"
-            placeholder="Contoh: Rekening operasional transfer cabang"
+            label={t('Alasan pembuatan')}
+            placeholder={t('Contoh: Rekening operasional transfer cabang')}
             value={createForm.reason}
             minLength={3}
             onChange={(e) => setCreateForm((prev) => ({ ...prev, reason: e.target.value }))}
@@ -510,7 +480,7 @@ export function PaymentAccountsView({
         account={editing}
         onClose={() => setEditing(null)}
         onSaved={() => {
-          setMessage('Rekening berhasil diperbarui.');
+          setMessage(t('Rekening berhasil diperbarui.'));
           void load();
         }}
       />
@@ -520,17 +490,17 @@ export function PaymentAccountsView({
         open={Boolean(confirming)}
         title={
           confirming?.action === 'reactivate'
-            ? 'Aktifkan kembali rekening'
-            : 'Nonaktifkan rekening pembayaran'
+            ? t('Aktifkan kembali rekening')
+            : t('Nonaktifkan rekening pembayaran')
         }
         busy={loading}
         dirty={Boolean(reason)}
         onDirtyClose={() =>
           feedback.confirm({
             tone: 'warning',
-            title: 'Batalkan penonaktifan rekening?',
-            message: 'Alasan yang belum diproses akan dihapus.',
-            confirmLabel: 'Buang alasan',
+            title: t('Batalkan penonaktifan rekening?'),
+            message: t('Alasan yang belum diproses akan dihapus.'),
+            confirmLabel: t('Buang alasan'),
           })
         }
         onClose={() => {
@@ -549,9 +519,9 @@ export function PaymentAccountsView({
                     reason &&
                     !(await feedback.confirm({
                       tone: 'warning',
-                      title: 'Batalkan penonaktifan rekening?',
-                      message: 'Alasan yang belum diproses akan dihapus.',
-                      confirmLabel: 'Buang alasan',
+                      title: t('Batalkan penonaktifan rekening?'),
+                      message: t('Alasan yang belum diproses akan dihapus.'),
+                      confirmLabel: t('Buang alasan'),
                     }))
                   )
                     return;
@@ -559,9 +529,7 @@ export function PaymentAccountsView({
                   setConfirming(undefined);
                 })()
               }
-            >
-              Batal
-            </Button>
+            >{t('Batal')}</Button>
             <Button
               type="button"
               variant={confirming?.action === 'reactivate' ? 'primary' : 'danger'}
@@ -584,8 +552,8 @@ export function PaymentAccountsView({
                   });
                   setMessage(
                     confirming.action === 'reactivate'
-                      ? 'Rekening berhasil diaktifkan kembali.'
-                      : 'Rekening dinonaktifkan.',
+                      ? t('Rekening berhasil diaktifkan kembali.')
+                      : t('Rekening dinonaktifkan.'),
                   );
                   setReason('');
                   setConfirming(undefined);
@@ -593,16 +561,16 @@ export function PaymentAccountsView({
                 } catch {
                   setError(
                     confirming.action === 'reactivate'
-                      ? 'Rekening tidak dapat diaktifkan. Pastikan cabang aktif dan belum mempunyai rekening aktif lain.'
-                      : 'Rekening tidak dapat dinonaktifkan. Pastikan tidak ada pesanan terbuka.',
+                      ? t('Rekening tidak dapat diaktifkan. Pastikan cabang aktif dan belum mempunyai rekening aktif lain.')
+                      : t('Rekening tidak dapat dinonaktifkan. Pastikan tidak ada pesanan terbuka.'),
                   );
                   setLoading(false);
                 }
               }}
             >
               {confirming?.action === 'reactivate'
-                ? 'Konfirmasi aktifkan'
-                : 'Konfirmasi nonaktifkan'}
+                ? t('Konfirmasi aktifkan')
+                : t('Konfirmasi nonaktifkan')}
             </Button>
           </div>
         }
@@ -610,12 +578,13 @@ export function PaymentAccountsView({
         {confirming && (
           <>
             <p className="text-sm text-dd-muted">
-              Rekening {confirming.item.bankName} · {confirming.item.maskedAccountNumber} akan{' '}
-              {confirming.action === 'reactivate' ? 'diaktifkan kembali' : 'dinonaktifkan'}.
-              {confirming.action === 'deactivate' && ' Pesanan terbuka dapat terpengaruh.'}
+              {confirming.action === 'reactivate'
+                ? t('Rekening {rekening} akan diaktifkan kembali.', { rekening: `${confirming.item.bankName} · ${confirming.item.maskedAccountNumber}` })
+                : t('Rekening {rekening} akan dinonaktifkan.', { rekening: `${confirming.item.bankName} · ${confirming.item.maskedAccountNumber}` })}
+              {confirming.action === 'deactivate' && t(' Pesanan terbuka dapat terpengaruh.')}
             </p>
             <Textarea
-              label="Alasan wajib"
+              label={t('Alasan wajib')}
               wrapperClassName="mt-4"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
@@ -629,59 +598,49 @@ export function PaymentAccountsView({
       {/* Modal Dialog Detail Rekening */}
       <Modal
         open={Boolean(detail)}
-        title="Detail rekening pembayaran"
+        title={t('Detail rekening pembayaran')}
         onClose={() => setDetail(undefined)}
         footer={
           <div className="flex justify-end">
-            <Button type="button" variant="secondary" onClick={() => setDetail(undefined)}>
-              Tutup
-            </Button>
+            <Button type="button" variant="secondary" onClick={() => setDetail(undefined)}>{t('Tutup')}</Button>
           </div>
         }
       >
         {detail && (
           <dl className="grid gap-4 sm:grid-cols-2">
             <div>
-              <dt className="text-[13px] font-bold text-dd-muted">Cabang</dt>
+              <dt className="text-[13px] font-bold text-dd-muted">{t('Cabang')}</dt>
               <dd className="mt-1 font-semibold">
                 {detail.branch?.name ?? detail.branchId}
                 {detail.branch?.code ? ` · ${detail.branch.code}` : ''}
               </dd>
             </div>
             <div>
-              <dt className="text-[13px] font-bold text-dd-muted">Status</dt>
+              <dt className="text-[13px] font-bold text-dd-muted">{t('Status')}</dt>
               <dd className="mt-1">
                 <StatusBadge tone={detail.active ? 'success' : 'neutral'}>
-                  {detail.active ? 'Aktif' : 'Nonaktif'}
+                  {detail.active ? t('Aktif') : t('Nonaktif')}
                 </StatusBadge>
               </dd>
             </div>
             <div>
-              <dt className="text-[13px] font-bold text-dd-muted">Bank</dt>
+              <dt className="text-[13px] font-bold text-dd-muted">{t('Bank')}</dt>
               <dd className="mt-1">{detail.bankName}</dd>
             </div>
             <div>
-              <dt className="text-[13px] font-bold text-dd-muted">
-                Nomor rekening
-              </dt>
+              <dt className="text-[13px] font-bold text-dd-muted">{t('Nomor rekening')}</dt>
               <dd className="mt-1 font-mono">{detail.maskedAccountNumber}</dd>
             </div>
             <div>
-              <dt className="text-[13px] font-bold text-dd-muted">
-                Pemilik rekening
-              </dt>
+              <dt className="text-[13px] font-bold text-dd-muted">{t('Pemilik rekening')}</dt>
               <dd className="mt-1">{detail.accountHolderName}</dd>
             </div>
             <div>
-              <dt className="text-[13px] font-bold text-dd-muted">
-                Batas pembayaran
-              </dt>
-              <dd className="mt-1">{detail.paymentWindowHours} jam</dd>
+              <dt className="text-[13px] font-bold text-dd-muted">{t('Batas pembayaran')}</dt>
+              <dd className="mt-1">{t('{n} jam', { n: detail.paymentWindowHours })}</dd>
             </div>
             <div>
-              <dt className="text-[13px] font-bold text-dd-muted">
-                Transaksi terkait
-              </dt>
+              <dt className="text-[13px] font-bold text-dd-muted">{t('Transaksi terkait')}</dt>
               <dd className="mt-1">{detail.purchaseCount ?? 0}</dd>
             </div>
           </dl>

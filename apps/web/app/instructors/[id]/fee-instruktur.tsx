@@ -12,13 +12,14 @@ import { Modal } from '../../components/app-feedback';
 import { DateInput, SelectInput, TextInput } from '../../components/forms';
 import { formatRupiah } from '../../lib/formatters';
 import { Feedback, Skeleton } from '../../ui';
+import { localeIntl, useBahasa, type Bahasa } from '../../lib/bahasa';
 
 type FeeClient = Pick<MasterClient, 'listSettings' | 'createSetting' | 'listClassTypes'>;
 
 const hariIni = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
-const tanggal = (d: Date) =>
-  new Intl.DateTimeFormat('id-ID', {
+const tanggal = (d: Date, bahasa: Bahasa = 'id') =>
+  new Intl.DateTimeFormat(localeIntl(bahasa), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -41,6 +42,7 @@ export function FeeInstruktur({
   canEdit: boolean;
   client?: FeeClient;
 }) {
+  const { t, bahasa } = useBahasa();
   const [rows, setRows] = useState<MasterSetting[] | null>(null);
   const [gagal, setGagal] = useState('');
   const [form, setForm] = useState(false);
@@ -51,7 +53,7 @@ export function FeeInstruktur({
     client
       .listSettings('INSTRUCTOR_FEE')
       .then((semua) => !batal && setRows(semua.filter((r) => r.instructorId === instructorId)))
-      .catch(() => !batal && setGagal('Fee instruktur belum dapat dimuat.'));
+      .catch(() => !batal && setGagal(t('Fee instruktur belum dapat dimuat.')));
     return () => {
       batal = true;
     };
@@ -88,7 +90,7 @@ export function FeeInstruktur({
       batal = true;
     };
   }, [client]);
-  const namaCabang = (id: string) => branches.find((b) => b.id === id)?.name ?? 'Cabang lain';
+  const namaCabang = (id: string) => branches.find((b) => b.id === id)?.name ?? t('Cabang lain');
 
   return (
     <section
@@ -97,18 +99,11 @@ export function FeeInstruktur({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="fee-instruktur-title" className="m-0 text-lg font-semibold">
-            Fee per sesi
-          </h2>
-          <p className="m-0 mt-1 max-w-[64ch] text-sm text-dd-muted">
-            Dibayar untuk tiap kelas yang selesai dan sudah di-scan QR instruktur. Kelas lebih dari
-            satu jam dihitung per jam. Hanya terlihat oleh Super Owner.
-          </p>
+          <h2 id="fee-instruktur-title" className="m-0 text-lg font-semibold">{t('Fee per sesi')}</h2>
+          <p className="m-0 mt-1 max-w-[64ch] text-sm text-dd-muted">{t('Dibayar untuk tiap kelas yang selesai dan sudah di-scan QR instruktur. Kelas lebih dari satu jam dihitung per jam. Hanya terlihat oleh Super Owner.')}</p>
         </div>
         {canEdit && (
-          <Button size="sm" onClick={() => setForm(true)} disabled={branches.length === 0}>
-            Atur fee
-          </Button>
+          <Button size="sm" onClick={() => setForm(true)} disabled={branches.length === 0}>{t('Atur fee')}</Button>
         )}
       </div>
 
@@ -117,39 +112,29 @@ export function FeeInstruktur({
           <Feedback kind="error">{gagal}</Feedback>
         </div>
       )}
-      {!rows && !gagal && <Skeleton label="Memuat fee instruktur" />}
+      {!rows && !gagal && <Skeleton label={t('Memuat fee instruktur')} />}
       {rows && tampil.length === 0 && (
         <div className="mt-4">
-          <Feedback kind="warning">
-            Belum ada fee. Sampai diatur, honor memakai fee bawaan Rp 150.000 per jam.
-          </Feedback>
+          <Feedback kind="warning">{t('Belum ada fee. Sampai diatur, honor memakai fee bawaan Rp 150.000 per jam.')}</Feedback>
         </div>
       )}
       {tampil.length > 0 && (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[480px] text-[15px]">
-            <caption className="sr-only">Fee per sesi instruktur</caption>
+            <caption className="sr-only">{t('Fee per sesi instruktur')}</caption>
             <thead className="text-sm text-dd-muted">
               <tr className="border-b border-dd-line">
-                <th scope="col" className="py-2.5 pr-4 text-left font-medium">
-                  Cabang
-                </th>
-                <th scope="col" className="py-2.5 pr-4 text-left font-medium">
-                  Tipe kelas
-                </th>
-                <th scope="col" className="py-2.5 pr-4 text-right font-medium">
-                  Fee per sesi
-                </th>
-                <th scope="col" className="py-2.5 text-left font-medium">
-                  Berlaku
-                </th>
+                <th scope={'col'} className="py-2.5 pr-4 text-left font-medium">{t('Cabang')}</th>
+                <th scope={'col'} className="py-2.5 pr-4 text-left font-medium">{t('Tipe kelas')}</th>
+                <th scope={'col'} className="py-2.5 pr-4 text-right font-medium">{t('Fee per sesi')}</th>
+                <th scope={'col'} className="py-2.5 text-left font-medium">{t('Berlaku')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-dd-line/70">
               {tampil.map(({ r, nanti }) => (
                 <tr key={r.id}>
                   <td className="py-2.5 pr-4">{namaCabang(r.branchId)}</td>
-                  <td className="py-2.5 pr-4">{tipe.get(r.classTypeId) ?? 'Tipe kelas'}</td>
+                  <td className="py-2.5 pr-4">{tipe.get(r.classTypeId) ?? t('Tipe kelas')}</td>
                   <td className="py-2.5 pr-4 text-right font-semibold tabular-nums">
                     {formatRupiah(Number((r.value as { feeRp?: number }).feeRp ?? 0))}
                   </td>
@@ -157,8 +142,8 @@ export function FeeInstruktur({
                     className={`py-2.5 text-sm ${nanti ? 'font-medium text-dd-warning' : 'text-dd-muted'}`}
                   >
                     {nanti
-                      ? `Mulai ${tanggal(r.effectiveFrom)}`
-                      : `Sejak ${tanggal(r.effectiveFrom)}`}
+                      ? t('Mulai {tanggal}', { tanggal: tanggal(r.effectiveFrom, bahasa) })
+                      : t('Sejak {tanggal}', { tanggal: tanggal(r.effectiveFrom, bahasa) })}
                   </td>
                 </tr>
               ))}
@@ -199,6 +184,7 @@ function FormFee({
   onClose(): void;
   onSaved(): void;
 }) {
+  const { t } = useBahasa();
   const [branchId, setBranchId] = useState('');
   const [tipe, setTipe] = useState<{ id: string; name: string }[]>([]);
   const [classTypeId, setClassTypeId] = useState('');
@@ -237,7 +223,7 @@ function FormFee({
     event.preventDefault();
     const nominal = Number(fee.replace(/[^\d]/g, ''));
     if (!Number.isSafeInteger(nominal) || nominal <= 0) {
-      setGalat('Isi fee per sesi dalam rupiah, lebih dari 0.');
+      setGalat(t('Isi fee per sesi dalam rupiah, lebih dari 0.'));
       return;
     }
     setSibuk(true);
@@ -263,15 +249,15 @@ function FormFee({
   return (
     <Modal
       open={open}
-      title="Atur fee per sesi"
-      description="Fee baru berlaku mulai tanggal yang dipilih; fee lama tetap dipakai untuk kelas sebelumnya."
+      title={t('Atur fee per sesi')}
+      description={t('Fee baru berlaku mulai tanggal yang dipilih; fee lama tetap dipakai untuk kelas sebelumnya.')}
       busy={sibuk}
       onClose={onClose}
     >
       <form className="grid gap-3" onSubmit={(e) => void kirim(e)}>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectInput
-            label="Cabang"
+            label={t('Cabang')}
             required
             value={branchId}
             onChange={(e) => setBranchId(e.target.value)}
@@ -283,21 +269,21 @@ function FormFee({
             ))}
           </SelectInput>
           <SelectInput
-            label="Tipe kelas"
+            label={t('Tipe kelas')}
             required
             value={classTypeId}
             onChange={(e) => setClassTypeId(e.target.value)}
           >
-            {tipe.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+            {tipe.map((tp) => (
+              <option key={tp.id} value={tp.id}>
+                {tp.name}
               </option>
             ))}
           </SelectInput>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextInput
-            label="Fee per sesi (Rp)"
+            label={t('Fee per sesi (Rp)')}
             required
             inputMode="numeric"
             value={fee}
@@ -305,27 +291,23 @@ function FormFee({
             placeholder="80.000"
           />
           <DateInput
-            label="Berlaku mulai"
+            label={t('Berlaku mulai')}
             required
             value={mulai}
             onChange={(e) => setMulai(e.target.value)}
           />
         </div>
         <TextInput
-          label="Catatan (opsional)"
+          label={t('Catatan (opsional)')}
           maxLength={500}
           value={alasan}
           onChange={(e) => setAlasan(e.target.value)}
-          placeholder="Contoh: kenaikan fee Januari"
+          placeholder={t('Contoh: kenaikan fee Januari')}
         />
         {galat && <Feedback kind="error">{galat}</Feedback>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="secondary" disabled={sibuk} onClick={onClose}>
-            Batal
-          </Button>
-          <Button type="submit" loading={sibuk} disabled={!classTypeId}>
-            Simpan fee
-          </Button>
+          <Button type="button" variant="secondary" disabled={sibuk} onClick={onClose}>{t('Batal')}</Button>
+          <Button type="submit" loading={sibuk} disabled={!classTypeId}>{t('Simpan fee')}</Button>
         </div>
       </form>
     </Modal>

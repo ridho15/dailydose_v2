@@ -12,12 +12,13 @@ import { Feedback, Skeleton } from '../../ui';
 import { Pagination } from '../../components/admin/admin-ui';
 import { ADMIN_PAGE_SIZE } from '../../lib/pagination';
 import { tigaBulan } from '../owner-home';
+import { bahasaAktif, localeIntl, tr, useBahasa } from '../../lib/bahasa';
 
 const rp = (n: number) => `${n < 0 ? '−' : ''}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
 
 function namaBulan(period: string) {
   const [y, m] = period.split('-').map(Number);
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
@@ -25,7 +26,7 @@ function namaBulan(period: string) {
 }
 
 function waktuKelas(iso: string) {
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -35,9 +36,10 @@ function waktuKelas(iso: string) {
   }).format(new Date(iso));
 }
 
-const jamTeks = (jam: number) => `${jam.toLocaleString('id-ID')} jam`;
+const jamTeks = (jam: number) => tr('{n} jam', { n: jam.toLocaleString('id-ID') });
 
 function KartuKelas({ baris }: { baris: BarisPayroll }) {
+  const { t } = useBahasa();
   return (
     <li className="flex items-start justify-between gap-3 rounded-dd-lg border border-dd-line bg-white px-4 py-3">
       <div className="min-w-0">
@@ -45,24 +47,24 @@ function KartuKelas({ baris }: { baris: BarisPayroll }) {
         <p className="m-0 text-sm text-dd-muted">
           {waktuKelas(baris.mulai)}
           {baris.namaCabang ? ` · ${baris.namaCabang}` : ''} · {jamTeks(baris.jam)}
-          {baris.peserta !== undefined ? ` · ${baris.peserta} peserta` : ''}
+          {baris.peserta !== undefined ? t(' · {n} peserta', { n: baris.peserta }) : ''}
         </p>
         {baris.terverifikasi ? (
           <p className="m-0 mt-1 flex items-center gap-1 text-[13px] font-semibold text-dd-forest">
             <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            Check-in terverifikasi
+            {t('Check-in terverifikasi')}
           </p>
         ) : (
           <p className="m-0 mt-1 flex items-center gap-1 text-[13px] font-semibold text-dd-warning">
             <Clock3 className="size-3.5" aria-hidden="true" />
-            Belum ada check-in, minta koreksi ke manager
+            {t('Belum ada check-in, minta koreksi ke manager')}
           </p>
         )}
       </div>
       {baris.terverifikasi ? (
         <p className="m-0 shrink-0 font-semibold tabular-nums text-dd-ink">{rp(baris.honorRp)}</p>
       ) : (
-        <p className="m-0 shrink-0 text-sm text-dd-muted">Belum dihitung</p>
+        <p className="m-0 shrink-0 text-sm text-dd-muted">{t('Belum dihitung')}</p>
       )}
     </li>
   );
@@ -79,6 +81,7 @@ export function PayrollView({
   client?: PayrollClient;
   now?: number;
 }) {
+  const { t, bahasa } = useBahasa();
   const bulan = useMemo(() => tigaBulan(now), [now]);
   // Tautan notifikasi "Honor sudah ditransfer" membuka bulan yang dimaksud (?period=YYYY-MM).
   const [period, setPeriod] = useState(() => {
@@ -128,14 +131,14 @@ export function PayrollView({
             id="payroll-title"
             className="m-0 text-[26px] font-semibold tracking-[-0.02em] text-dd-ink"
           >
-            Payroll
+            {t('Payroll')}
           </h1>
           <p className="m-0 mt-1 text-[15px] text-dd-muted">
-            Dihitung dari kelas yang check-in Anda terverifikasi di meja depan.
+            {t('Dihitung dari kelas yang check-in Anda terverifikasi di meja depan.')}
           </p>
         </div>
         <label className="flex flex-col gap-1 text-sm font-semibold text-dd-ink">
-          Bulan
+          {t('Bulan')}
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
@@ -151,39 +154,41 @@ export function PayrollView({
       </header>
 
       {gagal && (
-        <Feedback kind="error">Payroll belum dapat dimuat. Coba muat ulang halaman.</Feedback>
+        <Feedback kind="error">{t('Payroll belum dapat dimuat. Coba muat ulang halaman.')}</Feedback>
       )}
-      {!data && !gagal && <Skeleton label="Memuat payroll" />}
+      {!data && !gagal && <Skeleton label={t('Memuat payroll')} />}
 
       {data && (
         <>
           <div className="rounded-dd-xl bg-dd-forest p-5 text-white">
-            <p className="m-0 text-sm font-semibold opacity-80">Total {namaBulan(data.period)}</p>
+            <p className="m-0 text-sm font-semibold opacity-80">{t('Total {bulan}', { bulan: namaBulan(data.period) })}</p>
             <p className="m-0 mt-1 text-[32px] font-semibold tabular-nums">{rp(data.totalRp)}</p>
             {data.pembayaran ? (
               <p className="m-0 mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">
                 <CheckCircle2 className="size-4" aria-hidden="true" />
-                Sudah ditransfer {rp(data.pembayaran.jumlahRp)} pada{' '}
-                {new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(
-                  new Date(data.pembayaran.dibayarPada),
-                )}
+                {t('Sudah ditransfer {nominal} pada {tanggal}', {
+                  nominal: rp(data.pembayaran.jumlahRp),
+                  tanggal: new Intl.DateTimeFormat(localeIntl(bahasa), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(
+                    new Date(data.pembayaran.dibayarPada),
+                  ),
+                })}
               </p>
             ) : data.pembayaran === null && data.period < bulan[0]! ? (
-              <p className="m-0 mt-1 text-sm font-semibold opacity-80">Belum ditransfer</p>
+              <p className="m-0 mt-1 text-sm font-semibold opacity-80">{t('Belum ditransfer')}</p>
             ) : null}
             <dl className="m-0 mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
               <div>
-                <dt className="opacity-80">Kelas terverifikasi</dt>
+                <dt className="opacity-80">{t('Kelas terverifikasi')}</dt>
                 <dd className="m-0 font-semibold">
-                  {data.kelasTerverifikasi} kelas · {jamTeks(data.jamTerverifikasi)}
+                  {t('{n} kelas', { n: data.kelasTerverifikasi })} · {jamTeks(data.jamTerverifikasi)}
                 </dd>
               </div>
               <div>
-                <dt className="opacity-80">Honor kelas</dt>
+                <dt className="opacity-80">{t('Honor kelas')}</dt>
                 <dd className="m-0 font-semibold tabular-nums">{rp(data.terverifikasiRp)}</dd>
               </div>
               <div>
-                <dt className="opacity-80">Koreksi jam</dt>
+                <dt className="opacity-80">{t('Koreksi jam')}</dt>
                 <dd className="m-0 font-semibold tabular-nums">{rp(data.koreksiRp)}</dd>
               </div>
             </dl>
@@ -191,18 +196,17 @@ export function PayrollView({
 
           {belum.length > 0 && (
             <Feedback kind="warning">
-              {belum.length} kelas selesai belum ada check-in Anda, belum masuk total. Minta
-              manager mencatat koreksi jam dengan bukti.
+              {t('{n} kelas selesai belum ada check-in Anda, belum masuk total. Minta manager mencatat koreksi jam dengan bukti.', { n: belum.length })}
             </Feedback>
           )}
 
           <section aria-labelledby="riwayat-title" className="space-y-2">
             <h2 id="riwayat-title" className="m-0 text-lg font-semibold text-dd-ink">
-              Riwayat kelas
+              {t('Riwayat kelas')}
             </h2>
             {totalKelas === 0 ? (
               <p className="m-0 text-[15px] text-dd-muted">
-                Belum ada kelas selesai di {namaBulan(data.period)}.
+                {t('Belum ada kelas selesai di {bulan}.', { bulan: namaBulan(data.period) })}
               </p>
             ) : (
               <>
@@ -233,7 +237,7 @@ export function PayrollView({
           {data.koreksi.length > 0 && (
             <section aria-labelledby="koreksi-title" className="space-y-2">
               <h2 id="koreksi-title" className="m-0 text-lg font-semibold text-dd-ink">
-                Koreksi jam
+                {t('Koreksi jam')}
               </h2>
               <ul className="m-0 list-none space-y-2 p-0">
                 {data.koreksi.map((k) => (
@@ -243,7 +247,7 @@ export function PayrollView({
                   >
                     <div className="min-w-0">
                       <p className="m-0 font-semibold text-dd-ink">
-                        {k.kelasMulai ? `Kelas ${waktuKelas(k.kelasMulai)}` : 'Koreksi jam'} ·{' '}
+                        {k.kelasMulai ? t('Kelas {waktu}', { waktu: waktuKelas(k.kelasMulai) }) : t('Koreksi jam')} ·{' '}
                         {k.jam > 0 ? '+' : ''}
                         {jamTeks(k.jam)}
                       </p>

@@ -12,15 +12,17 @@ import {
 import { Button } from '../../components/actions';
 import { Modal } from '../../components/app-feedback';
 import { Feedback, Skeleton, StatusBadge } from '../../ui';
+import { bahasaAktif, localeIntl, tr, useBahasa } from '../../lib/bahasa';
 
 const waktu = (iso: string) =>
-  new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+  new Intl.DateTimeFormat(localeIntl(bahasaAktif()), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
 
 /**
  * Laporan member dari fitur teman dan chat. Hanya Manager, Owner, dan Super Owner (izin
  * `member-report:manage`, dibatasi cabang di server). Tandai selesai wajib dengan catatan tindakan.
  */
 export function LaporanMemberView({ client = browserLaporanMemberClient }: { client?: LaporanMemberClient }) {
+  const { t } = useBahasa();
   const [status, setStatus] = useState<'OPEN' | 'HANDLED'>('OPEN');
   const [data, setData] = useState<DaftarLaporan | null>(null);
   const [gagal, setGagal] = useState('');
@@ -36,7 +38,7 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
       setGagal('');
     } catch (error) {
       setData(null);
-      setGagal(sosialFailure(error, 'Laporan belum dapat dimuat. Muat ulang halaman.'));
+      setGagal(tr(sosialFailure(error, 'Laporan belum dapat dimuat. Muat ulang halaman.')));
     }
   }, [client, status]);
 
@@ -54,18 +56,18 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
   const simpan = async () => {
     if (!pilih || sibuk) return;
     if (catatan.trim().length < 5 || catatan.trim().length > 500) {
-      setGalatDialog('Tulis catatan tindakan 5 sampai 500 karakter, misalnya "Member ditegur lewat telepon".');
+      setGalatDialog(t('Tulis catatan tindakan 5 sampai 500 karakter, misalnya "Member ditegur lewat telepon".'));
       return;
     }
     setSibuk(true);
     setGalatDialog('');
     try {
       await client.tandaiSelesai(pilih.id, catatan.trim());
-      setPesan(`Laporan dari ${pilih.pelapor.nama} ditandai selesai.`);
+      setPesan(t('Laporan dari {nama} ditandai selesai.', { nama: pilih.pelapor.nama }));
       setPilih(null);
       await muat();
     } catch (error) {
-      setGalatDialog(sosialFailure(error, 'Laporan belum tersimpan. Coba lagi.'));
+      setGalatDialog(t(sosialFailure(error, 'Laporan belum tersimpan. Coba lagi.')));
     } finally {
       setSibuk(false);
     }
@@ -75,15 +77,14 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
     <section aria-labelledby="laporan-title" className="space-y-5">
       <header>
         <h1 id="laporan-title" className="m-0 text-[26px] font-semibold tracking-[-0.02em] text-dd-ink">
-          Laporan member
+          {t('Laporan member')}
         </h1>
         <p className="m-0 mt-1 max-w-[68ch] text-[15px] text-dd-muted">
-          Laporan gangguan dari fitur teman dan chat member. Member yang dilaporkan otomatis diblokir oleh pelapor.
-          Periksa pesan terakhir, hubungi member bila perlu, lalu tandai selesai dengan catatan tindakan.
+          {t('Laporan gangguan dari fitur teman dan chat member. Member yang dilaporkan otomatis diblokir oleh pelapor. Periksa pesan terakhir, hubungi member bila perlu, lalu tandai selesai dengan catatan tindakan.')}
         </p>
       </header>
 
-      <div role="group" aria-label="Status laporan" className="flex gap-2">
+      <div role="group" aria-label={t('Status laporan')} className="flex gap-2">
         {(['OPEN', 'HANDLED'] as const).map((s) => (
           <button
             key={s}
@@ -92,7 +93,7 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
             onClick={() => setStatus(s)}
             className={`inline-flex min-h-11 items-center gap-2 rounded-dd-md border px-4 text-sm font-semibold ${status === s ? 'border-dd-forest bg-dd-forest text-white' : 'border-dd-border-interactive bg-white text-dd-forest'}`}
           >
-            {s === 'OPEN' ? 'Belum ditangani' : 'Selesai'}
+            {s === 'OPEN' ? t('Belum ditangani') : t('Selesai')}
             {s === 'OPEN' && (data?.terbuka ?? 0) > 0 && (
               <span className="rounded-full bg-dd-brass px-1.5 py-0.5 text-xs font-bold leading-none text-white">{data!.terbuka}</span>
             )}
@@ -104,12 +105,12 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
       {pesan && <Feedback kind="status" onDismiss={() => setPesan('')}>{pesan}</Feedback>}
 
       {!data && !gagal ? (
-        <Skeleton label="Memuat laporan" />
+        <Skeleton label={t('Memuat laporan')} />
       ) : data && !data.siap ? (
-        <Feedback kind="info">Fitur teman member belum aktif di server (tabel belum dibuat). Hubungi pengembang.</Feedback>
+        <Feedback kind="info">{t('Fitur teman member belum aktif di server (tabel belum dibuat). Hubungi pengembang.')}</Feedback>
       ) : data && data.laporan.length === 0 ? (
         <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-5 text-[15px] text-dd-muted">
-          {status === 'OPEN' ? 'Tidak ada laporan yang menunggu.' : 'Belum ada laporan yang selesai.'}
+          {status === 'OPEN' ? t('Tidak ada laporan yang menunggu.') : t('Belum ada laporan yang selesai.')}
         </p>
       ) : data ? (
         <ul className="m-0 list-none space-y-3 p-0">
@@ -119,7 +120,7 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
                 <div className="min-w-0">
                   <p className="m-0 font-semibold text-dd-ink">
                     <Link href={`/customers/${l.pelapor.id}`} className="text-dd-forest">{l.pelapor.nama}</Link>
-                    {' melaporkan '}
+                    {` ${t('melaporkan')} `}
                     <Link href={`/customers/${l.dilapor.id}`} className="text-dd-forest">{l.dilapor.nama}</Link>
                   </p>
                   <p className="m-0 text-sm text-dd-muted">
@@ -127,15 +128,15 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
                     {l.cabang ? ` · ${l.cabang}` : ''}
                   </p>
                 </div>
-                <StatusBadge tone={l.status === 'OPEN' ? 'warning' : 'success'}>{l.status === 'OPEN' ? 'Belum ditangani' : 'Selesai'}</StatusBadge>
+                <StatusBadge tone={l.status === 'OPEN' ? 'warning' : 'success'}>{l.status === 'OPEN' ? t('Belum ditangani') : t('Selesai')}</StatusBadge>
               </div>
               <p className="m-0 mt-3 whitespace-pre-wrap break-words text-[15px] text-dd-ink">{l.alasan}</p>
               <details className="mt-3">
                 <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-dd-forest">
-                  Pesan terakhir ({l.pesanTerakhir.length})
+                  {t('Pesan terakhir ({n})', { n: l.pesanTerakhir.length })}
                 </summary>
                 {l.pesanTerakhir.length === 0 ? (
-                  <p className="m-0 text-sm text-dd-muted">Tidak ada pesan di antara keduanya.</p>
+                  <p className="m-0 text-sm text-dd-muted">{t('Tidak ada pesan di antara keduanya.')}</p>
                 ) : (
                   <ol className="m-0 list-none space-y-1.5 p-0 text-sm">
                     {l.pesanTerakhir.map((p, i) => (
@@ -150,7 +151,7 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
               </details>
               {l.ditangani ? (
                 <p className="m-0 mt-3 rounded-dd-md bg-dd-success-soft p-3 text-sm text-dd-ink">
-                  Ditangani {l.ditangani.oleh}, {waktu(l.ditangani.pada)}: {l.ditangani.catatan}
+                  {t('Ditangani {nama}, {waktu}:', { nama: l.ditangani.oleh, waktu: waktu(l.ditangani.pada) })} {l.ditangani.catatan}
                 </p>
               ) : (
                 <div className="mt-3 flex justify-end">
@@ -161,7 +162,7 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
                       setPilih(l);
                     }}
                   >
-                    Tandai selesai
+                    {t('Tandai selesai')}
                   </Button>
                 </div>
               )}
@@ -174,12 +175,19 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
         open={pilih !== null}
         busy={sibuk}
         onClose={tutup}
-        title="Tandai laporan selesai"
-        description={pilih ? `Laporan ${pilih.pelapor.nama} tentang ${pilih.dilapor.nama}. Catatan tindakan tersimpan di audit log.` : undefined}
+        title={t('Tandai laporan selesai')}
+        description={
+          pilih
+            ? t('Laporan {pelapor} tentang {dilapor}. Catatan tindakan tersimpan di audit log.', {
+                pelapor: pilih.pelapor.nama,
+                dilapor: pilih.dilapor.nama,
+              })
+            : undefined
+        }
       >
         <div className="flex flex-col gap-4">
           <label className="text-sm font-medium text-dd-ink">
-            Catatan tindakan (wajib, 5 sampai 500 karakter)
+            {t('Catatan tindakan (wajib, 5 sampai 500 karakter)')}
             <textarea
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
@@ -194,10 +202,10 @@ export function LaporanMemberView({ client = browserLaporanMemberClient }: { cli
           {galatDialog && <Feedback kind="error" onDismiss={() => setGalatDialog('')}>{galatDialog}</Feedback>}
           <div className="flex justify-end gap-3">
             <Button variant="ghost" disabled={sibuk} onClick={tutup}>
-              Batal
+              {t('Batal')}
             </Button>
-            <Button loading={sibuk} loadingLabel="Menyimpan..." onClick={() => void simpan()}>
-              Simpan dan tandai selesai
+            <Button loading={sibuk} loadingLabel={t('Menyimpan...')} onClick={() => void simpan()}>
+              {t('Simpan dan tandai selesai')}
             </Button>
           </div>
         </div>

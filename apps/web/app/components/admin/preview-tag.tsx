@@ -1,8 +1,11 @@
+import { useBahasa } from '../../lib/bahasa';
+
 /**
  * Penanda kecil "Pratinjau" untuk halaman yang belum memakai penyimpanan/sumber data permanen
  * (lihat `maturity` di `lib/frontend-pages.ts`). `tone="dark"` untuk sidebar gelap.
  */
 export function PreviewTag({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
+  const { t } = useBahasa();
   return (
     <span
       data-preview-tag
@@ -12,7 +15,7 @@ export function PreviewTag({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
           : 'border-dd-line bg-dd-surface-muted text-dd-muted'
       }`}
     >
-      Pratinjau
+      {t('Pratinjau')}
     </span>
   );
 }

@@ -14,6 +14,7 @@ import { Textarea } from '../components/forms';
 import { masalahBukti, PilihBukti } from '../components/pilih-bukti';
 import { useSessionContext } from '../session-context';
 import { Feedback, StatusBadge } from '../ui';
+import { useBahasa } from '../lib/bahasa';
 
 export type BatalClient = Pick<
   BookingClient,
@@ -62,6 +63,7 @@ export function BatalkanPeserta({
   /** `tombol`: tombol berlabel untuk halaman detail booking; `ikon`: tombol X di daftar peserta. */
   tampilan?: 'ikon' | 'tombol';
 }) {
+  const { t } = useBahasa();
   const sessionContext = useSessionContext();
   const session = sessionContext?.session;
   const feedback = useAppFeedback();
@@ -71,7 +73,7 @@ export function BatalkanPeserta({
   const [bukti, setBukti] = useState<File | null>(null);
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState('');
-  const nama = booking.customer?.displayName ?? 'member';
+  const nama = booking.customer?.displayName ?? t('member');
 
   const bolehPutus = Boolean(
     session?.capabilities.some(
@@ -87,15 +89,17 @@ export function BatalkanPeserta({
       const setuju = keputusan === 'approve';
       const yakin = await feedback.confirm({
         tone: setuju ? 'danger' : 'warning',
-        title: setuju ? `Setujui pembatalan ${nama}?` : `Tolak pembatalan ${nama}?`,
+        title: setuju ? t('Setujui pembatalan {nama}?', { nama }) : t('Tolak pembatalan {nama}?', { nama }),
         message: setuju
-          ? `Booking dibatalkan dan kursinya terbuka. ${
-              pengajuan.sessionCount > 0
-                ? `${pengajuan.sessionCount} sesi dikembalikan ke paket member.`
-                : 'Sesi member tetap utuh.'
-            } Alasan admin: ${pengajuan.reason}`
-          : 'Booking tetap seperti semula.',
-        confirmLabel: setuju ? 'Setujui pembatalan' : 'Tolak',
+          ? t('Booking dibatalkan dan kursinya terbuka. {sesi} Alasan admin: {alasan}', {
+              sesi:
+                pengajuan.sessionCount > 0
+                  ? t('{n} sesi dikembalikan ke paket member.', { n: pengajuan.sessionCount })
+                  : t('Sesi member tetap utuh.'),
+              alasan: pengajuan.reason,
+            })
+          : t('Booking tetap seperti semula.'),
+        confirmLabel: setuju ? t('Setujui pembatalan') : t('Tolak'),
       });
       if (!yakin) return;
       setSibuk(true);
@@ -105,8 +109,8 @@ export function BatalkanPeserta({
       } catch (error) {
         feedback.showAlert({
           tone: 'danger',
-          title: 'Keputusan belum tersimpan',
-          message: await bookingFailure(error),
+          title: t('Keputusan belum tersimpan'),
+          message: t(await bookingFailure(error)),
         });
       } finally {
         setSibuk(false);
@@ -114,9 +118,9 @@ export function BatalkanPeserta({
     };
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge tone="warning">Menunggu persetujuan batal</StatusBadge>
+        <StatusBadge tone="warning">{t('Menunggu persetujuan batal')}</StatusBadge>
         {!pengajuan.buktiUrl && pengajuan.reason.startsWith('[IZIN MEDIS]') && (
-          <StatusBadge tone="danger">Izin medis tanpa bukti</StatusBadge>
+          <StatusBadge tone="danger">{t('Izin medis tanpa bukti')}</StatusBadge>
         )}
         {pengajuan.buktiUrl && (
           <a
@@ -125,7 +129,7 @@ export function BatalkanPeserta({
             rel="noreferrer"
             className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-dd-forest underline"
           >
-            Lihat bukti
+            {t('Lihat bukti')}
           </a>
         )}
         {bolehPutus && (!milikSendiri || superOwner) && (
@@ -136,7 +140,7 @@ export function BatalkanPeserta({
               disabled={sibuk}
               onClick={() => void putuskan('approve')}
             >
-              Setujui
+              {t('Setujui')}
             </Button>
             <Button
               size="sm"
@@ -144,7 +148,7 @@ export function BatalkanPeserta({
               disabled={sibuk}
               onClick={() => void putuskan('reject')}
             >
-              Tolak
+              {t('Tolak')}
             </Button>
           </>
         )}
@@ -193,16 +197,16 @@ export function BatalkanPeserta({
         tone: 'success',
         title:
           mode === 'langsung'
-            ? 'Booking dibatalkan'
+            ? t('Booking dibatalkan')
             : isMedical
-              ? 'Izin Sakit Terkirim'
-              : 'Pengajuan terkirim',
+              ? t('Izin Sakit Terkirim')
+              : t('Pengajuan terkirim'),
         message:
           mode === 'langsung'
-            ? `${nama} dikeluarkan dari kelas. Sesinya tetap utuh.`
+            ? t('{nama} dikeluarkan dari kelas. Sesinya tetap utuh.', { nama })
             : isMedical
-              ? `Kursi kelas ${nama} langsung dibuka untuk peserta lain. Pengembalian sesi menunggu persetujuan Manager.`
-              : 'Menunggu persetujuan Manager atau Owner.',
+              ? t('Kursi kelas {nama} langsung dibuka untuk peserta lain. Pengembalian sesi menunggu persetujuan Manager.', { nama })
+              : t('Menunggu persetujuan Manager atau Owner.'),
       });
       onBerubah();
     } catch (error) {
@@ -220,13 +224,13 @@ export function BatalkanPeserta({
           leadingIcon={<X className="size-4" aria-hidden="true" />}
           onClick={() => void buka()}
         >
-          Batalkan booking
+          {t('Batalkan booking')}
         </Button>
       ) : (
         <button
           type="button"
-          aria-label={`Batalkan booking ${nama}`}
-          title="Batalkan booking"
+          aria-label={t('Batalkan booking {nama}', { nama })}
+          title={t('Batalkan booking')}
           onClick={() => void buka()}
           className="flex size-11 shrink-0 items-center justify-center rounded-dd-sm border border-dd-border-interactive bg-white text-dd-danger transition hover:border-dd-danger focus-visible:outline-2 focus-visible:outline-dd-forest"
         >
@@ -235,18 +239,18 @@ export function BatalkanPeserta({
       )}
       <Modal
         open={mode !== null}
-        title={mode === 'langsung' ? `Batalkan booking ${nama}?` : `Ajukan pembatalan ${nama}?`}
+        title={mode === 'langsung' ? t('Batalkan booking {nama}?', { nama }) : t('Ajukan pembatalan {nama}?', { nama })}
         description={
           mode === 'langsung'
-            ? 'Kursinya terbuka lagi dan sesi member tetap utuh.'
-            : 'Kelas mulai kurang dari 12 jam lagi, jadi pembatalan perlu disetujui Manager atau Owner. Setelah disetujui, sesi yang sudah terpotong dikembalikan ke paket member.'
+            ? t('Kursinya terbuka lagi dan sesi member tetap utuh.')
+            : t('Kelas mulai kurang dari 12 jam lagi, jadi pembatalan perlu disetujui Manager atau Owner. Setelah disetujui, sesi yang sudah terpotong dikembalikan ke paket member.')
         }
         busy={sibuk}
         onClose={() => setMode(null)}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" disabled={sibuk} onClick={() => setMode(null)}>
-              Kembali
+              {t('Kembali')}
             </Button>
             <Button
               variant="danger"
@@ -258,10 +262,10 @@ export function BatalkanPeserta({
               onClick={() => void kirim()}
             >
               {mode === 'langsung'
-                ? 'Batalkan booking'
+                ? t('Batalkan booking')
                 : isMedical
-                  ? 'Ajukan Izin Medis & Buka Kursi'
-                  : 'Kirim pengajuan'}
+                  ? t('Ajukan Izin Medis & Buka Kursi')
+                  : t('Kirim pengajuan')}
             </Button>
           </div>
         }
@@ -283,36 +287,36 @@ export function BatalkanPeserta({
                   className="mt-0.5 size-4 rounded border-dd-border-interactive text-dd-forest focus:ring-dd-forest"
                 />
                 <label htmlFor="check-medical" className="cursor-pointer text-dd-ink font-medium">
-                  Izin sakit dengan surat dokter
+                  {t('Izin sakit dengan surat dokter')}
                   <span className="block text-xs font-normal text-dd-muted mt-0.5">
-                    Kursi kelas langsung dibuka seketika agar bisa diisi peserta lain. Tiket pengembalian sesi dikirim ke Studio Manager.
+                    {t('Kursi kelas langsung dibuka seketika agar bisa diisi peserta lain. Tiket pengembalian sesi dikirim ke Studio Manager.')}
                   </span>
                 </label>
               </div>
 
               {isMedical && (
                 <div className="mt-3 pt-2.5 border-t border-dd-line/60 flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs text-dd-muted">Pilihan cepat:</span>
+                  <span className="text-xs text-dd-muted">{t('Pilihan cepat:')}</span>
                   <button
                     type="button"
                     onClick={() => setAlasan('Member sakit dengan surat dokter resmi')}
                     className={chipKelas(alasan === 'Member sakit dengan surat dokter resmi')}
                   >
-                    Surat dokter
+                    {t('Surat dokter')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setAlasan('Member rawat inap / tindakan medis darurat di RS')}
                     className={chipKelas(alasan === 'Member rawat inap / tindakan medis darurat di RS')}
                   >
-                    Rawat inap
+                    {t('Rawat inap')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setAlasan('Member cedera fisik mendadak tidak dapat latihan')}
                     className={chipKelas(alasan === 'Member cedera fisik mendadak tidak dapat latihan')}
                   >
-                    Cedera fisik
+                    {t('Cedera fisik')}
                   </button>
                 </div>
               )}
@@ -320,7 +324,7 @@ export function BatalkanPeserta({
           )}
 
           {!isMedical && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Pilihan cepat">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('Pilihan cepat')}>
               {ALASAN_BATAL_UMUM.map((teks) => (
                 <button
                   key={teks}
@@ -329,19 +333,19 @@ export function BatalkanPeserta({
                   onClick={() => setAlasan(teks)}
                   className={chipKelas(alasan === teks)}
                 >
-                  {teks}
+                  {t(teks)}
                 </button>
               ))}
             </div>
           )}
           <Textarea
-            label="Alasan"
+            label={t('Alasan')}
             required
             maxLength={200}
             value={alasan}
             onChange={(event) => setAlasan(event.target.value)}
-            placeholder="Contoh: member sakit, minta dibatalkan lewat WhatsApp"
-            description={`Minimal ${MIN_ALASAN} huruf; tercatat di riwayat booking.`}
+            placeholder={t('Contoh: member sakit, minta dibatalkan lewat WhatsApp')}
+            description={t('Minimal {n} huruf; tercatat di riwayat booking.', { n: MIN_ALASAN })}
             className="min-h-20"
           />
           {mode === 'pengajuan' && (
@@ -352,7 +356,7 @@ export function BatalkanPeserta({
               petunjuk={isMedical ? 'Foto surat dokter' : 'Tangkapan layar chat member yang meminta batal'}
             />
           )}
-          {galat && <Feedback kind="error">{galat}</Feedback>}
+          {galat && <Feedback kind="error">{t(galat)}</Feedback>}
         </div>
       </Modal>
     </>

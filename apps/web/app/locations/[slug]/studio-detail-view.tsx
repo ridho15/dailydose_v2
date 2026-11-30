@@ -22,6 +22,7 @@ import {
 import { PackagePrice } from '../../components/public/package-price';
 import { resolvePublicImageUrl } from '../../lib/public-image-url';
 import { classLevelLabel } from '../../lib/class-level';
+import { useBahasa } from '../../lib/bahasa';
 
 export function StudioDetailView({
   slug,
@@ -30,6 +31,7 @@ export function StudioDetailView({
   slug: string;
   initialData?: PublicStudioDetail | null;
 }) {
+  const { t } = useBahasa();
   const [item, setItem] = useState<PublicStudioDetail | null>(initialData);
   const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -49,6 +51,7 @@ export function StudioDetailView({
     <PublicDetailFrame
       breadcrumb={[{ label: 'Studio', href: '/locations' }, { label: item?.name ?? 'Detail' }]}
     >
+      {/* i18n-abaikan: label diterjemahkan di DetailLoading */}
       {!item && !failure && <DetailLoading label="studio" />}
       {failure && (
         <DetailFailure
@@ -75,14 +78,14 @@ export function StudioDetailView({
               <>
                 <AudienceAction kind="studio" id={item.publicProfile.slug} branchId={item.id} />
                 <Link className={publicSecondaryButton} href="/contact">
-                  Hubungi studio
+                  {t('Hubungi studio')}
                 </Link>
               </>
             }
           />
           <section className="ed-wrap grid gap-8 py-10 lg:grid-cols-[1fr_0.72fr]">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">Galeri studio</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">{t('Galeri studio')}</h2>
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 {(item.publicProfile.galleryImageKeys ?? [])
                   .filter((k): k is string => Boolean(k) && k !== 'null')
@@ -93,7 +96,7 @@ export function StudioDetailView({
                     >
                       <Image
                         src={resolvePublicImageUrl(key)}
-                        alt={`${item.name}, galeri ${index + 1}`}
+                        alt={t('{nama}, galeri {n}', { nama: item.name, n: index + 1 })}
                         fill
                         sizes="(max-width: 640px) 100vw, 50vw"
                         className="object-cover"
@@ -105,7 +108,7 @@ export function StudioDetailView({
             <aside className="grid content-start gap-5">
               <div className="rounded-none border border-ed-line bg-white p-6 shadow-none">
                 <Clock3 className="size-5 text-ed-green" />
-                <h2 className="mt-3 text-lg font-bold text-ed-ink">Jam buka</h2>
+                <h2 className="mt-3 text-lg font-bold text-ed-ink">{t('Jam buka')}</h2>
                 <dl className="mt-4 grid gap-3 text-sm">
                   {(item.publicProfile.openingHours ?? []).map((row) => (
                     <div className="flex justify-between gap-4" key={row.days}>
@@ -116,7 +119,7 @@ export function StudioDetailView({
                 </dl>
               </div>
               <div className="rounded-none border border-ed-line bg-ed-tint/60 p-6 shadow-none">
-                <h2 className="text-lg font-bold text-ed-ink">Fasilitas</h2>
+                <h2 className="text-lg font-bold text-ed-ink">{t('Fasilitas')}</h2>
                 <ul className="mt-4 grid list-none gap-3 p-0 text-sm">
                   {(item.publicProfile.amenities ?? []).map((value) => (
                     <li className="flex gap-2 text-ed-ink" key={value}>
@@ -127,7 +130,7 @@ export function StudioDetailView({
                 </ul>
               </div>
               <div className="rounded-none border border-ed-line bg-white p-6 shadow-none">
-                <h2 className="text-lg font-bold text-ed-ink">Petunjuk kedatangan</h2>
+                <h2 className="text-lg font-bold text-ed-ink">{t('Petunjuk kedatangan')}</h2>
                 <p className="mt-3 text-sm leading-relaxed text-ed-muted">
                   {item.publicProfile.arrivalInformation}
                 </p>
@@ -141,7 +144,7 @@ export function StudioDetailView({
           </section>
           <section className="border-y border-ed-line bg-white py-10">
             <div className="ed-wrap">
-              <h2 className="text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">Kelas di studio ini</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">{t('Kelas di studio ini')}</h2>
               <div className="mt-5 grid gap-4 md:grid-cols-3">
                 {item.classes.map((entry) => (
                   <article
@@ -149,7 +152,7 @@ export function StudioDetailView({
                     key={entry.code}
                   >
                     <p className="ed-eyebrow text-ed-green">
-                      {classLevelLabel(entry.profile.level)}
+                      {t(classLevelLabel(entry.profile.level))}
                     </p>
                     <h3 className="mt-2 text-xl font-bold text-ed-ink">{entry.name}</h3>
                     <p className="mt-2 text-sm leading-relaxed text-ed-muted">{entry.profile.summary}</p>
@@ -157,7 +160,7 @@ export function StudioDetailView({
                       className={`${publicSecondaryButton} mt-4`}
                       href={`/classes/${entry.profile.slug}`}
                     >
-                      Lihat detail
+                      {t('Lihat detail')}
                     </Link>
                   </article>
                 ))}
@@ -166,13 +169,13 @@ export function StudioDetailView({
           </section>
           <section className="ed-wrap grid gap-10 py-10 lg:grid-cols-2">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">Jadwal berikutnya</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">{t('Jadwal berikutnya')}</h2>
               <div className="mt-5">
                 <RelatedSchedules items={item.schedules} />
               </div>
             </div>
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">Paket tersedia</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">{t('Paket tersedia')}</h2>
               <div className="mt-5 grid gap-3">
                 {item.packages.slice(0, 4).map((pkg) => (
                   <Link
@@ -183,7 +186,7 @@ export function StudioDetailView({
                     <span>
                       <strong className="block text-sm font-bold text-ed-ink">{pkg.name}</strong>
                       <small className="text-xs text-ed-muted">
-                        {pkg.sessionCount} sesi · {pkg.durationDays} hari
+                        {t('{sesi} sesi · {hari} hari', { sesi: pkg.sessionCount, hari: pkg.durationDays ?? '' })}
                       </small>
                     </span>
                     <PackagePrice

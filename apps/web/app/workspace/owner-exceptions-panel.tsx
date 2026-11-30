@@ -9,6 +9,7 @@ import {
 } from '@/api-clients/owner-report-client';
 import { formatRupiah } from '../lib/formatters';
 import { Feedback } from '../ui';
+import { localeIntl, tr, type Bahasa, useBahasa } from '../lib/bahasa';
 
 /** Nama yang dipakai orang di studio untuk tiap alasan pindaian ditolak. */
 const LABEL_PENOLAKAN: Record<string, string> = {
@@ -19,9 +20,9 @@ const LABEL_PENOLAKAN: Record<string, string> = {
   AKUN_BERHENTI: 'Akun tidak aktif',
 };
 
-function tanggalJam(iso: string | null, timezone: string) {
-  if (!iso) return 'Kelas sudah dihapus';
-  return new Date(iso).toLocaleString('id-ID', {
+function tanggalJam(iso: string | null, timezone: string, bahasa: Bahasa = 'id') {
+  if (!iso) return tr('Kelas sudah dihapus');
+  return new Date(iso).toLocaleString(localeIntl(bahasa), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -48,6 +49,7 @@ export function OwnerExceptionsPanel({
   timezone?: string;
   client?: OwnerReportClient;
 }) {
+  const { t, bahasa } = useBahasa();
   const [laporan, setLaporan] = useState<LaporanOwner>();
   const [gagal, setGagal] = useState(false);
 
@@ -66,7 +68,7 @@ export function OwnerExceptionsPanel({
   if (gagal) {
     return (
       <Feedback kind="error">
-        Laporan kelas di bawah kuota belum dapat dimuat. Coba segarkan halaman.
+        {t('Laporan kelas di bawah kuota belum dapat dimuat. Coba segarkan halaman.')}
       </Feedback>
     );
   }
@@ -81,11 +83,11 @@ export function OwnerExceptionsPanel({
     >
       <div className="rounded-dd-xl border border-dd-line bg-white p-6">
         <h2 id="owner-exceptions-title" className="text-lg font-semibold text-dd-ink">
-          Kelas jalan di bawah kuota
+          {t('Kelas jalan di bawah kuota')}
         </h2>
         {dibawahKuota.total === 0 ? (
           <p className="mt-2 text-sm text-dd-muted">
-            Tidak ada kelas yang berjalan di bawah kuota minimum pada periode ini.
+            {t('Tidak ada kelas yang berjalan di bawah kuota minimum pada periode ini.')}
           </p>
         ) : (
           <>
@@ -93,17 +95,16 @@ export function OwnerExceptionsPanel({
               {formatRupiah(dibawahKuota.totalBebanRp)}
             </p>
             <p className="mt-1.5 text-sm text-dd-muted">
-              honor instruktur untuk {dibawahKuota.total} kelas yang tetap jalan dengan peserta
-              kurang dari minimum.
+              {t('honor instruktur untuk {n} kelas yang tetap jalan dengan peserta kurang dari minimum.', { n: dibawahKuota.total })}
             </p>
             <div className="mt-5 overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="text-xs text-dd-muted">
                   <tr className="border-b border-dd-line">
-                    <th className="py-2 pr-3 font-medium">Kelas</th>
-                    <th className="py-2 pr-3 font-medium">Hadir</th>
-                    <th className="py-2 pr-3 text-right font-medium">Honor</th>
-                    <th className="py-2 font-medium">Alasan tetap jalan</th>
+                    <th className="py-2 pr-3 font-medium">{t('Kelas')}</th>
+                    <th className="py-2 pr-3 font-medium">{t('Hadir')}</th>
+                    <th className="py-2 pr-3 text-right font-medium">{t('Honor')}</th>
+                    <th className="py-2 font-medium">{t('Alasan tetap jalan')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-dd-line/70">
@@ -111,26 +112,26 @@ export function OwnerExceptionsPanel({
                     <tr key={`${row.classSlotId}-${row.diputuskanPada}`} className="align-top">
                       <td className="py-3 pr-3">
                         <span className="block font-medium text-dd-ink">
-                          {row.namaKelas ?? 'Kelas'}
+                          {row.namaKelas ?? t('Kelas')}
                         </span>
                         <span className="block text-xs text-dd-muted">
-                          {tanggalJam(row.mulai, timezone)}
+                          {tanggalJam(row.mulai, timezone, bahasa)}
                           {row.namaInstruktur ? ` · ${row.namaInstruktur}` : ''}
                         </span>
                       </td>
                       <td className="whitespace-nowrap py-3 pr-3 tabular-nums text-dd-warning">
                         {row.hadir !== null && row.minimum !== null
-                          ? `${row.hadir} dari ${row.minimum}`
-                          : 'Tidak tercatat'}
+                          ? t('{hadir} dari {minimum}', { hadir: row.hadir, minimum: row.minimum })
+                          : t('Tidak tercatat')}
                       </td>
                       <td className="whitespace-nowrap py-3 pr-3 text-right tabular-nums">
                         {row.selisihBebanRp !== null ? formatRupiah(row.selisihBebanRp) : '–'}
                       </td>
                       <td className="py-3 text-dd-ink">
-                        {row.alasan ?? 'Tanpa alasan tertulis'}
+                        {row.alasan ?? t('Tanpa alasan tertulis')}
                         {row.diputuskanOleh && (
                           <span className="mt-0.5 block text-xs text-dd-muted">
-                            Diputuskan oleh {row.diputuskanOleh}
+                            {t('Diputuskan oleh {nama}', { nama: row.diputuskanOleh })}
                           </span>
                         )}
                       </td>
@@ -144,19 +145,19 @@ export function OwnerExceptionsPanel({
       </div>
 
       <div className="rounded-dd-xl border border-dd-line bg-white p-6">
-        <h2 className="text-lg font-semibold text-dd-ink">Pindaian ditolak di studio</h2>
+        <h2 className="text-lg font-semibold text-dd-ink">{t('Pindaian ditolak di studio')}</h2>
         <p className="mt-1 text-sm text-dd-muted">
-          QR yang dipindai tetapi tidak cocok dengan jadwal. Dihitung tidak hadir.
+          {t('QR yang dipindai tetapi tidak cocok dengan jadwal. Dihitung tidak hadir.')}
         </p>
         {pindaiDitolak.total === 0 ? (
-          <p className="mt-4 text-sm text-dd-muted">Tidak ada pindaian yang ditolak.</p>
+          <p className="mt-4 text-sm text-dd-muted">{t('Tidak ada pindaian yang ditolak.')}</p>
         ) : (
           <ul className="mt-4 space-y-2.5">
             {pindaiDitolak.perAlasan.map((item) => (
               <li key={item.alasan} className="flex items-center gap-3 text-sm">
                 <TriangleAlert className="size-4 shrink-0 text-dd-warning" aria-hidden="true" />
                 <span className="flex-1 text-dd-ink">
-                  {LABEL_PENOLAKAN[item.alasan] ?? item.alasan}
+                  {t(LABEL_PENOLAKAN[item.alasan] ?? item.alasan)}
                 </span>
                 <span className="font-semibold tabular-nums text-dd-ink">{item.jumlah}</span>
               </li>

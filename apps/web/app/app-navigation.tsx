@@ -29,6 +29,7 @@ import { IconButton } from './components/actions';
 import { iconForPage } from './lib/page-icons';
 import { roleLabel } from './lib/role-labels';
 import type { QueueCounts } from './components/use-queue-counts';
+import { useBahasa } from './lib/bahasa';
 
 /** Instruktur cukup melihat empat menu ini; halaman lain tetap tertutup oleh izinnya masing-masing. */
 export const MENU_INSTRUKTUR = [
@@ -69,6 +70,7 @@ export function AppNavigation({
   onClose?(): void;
   onCollapse?(): void;
 }) {
+  const { t } = useBahasa();
   const pathname = usePathname();
   const context = useSessionContext();
   const session = context?.session;
@@ -164,7 +166,7 @@ export function AppNavigation({
         ref={navigationRef}
         id={customerOnly ? 'customer-navigation' : 'workspace-navigation'}
         className={navClass}
-        aria-label="Navigasi utama"
+        aria-label={t('Navigasi utama')}
         aria-hidden={mobileClosed || undefined}
         aria-modal={mobileViewport === true && mobileRendered ? 'true' : undefined}
         role={mobileViewport === true && mobileRendered ? 'dialog' : undefined}
@@ -176,7 +178,7 @@ export function AppNavigation({
         >
           <div className={`flex min-w-0 items-center gap-2.5 ${collapsed ? 'lg:w-10 lg:overflow-hidden' : ''}`}>
             <BrandMark
-              ariaLabel={`Daily Dose Pilates — ${customerOnly ? 'Dashboard Saya' : 'Dashboard'}`}
+              ariaLabel={`Daily Dose Pilates — ${customerOnly ? t('Dashboard Saya') : t('Dashboard')}`}
               tone="default"
               className="h-auto w-[118px] shrink-0"
               href={customerOnly ? '/account' : '/workspace'}
@@ -184,12 +186,12 @@ export function AppNavigation({
             />
             {!collapsed && !customerOnly && (
               <span className="shrink-0 rounded-[5px] bg-dd-ink px-2 py-[3px] text-xs font-bold text-white">
-                {badgePeran(session?.roles, instructorOnly)}
+                {t(badgePeran(session?.roles, instructorOnly))}
               </span>
             )}
           </div>
           <IconButton
-            label="Tutup navigasi"
+            label={t('Tutup navigasi')}
             variant="ghost"
             onClick={onClose}
             className="rounded-full border-dd-line bg-transparent text-dd-ink hover:bg-black/5 lg:hidden"
@@ -201,7 +203,7 @@ export function AppNavigation({
           {customerOnly ? (
             <section className="space-y-1" aria-labelledby="nav-customer">
               <h2 id="nav-customer" className="mb-1 px-2 text-[13px] font-bold text-dd-muted">
-                Akun Saya
+                {t('Akun Saya')}
               </h2>
               {customerLinks.map((item) => {
                 const active =
@@ -217,7 +219,7 @@ export function AppNavigation({
                     className={linkClass(active)}
                   >
                     <Icon className="size-4 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
+                    <span>{t(item.label)}</span>
                   </Link>
                 );
               })}
@@ -230,11 +232,11 @@ export function AppNavigation({
                     htmlFor="mobile-nav-branch"
                     className="mb-1 block text-xs font-bold text-dd-muted uppercase tracking-wider"
                   >
-                    Cabang Bertugas
+                    {t('Cabang Bertugas')}
                   </label>
                   <select
                     id="mobile-nav-branch"
-                    aria-label="Pilih cabang bertugas"
+                    aria-label={t('Pilih cabang bertugas')}
                     value={context?.activeBranchId ?? ''}
                     onChange={(e) => {
                       context?.setActiveBranchId(e.target.value);
@@ -242,7 +244,7 @@ export function AppNavigation({
                     }}
                     className="w-full min-h-10 rounded-dd-sm border border-dd-line bg-white px-2.5 py-1 text-sm font-semibold text-dd-ink shadow-2xs focus:border-dd-forest focus:outline-none"
                   >
-                    <option value="">-- Pilih Cabang --</option>
+                    <option value="">{t('-- Pilih Cabang --')}</option>
                     {session.branches.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name}
@@ -256,7 +258,7 @@ export function AppNavigation({
                   <section className="space-y-1" aria-labelledby="nav-menu-utama">
                     {!collapsed && (
                       <h2 id="nav-menu-utama" className="mb-1 px-2 text-[13px] font-bold text-dd-muted">
-                        Menu utama
+                        {t('Menu utama')}
                       </h2>
                     )}
                     {menu.utama.map((item) => {
@@ -265,7 +267,7 @@ export function AppNavigation({
                         <TautanMenu
                           key={item.href}
                           href={item.href}
-                          label={item.label}
+                          label={t(item.label)}
                           active={item.href === activeHref}
                           badge={badge}
                           collapsed={collapsed}
@@ -278,7 +280,7 @@ export function AppNavigation({
                   {menu.lainnya.length > 0 && (
                     <section
                       className="space-y-1 border-t border-dd-line/60 pt-3"
-                      aria-label={menu.lainnyaLabel}
+                      aria-label={t(menu.lainnyaLabel)}
                     >
                       {!collapsed ? (
                         <button
@@ -289,7 +291,7 @@ export function AppNavigation({
                         >
                           <span className="flex items-center gap-2">
                             <Sliders className="size-3.5" aria-hidden="true" />
-                            <span>{menu.lainnyaLabel}</span>
+                            <span>{t(menu.lainnyaLabel)}</span>
                           </span>
                           <ChevronDown
                             aria-hidden="true"
@@ -304,7 +306,7 @@ export function AppNavigation({
                           <TautanMenu
                             key={item.href}
                             href={item.href}
-                            label={item.shortLabel}
+                            label={t(item.shortLabel)}
                             active={item.href === activeHref}
                             badge={0}
                             preview={item.maturity === 'preview'}
@@ -342,18 +344,19 @@ export function AppNavigation({
                         id={`nav-${group}`}
                         className="mb-1 px-2 text-[13px] font-bold text-dd-muted"
                       >
-                        {group}
+                        {t(group)}
                       </h2>
                     )}
                     {pagesInGroup.map((item) => {
                       const active = item.href === activeHref;
                       const Icon = iconForPage(item.href);
-                      const displayLabel =
+                      const displayLabel = t(
                         item.href === '/workspace'
                           ? berandaLabel
                           : instructorOnly && item.href === '/workspace/classes'
                             ? 'Jadwal Saya'
-                            : item.shortLabel;
+                            : item.shortLabel,
+                      );
                       return (
                         <Link
                           href={item.href}
@@ -373,7 +376,7 @@ export function AppNavigation({
                               item.queueBadgeSource &&
                               (queueCounts[item.queueBadgeSource] ?? 0) > 0 && (
                                 <span
-                                  aria-label={`${queueCounts[item.queueBadgeSource]} antrean`}
+                                  aria-label={t('{jumlah} antrean', { jumlah: queueCounts[item.queueBadgeSource] ?? 0 })}
                                   className="absolute -top-1 -right-1 size-2.5 rounded-full bg-dd-danger ring-2 ring-white"
                                 />
                               )}
@@ -398,7 +401,7 @@ export function AppNavigation({
               {advancedPages.length > 0 && (
                 <section
                   className="pt-3 border-t border-dd-line/60 space-y-1"
-                  aria-label="Alat dan sistem lanjutan"
+                  aria-label={t('Alat dan sistem lanjutan')}
                 >
                   {!collapsed ? (
                     <button
@@ -409,7 +412,7 @@ export function AppNavigation({
                     >
                       <span className="flex items-center gap-2">
                         <Sliders className="size-3.5" />
-                        <span>Alat & Sistem Lanjutan</span>
+                        <span>{t('Alat & Sistem Lanjutan')}</span>
                       </span>
                       <ChevronDown
                         className={`size-3.5 transition-transform duration-200 ${showAdvanced ? 'rotate-180' : ''}`}
@@ -431,7 +434,7 @@ export function AppNavigation({
                             key={item.href}
                             title={
                               collapsed
-                                ? `${item.shortLabel}${item.queueBadgeSource && (queueCounts[item.queueBadgeSource] ?? 0) > 0 ? ` (${queueCounts[item.queueBadgeSource]})` : ''}`
+                                ? `${t(item.shortLabel)}${item.queueBadgeSource && (queueCounts[item.queueBadgeSource] ?? 0) > 0 ? ` (${queueCounts[item.queueBadgeSource]})` : ''}`
                                 : undefined
                             }
                             onClick={onClose}
@@ -443,12 +446,12 @@ export function AppNavigation({
                                 item.queueBadgeSource &&
                                 (queueCounts[item.queueBadgeSource] ?? 0) > 0 && (
                                   <span
-                                    aria-label={`${queueCounts[item.queueBadgeSource]} antrean`}
+                                    aria-label={t('{jumlah} antrean', { jumlah: queueCounts[item.queueBadgeSource] ?? 0 })}
                                     className="absolute -top-1 -right-1 size-2.5 rounded-full bg-dd-danger ring-2 ring-white"
                                   />
                                 )}
                             </div>
-                            {!collapsed && <span className="truncate">{item.shortLabel}</span>}
+                            {!collapsed && <span className="truncate">{t(item.shortLabel)}</span>}
                             {!collapsed && item.maturity === 'preview' && (
                               <PreviewTag tone="light" />
                             )}
@@ -485,8 +488,8 @@ export function AppNavigation({
                 <span className="block truncate text-[13px] text-dd-muted">
                   {roleLabel(session.roles[0])} ·{' '}
                   {instructorOnly && session.branches.length > 1
-                    ? `${session.branches.length} cabang`
-                    : (context?.activeBranch?.name ?? 'semua cabang')}
+                    ? t('{jumlah} cabang', { jumlah: session.branches.length })
+                    : (context?.activeBranch?.name ?? t('semua cabang'))}
                 </span>
               </span>
             )}
@@ -517,6 +520,7 @@ function TautanMenu({
   className: string;
   onClick?(): void;
 }) {
+  const { t } = useBahasa();
   const Icon = iconForPage(href);
   return (
     <Link
@@ -530,7 +534,7 @@ function TautanMenu({
         <Icon className="size-[18px]" aria-hidden="true" />
         {collapsed && badge > 0 && (
           <span
-            aria-label={`${badge} perlu tindakan`}
+            aria-label={t('{jumlah} perlu tindakan', { jumlah: badge })}
             className="absolute -top-1 -right-1 size-2.5 rounded-full bg-dd-danger ring-2 ring-white"
           />
         )}
@@ -539,7 +543,7 @@ function TautanMenu({
       {!collapsed && preview && <PreviewTag tone="light" />}
       {!collapsed && badge > 0 && (
         <span
-          aria-label={`${badge} perlu tindakan`}
+          aria-label={t('{jumlah} perlu tindakan', { jumlah: badge })}
           className="ml-auto rounded-full bg-dd-danger px-2 py-0.5 text-[13px] font-bold text-white"
         >
           {badge}

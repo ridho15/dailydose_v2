@@ -7,6 +7,7 @@ import { Drawer, useAppFeedback } from '../components/app-feedback';
 import { EmptyState, Feedback, StatusBadge } from '../ui';
 import { controlClassName, SearchSelect, TextInput } from '../components/forms';
 import { resolvePublicImageUrl } from '../lib/public-image-url';
+import { useBahasa } from '../lib/bahasa';
 
 type Editable = Record<string, unknown> & { version: number };
 type ProfileData = {
@@ -41,6 +42,7 @@ export function PublicProfileEditor({
   branchId: string;
   canManage: boolean;
 }) {
+  const { t } = useBahasa();
   const [data, setData] = useState<ProfileData | null>(null);
   const [failure, setFailure] = useState('');
   const [saving, setSaving] = useState(false);
@@ -62,7 +64,7 @@ export function PublicProfileEditor({
         ),
       );
     } catch {
-      setFailure('Profil publik belum dapat dimuat.');
+      setFailure(t('Profil publik belum dapat dimuat.'));
     }
   };
   useEffect(() => {
@@ -71,8 +73,8 @@ export function PublicProfileEditor({
   if (!branchId)
     return (
       <EmptyState
-        title="Pilih cabang"
-        description="Profil publik selalu dikelola dalam konteks cabang aktif."
+        title={t('Pilih cabang')}
+        description={t('Profil publik selalu dikelola dalam konteks cabang aktif.')}
       />
     );
   if (failure) return <Feedback kind="error">{failure}</Feedback>;
@@ -80,7 +82,7 @@ export function PublicProfileEditor({
     return (
       <div
         className="h-48 animate-pulse rounded-dd-lg bg-dd-line"
-        aria-label="Memuat profil publik"
+        aria-label={t('Memuat profil publik')}
       />
     );
   const edit = (
@@ -97,9 +99,9 @@ export function PublicProfileEditor({
   const confirmDiscard = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan perubahan profil publik?',
-      message: 'Konten yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang perubahan',
+      title: t('Batalkan perubahan profil publik?'),
+      message: t('Konten yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang perubahan'),
     });
   const closeEditor = async () => {
     if (!dirty || (await confirmDiscard())) {
@@ -111,19 +113,17 @@ export function PublicProfileEditor({
     <section className="rounded-dd-lg border border-dd-line bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2>Profil Publik</h2>
-          <p className="text-dd-muted">
-            Konten authoritative untuk halaman detail studio, kelas, dan paket.
-          </p>
+          <h2>{t('Profil Publik')}</h2>
+          <p className="text-dd-muted">{t('Konten authoritative untuk halaman detail studio, kelas, dan paket.')}</p>
         </div>
         <StatusBadge tone="info">{data.branch.name}</StatusBadge>
       </div>
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <article className="rounded-dd-md border border-dd-line p-4">
-          <p className="text-[13px] font-bold text-dd-forest">Studio</p>
+          <p className="text-[13px] font-bold text-dd-forest">{t('Studio')}</p>
           <h3 className="mt-2 text-lg font-semibold">{data.branch.name}</h3>
           <p className="mt-2 text-sm text-dd-muted">
-            {String(data.branch.publicProfile?.description ?? 'Profil belum lengkap')}
+            {String(data.branch.publicProfile?.description ?? t('Profil belum lengkap'))}
           </p>
           <Button
             className="mt-4"
@@ -131,46 +131,40 @@ export function PublicProfileEditor({
             onClick={() =>
               edit('branch', data.branch.id, data.branch.name, data.branch.publicProfile)
             }
-          >
-            Edit profil
-          </Button>
+          >{t('Edit profil')}</Button>
         </article>
         {data.classProfiles.map((profile) => (
           <article className="rounded-dd-md border border-dd-line p-4" key={profile.code}>
-            <p className="text-[13px] font-bold text-dd-forest">Kelas</p>
+            <p className="text-[13px] font-bold text-dd-forest">{t('Kelas')}</p>
             <h3 className="mt-2 text-lg font-semibold">{profile.code}</h3>
             <p className="mt-2 line-clamp-3 text-sm text-dd-muted">{String(profile.summary)}</p>
             <Button
               className="mt-4"
               disabled={!canManage}
-              onClick={() => edit('class', profile.code, `Kelas ${profile.code}`, profile)}
-            >
-              Edit profil
-            </Button>
+              onClick={() => edit('class', profile.code, t('Kelas {kode}', { kode: profile.code }), profile)}
+            >{t('Edit profil')}</Button>
           </article>
         ))}
         {data.branch.classTypes.flatMap((type) =>
           type.packages.map((pkg) => (
             <article className="rounded-dd-md border border-dd-line p-4" key={pkg.id}>
-              <p className="text-[13px] font-bold text-dd-forest">Paket · {type.name}</p>
+              <p className="text-[13px] font-bold text-dd-forest">{t('Paket · {nama}', { nama: type.name })}</p>
               <h3 className="mt-2 text-lg font-semibold">{pkg.name}</h3>
               <p className="mt-2 line-clamp-3 text-sm text-dd-muted">
-                {String(pkg.publicProfile?.summary ?? 'Profil belum lengkap')}
+                {String(pkg.publicProfile?.summary ?? t('Profil belum lengkap'))}
               </p>
               <Button
                 className="mt-4"
                 disabled={!canManage || !pkg.publicProfile}
                 onClick={() => edit('package', pkg.id, pkg.name, pkg.publicProfile)}
-              >
-                Edit profil
-              </Button>
+              >{t('Edit profil')}</Button>
             </article>
           )),
         )}
       </div>
       <Drawer
         open={Boolean(selected)}
-        title={selected ? `Edit ${selected.title}` : 'Edit profil'}
+        title={selected ? t('Edit {nama}', { nama: selected.title }) : t('Edit profil')}
         busy={saving}
         dirty={dirty}
         onDirtyClose={confirmDiscard}
@@ -185,12 +179,8 @@ export function PublicProfileEditor({
               variant="secondary"
               disabled={saving}
               onClick={() => void closeEditor()}
-            >
-              Batal
-            </Button>
-            <Button type="submit" form="public-profile-form" loading={saving}>
-              Simpan profil publik
-            </Button>
+            >{t('Batal')}</Button>
+            <Button type="submit" form="public-profile-form" loading={saving}>{t('Simpan profil publik')}</Button>
           </div>
         }
       >
@@ -207,9 +197,9 @@ export function PublicProfileEditor({
               const reason = String(formData.get('reason'));
               const accepted = await feedback.confirm({
                 tone: 'warning',
-                title: 'Simpan profil publik?',
-                message: 'Konten yang dipublikasikan akan digunakan pada halaman pelanggan.',
-                confirmLabel: 'Simpan perubahan',
+                title: t('Simpan profil publik?'),
+                message: t('Konten yang dipublikasikan akan digunakan pada halaman pelanggan.'),
+                confirmLabel: t('Simpan perubahan'),
               });
               if (!accepted) return;
               setSaving(true);
@@ -229,7 +219,7 @@ export function PublicProfileEditor({
                 setSelected(null);
                 await load();
               } catch {
-                setFailure('Profil gagal diperbarui. Muat ulang jika versinya telah berubah.');
+                setFailure(t('Profil gagal diperbarui. Muat ulang jika versinya telah berubah.'));
               } finally {
                 setSaving(false);
               }
@@ -239,24 +229,23 @@ export function PublicProfileEditor({
               <div className="relative min-h-48 overflow-hidden rounded-dd-lg border border-dd-line">
                 <Image
                   src={resolvePublicImageUrl(selected.value.heroImageKey)}
-                  alt={`Preview ${selected.title}`}
+                  alt={t('Preview {nama}', { nama: selected.title })}
                   fill
                   sizes="520px"
                   className="object-cover"
                 />
               </div>
             )}
-            <p className="rounded-dd-md bg-dd-surface-muted p-3 text-sm text-dd-muted">
-              Asset gambar hanya dapat menggunakan key yang telah dikurasi:{' '}
+            <p className="rounded-dd-md bg-dd-surface-muted p-3 text-sm text-dd-muted">{t('Asset gambar hanya dapat menggunakan key yang telah dikurasi:')}{' '}
               {data.assetKeys.join(', ')}.
             </p>
             <ProfileFields kind={selected.kind} value={selected.value} assetKeys={data.assetKeys} />
             <TextInput
-              label="Alasan perubahan"
+              label={t('Alasan perubahan')}
               name="reason"
               minLength={3}
               required
-              placeholder="Jelaskan kebutuhan perubahan konten"
+              placeholder={t('Jelaskan kebutuhan perubahan konten')}
             />
           </form>
         )}
@@ -409,63 +398,64 @@ function ProfileFields({
   value: Editable;
   assetKeys: string[];
 }) {
+  const { t } = useBahasa();
   if (kind === 'branch')
     return (
       <>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Slug URL" name="slug" value={value.slug} />
-          <Field label="Area" name="area" value={value.area} />
-          <Field label="Kota" name="city" value={value.city} />
-          <Field label="Alamat" name="address" value={value.address} />
+          <Field label={t('Slug URL')} name="slug" value={value.slug} />
+          <Field label={t('Area')} name="area" value={value.area} />
+          <Field label={t('Kota')} name="city" value={value.city} />
+          <Field label={t('Alamat')} name="address" value={value.address} />
           <Field
-            label="Email operasional"
+            label={t('Email operasional')}
             name="operationalEmail"
             value={value.operationalEmail}
             required={false}
           />
           <Field
-            label="Tautan Google Maps"
+            label={t('Tautan Google Maps')}
             name="mapUrl"
             value={value.mapUrl}
             required={false}
           />
         </div>
-        <Field label="Deskripsi studio" name="description" value={value.description} multiline />
+        <Field label={t('Deskripsi studio')} name="description" value={value.description} multiline />
         <Field
-          label="Panduan kedatangan"
+          label={t('Panduan kedatangan')}
           name="arrivalInformation"
           value={value.arrivalInformation}
           multiline
         />
         <Field
-          label="Informasi parkir"
+          label={t('Informasi parkir')}
           name="parkingInformation"
           value={value.parkingInformation}
           multiline
         />
         <ListField
-          label="Jam operasional"
+          label={t('Jam operasional')}
           name="openingHours"
           value={value.openingHours}
-          help="Satu baris untuk setiap hari atau rentang hari."
+          help={t('Satu baris untuk setiap hari atau rentang hari.')}
         />
         <ListField
-          label="Fasilitas"
+          label={t('Fasilitas')}
           name="amenities"
           value={value.amenities}
-          help="Satu fasilitas per baris."
+          help={t('Satu fasilitas per baris.')}
         />
         <AssetField
           name="heroImageKey"
-          label="Gambar hero"
+          label={t('Gambar hero')}
           value={value.heroImageKey}
           assetKeys={assetKeys}
         />
         <ListField
-          label="Galeri gambar"
+          label={t('Galeri gambar')}
           name="galleryImageKeys"
           value={value.galleryImageKeys}
-          help="Satu asset key per baris; seluruh key divalidasi server."
+          help={t('Satu asset key per baris; seluruh key divalidasi server.')}
         />
       </>
     );
@@ -473,11 +463,9 @@ function ProfileFields({
     return (
       <>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Slug URL" name="slug" value={value.slug} />
-          <Field label="Level" name="level" value={value.level} />
-          <label className="text-sm font-semibold text-dd-ink">
-            Durasi (menit)
-            <input
+          <Field label={t('Slug URL')} name="slug" value={value.slug} />
+          <Field label={t('Level')} name="level" value={value.level} />
+          <label className="text-sm font-semibold text-dd-ink">{t('Durasi (menit)')}<input
               className={fieldClass}
               name="durationMinutes"
               type="number"
@@ -489,48 +477,48 @@ function ProfileFields({
           </label>
           <AssetField
             name="heroImageKey"
-            label="Gambar hero"
+            label={t('Gambar hero')}
             value={value.heroImageKey}
             assetKeys={assetKeys}
           />
         </div>
-        <Field label="Ringkasan" name="summary" value={value.summary} multiline />
-        <Field label="Deskripsi" name="description" value={value.description} multiline />
+        <Field label={t('Ringkasan')} name="summary" value={value.summary} multiline />
+        <Field label={t('Deskripsi')} name="description" value={value.description} multiline />
         <ListField
-          label="Peralatan"
+          label={t('Peralatan')}
           name="equipment"
           value={value.equipment}
-          help="Satu peralatan per baris."
+          help={t('Satu peralatan per baris.')}
         />
         <ListField
-          label="Manfaat"
+          label={t('Manfaat')}
           name="benefits"
           value={value.benefits}
-          help="Satu manfaat per baris."
+          help={t('Satu manfaat per baris.')}
         />
       </>
     );
   return (
     <>
-      <Field label="Ringkasan" name="summary" value={value.summary} multiline />
-      <Field label="Deskripsi" name="description" value={value.description} multiline />
+      <Field label={t('Ringkasan')} name="summary" value={value.summary} multiline />
+      <Field label={t('Deskripsi')} name="description" value={value.description} multiline />
       <ListField
-        label="Highlight"
+        label={t('Highlight')}
         name="highlights"
         value={value.highlights}
-        help="Satu highlight per baris."
+        help={t('Satu highlight per baris.')}
       />
       <Field
-        label="Panduan penggunaan"
+        label={t('Panduan penggunaan')}
         name="usageGuidance"
         value={value.usageGuidance}
         multiline
       />
       <ListField
-        label="Ketentuan"
+        label={t('Ketentuan')}
         name="terms"
         value={value.terms}
-        help="Satu ketentuan per baris."
+        help={t('Satu ketentuan per baris.')}
       />
     </>
   );

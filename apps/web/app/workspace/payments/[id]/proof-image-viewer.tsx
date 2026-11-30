@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Maximize2, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '../../../components/actions';
+import { useBahasa } from '../../../lib/bahasa';
 
 const ZOOM_STEPS = [1, 1.5, 2, 3] as const;
 
@@ -19,12 +20,13 @@ export function ProofImageViewer({
   onLoad?: () => void;
   onError?: () => void;
 }) {
+  const { t } = useBahasa();
   const [zoomIndex, setZoomIndex] = useState(0);
   const [rotation, setRotation] = useState(0);
   const zoom = ZOOM_STEPS[zoomIndex]!;
   return (
     <div className="mt-5 space-y-2">
-      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Kontrol gambar bukti">
+      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('Kontrol gambar bukti')}>
         <Button
           variant="secondary"
           size="sm"
@@ -32,7 +34,7 @@ export function ProofImageViewer({
           disabled={zoomIndex === ZOOM_STEPS.length - 1}
           onClick={() => setZoomIndex((index) => Math.min(ZOOM_STEPS.length - 1, index + 1))}
         >
-          Perbesar
+          {t('Perbesar')}
         </Button>
         <Button
           variant="secondary"
@@ -41,7 +43,7 @@ export function ProofImageViewer({
           disabled={zoomIndex === 0}
           onClick={() => setZoomIndex((index) => Math.max(0, index - 1))}
         >
-          Perkecil
+          {t('Perkecil')}
         </Button>
         <Button
           variant="secondary"
@@ -49,7 +51,7 @@ export function ProofImageViewer({
           leadingIcon={<RotateCw className="size-4" aria-hidden="true" />}
           onClick={() => setRotation((value) => (value + 90) % 360)}
         >
-          Putar
+          {t('Putar')}
         </Button>
         <Button
           variant="ghost"
@@ -61,10 +63,10 @@ export function ProofImageViewer({
             setRotation(0);
           }}
         >
-          Atur ulang
+          {t('Atur ulang')}
         </Button>
         <span className="text-sm text-dd-muted" aria-live="polite">
-          Perbesaran {Math.round(zoom * 100)} persen
+          {t('Perbesaran {persen} persen', { persen: Math.round(zoom * 100) })}
         </span>
       </div>
       <div className="min-h-[420px] max-h-[40rem] overflow-auto rounded-dd-lg border border-dd-border-interactive bg-white p-2">

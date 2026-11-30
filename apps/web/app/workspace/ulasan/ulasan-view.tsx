@@ -11,6 +11,7 @@ import { useSessionContext } from '../../session-context';
 import { Feedback, Skeleton } from '../../ui';
 import { Pagination } from '../../components/admin/admin-ui';
 import { ADMIN_PAGE_SIZE } from '../../lib/pagination';
+import { bahasaAktif, localeIntl, tr, useBahasa } from '../../lib/bahasa';
 
 const RENTANG = [
   { hari: 30, label: '30 hari' },
@@ -34,7 +35,7 @@ function Bintang({ nilai, ukuran = 'size-4' }: { nilai: number; ukuran?: string 
 
 const tanggal = (iso: string, tz: string) => {
   try {
-    return new Intl.DateTimeFormat('id-ID', {
+    return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
       day: 'numeric',
       month: 'short',
       hour: '2-digit',
@@ -56,6 +57,7 @@ export function UlasanView({
   /** Hanya untuk tes. Jangan beri nilai bawaan `Date.now()`: berubah tiap render dan membuat efek memuat ulang tanpa henti. */
   now?: number;
 }) {
+  const { t } = useBahasa();
   const context = useSessionContext();
   const branch = context?.activeBranch;
   const tz = branch?.timezone ?? 'Asia/Jakarta';
@@ -80,7 +82,7 @@ export function UlasanView({
         }),
       )
       .then((hasil) => !batal && setData(hasil))
-      .catch(() => !batal && setGalat('Ulasan belum dapat dimuat. Coba muat ulang halaman.'));
+      .catch(() => !batal && setGalat(tr('Ulasan belum dapat dimuat. Coba muat ulang halaman.')));
     return () => {
       batal = true;
     };
@@ -111,17 +113,16 @@ export function UlasanView({
             id="ulasan-title"
             className="m-0 text-[28px] font-semibold tracking-[-0.02em] sm:text-[32px]"
           >
-            Ulasan instruktur
+            {t('Ulasan instruktur')}
           </h1>
           <p className="m-0 mt-1 max-w-[62ch] text-[17px] text-dd-muted">
-            Member menilai instruktur setelah kelas yang mereka hadiri. Hanya untuk tim studio,
-            tidak tampil di situs.
-            {branch?.name ? ` Cabang ${branch.name}.` : ''}
+            {t('Member menilai instruktur setelah kelas yang mereka hadiri. Hanya untuk tim studio, tidak tampil di situs.')}
+            {branch?.name ? ` ${t('Cabang {nama}.', { nama: branch.name })}` : ''}
           </p>
         </div>
         <div
           role="group"
-          aria-label="Rentang waktu"
+          aria-label={t('Rentang waktu')}
           className="flex gap-1 rounded-dd-lg border border-dd-line bg-white p-1"
         >
           {RENTANG.map((r) => (
@@ -134,19 +135,18 @@ export function UlasanView({
                 hari === r.hari ? 'bg-dd-forest text-white' : 'text-dd-muted hover:text-dd-ink'
               }`}
             >
-              {r.label}
+              {t(r.label)}
             </button>
           ))}
         </div>
       </header>
 
       {galat && <Feedback kind="error">{galat}</Feedback>}
-      {!data && !galat && <Skeleton label="Memuat ulasan" />}
+      {!data && !galat && <Skeleton label={t('Memuat ulasan')} />}
 
       {data && data.instruktur.length === 0 && (
         <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-5 text-dd-muted">
-          Belum ada ulasan pada rentang ini. Member diminta menilai instruktur di beranda mereka
-          setelah kelas selesai dan sebelum booking kelas berikutnya.
+          {t('Belum ada ulasan pada rentang ini. Member diminta menilai instruktur di beranda mereka setelah kelas selesai dan sebelum booking kelas berikutnya.')}
         </p>
       )}
 
@@ -154,20 +154,20 @@ export function UlasanView({
         <>
           <div className="overflow-x-auto rounded-dd-lg border border-dd-line bg-white">
             <table className="w-full min-w-[560px] border-collapse text-left text-sm">
-              <caption className="sr-only">Rata-rata bintang per instruktur</caption>
+              <caption className="sr-only">{t('Rata-rata bintang per instruktur')}</caption>
               <thead className="text-dd-muted">
                 <tr className="border-b border-dd-line">
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Instruktur
+                  <th scope="col" /* i18n-abaikan: atribut HTML */ className="px-4 py-3 font-semibold">
+                    {t('Instruktur')}
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Rata-rata
+                  <th scope="col" /* i18n-abaikan: atribut HTML */ className="px-4 py-3 font-semibold">
+                    {t('Rata-rata')}
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Ulasan
+                  <th scope="col" /* i18n-abaikan: atribut HTML */ className="px-4 py-3 font-semibold">
+                    {t('Ulasan')}
                   </th>
-                  <th scope="col" className="px-4 py-3 font-semibold">
-                    Sebaran 1 sampai 5 bintang
+                  <th scope="col" /* i18n-abaikan: atribut HTML */ className="px-4 py-3 font-semibold">
+                    {t('Sebaran 1 sampai 5 bintang')}
                   </th>
                 </tr>
               </thead>
@@ -180,7 +180,7 @@ export function UlasanView({
                       key={i.instructorId}
                       className={`border-b border-dd-line/50 last:border-0 ${aktif ? 'bg-dd-success-soft' : ''}`}
                     >
-                      <th scope="row" className="px-4 py-3 font-semibold">
+                      <th scope="row" /* i18n-abaikan: atribut HTML */ className="px-4 py-3 font-semibold">
                         <button
                           type="button"
                           aria-pressed={aktif}
@@ -203,7 +203,7 @@ export function UlasanView({
                         <span
                           className="flex h-6 items-end gap-1"
                           role="img"
-                          aria-label={i.sebaran.map((n, k) => `${k + 1} bintang: ${n}`).join(', ')}
+                          aria-label={i.sebaran.map((n, k) => t('{k} bintang: {n}', { k: k + 1, n })).join(', ')}
                         >
                           {i.sebaran.map((n, k) => (
                             <span
@@ -226,14 +226,14 @@ export function UlasanView({
 
           <section aria-labelledby="catatan-title" className="space-y-3">
             <h2 id="catatan-title" className="m-0 text-xl font-semibold">
-              {namaPilihan ? `Ulasan untuk ${namaPilihan}` : 'Ulasan terbaru'}
+              {namaPilihan ? t('Ulasan untuk {nama}', { nama: namaPilihan }) : t('Ulasan terbaru')}
             </h2>
             <ul className="m-0 grid list-none gap-2 p-0">
               {pagedUlasan.map((u) => (
                 <li key={u.id} className="rounded-dd-lg border border-dd-line bg-white p-4">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Bintang nilai={u.rating} />
-                    <span className="sr-only">{u.rating} dari 5 bintang</span>
+                    <span className="sr-only">{t('{n} dari 5 bintang', { n: u.rating })}</span>
                     <strong className="text-[15px]">{u.namaInstruktur}</strong>
                     <span className="text-sm text-dd-muted">
                       {u.namaKelas} · {tanggal(u.kelasMulai, tz)}
@@ -243,7 +243,7 @@ export function UlasanView({
                   {u.comment && (
                     <p className="mt-2 mb-0 text-[15px] leading-relaxed">{u.comment}</p>
                   )}
-                  <p className="mt-1 mb-0 text-xs text-dd-muted">Dari {u.namaMember}</p>
+                  <p className="mt-1 mb-0 text-xs text-dd-muted">{t('Dari {nama}', { nama: u.namaMember })}</p>
                 </li>
               ))}
             </ul>

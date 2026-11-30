@@ -24,6 +24,7 @@ import { Button } from '../actions';
 import { Modal, useAppFeedback } from '../app-feedback';
 import { RadioCard } from '../forms';
 import { formatTimezone } from '@/lib/system-dictionary';
+import { useBahasa, type Terjemah } from '../../lib/bahasa';
 
 const visiblePaths = new Set(['/', '/classes', '/packages', '/locations', '/contact', '/terms', '/privacy', '/guide', '/help']);
 const hiddenPathPrefixes = [
@@ -62,23 +63,14 @@ export function whatsappHref(phone: string, studio: PreferredStudio, pathname: s
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
-/** Teks pemilih cabang WhatsApp: bahasa Inggris di beranda, bahasa Indonesia di halaman lain. */
-const teksWa = (english: boolean) =>
-  english
-    ? {
-        tombol: 'Chat with Daily Dose on WhatsApp',
-        judul: 'Chat with a studio',
-        keterangan: 'Pick the studio you want to reach. WhatsApp opens with a message ready.',
-        studioSaya: 'Your studio',
-        tutup: 'Close',
-      }
-    : {
-        tombol: 'Hubungi Daily Dose melalui WhatsApp',
-        judul: 'Hubungi studio',
-        keterangan: 'Pilih studio yang ingin dihubungi. WhatsApp terbuka dengan pesan siap kirim.',
-        studioSaya: 'Studio Anda',
-        tutup: 'Tutup',
-      };
+/** Teks pemilih cabang WhatsApp, mengikuti bahasa tampilan. */
+const teksWa = (t: Terjemah) => ({
+  tombol: t('Hubungi Daily Dose melalui WhatsApp'),
+  judul: t('Hubungi studio'),
+  keterangan: t('Pilih studio yang ingin dihubungi. WhatsApp terbuka dengan pesan siap kirim.'),
+  studioSaya: t('Studio Anda'),
+  tutup: t('Tutup'),
+});
 
 /** Satu cabang yang bisa dihubungi lewat WhatsApp, dengan tautan pesan yang sudah siap. */
 export interface CabangWhatsapp {
@@ -104,6 +96,7 @@ export function useStudioPreference() {
 }
 
 export function PublicExperience({ children }: { children: ReactNode }) {
+  const { t } = useBahasa();
   const pathname = usePathname();
   const context = useSessionContext();
   const feedback = useAppFeedback();
@@ -163,7 +156,7 @@ export function PublicExperience({ children }: { children: ReactNode }) {
       ? [...daftar].sort((a, b) => Number(b.id === preferred.id) - Number(a.id === preferred.id))
       : daftar;
   }, [config, preferred]);
-  const teks = teksWa(pathname === '/');
+  const teks = teksWa(t);
   const whatsappStudios = useMemo<CabangWhatsapp[]>(
     () =>
       cabangWa.map((studio) => {
@@ -233,16 +226,16 @@ export function PublicExperience({ children }: { children: ReactNode }) {
       setState('idle');
       feedback.showToast({
         tone: 'success',
-        title: 'Studio utama diperbarui',
-        message: `${studio.name} menjadi default untuk jadwal dan paket berikutnya.`,
+        title: t('Studio utama diperbarui'),
+        message: t('{nama} menjadi default untuk jadwal dan paket berikutnya.', { nama: studio.name }),
       });
       await context?.refresh();
     } catch {
       setState('error');
       feedback.showAlert({
         tone: 'danger',
-        title: 'Studio belum dapat disimpan',
-        message: 'Muat ulang pilihan studio lalu coba kembali.',
+        title: t('Studio belum dapat disimpan'),
+        message: t('Muat ulang pilihan studio lalu coba kembali.'),
       });
     }
   };
@@ -350,8 +343,8 @@ export function PublicExperience({ children }: { children: ReactNode }) {
       )}
       <Modal
         open={dialogOpen}
-        title="Pilih studio utama Anda"
-        description="Studio ini menjadi default untuk jadwal, paket baru, checkout baru, dan bantuan WhatsApp. Pesanan serta booking yang sudah ada tidak berubah."
+        title={t('Pilih studio utama Anda')}
+        description={t('Studio ini menjadi default untuk jadwal, paket baru, checkout baru, dan bantuan WhatsApp. Pesanan serta booking yang sudah ada tidak berubah.')}
         onClose={() => {
           if (!mandatory) setChooserOpen(false);
         }}
@@ -367,13 +360,13 @@ export function PublicExperience({ children }: { children: ReactNode }) {
             disabled={state === 'saving'}
             onClick={() => setChooserOpen(false)}
           >
-            Batal
+            {t('Batal')}
           </Button>
         )}
         <Button
           type="button"
           loading={state === 'saving'}
-          loadingLabel="Menyimpan studio…"
+          loadingLabel={t('Menyimpan studio…')}
           disabled={!selectedStudioId}
           onClick={() => {
             const studio = config?.branches.find((item) => item.id === selectedStudioId);
@@ -381,26 +374,26 @@ export function PublicExperience({ children }: { children: ReactNode }) {
           }}
         >
           <MapPin className="size-4" aria-hidden="true" />
-          {customerOnly ? 'Simpan studio' : 'Lanjutkan ke WhatsApp'}
+          {customerOnly ? t('Simpan studio') : t('Lanjutkan ke WhatsApp')}
         </Button>
       </div>
         ) : undefined}
       >
         {state === 'loading' ? (
           <p className="mt-5 animate-pulse rounded-none bg-ed-tint p-5 text-center">
-            Memuat studio…
+            {t('Memuat studio…')}
           </p>
         ) : state === 'error' && !config ? (
           <div className="mt-5 rounded-none bg-dd-danger-soft p-4 text-dd-danger">
-            <p>Studio belum dapat dimuat.</p>
+            <p>{t('Studio belum dapat dimuat.')}</p>
             <Button variant="secondary" size="sm" className="mt-3" onClick={() => void load()}>
-              Coba lagi
+              {t('Coba lagi')}
             </Button>
           </div>
         ) : (
           <div className="mt-5 grid gap-4">
             <fieldset className="grid gap-3">
-              <legend className="sr-only">Studio utama</legend>
+              <legend className="sr-only">{t('Studio utama')}</legend>
               {config?.branches.map((studio) => (
                 <RadioCard
                   key={studio.id}
@@ -422,7 +415,7 @@ export function PublicExperience({ children }: { children: ReactNode }) {
             role="alert"
             className="mt-4 rounded-none bg-dd-danger-soft p-3 text-sm text-dd-danger"
           >
-            Pilihan belum tersimpan. Muat ulang lalu coba kembali.
+            {t('Pilihan belum tersimpan. Muat ulang lalu coba kembali.')}
           </p>
         )}
       </Modal>

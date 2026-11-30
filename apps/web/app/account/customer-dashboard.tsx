@@ -8,6 +8,7 @@ import { ButtonLink } from '../components/actions';
 import { orderStatusLabels } from '@/lib/order-presenters';
 import { useSessionContext } from '../session-context';
 import { Skeleton } from '../ui';
+import { localeIntl, useBahasa, type Terjemah } from '../lib/bahasa';
 import { QrKehadiran } from '../components/qr-kehadiran';
 import {
   browserBookingClient,
@@ -25,9 +26,9 @@ import {
   type PublicClassSlot,
 } from '../api-clients/public-class-catalog-client';
 
-function formatBookingSchedule(startAt: string, endAt: string, timezone: string) {
+function formatBookingSchedule(startAt: string, endAt: string, timezone: string, locale: string, t: Terjemah) {
   try {
-    const dateFormatted = new Intl.DateTimeFormat('id-ID', {
+    const dateFormatted = new Intl.DateTimeFormat(locale, {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -51,8 +52,8 @@ function formatBookingSchedule(startAt: string, endAt: string, timezone: string)
 
     return {
       date: dateFormatted,
-      time: `${startTime} sampai ${endTime} WIB`,
-      full: `${dateFormatted} · ${startTime} sampai ${endTime} WIB`,
+      time: t('{mulai} sampai {selesai} WIB', { mulai: startTime, selesai: endTime }),
+      full: `${dateFormatted} · ${t('{mulai} sampai {selesai} WIB', { mulai: startTime, selesai: endTime })}`,
     };
   } catch {
     return {
@@ -138,6 +139,7 @@ export function CustomerDashboard({
   ulasanClient?: Pick<UlasanInstrukturClient, 'tertunda' | 'kirim'>;
   now?: number;
 } = {}) {
+  const { t, bahasa } = useBahasa();
   const session = useSessionContext()?.session;
   const [overview, setOverview] = useState<CustomerDashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -182,7 +184,7 @@ export function CustomerDashboard({
   if (loading)
     return (
       <section className="rounded-dd-xl border border-dd-line bg-white p-6">
-        <Skeleton label="Menyiapkan Beranda" />
+        <Skeleton label={t('Menyiapkan Beranda')} />
       </section>
     );
 
@@ -208,7 +210,7 @@ export function CustomerDashboard({
   const firstName = session.displayName.trim().split(/\s+/)[0] ?? session.displayName;
   const homeStudio = session.preferredBranch?.name ?? session.branches?.[0]?.name;
   const nearest = nearestBooking
-    ? formatBookingSchedule(nearestBooking.startAt, nearestBooking.endAt, nearestBooking.timezone)
+    ? formatBookingSchedule(nearestBooking.startAt, nearestBooking.endAt, nearestBooking.timezone, localeIntl(bahasa), t)
     : null;
   const paketPerpanjangan = katalog.find((item) => (item as { perpanjanganMasaAktif?: boolean }).perpanjanganMasaAktif);
   const segarkan = () => {
@@ -222,14 +224,14 @@ export function CustomerDashboard({
           id="customer-dashboard-title"
           className="m-0 text-[28px] font-semibold tracking-[-0.02em] text-dd-ink sm:text-[32px]"
         >
-          Halo, {firstName}
+          {t('Halo, {nama}', { nama: firstName })}
         </h1>
         <ButtonLink href={bookingHref} size="lg" className="text-base">
-          Booking kelas
+          {t('Booking kelas')}
         </ButtonLink>
       </header>
 
-      {error && <AlertBanner tone="danger" title="Beranda belum lengkap" message={error} />}
+      {error && <AlertBanner tone="danger" title={t('Beranda belum lengkap')} message={t(error)} />}
 
       {/* 1. Yang perlu tindakan member lebih dulu: selfie, lalu pesanan yang belum dibayar. */}
       <VerificationStatusBanner
@@ -247,13 +249,13 @@ export function CustomerDashboard({
           <span>
             <strong className="block text-base">{order.packageName}</strong>
             <span className="block text-base text-dd-muted">
-              {order.branchName} · {orderStatusLabels[order.status]}
+              {order.branchName} · {t(orderStatusLabels[order.status])}
             </span>
           </span>
           <span className="shrink-0 text-right">
             <strong className="block text-base text-dd-warning">{formatRupiah(order.payableAmountRp)}</strong>
             <span className="block text-sm font-semibold text-dd-forest">
-              {order.status === 'PENDING' ? 'Lihat status' : 'Bayar sekarang'}
+              {order.status === 'PENDING' ? t('Lihat status') : t('Bayar sekarang')}
             </span>
           </span>
         </Link>
@@ -272,13 +274,15 @@ export function CustomerDashboard({
               <span>
                 <strong className="block text-base">{item.packageName}</strong>
                 <span className="block text-base text-dd-danger">
-                  Berakhir {new Date(item.expiryAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' })} ·{' '}
-                  {item.remainingSessions} sesi masih ada
+                  {t('Berakhir {tanggal}', {
+                    tanggal: new Date(item.expiryAt).toLocaleDateString(localeIntl(bahasa), { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }),
+                  })}{' '}
+                  · {t('{n} sesi masih ada', { n: item.remainingSessions })}
                 </span>
               </span>
               <span className="shrink-0 text-right">
                 <strong className="block text-base text-dd-ink">{formatRupiah(paketPerpanjangan.priceRp)}</strong>
-                <span className="block text-sm font-semibold text-dd-forest">Aktifkan lagi</span>
+                <span className="block text-sm font-semibold text-dd-forest">{t('Aktifkan lagi')}</span>
               </span>
             </Link>
           );
@@ -287,18 +291,18 @@ export function CustomerDashboard({
       {/* 2. Booking terdekat: QR untuk check-in dan semua tindakannya di satu kartu. */}
       {nearestBooking && nearest ? (
         <section
-          aria-label="Booking terdekat"
+          aria-label={t('Booking terdekat')}
           className="space-y-4 rounded-dd-xl border border-dd-line bg-white p-5 sm:p-6"
         >
           <div>
-            <p className="m-0 text-base font-semibold text-dd-forest">Booking terdekat</p>
+            <p className="m-0 text-base font-semibold text-dd-forest">{t('Booking terdekat')}</p>
             <h2 className="m-0 mt-1 text-2xl font-semibold text-dd-ink">{nearestBooking.className}</h2>
             <p className="m-0 mt-2 text-lg text-dd-ink">{nearest.date}</p>
             <p className="m-0 text-lg font-semibold text-dd-ink">{nearest.time}</p>
             <p className="m-0 mt-1 text-base text-dd-muted">{nearestBooking.branchName}</p>
             {nearestBooking.kursiTeman && (
               <p className="m-0 mt-1 text-base font-semibold text-dd-forest">
-                Kursi teman{nearestBooking.namaTeman ? `: ${nearestBooking.namaTeman}` : ''}
+                {t('Kursi teman')}{nearestBooking.namaTeman ? `: ${nearestBooking.namaTeman}` : ''}
               </p>
             )}
           </div>
@@ -311,13 +315,13 @@ export function CustomerDashboard({
         </section>
       ) : (
         <section
-          aria-label="Booking terdekat"
+          aria-label={t('Booking terdekat')}
           className="rounded-dd-xl border border-dashed border-dd-line bg-white p-5 text-center sm:p-6"
         >
           <p className="m-0 text-base text-dd-muted">
             {overview?.packages.length
-              ? 'Belum ada booking mendatang. Pilih jadwal kelas untuk mulai latihan.'
-              : 'Belum ada paket aktif. Kamu perlu paket sesi sebelum bisa booking kelas.'}
+              ? t('Belum ada booking mendatang. Pilih jadwal kelas untuk mulai latihan.')
+              : t('Belum ada paket aktif. Kamu perlu paket sesi sebelum bisa booking kelas.')}
           </p>
           <div className="mt-3">
             <ButtonLink
@@ -326,7 +330,7 @@ export function CustomerDashboard({
               size="lg"
               className="text-base"
             >
-              {overview?.packages.length ? 'Lihat jadwal kelas' : 'Lihat pilihan paket'}
+              {overview?.packages.length ? t('Lihat jadwal kelas') : t('Lihat pilihan paket')}
             </ButtonLink>
           </div>
         </section>
@@ -340,15 +344,15 @@ export function CustomerDashboard({
         <section aria-labelledby="other-bookings" className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 id="other-bookings" className="m-0 text-xl font-semibold text-dd-ink">
-              Booking lainnya
+              {t('Booking lainnya')}
             </h2>
             <Link href="/bookings" className="inline-flex min-h-11 items-center text-base font-semibold text-dd-forest">
-              Semua booking
+              {t('Semua booking')}
             </Link>
           </div>
           <ul className="m-0 grid list-none gap-2 p-0">
             {otherBookings.map((booking) => {
-              const jadwal = formatBookingSchedule(booking.startAt, booking.endAt, booking.timezone);
+              const jadwal = formatBookingSchedule(booking.startAt, booking.endAt, booking.timezone, localeIntl(bahasa), t);
               return (
                 <li key={booking.id} className="space-y-3 rounded-dd-lg border border-dd-line bg-white p-4">
                   <Link
@@ -358,7 +362,7 @@ export function CustomerDashboard({
                     <span>
                       <strong className="block text-base">
                         {booking.className}
-                        {booking.kursiTeman ? ` · Kursi teman${booking.namaTeman ? ` (${booking.namaTeman})` : ''}` : ''}
+                        {booking.kursiTeman ? ` · ${t('Kursi teman')}${booking.namaTeman ? ` (${booking.namaTeman})` : ''}` : ''}
                       </strong>
                       <span className="block text-base text-dd-muted">
                         {jadwal.date} · {jadwal.time}
@@ -379,10 +383,10 @@ export function CustomerDashboard({
         <section aria-labelledby="my-packages" className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 id="my-packages" className="m-0 text-xl font-semibold text-dd-ink">
-              Sisa paket saya
+              {t('Sisa paket saya')}
             </h2>
             <Link href="/account/packages" className="inline-flex min-h-11 items-center text-base font-semibold text-dd-forest">
-              Lihat semua
+              {t('Lihat semua')}
             </Link>
           </div>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
@@ -394,15 +398,18 @@ export function CustomerDashboard({
                     <span className="min-w-0">
                       <strong className="block text-lg text-dd-ink">{item.packageName}</strong>
                       <span className="block text-base text-dd-muted">
-                        {item.branchName} · berlaku sampai{' '}
-                        {new Date(item.expiryAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta',
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
+                        {item.branchName} ·{' '}
+                        {t('berlaku sampai {tanggal}', {
+                          tanggal: new Date(item.expiryAt).toLocaleDateString(localeIntl(bahasa), {
+                            timeZone: 'Asia/Jakarta',
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          }),
                         })}
                       </span>
                       {Boolean(item.reserved) && (
-                        <span className="block text-base text-dd-muted">{item.reserved} sesi sudah dibooking</span>
+                        <span className="block text-base text-dd-muted">{t('{n} sesi sudah dibooking', { n: item.reserved ?? 0 })}</span>
                       )}
                     </span>
                     <span className="shrink-0 text-right">
@@ -413,12 +420,12 @@ export function CustomerDashboard({
                       >
                         {item.available}
                       </strong>
-                      <span className="block text-base text-dd-muted">sesi tersisa</span>
+                      <span className="block text-base text-dd-muted">{t('sesi tersisa')}</span>
                     </span>
                   </div>
                   {perpanjang && (
                     <ButtonLink href={perpanjang} variant="secondary" size="lg" fullWidth className="text-base">
-                      Perpanjang masa aktif
+                      {t('Perpanjang masa aktif')}
                     </ButtonLink>
                   )}
                 </li>
@@ -449,16 +456,17 @@ export function CustomerDashboard({
 
 /** "Booking lagi": kelas yang sama minggu depan, langsung ke konfirmasi booking. */
 function BookingLagi({ saran }: { saran: NonNullable<CustomerDashboardOverview['bookingLagi']> }) {
-  const jadwal = formatBookingSchedule(saran.startAt, saran.endAt, saran.timezone);
+  const { t, bahasa } = useBahasa();
+  const jadwal = formatBookingSchedule(saran.startAt, saran.endAt, saran.timezone, localeIntl(bahasa), t);
   return (
     <Link
       href={`/bookings/new?slot=${encodeURIComponent(saran.classSlotId)}`}
-      aria-label={`Booking lagi ${saran.className}, ${jadwal.full}`}
+      aria-label={t('Booking lagi {kelas}, {jadwal}', { kelas: saran.className, jadwal: jadwal.full })}
       className="flex min-h-16 items-center gap-4 rounded-dd-xl border-2 border-dd-forest bg-dd-success-soft p-4 text-dd-ink no-underline hover:bg-white"
     >
       <Repeat className="size-6 shrink-0 text-dd-forest" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <strong className="block text-lg">Booking lagi: {saran.className}</strong>
+        <strong className="block text-lg">{t('Booking lagi: {kelas}', { kelas: saran.className })}</strong>
         <span className="block text-base text-dd-muted">
           {jadwal.date} · {jadwal.time}
           {saran.instructorName ? ` · ${saran.instructorName}` : ''}
@@ -481,6 +489,7 @@ function WeekClasses({
   client: PublicClassCatalogClient;
   canBook: boolean;
 }) {
+  const { t, bahasa } = useBahasa();
   const [slots, setSlots] = useState<PublicClassSlot[] | null>(null);
 
   useEffect(() => {
@@ -504,7 +513,7 @@ function WeekClasses({
   return (
     <section aria-labelledby="week-classes" className="space-y-3">
       <h2 id="week-classes" className="m-0 text-xl font-semibold text-dd-ink">
-        Kelas minggu ini di {studioName}
+        {t('Kelas minggu ini di {studio}', { studio: studioName })}
       </h2>
       <ul className="m-0 grid list-none gap-2 p-0">
         {slots.map((slot) => {
@@ -515,7 +524,7 @@ function WeekClasses({
             hourCycle: 'h23',
             timeZone: slot.timezone,
           }).format(start);
-          const hari = new Intl.DateTimeFormat('id-ID', {
+          const hari = new Intl.DateTimeFormat(localeIntl(bahasa), {
             weekday: 'short',
             day: 'numeric',
             month: 'short',
@@ -544,7 +553,7 @@ function WeekClasses({
                   <span
                     className={`block text-sm font-semibold ${slot.available > 0 ? 'text-dd-forest' : 'text-dd-muted'}`}
                   >
-                    {slot.available > 0 ? `${slot.available} slot tersisa` : 'Penuh'}
+                    {slot.available > 0 ? t('{n} slot tersisa', { n: slot.available }) : t('Penuh')}
                   </span>
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-dd-muted" aria-hidden="true" />
@@ -562,6 +571,7 @@ const MEMAKAI_SESI = new Set(['ATTENDED', 'NO_SHOW']);
 
 /** Tiga kelas terakhir yang memakai sesi paket: kelas apa, dengan siapa, kapan. */
 export function RiwayatKelas({ client }: { client: Pick<BookingClient, 'list'> }) {
+  const { t, bahasa } = useBahasa();
   const [riwayat, setRiwayat] = useState<CustomerBookingRecord[] | null>(null);
 
   useEffect(() => {
@@ -585,10 +595,10 @@ export function RiwayatKelas({ client }: { client: Pick<BookingClient, 'list'> }
     <section aria-labelledby="riwayat-kelas" className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 id="riwayat-kelas" className="m-0 text-xl font-semibold text-dd-ink">
-          Sesi terakhir yang terpakai
+          {t('Sesi terakhir yang terpakai')}
         </h2>
         <Link href="/bookings" className="text-sm font-semibold text-dd-forest">
-          Semua riwayat
+          {t('Semua riwayat')}
         </Link>
       </div>
       <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-3">
@@ -599,14 +609,14 @@ export function RiwayatKelas({ client }: { client: Pick<BookingClient, 'list'> }
           return (
             <li key={b.id} className="rounded-dd-lg border border-dd-line bg-white p-4">
               <strong className="block text-[15px] text-dd-ink">
-                {slot?.classType?.name ?? 'Kelas'}
+                {slot?.classType?.name ?? t('Kelas')}
               </strong>
               <span className="block text-sm text-dd-muted">
-                {slot?.instructor?.displayName ?? 'Instruktur'}
+                {slot?.instructor?.displayName ?? t('Instruktur')}
               </span>
               {mulai && (
                 <span className="mt-1 block text-sm text-dd-ink">
-                  {new Intl.DateTimeFormat('id-ID', {
+                  {new Intl.DateTimeFormat(localeIntl(bahasa), {
                     weekday: 'short',
                     day: 'numeric',
                     month: 'short',
@@ -622,7 +632,7 @@ export function RiwayatKelas({ client }: { client: Pick<BookingClient, 'list'> }
                   b.status === 'ATTENDED' ? 'text-dd-forest' : 'text-dd-warning'
                 }`}
               >
-                {b.status === 'ATTENDED' ? 'Hadir · 1 sesi terpakai' : 'Tidak hadir · sesi hangus'}
+                {b.status === 'ATTENDED' ? t('Hadir · 1 sesi terpakai') : t('Tidak hadir · sesi hangus')}
               </span>
             </li>
           );
@@ -649,6 +659,7 @@ export function pilihPromoHot(items: readonly PublicPackage[], now: number): Pub
 }
 
 function PromoHot({ items, now }: { items: readonly PublicPackage[]; now: number }) {
+  const { t, bahasa } = useBahasa();
   const promo = pilihPromoHot(items, now);
 
   if (promo.length === 0) return null;
@@ -657,7 +668,7 @@ function PromoHot({ items, now }: { items: readonly PublicPackage[]; now: number
     <section aria-labelledby="promo-hot" className="space-y-3">
       <h2 id="promo-hot" className="m-0 flex items-center gap-2 text-xl font-semibold text-dd-ink">
         <Flame className="size-5 text-dd-warning" aria-hidden="true" />
-        Promo yang sedang berlaku
+        {t('Promo yang sedang berlaku')}
       </h2>
       <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-3">
         {promo.map((p) => {
@@ -681,10 +692,12 @@ function PromoHot({ items, now }: { items: readonly PublicPackage[]; now: number
                   </span>
                 </span>
                 <span className="mt-1 block text-xs text-dd-muted">
-                  Berlaku sampai{' '}
-                  {new Date(promoInfo.activeUntil).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta',
-                    day: 'numeric',
-                    month: 'short',
+                  {t('Berlaku sampai {tanggal}', {
+                    tanggal: new Date(promoInfo.activeUntil).toLocaleDateString(localeIntl(bahasa), {
+                      timeZone: 'Asia/Jakarta',
+                      day: 'numeric',
+                      month: 'short',
+                    }),
                   })}
                 </span>
               </Link>

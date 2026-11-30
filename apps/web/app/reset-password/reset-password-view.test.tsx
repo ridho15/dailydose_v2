@@ -4,6 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { IdentityClient } from '@/api-clients/identity-client';
 import { ResetPasswordView } from './reset-password-view';
 
+// Tes ini memeriksa salinan berbahasa Inggris: render dalam bahasa EN (bawaan aplikasi bahasa Indonesia).
+vi.mock('../lib/bahasa', async (asli) => {
+  const m = await asli<typeof import('../lib/bahasa')>();
+  return { ...m, useBahasa: () => ({ bahasa: 'en' as const, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan('en', x, v) }) };
+});
+
 const fakeClient = (overrides: Partial<IdentityClient> = {}): IdentityClient =>
   ({
     resetPassword: vi.fn().mockResolvedValue(undefined),

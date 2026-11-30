@@ -19,7 +19,7 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   bookingFailure,
   browserBookingClient,
@@ -31,9 +31,18 @@ import { AlertBanner, useAppFeedback } from '../../components/app-feedback';
 import { Button, ButtonLink } from '../../components/actions';
 import { EmptyState, Skeleton, StatusBadge } from '../../ui';
 import { tandaiBerandaSegar } from '@/lib/beranda-segar';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
-const dateTime = (value: Date, timezone: string) =>
-  new Intl.DateTimeFormat('id-ID', {
+/** Mengisi `{kunci}` di teks terjemahan dengan elemen (mis. teks tebal) tanpa memecah kalimat. */
+function sisipkan(teks: string, isi: Record<string, ReactNode>) {
+  return teks.split(/(\{\w+\})/).map((bagian, i) => {
+    const kunci = /^\{(\w+)\}$/.exec(bagian)?.[1];
+    return <Fragment key={i}>{kunci && kunci in isi ? isi[kunci] : bagian}</Fragment>;
+  });
+}
+
+const dateTime = (value: Date, timezone: string, locale = 'id-ID') =>
+  new Intl.DateTimeFormat(locale, {
     dateStyle: 'full',
     timeStyle: 'short',
     timeZone: timezone,
@@ -83,7 +92,9 @@ function ClassSessionDetailCard({
   eligibility: CustomerBookingOptions['eligibility'];
   durationMinutes: number;
 }) {
-  const roomName = slot.room?.name || slot.studio?.name || 'Studio Utama';
+  const { t, bahasa } = useBahasa();
+  const locale = localeIntl(bahasa);
+  const roomName = slot.room?.name || slot.studio?.name || t('Studio Utama');
   // Label mengikuti jenis kelas yang dipesan, bukan nama alat yang tidak ada di datanya.
   const modalityLabel =
     {
@@ -100,7 +111,7 @@ function ClassSessionDetailCard({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-full bg-dd-success-soft px-2.5 py-0.5 text-xs font-semibold text-dd-forest border border-dd-success/30">
-              {modalityLabel}
+              {t(modalityLabel)}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-dd-surface-muted px-2.5 py-0.5 text-xs font-medium text-dd-muted">
               <Building2 className="size-3 text-dd-muted" />
@@ -118,11 +129,11 @@ function ClassSessionDetailCard({
 
         <div className="flex items-center gap-2">
           {slot.available <= 0 ? (
-            <StatusBadge tone="danger">Penuh</StatusBadge>
+            <StatusBadge tone="danger">{t('Penuh')}</StatusBadge>
           ) : slot.available <= 2 ? (
-            <StatusBadge tone="warning">Sisa {slot.available} Kuota</StatusBadge>
+            <StatusBadge tone="warning">{t('Sisa {n} Kuota', { n: slot.available })}</StatusBadge>
           ) : (
-            <StatusBadge tone="success">{slot.available} Kuota Tersedia</StatusBadge>
+            <StatusBadge tone="success">{t('{n} Kuota Tersedia', { n: slot.available })}</StatusBadge>
           )}
         </div>
       </div>
@@ -133,16 +144,16 @@ function ClassSessionDetailCard({
         <div className="rounded-dd-lg bg-dd-surface-muted p-4">
           <dt className="flex items-center gap-1.5 text-xs text-dd-muted">
             <Clock className="size-3.5 text-dd-forest" />
-            Waktu Sesi
+            {t('Waktu Sesi')}
           </dt>
           <dd className="mt-1 font-semibold text-dd-ink text-sm sm:text-base">
-            {new Intl.DateTimeFormat('id-ID', {
+            {new Intl.DateTimeFormat(locale, {
               hour: '2-digit',
               minute: '2-digit',
               timeZone: slot.timezone,
             }).format(slot.startAt)}{' '}
             –{' '}
-            {new Intl.DateTimeFormat('id-ID', {
+            {new Intl.DateTimeFormat(locale, {
               hour: '2-digit',
               minute: '2-digit',
               timeZone: slot.timezone,
@@ -150,7 +161,7 @@ function ClassSessionDetailCard({
             WIB
           </dd>
           <p className="mt-1 text-xs text-dd-muted">
-            {new Intl.DateTimeFormat('id-ID', {
+            {new Intl.DateTimeFormat(locale, {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
@@ -164,35 +175,35 @@ function ClassSessionDetailCard({
         <div className="rounded-dd-lg bg-dd-surface-muted p-4">
           <dt className="flex items-center gap-1.5 text-xs text-dd-muted">
             <Timer className="size-3.5 text-dd-forest" />
-            Durasi Latihan
+            {t('Durasi Latihan')}
           </dt>
-          <dd className="mt-1 font-semibold text-dd-ink text-sm sm:text-base">{durationMinutes} menit</dd>
-          <p className="mt-1 text-xs text-dd-muted">Sesi terpandu</p>
+          <dd className="mt-1 font-semibold text-dd-ink text-sm sm:text-base">{t('{n} menit', { n: durationMinutes })}</dd>
+          <p className="mt-1 text-xs text-dd-muted">{t('Sesi terpandu')}</p>
         </div>
 
         {/* Instruktur */}
         <div className="rounded-dd-lg bg-dd-surface-muted p-4">
           <dt className="flex items-center gap-1.5 text-xs text-dd-muted">
             <User className="size-3.5 text-dd-forest" />
-            Instruktur
+            {t('Instruktur')}
           </dt>
           <dd className="mt-1 font-semibold text-dd-ink text-sm sm:text-base truncate">
-            {slot.instructor?.displayName ?? 'Tim Daily Dose'}
+            {slot.instructor?.displayName ?? t('Tim Daily Dose')}
           </dd>
-          <p className="mt-1 text-xs text-dd-muted">Instruktur Bersertifikat</p>
+          <p className="mt-1 text-xs text-dd-muted">{t('Instruktur Bersertifikat')}</p>
         </div>
 
         {/* Kapasitas & Kuota */}
         <div className="rounded-dd-lg bg-dd-surface-muted p-4">
           <dt className="flex items-center gap-1.5 text-xs text-dd-muted">
             <Users className="size-3.5 text-dd-forest" />
-            Kapasitas Kelas
+            {t('Kapasitas Kelas')}
           </dt>
           <dd className="mt-1 font-semibold text-dd-ink text-sm sm:text-base">
-            {slot.available} dari {slot.capacity} slot
+            {t('{n} dari {kapasitas} slot', { n: slot.available, kapasitas: slot.capacity })}
           </dd>
           <p className="mt-1 text-xs text-dd-muted">
-            {slot.bookedCount > 0 ? `${slot.bookedCount} peserta terdaftar` : 'Belum ada reservasi'}
+            {slot.bookedCount > 0 ? t('{n} peserta terdaftar', { n: slot.bookedCount }) : t('Belum ada reservasi')}
           </p>
         </div>
       </dl>
@@ -203,7 +214,7 @@ function ClassSessionDetailCard({
           <div className="flex items-start gap-2 rounded-dd-lg border border-dd-line/60 bg-white p-3 text-dd-muted">
             <MapPin className="size-4 shrink-0 text-dd-forest mt-0.5" />
             <div>
-              <strong className="block text-dd-ink font-semibold">Alamat Studio:</strong>
+              <strong className="block text-dd-ink font-semibold">{t('Alamat Studio:')}</strong>
               <span>{slot.branch.address}</span>
             </div>
           </div>
@@ -211,15 +222,15 @@ function ClassSessionDetailCard({
         <div className="flex items-start gap-2 rounded-dd-lg border border-dd-line/60 bg-white p-3 text-dd-muted">
           <Clock className="size-4 shrink-0 text-dd-forest mt-0.5" />
           <div>
-            <strong className="block text-dd-ink font-semibold">Batas Reservasi:</strong>
+            <strong className="block text-dd-ink font-semibold">{t('Batas Reservasi:')}</strong>
             <span>
-              Ditutup{' '}
-              {new Intl.DateTimeFormat('id-ID', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-                timeZone: slot.timezone,
-              }).format(eligibility.cutoffAt)}{' '}
-              WIB
+              {t('Ditutup {waktu} WIB', {
+                waktu: new Intl.DateTimeFormat(locale, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  timeZone: slot.timezone,
+                }).format(eligibility.cutoffAt),
+              })}
             </span>
           </div>
         </div>
@@ -237,6 +248,7 @@ function ClassSessionDetailCard({
 }
 
 export function CustomerBookingFlow({ client = browserBookingClient }: { client?: BookingClient }) {
+  const { t, bahasa } = useBahasa();
   const router = useRouter();
   const feedback = useAppFeedback();
   const [options, setOptions] = useState<CustomerBookingOptions | null>(null);
@@ -270,7 +282,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
   if (status === 'loading') {
     return (
       <section className="rounded-dd-xl border border-dd-line bg-white p-6">
-        <Skeleton label="Menyiapkan rincian booking…" />
+        <Skeleton label={t('Menyiapkan rincian booking…')} />
       </section>
     );
   }
@@ -279,18 +291,18 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
     return (
       <section className="rounded-dd-xl border border-dd-line bg-white p-6">
         <EmptyState
-          title={status === 'error' ? 'Jadwal kelas tidak dapat dibuka' : 'Pilih jadwal kelas terlebih dahulu'}
+          title={status === 'error' ? t('Jadwal kelas tidak dapat dibuka') : t('Pilih jadwal kelas terlebih dahulu')}
           description={
-            message || 'Silakan buka halaman jadwal kelas dan pilih sesi latihan yang ingin Anda ikuti.'
+            message ? t(message) : t('Silakan buka halaman jadwal kelas dan pilih sesi latihan yang ingin Anda ikuti.')
           }
         />
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <ButtonLink href="/classes#schedule" leadingIcon={<ArrowLeft className="size-4" />}>
-            Kembali ke jadwal
+            {t('Kembali ke jadwal')}
           </ButtonLink>
           {status === 'error' && (
             <ButtonLink variant="secondary" href="/contact">
-              Hubungi studio
+              {t('Hubungi studio')}
             </ButtonLink>
           )}
         </div>
@@ -312,6 +324,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
   );
 
   const cleanPhone = slot.branch?.supportWhatsappE164?.replace(/[^0-9]/g, '');
+  // i18n-abaikan: pesan WhatsApp untuk admin studio tetap berbahasa Indonesia.
   const waText = encodeURIComponent(
     `Halo ${slot.branch.name}, saya ingin menanyakan sesi ${slot.classType.name} pada ${dateTime(slot.startAt, slot.timezone)}.`,
   );
@@ -326,24 +339,24 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
           className="inline-flex items-center gap-2 text-sm font-semibold text-dd-forest no-underline hover:underline"
         >
           <ArrowLeft className="size-4" />
-          Kembali ke jadwal
+          {t('Kembali ke jadwal')}
         </Link>
         <p className="mt-5 text-[13px] font-bold text-dd-forest">
-          Booking kelas
+          {t('Booking kelas')}
         </p>
         <h1 id="customer-booking-title" className="mt-2 text-2xl font-semibold sm:text-3xl">
-          Konfirmasi reservasi kelas
+          {t('Konfirmasi reservasi kelas')}
         </h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-dd-muted">
-          Pilih paket aktif yang sesuai untuk mengonfirmasi sesi latihan Anda. Satu kuota sesi akan direservasi setelah konfirmasi berhasil.
+          {t('Pilih paket aktif yang sesuai untuk mengonfirmasi sesi latihan Anda. Satu kuota sesi akan direservasi setelah konfirmasi berhasil.')}
         </p>
       </header>
 
       {message && (
         <AlertBanner
           tone="danger"
-          title="Booking belum dapat diproses"
-          message={message}
+          title={t('Booking belum dapat diproses')}
+          message={t(message)}
           onDismiss={() => setMessage('')}
         />
       )}
@@ -351,7 +364,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
       {/* Step Tracker (Identical to Checkout) - shown when booking not done and eligible */}
       {!booking && eligibility.canBook && (
         <ol
-          aria-label="Tahapan booking"
+          aria-label={t('Tahapan booking')}
           className="grid grid-cols-2 gap-2 rounded-dd-xl border border-dd-line bg-white p-3"
         >
           {[
@@ -375,7 +388,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                 <span className="grid size-6 place-items-center rounded-full border border-current text-[11px]">
                   {isDone ? <Check className="size-3.5 stroke-[2.5]" /> : index + 1}
                 </span>
-                {label}
+                {t(label)}
               </li>
             );
           })}
@@ -392,30 +405,32 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
             <CheckCircle2 className="size-8 text-dd-success shrink-0" aria-hidden="true" />
             <div>
               <p className="text-[13px] font-bold text-dd-success">
-                Booking berhasil
+                {t('Booking berhasil')}
               </p>
               <h2 className="text-2xl font-semibold text-dd-ink">{slot.classType.name}</h2>
             </div>
           </div>
 
           <p className="mt-3 text-sm leading-6 text-dd-muted">
-            Sesi latihan Anda pada <strong>{dateTime(slot.startAt, slot.timezone)}</strong> di{' '}
-            <strong>{slot.branch.name}</strong> telah terkonfirmasi.
+            {sisipkan(t('Sesi latihan Anda pada {waktu} di {cabang} telah terkonfirmasi.'), {
+              waktu: <strong>{dateTime(slot.startAt, slot.timezone, localeIntl(bahasa))}</strong>,
+              cabang: <strong>{slot.branch.name}</strong>,
+            })}
           </p>
 
           <dl className="mt-5 grid gap-3 rounded-dd-lg bg-white/80 p-4 text-sm sm:grid-cols-3">
             <div>
-              <dt className="text-xs text-dd-muted">ID Referensi</dt>
+              <dt className="text-xs text-dd-muted">{t('ID Referensi')}</dt>
               <dd className="mt-1 font-mono font-semibold text-dd-ink">•{booking.id.slice(-8)}</dd>
             </div>
             <div>
-              <dt className="text-xs text-dd-muted">Paket Digunakan</dt>
+              <dt className="text-xs text-dd-muted">{t('Paket Digunakan')}</dt>
               <dd className="mt-1 font-semibold text-dd-ink truncate">{selectedPackage?.name}</dd>
             </div>
             <div>
-              <dt className="text-xs text-dd-muted">Sisa Sesi Tersedia</dt>
+              <dt className="text-xs text-dd-muted">{t('Sisa Sesi Tersedia')}</dt>
               <dd className="mt-1 font-semibold text-dd-success">
-                {selectedPackage?.projectedAvailable ?? 0} sesi
+                {t('{n} sesi', { n: selectedPackage?.projectedAvailable ?? 0 })}
               </dd>
             </div>
           </dl>
@@ -425,10 +440,10 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
               href={`/bookings/${encodeURIComponent(booking.id)}`}
               leadingIcon={<QrCode className="size-4" />}
             >
-              Lihat tiket & QR check-in
+              {t('Lihat tiket & QR check-in')}
             </ButtonLink>
             <ButtonLink variant="secondary" href="/classes#schedule">
-              Kembali ke jadwal
+              {t('Kembali ke jadwal')}
             </ButtonLink>
           </div>
         </section>
@@ -444,47 +459,42 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
           <section className="rounded-dd-xl border border-dd-warning/30 bg-dd-warning-soft/40 p-6 space-y-4">
             <AlertBanner
               tone="warning"
-              title={eligibilityMessage.title}
-              message={eligibilityMessage.description}
+              title={t(eligibilityMessage.title)}
+              message={t(eligibilityMessage.description)}
             />
 
             <div className="rounded-dd-lg bg-white/90 p-4 border border-dd-warning/30 text-xs sm:text-sm text-dd-muted leading-relaxed">
               {eligibility.reasonCode === 'MATCHING_PACKAGE_REQUIRED' && (
                 <p>
-                  Untuk mengikuti sesi <strong>{slot.classType.name}</strong> di{' '}
-                  <strong>{slot.branch.name}</strong>, Anda memerlukan paket aktif yang berlaku untuk
-                  cabang dan jenis kelas ini. Silakan beli paket yang sesuai melalui tautan di bawah,
-                  atau hubungi tim studio kami jika Anda memiliki pertanyaan.
+                  {sisipkan(
+                    t('Untuk mengikuti sesi {kelas} di {cabang}, Anda memerlukan paket aktif yang berlaku untuk cabang dan jenis kelas ini. Silakan beli paket yang sesuai melalui tautan di bawah, atau hubungi tim studio kami jika Anda memiliki pertanyaan.'),
+                    { kelas: <strong>{slot.classType.name}</strong>, cabang: <strong>{slot.branch.name}</strong> },
+                  )}
                 </p>
               )}
               {eligibility.reasonCode === 'INSUFFICIENT_AVAILABLE_SESSION' && (
                 <p>
-                  Seluruh saldo kuota sesi pada paket Anda telah direservasi atau terpakai. Anda dapat
-                  membeli paket tambahan untuk melanjutkan booking sesi ini.
+                  {t('Seluruh saldo kuota sesi pada paket Anda telah direservasi atau terpakai. Anda dapat membeli paket tambahan untuk melanjutkan booking sesi ini.')}
                 </p>
               )}
               {eligibility.reasonCode === 'IDENTITY_VERIFICATION_REQUIRED' && (
                 <p>
-                  Sesuai kebijakan keselamatan Daily Dose Pilates, akun Anda perlu menyelesaikan
-                  verifikasi identitas terlebih dahulu sebelum melakukan reservasi mandiri.
+                  {t('Sesuai kebijakan keselamatan Daily Dose Pilates, akun Anda perlu menyelesaikan verifikasi identitas terlebih dahulu sebelum melakukan reservasi mandiri.')}
                 </p>
               )}
               {eligibility.reasonCode === 'SLOT_FULL' && (
                 <p>
-                  Seluruh kapasitas ({slot.capacity} slot) pada jadwal ini sudah terisi penuh. Silakan
-                  pilih jadwal sesi lain yang masih memiliki kuota tersedia.
+                  {t('Seluruh kapasitas ({n} slot) pada jadwal ini sudah terisi penuh. Silakan pilih jadwal sesi lain yang masih memiliki kuota tersedia.', { n: slot.capacity })}
                 </p>
               )}
               {eligibility.reasonCode === 'ALREADY_BOOKED' && (
                 <p>
-                  Satu akun satu kursi per kelas. Untuk mengajak teman, gunakan paket yang boleh
-                  membawa teman (misalnya Double Trouble Deal), atau hubungi studio.
+                  {t('Satu akun satu kursi per kelas. Untuk mengajak teman, gunakan paket yang boleh membawa teman (misalnya Double Trouble Deal), atau hubungi studio.')}
                 </p>
               )}
               {eligibility.reasonCode === 'BOOKING_CUTOFF_PASSED' && (
                 <p>
-                  Batas waktu booking mandiri untuk jadwal ini telah ditutup. Silakan hubungi studio
-                  secara langsung jika Anda memerlukan bantuan khusus.
+                  {t('Batas waktu booking mandiri untuk jadwal ini telah ditutup. Silakan hubungi studio secara langsung jika Anda memerlukan bantuan khusus.')}
                 </p>
               )}
             </div>
@@ -492,12 +502,12 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
             <div className="flex flex-wrap items-center gap-3 pt-2">
               {eligibility.requiredAction === 'COMPLETE_IDENTITY_VERIFICATION' && (
                 <ButtonLink href="/account/verification">
-                  Selesaikan verifikasi identitas
+                  {t('Selesaikan verifikasi identitas')}
                 </ButtonLink>
               )}
               {eligibility.requiredAction === 'BUY_MATCHING_PACKAGE' && (
                 <ButtonLink href={purchaseUrl} leadingIcon={<Sparkles className="size-4" />}>
-                  Beli paket yang sesuai
+                  {t('Beli paket yang sesuai')}
                 </ButtonLink>
               )}
               {whatsappUrl && (
@@ -508,12 +518,12 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                   rel="noopener noreferrer"
                   leadingIcon={<MessageCircle className="size-4 text-dd-success" />}
                 >
-                  Tanya admin studio via WhatsApp
+                  {t('Tanya admin studio via WhatsApp')}
                 </ButtonLink>
               )}
               {eligibility.requiredAction === 'CONTACT_STUDIO' && !whatsappUrl && (
                 <ButtonLink variant="secondary" href="/contact">
-                  Hubungi studio
+                  {t('Hubungi studio')}
                 </ButtonLink>
               )}
               <ButtonLink
@@ -521,7 +531,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                 href="/classes#schedule"
                 leadingIcon={<ArrowLeft className="size-4" />}
               >
-                Pilih jadwal lain
+                {t('Pilih jadwal lain')}
               </ButtonLink>
             </div>
           </section>
@@ -529,7 +539,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
       ) : (
         /* Two-Column Booking Layout */
         <form
-          aria-label="Formulir booking mandiri"
+          aria-label={t('Formulir booking mandiri')}
           onSubmit={(event) => {
             event.preventDefault();
             if (!selectedPackageId || step === 'select') {
@@ -559,8 +569,8 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                 tandaiBerandaSegar();
                 feedback.showToast({
                   tone: 'success',
-                  title: 'Booking berhasil dikonfirmasi',
-                  message: `Sesi ${slot.classType.name} terjadwal pada ${dateTime(slot.startAt, slot.timezone)}.`,
+                  title: t('Booking berhasil dikonfirmasi'),
+                  message: t('Sesi {kelas} terjadwal pada {waktu}.', { kelas: slot.classType.name, waktu: dateTime(slot.startAt, slot.timezone, localeIntl(bahasa)) }),
                 });
               })
               .catch(async (error) => {
@@ -569,8 +579,8 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                 setStatus('error');
                 feedback.showToast({
                   tone: 'danger',
-                  title: 'Booking belum dapat diproses',
-                  message: msg,
+                  title: t('Booking belum dapat diproses'),
+                  message: t(msg),
                 });
               })
               .finally(() => {
@@ -593,10 +603,10 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                 <section className="rounded-dd-xl border border-dd-line bg-white p-5 sm:p-6 space-y-4">
                   <div>
                     <h3 className="text-base font-semibold text-dd-ink">
-                      Pilih paket aktif untuk sesi ini
+                      {t('Pilih paket aktif untuk sesi ini')}
                     </h3>
                     <p className="mt-1 text-xs text-dd-muted">
-                      Hanya paket yang sesuai dengan cabang dan jenis kelas ini yang dapat dipilih.
+                      {t('Hanya paket yang sesuai dengan cabang dan jenis kelas ini yang dapat dipilih.')}
                     </p>
                   </div>
 
@@ -630,24 +640,26 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                                   {item.name}
                                   {item.kursiTeman && (
                                     <span className="block text-sm font-medium text-dd-forest">
-                                      Kursi untuk teman Anda (Anda sudah terdaftar di kelas ini)
+                                      {t('Kursi untuk teman Anda (Anda sudah terdaftar di kelas ini)')}
                                     </span>
                                   )}
                                 </strong>
                                 <span className="inline-flex items-center rounded-full bg-dd-success-soft px-2.5 py-0.5 text-xs font-semibold text-dd-success">
-                                  {item.available} sesi tersedia
+                                  {t('{n} sesi tersedia', { n: item.available })}
                                 </span>
                               </div>
 
                               <div className="mt-1.5 text-xs text-dd-muted">
-                                <span>Setelah booking sisa {item.projectedAvailable} sesi</span>
+                                <span>{t('Setelah booking sisa {n} sesi', { n: item.projectedAvailable })}</span>
                                 {' · '}
                                 <span>
-                                  Berlaku s/d{' '}
-                                  {new Date(item.expiryAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta',
-                                    day: 'numeric',
-                                    month: 'long',
-                                    year: 'numeric',
+                                  {t('Berlaku s/d {tanggal}', {
+                                    tanggal: new Date(item.expiryAt).toLocaleDateString(localeIntl(bahasa), {
+                                      timeZone: 'Asia/Jakarta',
+                                      day: 'numeric',
+                                      month: 'long',
+                                      year: 'numeric',
+                                    }),
                                   })}
                                 </span>
                               </div>
@@ -659,7 +671,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                   </div>
 
                   <div className="rounded-dd-lg bg-dd-surface-muted p-4 text-xs leading-relaxed text-dd-muted">
-                    1 kuota sesi akan direservasi dari paket terpilih setelah Anda mengonfirmasi booking.
+                    {t('1 kuota sesi akan direservasi dari paket terpilih setelah Anda mengonfirmasi booking.')}
                   </div>
 
                   <div className="pt-2">
@@ -669,7 +681,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                       fullWidth
                       trailingIcon={<CalendarCheck2 className="size-4" aria-hidden="true" />}
                     >
-                      Lanjutkan ke review booking
+                      {t('Lanjutkan ke review booking')}
                     </Button>
                   </div>
                 </section>
@@ -678,44 +690,44 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                 <section className="rounded-dd-xl border border-dd-line bg-white p-5 sm:p-6 space-y-4">
                   <div>
                     <p className="text-[13px] font-bold text-dd-forest">
-                      Review reservasi
+                      {t('Review reservasi')}
                     </p>
                     <h3 className="mt-1 text-xl font-semibold text-dd-ink">
-                      Konfirmasi detail booking
+                      {t('Konfirmasi detail booking')}
                     </h3>
                   </div>
 
                   <dl className="grid gap-3 rounded-dd-lg bg-dd-surface-muted p-4 text-sm divide-y divide-dd-line/50">
                     <div className="flex items-center justify-between py-2 first:pt-0">
-                      <dt className="text-xs text-dd-muted">Studio & Lokasi</dt>
+                      <dt className="text-xs text-dd-muted">{t('Studio & Lokasi')}</dt>
                       <dd className="font-semibold text-dd-ink">{slot.branch.name}</dd>
                     </div>
                     <div className="flex items-center justify-between py-2">
-                      <dt className="text-xs text-dd-muted">Jenis Kelas</dt>
+                      <dt className="text-xs text-dd-muted">{t('Jenis Kelas')}</dt>
                       <dd className="font-semibold text-dd-ink">{slot.classType.name}</dd>
                     </div>
                     <div className="flex items-center justify-between py-2">
-                      <dt className="text-xs text-dd-muted">Waktu Sesi</dt>
+                      <dt className="text-xs text-dd-muted">{t('Waktu Sesi')}</dt>
                       <dd className="font-semibold text-dd-ink">
-                        {dateTime(slot.startAt, slot.timezone)}
+                        {dateTime(slot.startAt, slot.timezone, localeIntl(bahasa))}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between py-2">
-                      <dt className="text-xs text-dd-muted">Instruktur</dt>
+                      <dt className="text-xs text-dd-muted">{t('Instruktur')}</dt>
                       <dd className="font-semibold text-dd-ink">
-                        {slot.instructor?.displayName ?? 'Tim Daily Dose'}
+                        {slot.instructor?.displayName ?? t('Tim Daily Dose')}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between py-2">
-                      <dt className="text-xs text-dd-muted">Paket Digunakan</dt>
+                      <dt className="text-xs text-dd-muted">{t('Paket Digunakan')}</dt>
                       <dd className="font-semibold text-dd-ink truncate max-w-[200px] sm:max-w-xs">
                         {selectedPackage?.name}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between py-2 last:pb-0">
-                      <dt className="text-xs text-dd-muted">Saldo Sesi</dt>
+                      <dt className="text-xs text-dd-muted">{t('Saldo Sesi')}</dt>
                       <dd className="font-semibold text-dd-forest">
-                        {selectedPackage?.available} → {selectedPackage?.projectedAvailable} sesi
+                        {t('{awal} → {akhir} sesi', { awal: selectedPackage?.available ?? 0, akhir: selectedPackage?.projectedAvailable ?? 0 })}
                       </dd>
                     </div>
                   </dl>
@@ -728,16 +740,16 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                       leadingIcon={<ArrowLeft className="size-4" aria-hidden="true" />}
                       onClick={() => setStep('select')}
                     >
-                      Kembali ubah paket
+                      {t('Kembali ubah paket')}
                     </Button>
                     <Button
                       disabled={status === 'submitting'}
                       loading={status === 'submitting'}
-                      loadingLabel="Mengonfirmasi…"
+                      loadingLabel={t('Mengonfirmasi…')}
                       type="submit"
                       leadingIcon={<CalendarCheck2 className="size-4" aria-hidden="true" />}
                     >
-                      Ya, konfirmasi booking
+                      {t('Ya, konfirmasi booking')}
                     </Button>
                   </div>
                 </section>
@@ -749,29 +761,31 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
               <div className="rounded-dd-xl border border-dd-brass/50 bg-dd-brass-soft p-5 sm:p-6">
                 <ShieldCheck className="size-8 text-dd-forest" />
                 <h3 className="mt-3 text-lg font-semibold text-dd-ink">
-                  Kebijakan & panduan studio
+                  {t('Kebijakan & panduan studio')}
                 </h3>
                 <ul className="mt-4 space-y-3 text-sm leading-6 text-dd-muted">
                   <li className="flex gap-2">
                     <Check className="mt-1 size-4 shrink-0 text-dd-forest" />
-                    <span>Satu sesi akan langsung direservasi atas nama akun Anda.</span>
+                    <span>{t('Satu sesi akan langsung direservasi atas nama akun Anda.')}</span>
                   </li>
                   <li className="flex gap-2">
                     <Check className="mt-1 size-4 shrink-0 text-dd-forest" />
                     <span>
-                      Permohonan reschedule mandiri dapat diajukan hingga tepat <strong>H-24</strong> sebelum sesi dimulai.
+                      {sisipkan(t('Permohonan reschedule mandiri dapat diajukan hingga tepat {batas} sebelum sesi dimulai.'), {
+                        batas: <strong>H-24</strong>,
+                      })}
                     </span>
                   </li>
                   <li className="flex gap-2">
                     <Check className="mt-1 size-4 shrink-0 text-dd-forest" />
                     <span>
-                      QR Code Check-in Pass akan terbit dan siap dipindai di pintu masuk studio.
+                      {t('QR Code Check-in Pass akan terbit dan siap dipindai di pintu masuk studio.')}
                     </span>
                   </li>
                   <li className="flex gap-2">
                     <Check className="mt-1 size-4 shrink-0 text-dd-forest" />
                     <span>
-                      Harap hadir 10 menit sebelum kelas dimulai untuk persiapan dan pemanasan.
+                      {t('Harap hadir 10 menit sebelum kelas dimulai untuk persiapan dan pemanasan.')}
                     </span>
                   </li>
                 </ul>
@@ -780,7 +794,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
               <div className="rounded-dd-xl border border-dd-line bg-white p-5 text-xs leading-relaxed text-dd-muted">
                 <p className="flex items-center gap-1.5 font-semibold text-dd-ink mb-1">
                   <MapPin className="size-3.5 text-dd-forest" />
-                  Alamat Studio
+                  {t('Alamat Studio')}
                 </p>
                 <p className="font-semibold text-dd-ink">{slot.branch.name}</p>
                 {slot.branch.address && <p className="mt-1 text-dd-muted">{slot.branch.address}</p>}
@@ -792,7 +806,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                     className="mt-3 inline-flex items-center gap-1.5 font-semibold text-dd-forest no-underline hover:underline"
                   >
                     <MessageCircle className="size-3.5" />
-                    Hubungi WhatsApp studio
+                    {t('Hubungi WhatsApp studio')}
                   </a>
                 ) : (
                   <Link
@@ -800,7 +814,7 @@ export function CustomerBookingFlow({ client = browserBookingClient }: { client?
                     className="mt-3 inline-flex items-center gap-1.5 font-semibold text-dd-forest no-underline hover:underline"
                   >
                     <MessageCircle className="size-3.5" />
-                    Hubungi customer service studio
+                    {t('Hubungi customer service studio')}
                   </Link>
                 )}
               </div>

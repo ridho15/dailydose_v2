@@ -10,6 +10,15 @@ import { PRIVATE_FILE_STORAGE, type PrivateFileStorage } from '../identity/priva
 import { ApiProblem } from '../identity/security';
 import { NotificationWriterService } from '../notifications/notification-writer.service';
 import { WhatsAppGatewayService } from '../notifications/whatsapp-gateway.service';
+import {
+  bahasaPengguna,
+  localeServer,
+  tanggalServer,
+  terjemahkanServer,
+  teks,
+  teksUntuk,
+  type Bahasa,
+} from '../bahasa/bahasa';
 import { periksaNota, type BerkasNota } from './nota-pengeluaran';
 import { CAP_TRANSFER_HONOR, TransferHonorService } from './transfer-honor.service';
 
@@ -267,17 +276,31 @@ export class PembayaranHonorService {
         select: { displayName: true, phone: true, instructorAssignments: { where: { active: true }, select: { branchId: true }, take: 1 } },
       })
       .catch(() => null);
-    const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(b.dibayarPada);
-    const ke = rekening ? ` ke rekening ${rekening.bankName} ****${rekening.akhiran}` : '';
-    const isi = `Honor mengajar bulan ${namaPeriode(b.periode)} sebesar ${rp(b.jumlahRp)} sudah ditransfer${ke} pada ${tanggal}.`;
+    const tanggal = tanggalServer(b.dibayarPada, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    const ke = rekening
+      ? teks(' ke rekening {bank} ****{akhiran}', { bank: rekening.bankName, akhiran: rekening.akhiran })
+      : '';
+    const bulan = (bahasa: Bahasa) =>
+      bahasa === 'id'
+        ? namaPeriode(b.periode)
+        : new Intl.DateTimeFormat(localeServer(bahasa), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+            Date.UTC(Number(b.periode.slice(0, 4)), Number(b.periode.slice(5, 7)) - 1, 15),
+          );
+    const isi = teks('Honor mengajar bulan {bulan} sebesar {jumlah} sudah ditransfer{ke} pada {tanggal}.', {
+      bulan,
+      jumlah: rp(b.jumlahRp),
+      ke,
+      tanggal,
+    });
+    const bahasa = await bahasaPengguna(this.db, b.instructorId);
     await this.notif
       ?.writeForUser(this.db, {
         userId: b.instructorId,
         eventKey: `honor.dibayar:${b.periode}`,
         category: 'PAYMENT',
         tone: 'SUCCESS',
-        title: 'Honor sudah ditransfer',
-        message: isi,
+        title: terjemahkanServer(bahasa, 'Honor sudah ditransfer'),
+        message: teksUntuk(bahasa, isi),
         href: `/workspace/payroll?period=${b.periode}`,
       })
       .catch((e) => this.logger.warn(`Notifikasi honor ${b.instructorId} gagal: ${(e as Error).message}`));
@@ -285,7 +308,11 @@ export class PembayaranHonorService {
       await this.wa
         ?.sendMessage({
           to: orang.phone,
-          text: `Halo ${orang.displayName.split(/\s+/)[0]},\n\n${isi}\n\nRincian kelas ada di menu Payroll aplikasi Daily Dose. Terima kasih.`,
+          text: terjemahkanServer(
+            bahasa,
+            'Halo {nama},\n\n{isi}\n\nRincian kelas ada di menu Payroll aplikasi Daily Dose. Terima kasih.',
+            { nama: orang.displayName.split(/\s+/)[0], isi },
+          ),
           recipientType: 'INSTRUCTOR',
           reminderType: `HONOR_DIBAYAR:${b.periode}`,
           branchId: orang.instructorAssignments[0]?.branchId ?? null,

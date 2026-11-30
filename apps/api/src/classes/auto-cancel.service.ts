@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ClassSlotStatus, PrismaClient, SessionMutationType } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { WhatsAppGatewayService } from '../notifications/whatsapp-gateway.service';
+import { penyelesaiBahasa, tanggalServer, terjemahkanServer } from '../bahasa/bahasa';
 
 export interface AutoCancelEvaluationResult {
   /** `true` bila evaluasi tidak dijalankan karena dinonaktifkan di lingkungan ini (bukan "tidak ada kelas"). */
@@ -182,22 +183,23 @@ export class AutoCancelService {
         if (!claimed) continue;
 
         // 4. Kirim Notifikasi WhatsApp Multi-Pihak
-        const classDateStr = new Intl.DateTimeFormat('id-ID', {
+        const classDateStr = tanggalServer(slot.startAt, {
           dateStyle: 'full',
           timeStyle: 'short',
           timeZone: slot.branch.timezone || 'Asia/Jakarta',
-        }).format(slot.startAt);
+        });
+        const bahasaDari = penyelesaiBahasa(this.db);
 
         // A. Kirim ke Setiap Customer yang Terdaftar
         for (const booking of slot.bookings) {
           if (booking.user?.phone) {
             const customerName = booking.user.displayName || 'Member';
-            const message =
-              `Halo ${customerName},\n\n` +
-              `Kami informasikan bahwa kelas Pilates *${slot.classType.name}* di cabang *${slot.branch.name}* ` +
-              `pada *${classDateStr}* dibatalkan otomatis karena kuota minimum kelas (${minQuota} orang) belum terpenuhi.\n\n` +
-              `Kuota sesi Anda tetap aman dan dapat langsung digunakan untuk memilih jadwal kelas lainnya.\n\n` +
-              `Terima kasih atas pengertian Anda.\n_Daily Dose Pilates_`;
+            const message = terjemahkanServer(
+              await bahasaDari(booking.userId),
+              'Halo {nama},\n\nKami informasikan bahwa kelas Pilates *{kelas}* di cabang *{cabang}* pada *{waktu}* dibatalkan otomatis karena kuota minimum kelas ({minimum} orang) belum terpenuhi.\n\n' +
+                'Kuota sesi Anda tetap aman dan dapat langsung digunakan untuk memilih jadwal kelas lainnya.\n\nTerima kasih atas pengertian Anda.\n_Daily Dose Pilates_',
+              { nama: customerName, kelas: slot.classType.name, cabang: slot.branch.name, waktu: classDateStr, minimum: minQuota },
+            );
 
             await this.whatsapp.sendMessage({
               to: booking.user.phone,
@@ -213,11 +215,12 @@ export class AutoCancelService {
         // B. Kirim ke Instruktur Pengajar
         if (slot.instructor?.phone) {
           const instructorName = slot.instructor.displayName || 'Coach';
-          const instructorMsg =
-            `Halo Coach ${instructorName},\n\n` +
-            `Kelas *${slot.classType.name}* di cabang *${slot.branch.name}* pada *${classDateStr}* ` +
-            `dibatalkan otomatis oleh sistem karena kuota minimum (${minQuota} peserta) tidak terpenuhi.\n\n` +
-            `Jadwal mengajar Anda telah dibebaskan. Terima kasih.\n_Daily Dose Pilates_`;
+          const instructorMsg = terjemahkanServer(
+            await bahasaDari(slot.instructorId),
+            'Halo Coach {nama},\n\nKelas *{kelas}* di cabang *{cabang}* pada *{waktu}* dibatalkan otomatis oleh sistem karena kuota minimum ({minimum} peserta) tidak terpenuhi.\n\n' +
+              'Jadwal mengajar Anda telah dibebaskan. Terima kasih.\n_Daily Dose Pilates_',
+            { nama: instructorName, kelas: slot.classType.name, cabang: slot.branch.name, waktu: classDateStr, minimum: minQuota },
+          );
 
           await this.whatsapp.sendMessage({
             to: slot.instructor.phone,
@@ -243,11 +246,12 @@ export class AutoCancelService {
 
         for (const staff of branchStaff) {
           if (staff.phone) {
-            const staffMsg =
-              `[NOTIFIKASI OPERASIONAL DD]\n` +
-              `Kelas *${slot.classType.name}* di cabang *${slot.branch.name}* pada *${classDateStr}* ` +
-              `telah DIBATALKAN OTOMATIS (Peserta: ${bookedCount}/${minQuota}).\n\n` +
-              `Seluruh peserta telah diinfokan melalui WhatsApp.`;
+            const staffMsg = terjemahkanServer(
+              await bahasaDari(staff.id),
+              '[NOTIFIKASI OPERASIONAL DD]\nKelas *{kelas}* di cabang *{cabang}* pada *{waktu}* telah DIBATALKAN OTOMATIS (Peserta: {peserta}/{minimum}).\n\n' +
+                'Seluruh peserta telah diinfokan melalui WhatsApp.',
+              { kelas: slot.classType.name, cabang: slot.branch.name, waktu: classDateStr, peserta: bookedCount, minimum: minQuota },
+            );
 
             await this.whatsapp.sendMessage({
               to: staff.phone,

@@ -24,6 +24,7 @@ import { DateInput, SearchInput, SelectInput } from '../components/forms';
 import { formatRupiah } from '../lib/formatters';
 import { statusLabel } from '../lib/status-labels';
 import { ADMIN_PAGE_SIZE, pageOffset } from '../lib/pagination';
+import { localeIntl, useBahasa, type Terjemah } from '../lib/bahasa';
 
 /** Opsi filter antrean; status lain (mis. PAID) ditampilkan lewat `statusLabel`. */
 // Label status pembayaran sama dengan yang dibaca member di halaman pesanannya.
@@ -112,41 +113,42 @@ const rowClasses: Record<PaymentRowState, string> = {
   default: 'border-l-4 border-l-transparent bg-white',
 };
 
-const sessionSummary = (item: ReviewPurchase) => {
+const sessionSummary = (item: ReviewPurchase, t: Terjemah, locale: string) => {
   const activation = item.activationSummary;
-  if (!activation) return <span className="text-xs text-dd-muted">Paket belum diaktifkan</span>;
+  if (!activation) return <span className="text-xs text-dd-muted">{t('Paket belum diaktifkan')}</span>;
   const expiryDate = activation.expiryAt ? new Date(activation.expiryAt) : null;
   const expiryFormatted =
     expiryDate && Number.isFinite(expiryDate.getTime())
-      ? expiryDate.toLocaleDateString('id-ID')
-      : 'Tanggal tidak valid';
+      ? expiryDate.toLocaleDateString(locale)
+      : t('Tanggal tidak valid');
   return (
     <div className="text-xs leading-5">
       <strong className="block text-sm text-dd-ink">
-        {activation.available} tersedia
-        {activation.available === 0 && activation.status === 'ACTIVE' ? ' · sesi telah habis' : ''}
+        {activation.available === 0 && activation.status === 'ACTIVE'
+          ? t('{n} tersedia · sesi telah habis', { n: activation.available })
+          : t('{n} tersedia', { n: activation.available })}
       </strong>
       <span className="text-dd-muted">
-        {activation.reserved} dipesan · {activation.used} terpakai
+        {t('{dipesan} dipesan · {terpakai} terpakai', { dipesan: activation.reserved, terpakai: activation.used })}
       </span>
       <span className="block text-dd-muted">
         {activation.status === 'EXPIRED'
-          ? '0 sesi dapat digunakan'
-          : `Berlaku hingga ${expiryFormatted}`}
+          ? t('0 sesi dapat digunakan')
+          : t('Berlaku hingga {tanggal}', { tanggal: expiryFormatted })}
       </span>
     </div>
   );
 };
 
-const ageLabel = (submittedAt: Date | string) => {
+const ageLabel = (submittedAt: Date | string, t: Terjemah) => {
   const time = new Date(submittedAt).getTime();
   const hours = Math.max(
     0,
     Math.floor((Date.now() - (Number.isNaN(time) ? Date.now() : time)) / 3_600_000),
   );
-  if (hours < 1) return 'Kurang dari 1 jam';
-  if (hours < 24) return `${hours} jam`;
-  return `${Math.floor(hours / 24)} hari`;
+  if (hours < 1) return t('Kurang dari 1 jam');
+  if (hours < 24) return t('{n} jam', { n: hours });
+  return t('{n} hari', { n: Math.floor(hours / 24) });
 };
 
 const queueUrlWithoutLegacyDetail = () => {
@@ -166,6 +168,7 @@ export function PurchaseReviewView({
   client?: PurchaseReviewClient;
   branchOverride?: { id: string; name: string; timezone: string; code?: string };
 }) {
+  const { t, bahasa } = useBahasa();
   const router = useTrackedRouter();
   const sessionContext = useSessionContext();
   const feedback = useOptionalAppFeedback();
@@ -373,11 +376,11 @@ export function PurchaseReviewView({
       if (feedback) {
         feedback.showAlert({
           tone: "danger",
-          title: "Batas waktu transfer kedaluwarsa",
-          message: `Batas waktu pembayaran untuk ${item.customer.displayName} telah berakhir pada ${safeFormatDateTime(item.paymentExpiresAt)}. Pesanan transfer bank yang kedaluwarsa tidak dapat disetujui.`,
+          title: t('Batas waktu transfer kedaluwarsa'),
+          message: t('Batas waktu pembayaran untuk {nama} telah berakhir pada {waktu}. Pesanan transfer bank yang kedaluwarsa tidak dapat disetujui.', { nama: item.customer.displayName, waktu: safeFormatDateTime(item.paymentExpiresAt) }),
         });
       } else {
-        setError("Batas waktu pembayaran telah kedaluwarsa. Transaksi ini tidak dapat disetujui.");
+        setError(t('Batas waktu pembayaran telah kedaluwarsa. Transaksi ini tidak dapat disetujui.'));
       }
       return;
     }
@@ -385,20 +388,26 @@ export function PurchaseReviewView({
       if (feedback) {
         feedback.showAlert({
           tone: "warning",
-          title: "Bukti transfer belum diunggah",
-          message: `Pelanggan ${item.customer.displayName} belum mengunggah bukti transfer bank. Buka "Periksa detail" untuk mengunggah bukti manual staf jika pembayaran diterima langsung.`,
+          title: t('Bukti transfer belum diunggah'),
+          message: t('Pelanggan {nama} belum mengunggah bukti transfer bank. Buka "Periksa detail" untuk mengunggah bukti manual staf jika pembayaran diterima langsung.', { nama: item.customer.displayName }),
         });
       } else {
-        setError("Bukti transfer belum diunggah oleh pelanggan. Buka \"Periksa detail\" untuk mengunggah bukti manual staf.");
+        setError(t('Bukti transfer belum diunggah oleh pelanggan. Buka "Periksa detail" untuk mengunggah bukti manual staf.'));
       }
       return;
     }
     const confirmed = feedback
       ? await feedback.confirm({
           tone: 'warning',
-          title: 'Setujui pembayaran',
-          message: `${item.customer.displayName} · ${item.branch.name} · ${item.packageNameSnapshot} · ${formatRupiah(item.payableAmountRpSnapshot ?? item.priceRpSnapshot)}. Paket pelanggan akan diaktifkan dan ledger pembelian dibuat. Versi ${item.version}.`,
-          confirmLabel: 'Setujui dan aktifkan paket',
+          title: t('Setujui pembayaran'),
+          message: t('{nama} · {cabang} · {paket} · {nominal}. Paket pelanggan akan diaktifkan dan ledger pembelian dibuat. Versi {versi}.', {
+            nama: item.customer.displayName,
+            cabang: item.branch.name,
+            paket: item.packageNameSnapshot,
+            nominal: formatRupiah(item.payableAmountRpSnapshot ?? item.priceRpSnapshot),
+            versi: item.version,
+          }),
+          confirmLabel: t('Setujui dan aktifkan paket'),
         })
       : testAuthority;
     if (!confirmed) return;
@@ -410,8 +419,17 @@ export function PurchaseReviewView({
       if (result.extension?.targetCustomerPackageId) {
         feedback?.showToast({
           tone: 'success',
-          title: 'Perpanjangan disetujui',
-          message: `${result.extension.targetPackageName ?? item.packageNameSnapshot} diperpanjang +${result.extension.days} hari${result.extension.validUntilAfter ? ` hingga ${safeFormatDateTime(result.extension.validUntilAfter)}` : ''}.`,
+          title: t('Perpanjangan disetujui'),
+          message: result.extension.validUntilAfter
+            ? t('{paket} diperpanjang +{hari} hari hingga {tanggal}.', {
+                paket: result.extension.targetPackageName ?? item.packageNameSnapshot,
+                hari: result.extension.days,
+                tanggal: safeFormatDateTime(result.extension.validUntilAfter),
+              })
+            : t('{paket} diperpanjang +{hari} hari.', {
+                paket: result.extension.targetPackageName ?? item.packageNameSnapshot,
+                hari: result.extension.days,
+              }),
           correlationReference: result.purchase.auditReference ?? undefined,
         });
         router.push(`/ledger/${encodeURIComponent(result.extension.targetCustomerPackageId)}`);
@@ -419,8 +437,12 @@ export function PurchaseReviewView({
       }
       feedback?.showToast({
         tone: 'success',
-        title: 'Pembayaran disetujui',
-        message: `${result.customerPackage?.packageName ?? item.packageNameSnapshot} aktif dengan ${result.customerPackage?.available ?? 0} sesi.${result.ledgerEntry?.id ? ` Ledger ${result.ledgerEntry.id}.` : ''}`,
+        title: t('Pembayaran disetujui'),
+        message:
+          t('{paket} aktif dengan {n} sesi.', {
+            paket: result.customerPackage?.packageName ?? item.packageNameSnapshot,
+            n: result.customerPackage?.available ?? 0,
+          }) + (result.ledgerEntry?.id ? ` ${t('Ledger {id}.', { id: result.ledgerEntry.id })}` : ''),
         correlationReference: result.purchase.auditReference ?? undefined,
       });
       await load();
@@ -436,17 +458,17 @@ export function PurchaseReviewView({
     return (
       <AlertBanner
         tone="warning"
-        title="Sesi telah berakhir"
-        message="Masuk kembali sebelum membuka antrean pembayaran."
+        title={t('Sesi telah berakhir')}
+        message={t('Masuk kembali sebelum membuka antrean pembayaran.')}
       />
     );
-  if (!sessionReady) return <Skeleton label="Memuat sesi dan izin pembayaran" />;
+  if (!sessionReady) return <Skeleton label={t('Memuat sesi dan izin pembayaran')} />;
   if (!canReview)
     return (
       <AlertBanner
         tone="danger"
-        title="Akses antrean tidak tersedia"
-        message="Role Anda tidak memiliki izin untuk memeriksa pembayaran."
+        title={t('Akses antrean tidak tersedia')}
+        message={t('Role Anda tidak memiliki izin untuk memeriksa pembayaran.')}
       />
     );
 
@@ -515,18 +537,18 @@ export function PurchaseReviewView({
         href={detailHref(item.id)}
         leadingIcon={<Eye className="size-4" />}
       >
-        Periksa detail
+        {t('Periksa detail')}
       </ButtonLink>
       <Button
         variant="secondary"
         disabled={previewLoading || !item.paymentProof || item.paymentProof.scanStatus !== 'CLEAN'}
         onClick={() => void openPreview(item)}
       >
-        Preview bukti
+        {t('Preview bukti')}
       </Button>
       {canDecideItem(item) && isPendingDecision(item.status) && isOwnRecord(item) && (
         <span className="self-center text-xs text-dd-muted">
-          Dicatat oleh Anda — disetujui penyetuju lain.
+          {t('Dicatat oleh Anda — disetujui penyetuju lain.')}
         </span>
       )}
       {canDecideItem(item) && isPendingDecision(item.status) && !isOwnRecord(item) && (
@@ -535,14 +557,14 @@ export function PurchaseReviewView({
           disabled={mutatingId === item.id || (Boolean(item.paymentProof) && !viewedProofIds.has(item.id))}
           title={
             item.paymentProof && !viewedProofIds.has(item.id)
-              ? 'Buka "Preview bukti" terlebih dahulu sebelum menyetujui.'
+              ? t('Buka "Preview bukti" terlebih dahulu sebelum menyetujui.')
               : item.paymentMethod === 'BANK_TRANSFER' && !item.paymentProof
-                ? 'Bukti transfer belum diunggah. Klik untuk melihat instruksi.'
+                ? t('Bukti transfer belum diunggah. Klik untuk melihat instruksi.')
                 : undefined
           }
           onClick={() => void approve(item)}
         >
-          <CheckCircle2 className="size-4" /> {mutatingId === item.id ? 'Memproses…' : 'Setujui'}
+          <CheckCircle2 className="size-4" /> {mutatingId === item.id ? t('Memproses…') : t('Setujui')}
         </Button>
       )}
     </div>
@@ -551,16 +573,16 @@ export function PurchaseReviewView({
   return (
     <section className="space-y-5" aria-labelledby="payment-review-title">
       <AdminPageHeader
-        title="Antrean Pembayaran"
+        title={t('Antrean Pembayaran')}
         titleId="payment-review-title"
-        description="Periksa bukti privat dan snapshot transaksi. Keputusan hanya dapat diambil oleh peran yang berwenang (Finance, Manager, dan Super Owner)."
+        description={t('Periksa bukti privat dan snapshot transaksi. Keputusan hanya dapat diambil oleh peran yang berwenang (Finance, Manager, dan Super Owner).')}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-dd-muted">
-              {generatedAt ? `Diperbarui ${safeFormatDateTime(generatedAt)}` : 'Belum dimuat'}
+              {generatedAt ? t('Diperbarui {waktu}', { waktu: safeFormatDateTime(generatedAt) }) : t('Belum dimuat')}
             </span>
             {canRecord && saleBranches.length > 0 && (
-              <Button onClick={() => setSaleOpen(true)}>Catat penjualan</Button>
+              <Button onClick={() => setSaleOpen(true)}>{t('Catat penjualan')}</Button>
             )}
             <Button
               variant="secondary"
@@ -573,7 +595,7 @@ export function PurchaseReviewView({
               }
               onClick={() => void load()}
             >
-              Segarkan
+              {t('Segarkan')}
             </Button>
           </div>
         }
@@ -590,7 +612,7 @@ export function PurchaseReviewView({
               onClick={() => changeFilters({ status: value, cursor: undefined, page: 1 })}
               className={`rounded-dd-lg border bg-white p-4 text-left transition hover:border-dd-forest ${active ? 'border-dd-forest ring-1 ring-dd-forest/20' : 'border-dd-line'}`}
             >
-              <span className="block text-xs font-semibold text-dd-muted">{label}</span>
+              <span className="block text-xs font-semibold text-dd-muted">{t(label)}</span>
               <strong className="mt-2 block text-2xl text-dd-ink">
                 {count.toLocaleString('id-ID')}
               </strong>
@@ -601,13 +623,13 @@ export function PurchaseReviewView({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Panel className="p-4">
-          <span className="text-xs font-semibold text-dd-muted">Nilai dalam hasil filter</span>
+          <span className="text-xs font-semibold text-dd-muted">{t('Nilai dalam hasil filter')}</span>
           <strong className="mt-1 block text-xl text-dd-ink">
             {formatRupiah(summary.totalAmountRp)}
           </strong>
         </Panel>
         <Panel className="p-4">
-          <span className="text-xs font-semibold text-dd-muted">Menunggu lebih dari 24 jam</span>
+          <span className="text-xs font-semibold text-dd-muted">{t('Menunggu lebih dari 24 jam')}</span>
           <strong className="mt-1 block text-xl text-dd-ink">{summary.agingOver24Hours}</strong>
         </Panel>
       </div>
@@ -615,7 +637,7 @@ export function PurchaseReviewView({
       <FilterBar>
         {availableBranches.length > 0 && (
           <SelectInput
-            label="Cabang"
+            label={t('Cabang')}
             value={filters.branchId ?? (sessionContext?.hasCapability('branch:all') ? 'ALL' : (activeBranch?.id ?? 'ALL'))}
             onChange={(event) =>
               changeFilters({
@@ -625,7 +647,7 @@ export function PurchaseReviewView({
               })
             }
           >
-            <option value="ALL">Semua Cabang</option>
+            <option value="ALL">{t('Semua Cabang')}</option>
             {availableBranches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -635,29 +657,29 @@ export function PurchaseReviewView({
         )}
         <SearchInput
           wrapperClassName="min-w-56 flex-1"
-          label="Cari pelanggan atau transaksi"
+          label={t('Cari pelanggan atau transaksi')}
           leadingIcon={<Search className="size-4" />}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Nama, telepon, atau ID transaksi"
+          placeholder={t('Nama, telepon, atau ID transaksi')}
         />
         <SelectInput
-          label="Status"
+          label={t('Status')}
           value={filters.status ?? 'PENDING'}
           onChange={(event) => changeFilters({ status: event.target.value, cursor: undefined })}
         >
-          <option value="PENDING">Menunggu pemeriksaan</option>
-          <option value="ALL">Semua status</option>
+          <option value="PENDING">{t('Menunggu pemeriksaan')}</option>
+          <option value="ALL">{t('Semua status')}</option>
           {Object.entries(statusLabels)
             .filter(([value]) => value !== 'PENDING')
             .map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {t(label)}
               </option>
             ))}
         </SelectInput>
         <DateInput
-          label="Dari"
+          label={t('Dari')}
           value={dateInput(filters.from)}
           onChange={(event) =>
             changeFilters({
@@ -667,7 +689,7 @@ export function PurchaseReviewView({
           }
         />
         <DateInput
-          label="Sampai"
+          label={t('Sampai')}
           value={dateInput(filters.until)}
           onChange={(event) =>
             changeFilters({
@@ -690,23 +712,23 @@ export function PurchaseReviewView({
             });
           }}
         >
-          Reset filter
+          {t('Reset filter')}
         </Button>
       </FilterBar>
 
       {error && (
         <AlertBanner
           tone="danger"
-          title="Antrean belum dapat diproses"
-          message={error}
+          title={t('Antrean belum dapat diproses')}
+          message={t(error)}
           onDismiss={() => setError('')}
-          action={{ label: 'Coba lagi', onSelect: () => void load() }}
+          action={{ label: t('Coba lagi'), onSelect: () => void load() }}
         />
       )}
 
       <div
         className="flex flex-wrap gap-x-5 gap-y-2 rounded-dd-md border border-dd-line bg-white px-4 py-3 text-xs text-dd-muted"
-        aria-label="Legenda status baris pembayaran"
+        aria-label={t('Legenda status baris pembayaran')}
       >
         {[
           ['bg-dd-success-soft border-dd-forest', 'Paket aktif'],
@@ -716,7 +738,7 @@ export function PurchaseReviewView({
         ].map(([classes, label]) => (
           <span key={label} className="inline-flex items-center gap-2">
             <span className={`size-3 rounded-sm border-l-2 ${classes}`} aria-hidden="true" />
-            {label}
+            {t(label!)}
           </span>
         ))}
       </div>
@@ -728,17 +750,17 @@ export function PurchaseReviewView({
         rowKey={(item) => item.id}
         emptyTitle={
           filters.q
-            ? 'Transaksi tidak ditemukan'
+            ? t('Transaksi tidak ditemukan')
             : filters.status === 'PENDING'
-              ? 'Antrean pembayaran kosong'
-              : 'Daftar transaksi kosong'
+              ? t('Antrean pembayaran kosong')
+              : t('Daftar transaksi kosong')
         }
         emptyDescription={
           filters.q
-            ? 'Ubah pencarian atau reset filter untuk melihat hasil lain.'
+            ? t('Ubah pencarian atau reset filter untuk melihat hasil lain.')
             : filters.status === 'PENDING'
-              ? 'Tidak ada transaksi baru yang menunggu verifikasi saat ini. Anda dapat memeriksa riwayat seluruh transaksi yang telah diproses.'
-              : 'Tidak ada transaksi yang perlu ditampilkan pada filter ini.'
+              ? t('Tidak ada transaksi baru yang menunggu verifikasi saat ini. Anda dapat memeriksa riwayat seluruh transaksi yang telah diproses.')
+              : t('Tidak ada transaksi yang perlu ditampilkan pada filter ini.')
         }
         emptyAction={
           filters.status === 'PENDING' && !filters.q ? (
@@ -746,7 +768,7 @@ export function PurchaseReviewView({
               variant="secondary"
               onClick={() => changeFilters({ status: 'ALL', cursor: undefined, page: 1 })}
             >
-              Lihat Riwayat Semua Transaksi
+              {t('Lihat Riwayat Semua Transaksi')}
             </Button>
           ) : filters.q ? (
             <Button
@@ -756,7 +778,7 @@ export function PurchaseReviewView({
                 changeFilters({ q: undefined, cursor: undefined, page: 1 });
               }}
             >
-              Hapus Pencarian
+              {t('Hapus Pencarian')}
             </Button>
           ) : undefined
         }
@@ -764,60 +786,62 @@ export function PurchaseReviewView({
         rowClassName={(item) => rowClasses[paymentRowState(item)]}
         mobileCardClassName={(item) => rowClasses[paymentRowState(item)]}
         rowDescription={(item) =>
-          `${item.customer.displayName}, ${statusLabels[item.status] ?? statusLabel(item.status)}, ${item.activationSummary?.status === 'ACTIVE' ? 'paket aktif' : 'paket belum aktif'}`
+          `${item.customer.displayName}, ${statusLabels[item.status] ? t(statusLabels[item.status]!) : statusLabel(item.status)}, ${item.activationSummary?.status === 'ACTIVE' ? t('paket aktif') : t('paket belum aktif')}`
         }
         columns={[
           {
             id: 'customer',
-            header: 'Pelanggan',
+            header: t('Pelanggan'),
             cell: (item) => (
               <div>
                 <strong>{item.customer.displayName}</strong>
                 <p className="text-xs text-dd-muted">
                   {item.customer.email ? `${item.customer.email} · ` : ''}
-                  {item.customer.phoneMasked ?? 'Kontak termasking tidak tersedia'}
+                  {item.customer.phoneMasked ?? t('Kontak termasking tidak tersedia')}
                 </p>
                 {item.recordedBy && (
                   <p className="mt-1 text-xs font-semibold text-dd-forest">
-                    Dicatat staf · {item.recordedBy.displayName}
+                    {t('Dicatat staf · {nama}', { nama: item.recordedBy.displayName })}
                     {item.paymentMethod && assistedPaymentMethodLabels[item.paymentMethod as keyof typeof assistedPaymentMethodLabels]
-                      ? ` · ${assistedPaymentMethodLabels[item.paymentMethod as keyof typeof assistedPaymentMethodLabels]}`
+                      ? ` · ${t(assistedPaymentMethodLabels[item.paymentMethod as keyof typeof assistedPaymentMethodLabels])}`
                       : ''}
                   </p>
                 )}
               </div>
             ),
           },
-          { id: 'branch', header: 'Cabang', cell: (item) => <Badge>{item.branch.name}</Badge> },
+          { id: 'branch', header: t('Cabang'), cell: (item) => <Badge>{item.branch.name}</Badge> },
           {
             id: 'package',
-            header: 'Paket',
+            header: t('Paket'),
             cell: (item) => (
               <div>
                 <strong>{item.packageNameSnapshot}</strong>
                 <p className="text-xs text-dd-muted">
                   {item.extension
-                    ? `Perpanjang: ${item.extension.targetPackageName ?? 'Paket member'} (+${item.extension.days} hari)`
-                    : `${item.sessionCountSnapshot} sesi · ${item.durationDaysSnapshot} hari`}
+                    ? t('Perpanjang: {paket} (+{hari} hari)', { paket: item.extension.targetPackageName ?? t('Paket member'), hari: item.extension.days })
+                    : t('{n} sesi · {hari} hari', { n: item.sessionCountSnapshot, hari: item.durationDaysSnapshot })}
                 </p>
               </div>
             ),
           },
           {
             id: 'amount',
-            header: 'Nominal',
+            header: t('Nominal'),
             cell: (item) => (
               <div>
                 <strong>
                   {formatRupiah(item.payableAmountRpSnapshot ?? item.priceRpSnapshot)}
                 </strong>
                 <p className="text-xs text-dd-muted">
-                  Harga {formatRupiah(item.priceRpSnapshot)}
+                  {t('Harga {nominal}', { nominal: formatRupiah(item.priceRpSnapshot) })}
                   {item.packagePromotionId && (
                     <>
                       {' '}
-                      · Promo {item.packagePromotionNameSnapshot} −
-                      {formatRupiah(item.packagePromotionDiscountRpSnapshot ?? 0)}
+                      {t('· Promo {nama} −{nominal}', {
+                        nama: item.packagePromotionNameSnapshot ?? '',
+                        nominal: formatRupiah(item.packagePromotionDiscountRpSnapshot ?? 0),
+                      })}
                     </>
                   )}
                   {item.voucherCodeSnapshot && (
@@ -833,12 +857,12 @@ export function PurchaseReviewView({
           },
           {
             id: 'sessions',
-            header: 'Sesi paket',
-            cell: sessionSummary,
+            header: t('Sesi paket'),
+            cell: (item) => sessionSummary(item, t, localeIntl(bahasa)),
           },
           {
             id: 'proof',
-            header: 'Bukti',
+            header: t('Bukti'),
             cell: (item) =>
               item.paymentProof ? (
                 <div>
@@ -853,41 +877,41 @@ export function PurchaseReviewView({
                     }
                   >
                     {item.paymentProof.scanStatus === 'CLEAN'
-                      ? 'Siap diperiksa'
+                      ? t('Siap diperiksa')
                       : item.paymentProof.scanStatus}
                   </Badge>
                   <p className="mt-1 text-xs text-dd-muted">
-                    Dikirim {safeFormatDateTime(item.submittedAt)}
+                    {t('Dikirim {waktu}', { waktu: safeFormatDateTime(item.submittedAt) })}
                   </p>
                 </div>
               ) : (
-                <Badge tone="warning">Belum ada</Badge>
+                <Badge tone="warning">{t('Belum ada')}</Badge>
               ),
           },
           {
             id: 'age',
-            header: 'Usia / batas',
+            header: t('Usia / batas'),
             cell: (item) => (
               <div>
-                {ageLabel(item.submittedAt)}
+                {ageLabel(item.submittedAt, t)}
                 <p className="text-xs text-dd-muted">
                   {item.paymentExpiresAt
-                    ? `Berakhir ${safeFormatDateTime(item.paymentExpiresAt)}`
-                    : 'Tanpa batas pembayaran'}
+                    ? t('Berakhir {waktu}', { waktu: safeFormatDateTime(item.paymentExpiresAt) })
+                    : t('Tanpa batas pembayaran')}
                 </p>
               </div>
             ),
           },
           {
             id: 'status',
-            header: 'Status',
+            header: t('Status'),
             cell: (item) => (
               <Badge tone={paymentStatusTone(item.status)}>
-                {statusLabels[item.status] ?? statusLabel(item.status)}
+                {statusLabels[item.status] ? t(statusLabels[item.status]!) : statusLabel(item.status)}
               </Badge>
             ),
           },
-          { id: 'action', header: 'Tindakan', cell: (item) => actions(item) },
+          { id: 'action', header: t('Tindakan'), cell: (item) => actions(item) },
         ]}
         mobileCard={(item) => (
           <div className="space-y-3">
@@ -899,17 +923,17 @@ export function PurchaseReviewView({
                 </p>
               </div>
               <Badge tone={paymentStatusTone(item.status)}>
-                {statusLabels[item.status] ?? statusLabel(item.status)}
+                {statusLabels[item.status] ? t(statusLabels[item.status]!) : statusLabel(item.status)}
               </Badge>
             </div>
             <div>
-              <p className="text-xs text-dd-muted">Nominal transfer</p>
+              <p className="text-xs text-dd-muted">{t('Nominal transfer')}</p>
               <strong>{formatRupiah(item.payableAmountRpSnapshot ?? item.priceRpSnapshot)}</strong>
               <p className="mt-1 text-xs text-dd-muted">
-                Bukti dikirim {safeFormatDateTime(item.submittedAt)}
+                {t('Bukti dikirim {waktu}', { waktu: safeFormatDateTime(item.submittedAt) })}
               </p>
             </div>
-            <div>{sessionSummary(item)}</div>
+            <div>{sessionSummary(item, t, localeIntl(bahasa))}</div>
             {actions(item, true)}
           </div>
         )}
@@ -923,7 +947,7 @@ export function PurchaseReviewView({
         hasPrevious={(filters.page ? filters.page > 1 : cursorHistory.length > 0) && !loading}
         hasNext={Boolean(nextCursor) || (totalPages > 1 && (filters.page ?? 1) < totalPages)}
         showPageNumbers
-        totalLabel={`${currentTotal.toLocaleString('id-ID')} transaksi`}
+        totalLabel={t('{n} transaksi', { n: currentTotal.toLocaleString('id-ID') })}
         onPageChange={(target) => {
           changeFilters({ page: target, cursor: undefined }, true);
         }}
@@ -934,18 +958,18 @@ export function PurchaseReviewView({
       <PreviewModal
         open={Boolean(previewItem)}
         title={
-          previewItem ? `Bukti pembayaran ${previewItem.customer.displayName}` : 'Bukti pembayaran'
+          previewItem ? t('Bukti pembayaran {nama}', { nama: previewItem.customer.displayName }) : t('Bukti pembayaran')
         }
-        description="File privat hanya ditampilkan selama pemeriksaan ini."
+        description={t('File privat hanya ditampilkan selama pemeriksaan ini.')}
         onClose={closePreview}
         className="max-w-4xl"
       >
         <div className="min-h-72">
-          {previewLoading && <Skeleton label="Memuat bukti pembayaran" />}
+          {previewLoading && <Skeleton label={t('Memuat bukti pembayaran')} />}
           {!previewLoading && previewUrl && previewType.startsWith('image/') && (
             <img
               src={previewUrl}
-              alt={`Bukti pembayaran ${previewItem?.customer.displayName ?? ''}`}
+              alt={t('Bukti pembayaran {nama}', { nama: previewItem?.customer.displayName ?? '' })}
               className="max-h-[65vh] w-full rounded-dd-lg border border-dd-line bg-white object-contain"
             />
           )}
@@ -953,10 +977,10 @@ export function PurchaseReviewView({
             <object
               data={previewUrl}
               type={previewType}
-              title="Preview bukti pembayaran privat"
+              title={t('Preview bukti pembayaran privat')}
               className="h-[65vh] w-full rounded-dd-lg border border-dd-line bg-white"
             >
-              <p>Preview PDF tidak didukung browser ini.</p>
+              <p>{t('Preview PDF tidak didukung browser ini.')}</p>
             </object>
           )}
           {!previewLoading &&
@@ -965,15 +989,15 @@ export function PurchaseReviewView({
             previewType !== 'application/pdf' && (
               <AlertBanner
                 tone="warning"
-                title="Format tidak didukung"
-                message="Unduh atau minta bukti dalam format JPEG, PNG, WebP, atau PDF."
+                title={t('Format tidak didukung')}
+                message={t('Unduh atau minta bukti dalam format JPEG, PNG, WebP, atau PDF.')}
               />
             )}
           {!previewLoading && !previewUrl && (
             <AlertBanner
               tone="warning"
-              title="Bukti belum dapat ditampilkan"
-              message="Tutup preview lalu coba kembali dari antrean."
+              title={t('Bukti belum dapat ditampilkan')}
+              message={t('Tutup preview lalu coba kembali dari antrean.')}
             />
           )}
 
@@ -981,21 +1005,21 @@ export function PurchaseReviewView({
             <div className="mt-4 space-y-4 border-t border-dd-line pt-4">
               <div className="grid grid-cols-2 gap-3 rounded-dd-lg bg-dd-surface-muted p-4 text-xs sm:grid-cols-4">
                 <div>
-                  <p className="text-dd-muted">ID Transaksi</p>
+                  <p className="text-dd-muted">{t('ID Transaksi')}</p>
                   <p className="font-semibold text-dd-forest">{previewItem.id}</p>
                 </div>
                 <div>
-                  <p className="text-dd-muted">Pelanggan</p>
+                  <p className="text-dd-muted">{t('Pelanggan')}</p>
                   <p className="font-semibold">{previewItem.customer.displayName}</p>
                   <p className="text-dd-muted">{previewItem.customer.phoneMasked || '-'}</p>
                 </div>
                 <div>
-                  <p className="text-dd-muted">Paket & Cabang</p>
+                  <p className="text-dd-muted">{t('Paket & Cabang')}</p>
                   <p className="font-semibold">{previewItem.packageNameSnapshot}</p>
                   <p className="text-dd-muted">{previewItem.branch.name}</p>
                 </div>
                 <div>
-                  <p className="text-dd-muted">Nominal Transfer</p>
+                  <p className="text-dd-muted">{t('Nominal Transfer')}</p>
                   <p className="text-sm font-bold text-dd-forest">
                     {formatRupiah(previewItem.payableAmountRpSnapshot ?? previewItem.priceRpSnapshot)}
                   </p>
@@ -1013,13 +1037,13 @@ export function PurchaseReviewView({
                       className="mt-0.5 size-4 rounded border-dd-line text-dd-forest focus:ring-dd-forest"
                     />
                     <span className="text-xs text-dd-charcoal">
-                      <strong>Konfirmasi Pemeriksaan:</strong> Saya telah memeriksa mutasi rekening / foto bukti transfer di atas dan memvalidasi keabsahan serta nominal transfer sesuai dengan tagihan.
+                      <strong>{t('Konfirmasi Pemeriksaan:')}</strong>{' '}{t('Saya telah memeriksa mutasi rekening / foto bukti transfer di atas dan memvalidasi keabsahan serta nominal transfer sesuai dengan tagihan.')}
                     </span>
                   </label>
 
                   <div className="flex justify-end gap-3">
                     <Button variant="secondary" onClick={closePreview}>
-                      Tutup
+                      {t('Tutup')}
                     </Button>
                     <Button
                       disabled={!modalVerified || mutatingId === previewItem.id}
@@ -1029,7 +1053,7 @@ export function PurchaseReviewView({
                         closePreview();
                       }}
                     >
-                      <CheckCircle2 className="size-4" /> Setujui dan Aktifkan Paket
+                      <CheckCircle2 className="size-4" />{' '}{t('Setujui dan Aktifkan Paket')}
                     </Button>
                   </div>
                 </div>

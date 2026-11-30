@@ -6,8 +6,10 @@ import { LedgerView } from '../ledger-view';
 import { useSessionContext } from '../../session-context';
 import { PenyesuaianForm } from './penyesuaian-form';
 import { RiwayatMasaBerlaku } from './riwayat-masa-berlaku';
+import { useBahasa } from '../../lib/bahasa';
 
 export function SessionAdjustmentsPageView() {
+  const { t } = useBahasa();
   const params = useSearchParams();
   const router = useTrackedRouter();
   const initialMode = params.get('status') === 'HISTORY' ? 'HISTORY' : 'PENDING';
@@ -79,11 +81,10 @@ export function SessionAdjustmentsPageView() {
     <div className="space-y-8">
       <header>
         <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em] text-dd-ink sm:text-[32px]">
-          Penyesuaian sesi
+          {t('Penyesuaian sesi')}
         </h1>
         <p className="m-0 mt-1 text-[17px] text-dd-muted">
-          Hanya Super Owner dan Studio Manager. Setiap perubahan tercatat permanen beserta alasan
-          dan buktinya.
+          {t('Hanya Super Owner dan Studio Manager. Setiap perubahan tercatat permanen beserta alasan dan buktinya.')}
         </p>
       </header>
       <PenyesuaianForm

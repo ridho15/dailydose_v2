@@ -13,6 +13,7 @@ import {
 import { Button } from '../actions';
 import { Modal, useAppFeedback } from '../app-feedback';
 import { masalahBukti, PilihBukti } from '../pilih-bukti';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 export type BookingUntukAksi = {
   id: string;
@@ -45,8 +46,8 @@ const ALASAN: Array<{ kode: KodeAlasanPembatalan; label: string }> = [
 const kunci = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `aksi-${Date.now()}`;
 
-function jadwal(value: Date, timeZone: string) {
-  const hari = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(value);
+function jadwal(value: Date, timeZone: string, locale: string) {
+  const hari = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(value);
   const jam = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(value);
   return { hari, jam };
 }
@@ -65,6 +66,7 @@ export function AksiBooking({
   client?: Klien;
   onBerubah(): void;
 }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const [batasLewat, setBatasLewat] = useState<boolean | null>(null);
   const [pengajuan, setPengajuan] = useState<StatusPembatalanSaya | null>(null);
@@ -109,12 +111,12 @@ export function AksiBooking({
     <div className="space-y-3">
       {menunggu && (
         <p className="m-0 rounded-dd-lg border border-dd-warning-line/60 bg-dd-warning-soft p-3 text-base text-dd-ink" role="status">
-          Pengajuan pembatalan sudah terkirim. Manager studio akan memutuskan; Anda mendapat notifikasi.
+          {t('Pengajuan pembatalan sudah terkirim. Manager studio akan memutuskan; Anda mendapat notifikasi.')}
         </p>
       )}
       {ditolak && !menunggu && (
         <p className="m-0 rounded-dd-lg border border-dd-line bg-dd-surface-muted p-3 text-base text-dd-ink" role="status">
-          Pengajuan pembatalan sebelumnya ditolak. Booking tetap terjadwal.
+          {t('Pengajuan pembatalan sebelumnya ditolak. Booking tetap terjadwal.')}
         </p>
       )}
       <div className="grid gap-2 sm:grid-cols-3">
@@ -127,7 +129,7 @@ export function AksiBooking({
             onClick={() => setTerbuka('pindah')}
             className="text-base"
           >
-            Ganti jadwal
+            {t('Ganti jadwal')}
           </Button>
         )}
         {batasLewat ? (
@@ -140,7 +142,7 @@ export function AksiBooking({
               onClick={() => setTerbuka('ajukan')}
               className="text-base"
             >
-              Ajukan pembatalan
+              {t('Ajukan pembatalan')}
             </Button>
           )
         ) : (
@@ -153,7 +155,7 @@ export function AksiBooking({
             disabled={batasLewat === null}
             className="text-base text-dd-danger"
           >
-            {booking.kursiTeman ? 'Batalkan kursi teman' : 'Batalkan'}
+            {booking.kursiTeman ? t('Batalkan kursi teman') : t('Batalkan')}
           </Button>
         )}
         {booking.bisaTambahTeman && (
@@ -165,7 +167,7 @@ export function AksiBooking({
             onClick={() => setTerbuka('teman')}
             className="text-base"
           >
-            Kursi teman
+            {t('Kursi teman')}
           </Button>
         )}
       </div>
@@ -180,32 +182,32 @@ export function AksiBooking({
         setGalat={setGalat}
         onTutup={tutup}
         onAjukanPembatalan={() => setTerbuka('ajukan')}
-        onSelesai={(hari, jam) => selesai('Jadwal sudah dipindah', `Booking Anda sekarang ${hari} pukul ${jam}.`)}
+        onSelesai={(hari, jam) => selesai(t('Jadwal sudah dipindah'), t('Booking Anda sekarang {hari} pukul {jam}.', { hari, jam }))}
       />
 
       <Modal
         open={terbuka === 'batal'}
-        title={booking.kursiTeman ? 'Batalkan kursi teman?' : 'Batalkan booking ini?'}
-        description={`${booking.className}. Sesi paket kembali utuh karena belum lewat batas 12 jam sebelum kelas.`}
+        title={booking.kursiTeman ? t('Batalkan kursi teman?') : t('Batalkan booking ini?')}
+        description={t('{kelas}. Sesi paket kembali utuh karena belum lewat batas 12 jam sebelum kelas.', { kelas: booking.className })}
         onClose={tutup}
         busy={sibuk}
         footer={
           <div className="grid w-full gap-2 sm:flex sm:justify-end">
             <Button variant="secondary" size="lg" onClick={tutup} disabled={sibuk}>
-              Kembali
+              {t('Kembali')}
             </Button>
             <Button
               variant="danger"
               size="lg"
               loading={sibuk}
-              loadingLabel="Membatalkan…"
+              loadingLabel={t('Membatalkan…')}
               onClick={async () => {
                 if (!client.cancel) return;
                 setSibuk(true);
                 setGalat('');
                 try {
                   await client.cancel(booking.id, 'Dibatalkan member dari Beranda', kunci());
-                  selesai('Booking dibatalkan', 'Sesi paket Anda sudah kembali.');
+                  selesai(t('Booking dibatalkan'), t('Sesi paket Anda sudah kembali.'));
                 } catch (cause) {
                   setGalat(await bookingFailure(cause));
                 } finally {
@@ -213,7 +215,7 @@ export function AksiBooking({
                 }
               }}
             >
-              Ya, batalkan
+              {t('Ya, batalkan')}
             </Button>
           </div>
         }
@@ -231,7 +233,7 @@ export function AksiBooking({
         setGalat={setGalat}
         onTutup={tutup}
         onSelesai={() => {
-          selesai('Pengajuan terkirim', 'Manager studio akan memutuskan. Booking tetap terjadwal sampai diputus.');
+          selesai(t('Pengajuan terkirim'), t('Manager studio akan memutuskan. Booking tetap terjadwal sampai diputus.'));
           void muatStatus();
         }}
       />
@@ -245,7 +247,7 @@ export function AksiBooking({
         galat={galat}
         setGalat={setGalat}
         onTutup={tutup}
-        onSelesai={(nama) => selesai('Kursi teman ditambahkan', `Kursi untuk ${nama} memakai 1 sesi paket Anda.`)}
+        onSelesai={(nama) => selesai(t('Kursi teman ditambahkan'), t('Kursi untuk {nama} memakai 1 sesi paket Anda.', { nama }))}
       />
     </div>
   );
@@ -282,6 +284,7 @@ function GantiJadwal({
   onAjukanPembatalan,
   onSelesai,
 }: LangkahProps & { onAjukanPembatalan(): void; onSelesai(hari: string, jam: string): void }) {
+  const { t, bahasa } = useBahasa();
   const [opsi, setOpsi] = useState<CustomerRescheduleOptions | null>(null);
   const [dipilih, setDipilih] = useState('');
   const [memuat, setMemuat] = useState(false);
@@ -311,8 +314,8 @@ function GantiJadwal({
   return (
     <Modal
       open={open}
-      title="Ganti jadwal"
-      description={`${booking.className}. Pilih jam pengganti di studio yang sama, lalu tekan Pindah.`}
+      title={t('Ganti jadwal')}
+      description={t('{kelas}. Pilih jam pengganti di studio yang sama, lalu tekan Pindah.', { kelas: booking.className })}
       onClose={onTutup}
       busy={sibuk}
       footer={
@@ -322,7 +325,7 @@ function GantiJadwal({
             fullWidth
             disabled={!target}
             loading={sibuk}
-            loadingLabel="Memindahkan…"
+            loadingLabel={t('Memindahkan…')}
             className="text-base"
             onClick={async () => {
               if (!target) return;
@@ -338,7 +341,7 @@ function GantiJadwal({
                   },
                   niat.current,
                 );
-                const waktu = jadwal(target.startAt, target.timezone || booking.timezone);
+                const waktu = jadwal(target.startAt, target.timezone || booking.timezone, localeIntl(bahasa));
                 onSelesai(waktu.hari, waktu.jam);
               } catch (cause) {
                 setGalat(await bookingFailure(cause));
@@ -348,33 +351,33 @@ function GantiJadwal({
               }
             }}
           >
-            {target ? 'Pindah ke jadwal ini' : 'Pilih jadwal dulu'}
+            {target ? t('Pindah ke jadwal ini') : t('Pilih jadwal dulu')}
           </Button>
         ) : undefined
       }
     >
       <div className="space-y-3">
         {galat && <PesanGalat teks={galat} />}
-        {memuat && <p className="m-0 text-base text-dd-muted">Mencari jadwal pengganti…</p>}
+        {memuat && <p className="m-0 text-base text-dd-muted">{t('Mencari jadwal pengganti…')}</p>}
         {lewatBatas && (
           <div className="space-y-3">
             <p className="m-0 text-base text-dd-ink">
-              Ganti jadwal hanya bisa sampai 12 jam sebelum kelas. Bila Anda tidak bisa hadir, ajukan pembatalan.
+              {t('Ganti jadwal hanya bisa sampai 12 jam sebelum kelas. Bila Anda tidak bisa hadir, ajukan pembatalan.')}
             </p>
             <Button variant="secondary" size="lg" fullWidth onClick={onAjukanPembatalan} className="text-base">
-              Ajukan pembatalan
+              {t('Ajukan pembatalan')}
             </Button>
           </div>
         )}
         {opsi && !lewatBatas && pilihan.length === 0 && (
           <p className="m-0 text-base text-dd-ink">
-            Belum ada jadwal pengganti yang masih ada tempat untuk kelas ini. Coba lagi besok, atau booking kelas lain dari Jadwal.
+            {t('Belum ada jadwal pengganti yang masih ada tempat untuk kelas ini. Coba lagi besok, atau booking kelas lain dari Jadwal.')}
           </p>
         )}
         {opsi?.canRequest && pilihan.length > 0 && (
-          <ul className="m-0 grid list-none gap-2 p-0" aria-label="Jadwal pengganti">
+          <ul className="m-0 grid list-none gap-2 p-0" aria-label={t('Jadwal pengganti')}>
             {pilihan.map((item) => {
-              const waktu = jadwal(item.startAt, item.timezone || booking.timezone);
+              const waktu = jadwal(item.startAt, item.timezone || booking.timezone, localeIntl(bahasa));
               const aktif = item.id === dipilih;
               return (
                 <li key={item.id}>
@@ -391,7 +394,7 @@ function GantiJadwal({
                         {waktu.hari}, {waktu.jam}
                       </span>
                       <span className="block text-base text-dd-muted">
-                        {[item.instructor?.displayName, `${item.availableCapacity} tempat tersisa`].filter(Boolean).join(' · ')}
+                        {[item.instructor?.displayName, t('{n} tempat tersisa', { n: item.availableCapacity })].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     {aktif && <Check className="size-6 shrink-0 text-dd-forest" aria-hidden="true" />}
@@ -407,6 +410,7 @@ function GantiJadwal({
 }
 
 function AjukanPembatalan({ open, booking, client, sibuk, setSibuk, galat, setGalat, onTutup, onSelesai }: LangkahProps & { onSelesai(): void }) {
+  const { t } = useBahasa();
   const [kode, setKode] = useState<KodeAlasanPembatalan | null>(null);
   const [lainnya, setLainnya] = useState('');
   const [bukti, setBukti] = useState<File | null>(null);
@@ -424,8 +428,8 @@ function AjukanPembatalan({ open, booking, client, sibuk, setSibuk, galat, setGa
   return (
     <Modal
       open={open}
-      title="Ajukan pembatalan"
-      description={`${booking.className}. Sudah kurang dari 12 jam sebelum kelas, jadi Manager studio yang memutuskan. Bila disetujui, sesi Anda kembali.`}
+      title={t('Ajukan pembatalan')}
+      description={t('{kelas}. Sudah kurang dari 12 jam sebelum kelas, jadi Manager studio yang memutuskan. Bila disetujui, sesi Anda kembali.', { kelas: booking.className })}
       onClose={onTutup}
       busy={sibuk}
       footer={
@@ -434,7 +438,7 @@ function AjukanPembatalan({ open, booking, client, sibuk, setSibuk, galat, setGa
           fullWidth
           disabled={!siap}
           loading={sibuk}
-          loadingLabel="Mengirim…"
+          loadingLabel={t('Mengirim…')}
           className="text-base"
           onClick={async () => {
             if (!kode || !client.ajukanPembatalanSaya) return;
@@ -450,14 +454,14 @@ function AjukanPembatalan({ open, booking, client, sibuk, setSibuk, galat, setGa
             }
           }}
         >
-          Kirim pengajuan
+          {t('Kirim pengajuan')}
         </Button>
       }
     >
       <div className="space-y-3">
         {galat && <PesanGalat teks={galat} />}
         <fieldset className="m-0 grid gap-2 border-0 p-0">
-          <legend className="mb-2 text-base font-semibold text-dd-ink">Alasan</legend>
+          <legend className="mb-2 text-base font-semibold text-dd-ink">{t('Alasan')}</legend>
           {ALASAN.map((item) => (
             <button
               key={item.kode}
@@ -468,13 +472,13 @@ function AjukanPembatalan({ open, booking, client, sibuk, setSibuk, galat, setGa
                 kode === item.kode ? 'border-dd-forest bg-dd-success-soft text-dd-forest' : 'border-dd-line bg-white text-dd-ink hover:border-dd-forest'
               }`}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </fieldset>
         {kode === 'LAINNYA' && (
           <label className="grid gap-1.5 text-base font-semibold text-dd-ink">
-            Tulis alasannya
+            {t('Tulis alasannya')}
             <textarea
               value={lainnya}
               onChange={(event) => setLainnya(event.target.value)}
@@ -488,7 +492,7 @@ function AjukanPembatalan({ open, booking, client, sibuk, setSibuk, galat, setGa
           wajib={false}
           berkas={bukti}
           onChange={setBukti}
-          petunjuk="Mis. foto surat dokter. Membantu Manager memutuskan lebih cepat."
+          petunjuk={t('Mis. foto surat dokter. Membantu Manager memutuskan lebih cepat.')}
         />
       </div>
     </Modal>
@@ -496,6 +500,7 @@ function AjukanPembatalan({ open, booking, client, sibuk, setSibuk, galat, setGa
 }
 
 function KursiTeman({ open, booking, client, sibuk, setSibuk, galat, setGalat, onTutup, onSelesai }: LangkahProps & { onSelesai(nama: string): void }) {
+  const { t } = useBahasa();
   const [nama, setNama] = useState('');
   const niat = useRef(kunci());
 
@@ -509,8 +514,8 @@ function KursiTeman({ open, booking, client, sibuk, setSibuk, galat, setGalat, o
   return (
     <Modal
       open={open}
-      title="Tambah kursi teman"
-      description={`${booking.className}. Teman tidak perlu punya akun. Kursinya memakai 1 sesi paket Anda.`}
+      title={t('Tambah kursi teman')}
+      description={t('{kelas}. Teman tidak perlu punya akun. Kursinya memakai 1 sesi paket Anda.', { kelas: booking.className })}
       onClose={onTutup}
       busy={sibuk}
       footer={
@@ -519,7 +524,7 @@ function KursiTeman({ open, booking, client, sibuk, setSibuk, galat, setGalat, o
           fullWidth
           disabled={nama.trim().length < 2 || !booking.customerPackageId}
           loading={sibuk}
-          loadingLabel="Menambahkan…"
+          loadingLabel={t('Menambahkan…')}
           className="text-base"
           onClick={async () => {
             if (!booking.customerPackageId) return;
@@ -544,14 +549,14 @@ function KursiTeman({ open, booking, client, sibuk, setSibuk, galat, setGalat, o
             }
           }}
         >
-          Tambah kursi teman
+          {t('Tambah kursi teman')}
         </Button>
       }
     >
       <div className="space-y-3">
         {galat && <PesanGalat teks={galat} />}
         <label className="grid gap-1.5 text-base font-semibold text-dd-ink">
-          Nama teman
+          {t('Nama teman')}
           <input
             value={nama}
             onChange={(event) => setNama(event.target.value)}

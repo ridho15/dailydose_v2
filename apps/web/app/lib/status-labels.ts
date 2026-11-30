@@ -1,3 +1,4 @@
+import { trLabel } from './label-terjemahan';
 /**
  * Label status untuk tampilan staf. Halaman boleh punya peta sendiri untuk arti khusus, tetapi
  * nilai yang tidak dikenal harus melewati `statusLabel` agar enum mentah (mis. WAITING_VERIFICATION)
@@ -68,5 +69,5 @@ function humanize(value: string) {
 
 export function statusLabel(value: string | null | undefined): string {
   if (!value) return '—';
-  return labels[value] ?? humanize(value);
+  return trLabel(labels[value] ?? humanize(value));
 }

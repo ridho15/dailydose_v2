@@ -1,5 +1,6 @@
 import { appLoading } from '../components/app-loading';
 import { notifySessionFailure } from './session-client';
+import { tr } from '../lib/bahasa';
 
 export interface NotificationDeliveryMetrics {
   totalCount: number;
@@ -130,9 +131,9 @@ export const browserOperationsClient: OperationsClient = {
 export function operationsFailure(error: unknown) {
   notifySessionFailure(error);
   const status = (error as { response?: { status?: number } })?.response?.status;
-  if (status === 403) return 'Anda tidak memiliki izin untuk tindakan ini.';
-  if (status === 404) return 'Data tidak ditemukan. Muat ulang halaman.';
-  if (status === 409) return 'Data sudah berubah atau belum waktunya. Muat ulang lalu coba lagi.';
-  if (status === 503) return 'Layanan belum dikonfigurasi. Hubungi administrator sistem.';
-  return 'Permintaan belum berhasil. Periksa koneksi lalu coba lagi.';
+  if (status === 403) return tr('Anda tidak memiliki izin untuk tindakan ini.');
+  if (status === 404) return tr('Data tidak ditemukan. Muat ulang halaman.');
+  if (status === 409) return tr('Data sudah berubah atau belum waktunya. Muat ulang lalu coba lagi.');
+  if (status === 503) return tr('Layanan belum dikonfigurasi. Hubungi administrator sistem.');
+  return tr('Permintaan belum berhasil. Periksa koneksi lalu coba lagi.');
 }

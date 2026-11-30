@@ -13,6 +13,7 @@ import { useSessionContext } from '../session-context';
 import { useReturnTo } from '../lib/return-to';
 import { GoogleIdentityButton } from '../components/auth/google-identity-button';
 import { googleClientId } from '../lib/google-client-id';
+import { useBahasa } from '../lib/bahasa';
 import {
   type RegisterErrors,
   type RegisterFieldName,
@@ -47,6 +48,7 @@ function PasswordField({
   onBlur(event: FocusEvent<HTMLInputElement>): void;
   onChange(event: ChangeEvent<HTMLInputElement>): void;
 }) {
+  const { t } = useBahasa();
   const [visible, setVisible] = useState(false);
   return (
     <FormField
@@ -77,7 +79,7 @@ function PasswordField({
         <button
           type="button"
           className="absolute right-2 flex size-11 items-center justify-center rounded-none text-ed-muted hover:text-ed-ink transition focus-visible:outline-2 focus-visible:outline-ed-forest"
-          aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+          aria-label={t(visible ? 'Sembunyikan {label}' : 'Tampilkan {label}', { label: label.toLowerCase() })}
           aria-pressed={visible}
           disabled={disabled}
           onClick={() => setVisible((current) => !current)}
@@ -101,6 +103,7 @@ function formValues(form: HTMLFormElement): RegisterValues {
 }
 
 export function RegisterView() {
+  const { t } = useBahasa();
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [message, setMessage] = useState('');
   /** Selfie wajib saat mendaftar: staf mencocokkannya dengan wajah member saat check-in. */
@@ -136,9 +139,7 @@ export function RegisterView() {
 
   const handleGoogleFailure = () => {
     setState('error');
-    setMessage(
-      "We couldn't finish signing you up with Google. You can use the form below instead.",
-    );
+    setMessage('Pendaftaran dengan Google belum berhasil. Anda bisa memakai formulir di bawah ini.');
   };
 
   const clearRequestError = () => {
@@ -165,12 +166,12 @@ export function RegisterView() {
 
   return (
     <AuthPageShell
-      eyebrow="Join the studio"
-      title="Create your Daily Dose account"
-      description="Three details and one selfie. That's all it takes, no ID card needed."
+      eyebrow={t('Gabung dengan studio')}
+      title={t('Buat akun Daily Dose Anda')}
+      description={t('Tiga data dan satu selfie. Hanya itu, tanpa perlu KTP.')}
       compactMobileVisual
       visualSrc="/images/public/landing/register-illustration.webp"
-      loginLabel="Sign in"
+      loginLabel={t('Masuk')}
       loginHref={withReturnTo('/sign-in')}
     >
       {/* Kotak Callout Khusus Member Lama Studio (Spesifikasi 5.9 / Tiket T-09) */}
@@ -179,18 +180,17 @@ export function RegisterView() {
           <UserCheck className="size-5 shrink-0 text-ed-forest mt-0.5" />
           <div className="space-y-1">
             <strong className="block font-semibold text-ed-ink">
-              Already trained with us?
+              {t('Pernah berlatih bersama kami?')}
             </strong>
             <p className="text-ed-muted">
-              The studio may have set up your account already. Sign in with the WhatsApp number you
-              gave us.
+              {t('Studio mungkin sudah membuatkan akun Anda. Masuk dengan nomor WhatsApp yang pernah Anda berikan.')}
             </p>
             <Link
               href={withReturnTo('/sign-in')}
               className="inline-flex items-center gap-1 font-bold text-ed-forest hover:text-ed-green hover:underline pt-0.5"
             >
-              <span>Sign in with WhatsApp number</span>
-              <span>&rarr;</span>
+              <span>{t('Masuk dengan nomor WhatsApp')}</span>
+              <span>{'→'}</span>
             </Link>
           </div>
         </div>
@@ -200,7 +200,7 @@ export function RegisterView() {
         <div className="mb-6 space-y-4">
           <div className="rounded-none border border-ed-line bg-ed-tint/30 p-4 shadow-none">
             <p className="mb-3 text-center text-xs font-semibold text-ed-muted">
-              The quickest way to join
+              {t('Cara tercepat untuk bergabung')}
             </p>
             <GoogleIdentityButton
               client={browserIdentityClient}
@@ -210,14 +210,14 @@ export function RegisterView() {
             />
           </div>
           <div className="flex items-center gap-4 text-[13px] font-bold text-ed-muted before:h-px before:flex-1 before:bg-ed-line after:h-px after:flex-1 after:bg-ed-line">
-            or fill in your details
+            {t('atau isi data Anda')}
           </div>
         </div>
       )}
 
       <form
         ref={formRef}
-        aria-label="Create an account"
+        aria-label={t('Buat akun')}
         method="post"
         noValidate
         className="space-y-6"
@@ -234,9 +234,7 @@ export function RegisterView() {
             return;
           }
           if (!selfie) {
-            setSelfieError(
-              'Please take a selfie first. Our team uses it to welcome you at the studio.',
-            );
+            setSelfieError('Ambil selfie terlebih dahulu. Tim kami memakainya untuk menyambut Anda di studio.');
             document.getElementById('register-selfie')?.focus();
             return;
           }
@@ -268,11 +266,11 @@ export function RegisterView() {
             const code = res?.data?.code;
             const details = res?.data?.details;
             if (code === 'PHONE_ALREADY_REGISTERED') {
-              setErrors((prev) => ({ ...prev, phone: 'This WhatsApp number is already registered.' }));
+              setErrors((prev) => ({ ...prev, phone: 'Nomor WhatsApp ini sudah terdaftar.' }));
             } else if (code === 'EMAIL_ALREADY_REGISTERED') {
-              setErrors((prev) => ({ ...prev, email: 'This email is already registered.' }));
+              setErrors((prev) => ({ ...prev, email: 'Email ini sudah terdaftar.' }));
             } else if (code === 'UPLOAD_REJECTED') {
-              setSelfieError('Please use a JPG, PNG, or WEBP photo.');
+              setSelfieError('Gunakan foto JPG, PNG, atau WEBP.');
             }
             setMessage(registrationRequestErrorMessage(status, code, details));
             setState('error');
@@ -283,31 +281,31 @@ export function RegisterView() {
         <div className="flex items-center justify-between gap-2 rounded-none border border-ed-line bg-ed-tint/50 p-2.5 sm:p-3 text-xs">
           <div className="flex items-center gap-2 text-ed-forest font-semibold min-w-0">
             <User className="size-4 shrink-0 text-ed-green" />
-            <span className="truncate">New account</span>
+            <span className="truncate">{t('Akun baru')}</span>
           </div>
           <span className="shrink-0 whitespace-nowrap rounded-none border border-ed-line bg-white px-2.5 py-0.5 font-bold text-ed-forest text-[13px]">
-            About a minute
+            {t('Sekitar satu menit')}
           </span>
         </div>
 
         {/* Section 1: Data Diri & Kontak */}
         <div className="space-y-4 rounded-none border border-ed-line bg-white p-4 sm:p-5">
           <div className="flex items-center gap-2 border-b border-ed-line pb-2 text-[13px] font-bold text-ed-forest">
-            <User className="size-3.5 text-ed-green" /> 1. About you
+            <User className="size-3.5 text-ed-green" /> {t('1. Tentang Anda')}
           </div>
           <TextInput
             id="register-display-name"
-            label="Full name"
+            label={t('Nama lengkap')}
             name="displayName"
             variant="editorial"
             autoComplete="name"
             maxLength={160}
-            placeholder="e.g. Nadia Putri"
+            placeholder={t('mis. Nadia Putri')}
             required
             disabled={loading}
             error={
               errors.displayName ? (
-                <span id={errorId('displayName')}>{errors.displayName}</span>
+                <span id={errorId('displayName')}>{t(errors.displayName)}</span>
               ) : undefined
             }
             aria-describedby={errors.displayName ? errorId('displayName') : undefined}
@@ -316,7 +314,7 @@ export function RegisterView() {
           />
           <TextInput
             id="register-phone"
-            label="WhatsApp number"
+            label={t('Nomor WhatsApp')}
             name="phone"
             variant="editorial"
             type="tel"
@@ -325,24 +323,24 @@ export function RegisterView() {
             placeholder="0812 3456 7890"
             required
             disabled={loading}
-            error={errors.phone ? <span id={errorId('phone')}>{errors.phone}</span> : undefined}
+            error={errors.phone ? <span id={errorId('phone')}>{t(errors.phone)}</span> : undefined}
             aria-describedby={errors.phone ? errorId('phone') : undefined}
             onBlur={handleTextBlur('phone')}
             onChange={handleTextChange('phone')}
           />
           <TextInput
             id="register-email"
-            label="Email"
+            label={t('Email')}
             name="email"
             variant="editorial"
             type="email"
             inputMode="email"
             autoComplete="email"
             maxLength={254}
-            placeholder="you@email.com"
+            placeholder={t('nama@email.com')}
             required
             disabled={loading}
-            error={errors.email ? <span id={errorId('email')}>{errors.email}</span> : undefined}
+            error={errors.email ? <span id={errorId('email')}>{t(errors.email)}</span> : undefined}
             aria-describedby={errors.email ? errorId('email') : undefined}
             onBlur={handleTextBlur('email')}
             onChange={handleTextChange('email')}
@@ -352,14 +350,14 @@ export function RegisterView() {
         {/* Section 2: Keamanan Akun */}
         <div className="space-y-4 rounded-none border border-ed-line bg-white p-4 sm:p-5">
           <div className="flex items-center gap-2 border-b border-ed-line pb-2 text-[13px] font-bold text-ed-forest">
-            <Lock className="size-3.5 text-ed-green" /> 2. Password
+            <Lock className="size-3.5 text-ed-green" /> {t('2. Password')}
           </div>
           <PasswordField
             id="register-password"
-            label="Password"
+            label={t('Password')}
             name="password"
-            placeholder="At least 8 characters"
-            error={errors.password}
+            placeholder={t('Minimal 8 karakter')}
+            error={errors.password && t(errors.password)}
             disabled={loading}
             onBlur={handleTextBlur('password')}
             onChange={handleTextChange('password')}
@@ -369,29 +367,28 @@ export function RegisterView() {
         {/* Section 3: Foto selfie, wajib sejak pendaftaran */}
         <div className="space-y-3 rounded-none border border-ed-line bg-white p-4 sm:p-5">
           <div className="flex items-center gap-2 border-b border-ed-line pb-2 text-[13px] font-bold text-ed-forest">
-            <Camera className="size-3.5 text-ed-green" /> 3. Selfie
+            <Camera className="size-3.5 text-ed-green" /> {t('3. Selfie')}
           </div>
           <p className="text-sm leading-relaxed text-ed-ink">
-            So our team can greet you at check-in and make sure your package is only used by you.
-            Other members never see it.
+            {t('Supaya tim kami bisa menyapa Anda saat check-in dan memastikan paket Anda hanya dipakai oleh Anda. Member lain tidak pernah melihatnya.')}
           </p>
           <div className="flex items-center gap-4">
             {selfiePreview ? (
               <img
                 src={selfiePreview}
-                alt="Your selfie preview"
+                alt={t('Pratinjau selfie Anda')}
                 className="size-24 shrink-0 border border-ed-line object-cover"
               />
             ) : (
               <span className="flex size-24 shrink-0 items-center justify-center border border-ed-line bg-ed-tint/50 p-2 text-center text-xs text-ed-muted">
-                No photo yet
+                {t('Belum ada foto')}
               </span>
             )}
             <label
               htmlFor="register-selfie"
               className="inline-flex min-h-[48px] cursor-pointer items-center justify-center bg-ed-forest px-5 text-sm font-bold text-white transition hover:bg-ed-green focus-within:outline focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-[#09371f]"
             >
-              {selfie ? 'Retake' : 'Take a selfie'}
+              {selfie ? t('Ambil ulang') : t('Ambil selfie')}
               <input
                 id="register-selfie"
                 name="selfie"
@@ -416,11 +413,11 @@ export function RegisterView() {
               role="alert"
               className="text-xs font-medium text-ed-danger"
             >
-              {selfieError}
+              {t(selfieError)}
             </p>
           ) : (
             <p id="register-selfie-hint" className="text-xs text-ed-muted">
-              Face the light and keep your whole face in frame. You can change it later in Account.
+              {t('Hadapkan wajah ke cahaya dan pastikan seluruh wajah masuk bingkai. Anda bisa menggantinya nanti di Akun.')}
             </p>
           )}
         </div>
@@ -433,8 +430,7 @@ export function RegisterView() {
         >
           <ShieldCheck className="size-5 shrink-0 text-ed-green mt-0.5" />
           <span>
-            Your details stay private and are only used for your Daily Dose membership. Your selfie
-            is seen by studio staff only.
+            {t('Data Anda tetap privat dan hanya dipakai untuk keanggotaan Daily Dose Anda. Selfie Anda hanya dilihat staf studio.')}
           </span>
         </div>
 
@@ -464,36 +460,35 @@ export function RegisterView() {
               }}
             />
             <span className="font-medium">
-              I have read and agree to the{' '}
+              {t('Saya telah membaca dan menyetujui')}{' '}
               <a href="/terms" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                Terms &amp; Conditions
+                {t('Syarat & Ketentuan')}
               </a>{' '}
-              and{' '}
+              {t('dan')}{' '}
               <a href="/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                Privacy Policy
+                {t('Kebijakan Privasi')}
               </a>
-              , including that packages expire at the end of their validity period and can be extended
-              up to 3 times.
+              {t(', termasuk bahwa paket hangus di akhir masa berlakunya dan dapat diperpanjang maksimal 3 kali.')}
             </span>
           </label>
-          {errors.consent && <FieldError id={errorId('consent')}>{errors.consent}</FieldError>}
+          {errors.consent && <FieldError id={errorId('consent')}>{t(errors.consent)}</FieldError>}
         </div>
 
         {/* Submit Action */}
-        <Button type="submit" size="lg" fullWidth loading={loading} loadingLabel="Creating your account…">
-          Create account
+        <Button type="submit" size="lg" fullWidth loading={loading} loadingLabel={t('Membuat akun Anda…')}>
+          {t('Daftarkan akun')}
         </Button>
         {state === 'error' && (
           <div className="space-y-2">
-            <Feedback kind="error">{message}</Feedback>
-            {(message.includes('already registered') || message.includes('already in use')) && (
+            <Feedback kind="error">{t(message)}</Feedback>
+            {(message.includes('sudah terdaftar') || message.includes('sudah dipakai')) && (
               <div className="rounded-none bg-ed-tint/50 p-3 text-center text-xs text-ed-ink border border-ed-line">
-                <span>Already have an account? </span>
+                <span>{t('Sudah punya akun?')} </span>
                 <Link
                   href={withReturnTo('/sign-in')}
                   className="font-bold text-ed-forest hover:underline"
                 >
-                  Sign in &rarr;
+                  {t('Masuk')} {'→'}
                 </Link>
               </div>
             )}

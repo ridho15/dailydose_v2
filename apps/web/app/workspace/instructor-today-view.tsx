@@ -27,6 +27,7 @@ import { ButtonLink } from '../components/actions';
 import { Feedback, Skeleton, StatusBadge } from '../ui';
 import { Modal } from '../components/app-feedback';
 import { formatBranchTime, localDateKey, zonedLocalDateTime } from '../lib/class-time';
+import { localeIntl, tr, useBahasa } from '../lib/bahasa';
 
 export interface InstructorTodayViewProps {
   client?: ClassSlotClient;
@@ -57,9 +58,9 @@ export function dalamJendelaPresensi(startAt: Date, now: number) {
 const HARI_MS = 86_400_000;
 
 /** "Senin, 23 Nov" dari kunci tanggal lokal; `denganHari` selalu memakai nama hari. */
-function labelTanggal(dateKey: string, timeZone: string, denganHari = false) {
+function labelTanggal(dateKey: string, timeZone: string, denganHari = false, locale = 'id-ID') {
   const tanggal = zonedLocalDateTime(dateKey, '12:00', timeZone);
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(locale, {
     weekday: denganHari ? 'long' : 'short',
     day: 'numeric',
     month: 'short',
@@ -91,6 +92,7 @@ export function InstructorTodayView({
   now = Date.now,
 }: InstructorTodayViewProps) {
   const mingguan = mode === 'minggu';
+  const { t, bahasa } = useBahasa();
   const sessionContext = useSessionContext();
   const session = sessionContext?.session;
   // Instruktur bisa mengajar di beberapa cabang (mis. GG dan MK); semua cabangnya dimuat, dan nama
@@ -150,7 +152,7 @@ export function InstructorTodayView({
       setWorkspace(result);
     } catch (err) {
       if (!tenang) {
-        setError(err instanceof Error ? err.message : 'Gagal memuat jadwal.');
+        setError(err instanceof Error ? err.message : tr('Gagal memuat jadwal.'));
         setWorkspace(null);
       }
     } finally {
@@ -214,7 +216,7 @@ export function InstructorTodayView({
         }
       } catch (err) {
         if (!cancelled) {
-          setAttendeesError(err instanceof Error ? err.message : 'Gagal memuat daftar peserta.');
+          setAttendeesError(err instanceof Error ? err.message : tr('Gagal memuat daftar peserta.'));
           setAttendees([]);
         }
       } finally {
@@ -271,10 +273,10 @@ export function InstructorTodayView({
       return (
         (slot as { classType?: { name?: string } } | undefined)?.classType?.name ??
         workspace?.classTypes?.find((c) => c.id === classTypeId)?.name ??
-        'Kelas Pilates'
+        t('Kelas Pilates')
       );
     },
-    [workspace?.classTypes],
+    [workspace?.classTypes, t],
   );
 
   const getStudioName = useCallback(
@@ -283,16 +285,16 @@ export function InstructorTodayView({
         (slot as { studio?: { name?: string } } | undefined)?.studio?.name ??
         workspace?.studios?.find((s) => s.id === studioId)?.name;
       const cabang = slot ? namaCabang(slot.branchId) : null;
-      return [studio, cabang].filter(Boolean).join(' · ') || 'Studio Daily Dose';
+      return [studio, cabang].filter(Boolean).join(' · ') || t('Studio Daily Dose');
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [workspace?.studios, cabangSaya],
+    [workspace?.studios, cabangSaya, t],
   );
 
   // Formatted date string for header: "Senin, 26 Oktober 2026"
   const formattedToday = useMemo(() => {
     try {
-      return new Intl.DateTimeFormat('id-ID', {
+      return new Intl.DateTimeFormat(localeIntl(bahasa), {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -300,11 +302,11 @@ export function InstructorTodayView({
         timeZone: timezone,
       }).format(referenceDate);
     } catch {
-      return 'Hari Ini';
+      return t('Hari Ini');
     }
-  }, [referenceDate, timezone]);
+  }, [referenceDate, timezone, bahasa, t]);
 
-  const firstName = session?.displayName?.trim()?.split(/\s+/)[0] ?? 'Instruktur';
+  const firstName = session?.displayName?.trim()?.split(/\s+/)[0] ?? t('Instruktur');
   // Cabang tempat mengajar hari ini, dari kelasnya; tanpa kelas, header hanya menampilkan tanggal.
   const cabangHariIni = [
     ...new Set(todaySlots.map((slot) => namaCabang(slot.branchId)).filter(Boolean)),
@@ -312,26 +314,26 @@ export function InstructorTodayView({
 
   // Availability summary text
   const availabilitySummaryText = useMemo(() => {
-    if (availabilityLoading) return 'Memuat status ketersediaan…';
+    if (availabilityLoading) return t('Memuat status ketersediaan…');
     if (availabilities.length === 0) {
-      return 'Belum ada jadwal ketersediaan yang diajukan untuk 2 minggu ke depan.';
+      return t('Belum ada jadwal ketersediaan yang diajukan untuk 2 minggu ke depan.');
     }
-    return `${availabilities.length} slot ketersediaan mengajar aktif diajukan.`;
-  }, [availabilities.length, availabilityLoading]);
+    return t('{n} slot ketersediaan mengajar aktif diajukan.', { n: availabilities.length });
+  }, [availabilities.length, availabilityLoading, t]);
 
   return (
     <div
       className="space-y-6 max-w-2xl mx-auto pb-8 font-sans text-dd-ink"
-      aria-label="Beranda Instruktur"
+      aria-label={t('Beranda Instruktur')}
     >
       {/* 1. Header: Halo [nama depan] + Tanggal dengan tahun & nama studio */}
       {mingguan ? (
         <header className="space-y-3">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-dd-ink tracking-tight">Jadwal Saya</h1>
-          <div className="flex items-center gap-2" aria-label="Navigasi minggu">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-dd-ink tracking-tight">{t('Jadwal Saya')}</h1>
+          <div className="flex items-center gap-2" aria-label={t('Navigasi minggu')}>
             <button
               type="button"
-              aria-label="Minggu sebelumnya"
+              aria-label={t('Minggu sebelumnya')}
               onClick={() => setGeserMinggu((n) => n - 1)}
               className="grid size-12 shrink-0 place-items-center rounded-dd-md border border-dd-border-interactive bg-white text-dd-ink hover:border-dd-forest"
             >
@@ -342,11 +344,11 @@ export function InstructorTodayView({
               onClick={() => setGeserMinggu(0)}
               className="min-h-12 shrink-0 rounded-dd-md border border-dd-border-interactive bg-white px-4 text-base font-semibold text-dd-ink hover:border-dd-forest"
             >
-              Minggu ini
+              {t('Minggu ini')}
             </button>
             <button
               type="button"
-              aria-label="Minggu berikutnya"
+              aria-label={t('Minggu berikutnya')}
               onClick={() => setGeserMinggu((n) => n + 1)}
               className="grid size-12 shrink-0 place-items-center rounded-dd-md border border-dd-border-interactive bg-white text-dd-ink hover:border-dd-forest"
             >
@@ -354,13 +356,16 @@ export function InstructorTodayView({
             </button>
           </div>
           <p className="m-0 text-base font-medium text-dd-muted" aria-live="polite">
-            {labelTanggal(awalMinggu, timezone)} sampai {labelTanggal(akhirRentang, timezone)}
+            {t('{mulai} sampai {selesai}', {
+              mulai: labelTanggal(awalMinggu, timezone, false, localeIntl(bahasa)),
+              selesai: labelTanggal(akhirRentang, timezone, false, localeIntl(bahasa)),
+            })}
           </p>
         </header>
       ) : (
         <header className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-dd-ink tracking-tight">
-            Halo, {firstName}
+            {t('Halo, {nama}', { nama: firstName })}
           </h1>
           <p className="text-base font-medium text-dd-muted">
             {formattedToday}
@@ -372,16 +377,18 @@ export function InstructorTodayView({
       {presensiTerakhir && (
         <section
           role="status"
-          aria-label="Presensi tercatat"
+          aria-label={t('Presensi tercatat')}
           className="flex items-start gap-3 rounded-dd-xl border border-dd-forest/40 bg-dd-success-soft p-4"
         >
           <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-dd-forest" aria-hidden="true" />
           <p className="m-0 text-base text-dd-ink">
             <strong className="block text-lg text-dd-forest">
-              Presensi tercatat pukul {formatBranchTime(new Date(presensiTerakhir.instructorAttendance!.checkedInAt!), timezone)}
+              {t('Presensi tercatat pukul {jam}', { jam: formatBranchTime(new Date(presensiTerakhir.instructorAttendance!.checkedInAt!), timezone) })}
             </strong>
-            {getClassName(presensiTerakhir.classTypeId, presensiTerakhir)}, mulai{' '}
-            {formatBranchTime(presensiTerakhir.startAt, timezone)}. Honor kelas ini ikut dihitung.
+            {t('{kelas}, mulai {jam}. Honor kelas ini ikut dihitung.', {
+              kelas: getClassName(presensiTerakhir.classTypeId, presensiTerakhir),
+              jam: formatBranchTime(presensiTerakhir.startAt, timezone),
+            })}
           </p>
         </section>
       )}
@@ -392,10 +399,10 @@ export function InstructorTodayView({
           className="space-y-3 rounded-dd-xl border border-dd-warning-line/60 bg-dd-warning-soft p-5"
         >
           <h2 id="selfie-instruktur" className="m-0 text-lg font-semibold text-dd-ink">
-            Ambil foto selfie dulu
+            {t('Ambil foto selfie dulu')}
           </h2>
           <p className="m-0 text-[15px] text-dd-ink">
-            Staf memakai foto ini untuk mengenali Anda saat memindai QR presensi. Cukup sekali.
+            {t('Staf memakai foto ini untuk mengenali Anda saat memindai QR presensi. Cukup sekali.')}
           </p>
           <AmbilSelfie
             kirim={(file) => selfieClient.submit({ selfie: file })}
@@ -406,18 +413,18 @@ export function InstructorTodayView({
 
       {/* 2. QR presensi milik instruktur, langsung di beranda: staf di meja check-in yang memindainya. */}
       {!mingguan && (
-        <QrKehadiran nama={session?.displayName ?? 'Instruktur'} peran="instruktur" muat={muatQr} />
+        <QrKehadiran nama={session?.displayName ?? t('Instruktur')} peran="instruktur" muat={muatQr} />
       )}
 
       {/* 3. Kelas saya hari ini */}
       <section className="space-y-4" aria-labelledby="today-classes-heading">
         <div className="flex items-center justify-between">
           <h2 id="today-classes-heading" className="text-lg font-bold text-dd-ink">
-            {mingguan ? 'Kelas yang saya ajar' : 'Kelas saya hari ini'}
+            {mingguan ? t('Kelas yang saya ajar') : t('Kelas saya hari ini')}
           </h2>
           {!loading && todaySlots.length > 0 && (
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-dd-forest/10 text-dd-forest">
-              {todaySlots.length} sesi
+              {t('{n} sesi', { n: todaySlots.length })}
             </span>
           )}
         </div>
@@ -430,17 +437,17 @@ export function InstructorTodayView({
               onClick={() => void loadClasses()}
               className="font-semibold underline ml-1"
             >
-              Coba lagi
+              {t('Coba lagi')}
             </button>
           </Feedback>
         )}
 
         {loading ? (
-          <Skeleton label="Memuat jadwal kelas hari ini" />
+          <Skeleton label={t('Memuat jadwal kelas hari ini')} />
         ) : todaySlots.length === 0 ? (
           <div className="rounded-2xl border border-dd-line/80 bg-white p-8 text-center space-y-4">
             <p className="text-base text-dd-ink font-medium">
-              {mingguan ? 'Tidak ada kelas yang kamu ajar minggu ini.' : 'Tidak ada kelas terjadwal untuk kamu hari ini.'}
+              {mingguan ? t('Tidak ada kelas yang kamu ajar minggu ini.') : t('Tidak ada kelas terjadwal untuk kamu hari ini.')}
             </p>
             {!mingguan && <div>
               <ButtonLink
@@ -449,12 +456,12 @@ export function InstructorTodayView({
                 className="inline-flex items-center gap-1.5"
               >
                 <CalendarDays className="size-4" aria-hidden="true" />
-                <span>Buka jadwal mingguan</span>
+                <span>{t('Buka jadwal mingguan')}</span>
               </ButtonLink>
             </div>}
           </div>
         ) : (
-          <div className="space-y-3" role="list" aria-label="Daftar kelas hari ini">
+          <div className="space-y-3" role="list" aria-label={t('Daftar kelas hari ini')}>
             {todaySlots.map((slot) => {
               const startStr = formatBranchTime(slot.startAt, timezone);
               const endStr = formatBranchTime(slot.endAt, timezone);
@@ -480,13 +487,13 @@ export function InstructorTodayView({
                     }
                   }}
                   className="group w-full text-left rounded-2xl border border-dd-line/80 bg-white p-5 hover:border-dd-forest/40 hover: transition cursor-pointer space-y-3 focus:outline-none focus:ring-2 focus:ring-dd-forest"
-                  aria-label={`Sesi ${className}, ${timeDisplay}, ${slot.bookedCount} dari ${slot.capacity} peserta`}
+                  aria-label={t('Sesi {kelas}, {jam}, {terisi} dari {kapasitas} peserta', { kelas: className, jam: timeDisplay, terisi: slot.bookedCount, kapasitas: slot.capacity })}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       {mingguan && (
                         <span className="block text-base font-semibold text-dd-forest">
-                          {labelTanggal(localDateKey(slot.startAt, timezone), timezone, true)}
+                          {labelTanggal(localDateKey(slot.startAt, timezone), timezone, true, localeIntl(bahasa))}
                         </span>
                       )}
                       {/* Jam 22 px sesuai spesifikasi 5.4 */}
@@ -494,11 +501,11 @@ export function InstructorTodayView({
                         {timeDisplay}
                       </span>
                       <span className="text-xs text-dd-muted font-medium mt-0.5 block">
-                        {durationMinutes} menit
+                        {t('{n} menit', { n: durationMinutes })}
                       </span>
                     </div>
                     <StatusBadge tone={isCheckedIn ? 'success' : 'neutral'}>
-                      {isCheckedIn ? 'HADIR' : 'NANTI'}
+                      {isCheckedIn ? t('HADIR') : t('NANTI')}
                     </StatusBadge>
                   </div>
 
@@ -511,10 +518,10 @@ export function InstructorTodayView({
 
                   <div className="flex items-center justify-between pt-2.5 border-t border-dd-line/60 text-xs">
                     <span className="font-semibold text-dd-forest">
-                      {slot.bookedCount}/{slot.capacity} peserta
+                      {t('{terisi}/{kapasitas} peserta', { terisi: slot.bookedCount, kapasitas: slot.capacity })}
                     </span>
                     <span className="text-dd-muted font-medium inline-flex items-center gap-1 group-hover:text-dd-forest transition-colors">
-                      <span>Lihat peserta</span>
+                      <span>{t('Lihat peserta')}</span>
                       <ChevronRight className="size-3.5" aria-hidden="true" />
                     </span>
                   </div>
@@ -528,7 +535,7 @@ export function InstructorTodayView({
       {/* 4. Panel peserta sesi terpilih (Modal) */}
       <Modal
         open={Boolean(selectedSlot)}
-        title="Peserta Sesi"
+        title={t('Peserta Sesi')}
         description={
           selectedSlot
             ? `${getClassName(selectedSlot.classTypeId, selectedSlot)} · ${formatBranchTime(
@@ -542,14 +549,14 @@ export function InstructorTodayView({
         }
         onClose={() => setSelectedSlot(null)}
       >
-        <div className="space-y-4" aria-label="Daftar peserta kelas terpilih">
+        <div className="space-y-4" aria-label={t('Daftar peserta kelas terpilih')}>
           {attendeesError && <Feedback kind="error">{attendeesError}</Feedback>}
 
           {attendeesLoading ? (
-            <Skeleton label="Memuat peserta kelas" />
+            <Skeleton label={t('Memuat peserta kelas')} />
           ) : attendees.length === 0 ? (
             <div className="py-6 text-center text-sm text-dd-muted">
-              Belum ada peserta terdaftar pada sesi ini.
+              {t('Belum ada peserta terdaftar pada sesi ini.')}
             </div>
           ) : (
             <ul className="divide-y divide-dd-line/60" role="list">
@@ -567,21 +574,21 @@ export function InstructorTodayView({
                       <div className="min-w-0">
                         <strong className="block text-dd-ink truncate font-semibold">
                           {attendee.kursiTeman
-                            ? attendee.namaTeman || 'Teman'
-                            : (attendee.customer?.displayName ?? 'Peserta')}
+                            ? attendee.namaTeman || t('Teman')
+                            : (attendee.customer?.displayName ?? t('Peserta'))}
                         </strong>
                         {attendee.kursiTeman && (
                           <span className="block text-sm font-semibold text-dd-forest">
-                            Teman dari {attendee.customer?.displayName ?? 'member'}
+                            {t('Teman dari {nama}', { nama: attendee.customer?.displayName ?? t('member') })}
                           </span>
                         )}
                         <span className="text-xs text-dd-muted block">
-                          {attended ? 'Sudah check-in' : 'Menunggu kedatangan'}
+                          {attended ? t('Sudah check-in') : t('Menunggu kedatangan')}
                         </span>
                       </div>
                     </div>
                     <StatusBadge tone={attended ? 'success' : 'neutral'}>
-                      {attended ? 'HADIR' : 'NANTI'}
+                      {attended ? t('HADIR') : t('NANTI')}
                     </StatusBadge>
                   </li>
                 );
@@ -592,7 +599,7 @@ export function InstructorTodayView({
           {/* Baris penutup wajib spesifikasi 5.4: "Instruktur tidak melihat data pembayaran peserta." */}
           <div className="pt-3 border-t border-dd-line/60 flex items-center gap-2 text-xs text-dd-muted">
             <Info className="size-4 shrink-0 text-dd-muted" aria-hidden="true" />
-            <span>Instruktur tidak melihat data pembayaran peserta.</span>
+            <span>{t('Instruktur tidak melihat data pembayaran peserta.')}</span>
           </div>
         </div>
       </Modal>
@@ -604,7 +611,7 @@ export function InstructorTodayView({
       >
         <div className="space-y-1">
           <h2 id="availability-card-heading" className="text-[13px] font-bold text-dd-muted">
-            Ketersediaan Mengajar
+            {t('Ketersediaan Mengajar')}
           </h2>
           <p className="text-sm font-medium text-dd-ink">{availabilitySummaryText}</p>
         </div>
@@ -615,7 +622,7 @@ export function InstructorTodayView({
             size="sm"
             className="w-full sm:w-auto inline-flex items-center justify-center"
           >
-            Atur
+            {t('Atur')}
           </ButtonLink>
         </div>
       </section>}

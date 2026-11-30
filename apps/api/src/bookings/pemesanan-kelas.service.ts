@@ -19,6 +19,7 @@ import { adalahPaketPerpanjangan } from '../packages/perpanjangan-masa-aktif';
 import { catatModalPaket } from '../packages/modal-sesi.service';
 import { tertahanPerPaket } from '../packages/sesi-terpesan';
 import { berlakuSampai } from '../foundation/masa-berlaku';
+import { bahasaPengguna, tanggalServer, terjemahkanServer, teks } from '../bahasa/bahasa';
 
 export type BookingCancellationReasonCode =
   | 'PERSONAL_UNAVAILABLE'
@@ -417,6 +418,7 @@ export class BookingsService {
           const branchName = booking.classSlot.branch.name;
 
           // Member notification
+          const bahasa = await bahasaPengguna(tx, booking.userId);
           await this.notificationWriter
             .writeForUser(tx, {
               userId: booking.userId,
@@ -424,8 +426,12 @@ export class BookingsService {
               eventKey: `booking.cancelled:${booking.id}`,
               category: 'BOOKING',
               tone: 'INFO',
-              title: 'Booking Dibatalkan',
-              message: `Booking kelas "${className}" di ${branchName} berhasil dibatalkan. Kuota sesi Anda tetap aman.`,
+              title: terjemahkanServer(bahasa, 'Booking Dibatalkan'),
+              message: terjemahkanServer(
+                bahasa,
+                'Booking kelas "{kelas}" di {cabang} berhasil dibatalkan. Kuota sesi Anda tetap aman.',
+                { kelas: className, cabang: branchName },
+              ),
               href: '/bookings',
             })
             .catch(() => {});
@@ -438,8 +444,11 @@ export class BookingsService {
               eventKey: `branch.booking.cancelled:${booking.id}`,
               category: 'BOOKING',
               tone: 'INFO',
-              title: 'Booking Dibatalkan',
-              message: `${booking.user.displayName || 'Member'} membatalkan booking kelas "${className}". Kursi kembali tersedia.`,
+              title: teks('Booking Dibatalkan'),
+              message: teks('{nama} membatalkan booking kelas "{kelas}". Kursi kembali tersedia.', {
+                nama: booking.user.displayName || teks('Member'),
+                kelas: className,
+              }),
               href: '/workspace/bookings',
             })
             .catch(() => {});
@@ -1160,13 +1169,14 @@ export class BookingsService {
         if (this.notificationWriter) {
           const className = booking.classSlot.classType.name;
           const branchName = booking.classSlot.branch.name;
-          const timeStr = new Intl.DateTimeFormat('id-ID', {
+          const timeStr = tanggalServer(booking.classSlot.startAt, {
             dateStyle: 'medium',
             timeStyle: 'short',
             timeZone: booking.classSlot.branch.timezone || 'Asia/Jakarta',
-          }).format(booking.classSlot.startAt);
+          });
 
           // 1. Member in-app notification
+          const bahasa = await bahasaPengguna(tx, customerUserId);
           await this.notificationWriter
             .writeForUser(tx, {
               userId: customerUserId,
@@ -1174,8 +1184,12 @@ export class BookingsService {
               eventKey: `booking.created:${booking.id}`,
               category: 'BOOKING',
               tone: 'SUCCESS',
-              title: 'Booking Berhasil',
-              message: `Kelas "${className}" di ${branchName} pada ${timeStr} berhasil dipesan.`,
+              title: terjemahkanServer(bahasa, 'Booking Berhasil'),
+              message: terjemahkanServer(bahasa, 'Kelas "{kelas}" di {cabang} pada {waktu} berhasil dipesan.', {
+                kelas: className,
+                cabang: branchName,
+                waktu: timeStr,
+              }),
               href: '/bookings',
             })
             .catch(() => {});
@@ -1188,8 +1202,12 @@ export class BookingsService {
               eventKey: `branch.booking.created:${booking.id}`,
               category: 'BOOKING',
               tone: 'INFO',
-              title: 'Pemesanan Kelas Baru',
-              message: `${booking.user.displayName || 'Member'} memesan kelas "${className}" (${timeStr}).`,
+              title: teks('Pemesanan Kelas Baru'),
+              message: teks('{nama} memesan kelas "{kelas}" ({waktu}).', {
+                nama: booking.user.displayName || teks('Member'),
+                kelas: className,
+                waktu: timeStr,
+              }),
               href: '/workspace/bookings',
             })
             .catch(() => {});

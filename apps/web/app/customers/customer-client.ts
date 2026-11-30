@@ -1,3 +1,4 @@
+import { tr } from '../lib/bahasa';
 export type CustomerStatus = 'PENDING_ACTIVATION' | 'ACTIVE' | 'INACTIVE';
 
 export interface CustomerSummary {
@@ -245,13 +246,13 @@ export const customerClient = {
     const code = (cause as { code?: string; status?: number } | null)?.code;
     const status = (cause as { status?: number } | null)?.status;
     if (code === 'CUSTOMER_NOT_ACTIVE')
-      return 'Akun member ini nonaktif atau berhenti. Aktifkan kembali akunnya dulu.';
-    if (code === 'VALIDATION_ERROR') return 'Kata sandi minimal 8 karakter.';
+      return tr('Akun member ini nonaktif atau berhenti. Aktifkan kembali akunnya dulu.');
+    if (code === 'VALIDATION_ERROR') return tr('Kata sandi minimal 8 karakter.');
     if (code === 'FORBIDDEN' || status === 403)
-      return 'Akun Anda tidak berwenang mengganti kata sandi member. Minta bantuan Manager atau Super Owner.';
+      return tr('Akun Anda tidak berwenang mengganti kata sandi member. Minta bantuan Manager atau Super Owner.');
     if (code === 'NOT_FOUND' || status === 404)
-      return 'Akun ini tidak ditemukan atau bukan akun member.';
-    return 'Kata sandi belum tersimpan. Periksa koneksi lalu coba lagi.';
+      return tr('Akun ini tidak ditemukan atau bukan akun member.');
+    return tr('Kata sandi belum tersimpan. Periksa koneksi lalu coba lagi.');
   },
   resetPassword(id: string, newPassword: string) {
     return request<{ id: string; status: string }>(

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { TOLERANSI_INSTRUKTUR_MENIT } from '../attendance/check-in-pass';
 import { PrismaService } from '../database/prisma.service';
-import { PemberitahuanSuperOwnerService } from './pemberitahuan-super-owner.service';
+import { PemberitahuanSuperOwnerService, pemberitahuanTeks } from './pemberitahuan-super-owner.service';
+import { teks, type TeksServer } from '../bahasa/bahasa';
 
 /**
  * Pemberitahuan ke Super Owner bila instruktur lewat dari jam mulai kelas + 10 menit (keputusan pemilik
@@ -37,11 +38,10 @@ export class InstrukturTerlambatService {
       .replace(':', '.');
   }
 
-  private kirimKeSuperOwner(kelas: Kelas, jenis: 'BELUM_HADIR' | 'TERLAMBAT', judul: string, isi: string) {
+  private kirimKeSuperOwner(kelas: Kelas, jenis: 'BELUM_HADIR' | 'TERLAMBAT', judul: TeksServer, isi: TeksServer) {
     return this.superOwner.kirim({
       kunci: `INSTRUKTUR_${jenis}:${kelas.id}`,
-      judul,
-      isi,
+      ...pemberitahuanTeks(judul, isi),
       kategori: 'SCHEDULE',
       href: '/workspace/classes',
       branchId: kelas.branchId,
@@ -52,8 +52,11 @@ export class InstrukturTerlambatService {
   private ringkas(kelas: Kelas) {
     const zona = kelas.branch?.timezone ?? 'Asia/Jakarta';
     return {
-      instruktur: kelas.instructor?.displayName ?? 'Instruktur',
-      kelasJam: `${kelas.classType?.name ?? 'Kelas'} pukul ${this.jam(kelas.startAt, zona)}`,
+      instruktur: kelas.instructor?.displayName ?? teks('Instruktur'),
+      kelasJam: teks('{kelas} pukul {jam}', {
+        kelas: kelas.classType?.name ?? teks('Kelas'),
+        jam: this.jam(kelas.startAt, zona),
+      }),
       cabang: kelas.branch?.name ?? '',
       zona,
     };
@@ -82,8 +85,15 @@ export class InstrukturTerlambatService {
     await this.kirimKeSuperOwner(
       kelas,
       'TERLAMBAT',
-      'Instruktur dicatat hadir terlambat',
-      `${r.instruktur} dicatat hadir pukul ${this.jam(checkedInAt, r.zona)} (${menit} menit setelah mulai) untuk ${r.kelasJam} di ${r.cabang}${dicatatOleh ? `, dicatat oleh ${dicatatOleh}` : ''}.`,
+      teks('Instruktur dicatat hadir terlambat'),
+      teks('{instruktur} dicatat hadir pukul {jam} ({menit} menit setelah mulai) untuk {kelasJam} di {cabang}{pencatat}.', {
+        instruktur: r.instruktur,
+        jam: this.jam(checkedInAt, r.zona),
+        menit,
+        kelasJam: r.kelasJam,
+        cabang: r.cabang,
+        pencatat: dicatatOleh ? teks(', dicatat oleh {nama}', { nama: dicatatOleh }) : '',
+      }),
     );
     return true;
   }
@@ -113,8 +123,13 @@ export class InstrukturTerlambatService {
       await this.kirimKeSuperOwner(
         k,
         'BELUM_HADIR',
-        'Instruktur belum check-in',
-        `${r.instruktur} belum tercatat hadir untuk ${r.kelasJam} di ${r.cabang}, sudah lewat ${TOLERANSI_INSTRUKTUR_MENIT} menit dari jam mulai.`,
+        teks('Instruktur belum check-in'),
+        teks('{instruktur} belum tercatat hadir untuk {kelasJam} di {cabang}, sudah lewat {menit} menit dari jam mulai.', {
+          instruktur: r.instruktur,
+          kelasJam: r.kelasJam,
+          cabang: r.cabang,
+          menit: TOLERANSI_INSTRUKTUR_MENIT,
+        }),
       );
     }
     return kelas.length;

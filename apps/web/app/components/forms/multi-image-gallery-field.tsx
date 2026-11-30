@@ -3,6 +3,7 @@
 import { useState, useRef, useId, type ChangeEvent, type DragEvent } from 'react';
 import { Upload, X, Trash2, Plus, Loader2, Image as ImageIcon } from 'lucide-react';
 import { resolveImageUrl, uploadImage } from '../../lib/media';
+import { useBahasa } from '../../lib/bahasa';
 
 export interface MultiImageGalleryFieldProps {
   name: string;
@@ -28,6 +29,7 @@ export function MultiImageGalleryField({
   maxImages = 20,
   onChange,
 }: MultiImageGalleryFieldProps) {
+  const { t } = useBahasa();
   const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -66,7 +68,7 @@ export function MultiImageGalleryField({
     if (!fileArray.length) return;
 
     if (items.length + fileArray.length > maxImages) {
-      setGeneralError(`Maksimal ${maxImages} foto dalam galeri.`);
+      setGeneralError(t('Maksimal {maks} foto dalam galeri.', { maks: maxImages }));
       return;
     }
 
@@ -103,7 +105,7 @@ export function MultiImageGalleryField({
                 ? {
                     ...item,
                     uploading: false,
-                    error: err instanceof Error ? err.message : 'Gagal upload',
+                    error: err instanceof Error ? err.message : t('Gagal upload'),
                   }
                 : item,
             ),
@@ -161,9 +163,9 @@ export function MultiImageGalleryField({
       {/* Header */}
       <div className="flex items-center justify-between">
         <label htmlFor={inputId} className="text-sm font-semibold text-dd-ink">
-          {label}{' '}
+          {t(label)}{' '}
           <span className="text-xs font-normal text-dd-muted">
-            ({validKeys.length} foto)
+            {t('({jumlah} foto)', { jumlah: validKeys.length })}
           </span>
         </label>
         <button
@@ -171,11 +173,11 @@ export function MultiImageGalleryField({
           onClick={() => setShowManualKeyInput(!showManualKeyInput)}
           className="text-xs font-medium text-dd-forest hover:underline"
         >
-          {showManualKeyInput ? 'Tutup Input Manual' : '+ Input Key Manual'}
+          {showManualKeyInput ? t('Tutup Input Manual') : `+ ${t('Input Key Manual')}`}
         </button>
       </div>
 
-      {description && <p className="text-xs text-dd-muted">{description}</p>}
+      {description && <p className="text-xs text-dd-muted">{t(description)}</p>}
 
       {generalError && (
         <p className="text-xs font-medium text-dd-danger bg-dd-danger-soft border border-dd-danger/30 px-3 py-1.5 rounded-dd-md">
@@ -190,7 +192,7 @@ export function MultiImageGalleryField({
             type="text"
             value={manualKeyText}
             onChange={(e) => setManualKeyText(e.target.value)}
-            placeholder="Masukkan path atau key aset (cth: branches/gallery-1.jpg)..."
+            placeholder={t('Masukkan path atau key aset (cth: branches/gallery-1.jpg)...')}
             className="flex-1 px-3 py-1.5 text-xs bg-white border border-dd-line rounded-dd-md text-dd-ink focus:outline-none focus:ring-1 focus:ring-dd-forest"
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -204,7 +206,7 @@ export function MultiImageGalleryField({
             onClick={handleAddManualKey}
             className="px-3 py-1.5 text-xs font-medium text-white bg-dd-forest rounded-dd-md hover:bg-dd-forest-dark transition"
           >
-            Tambah
+            {t('Tambah')}
           </button>
         </div>
       )}
@@ -228,20 +230,20 @@ export function MultiImageGalleryField({
             {item.uploading ? (
               <div className="flex flex-col items-center gap-1.5 p-2 text-center">
                 <Loader2 className="size-5 animate-spin text-dd-forest" />
-                <span className="text-[10px] font-medium text-dd-muted">Mengunggah…</span>
+                <span className="text-[10px] font-medium text-dd-muted">{t('Mengunggah…')}</span>
               </div>
             ) : item.error ? (
               <div className="flex flex-col items-center gap-1 p-2 text-center">
                 <X className="size-5 text-dd-danger" />
                 <span className="text-[10px] font-medium text-dd-danger line-clamp-2">
-                  {item.error}
+                  {t(item.error)}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleRemove(item.id)}
                   className="text-[10px] text-dd-muted underline mt-1"
                 >
-                  Hapus
+                  {t('Hapus')}
                 </button>
               </div>
             ) : (
@@ -250,7 +252,7 @@ export function MultiImageGalleryField({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={resolveImageUrl(item.key)}
-                  alt={`Galeri #${index + 1}`}
+                  alt={t('Galeri #{nomor}', { nomor: index + 1 })}
                   className="w-full h-full object-cover transition duration-300 group-hover:scale-105"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).style.display = 'none';
@@ -269,7 +271,7 @@ export function MultiImageGalleryField({
                     type="button"
                     onClick={() => handleRemove(item.id)}
                     className="p-1.5 bg-dd-danger text-white rounded-dd-md shadow-sm hover:bg-dd-danger/90 transition transform hover:scale-110"
-                    title="Hapus foto ini"
+                    title={t('Hapus foto ini')}
                   >
                     <Trash2 className="size-4" />
                   </button>
@@ -289,9 +291,9 @@ export function MultiImageGalleryField({
             <div className="size-8 rounded-full bg-dd-surface-muted group-hover:bg-dd-forest/10 flex items-center justify-center transition">
               <Plus className="size-4 text-dd-muted group-hover:text-dd-forest" />
             </div>
-            <span className="text-xs font-semibold">Tambah Foto</span>
+            <span className="text-xs font-semibold">{t('Tambah Foto')}</span>
             <span className="text-[10px] text-dd-muted text-center leading-tight">
-              Pilih berkas atau seret ke sini
+              {t('Pilih berkas atau seret ke sini')}
             </span>
           </button>
         )}

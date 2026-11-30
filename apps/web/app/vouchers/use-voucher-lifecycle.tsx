@@ -6,6 +6,7 @@ import type { ActionMenuItem } from '../components/admin/admin-ui';
 import { LifecycleDialog, type LifecycleAction } from '../components/admin/lifecycle-dialog';
 import { lifecycleFailureMessage } from '../api-clients/lifecycle-client';
 import { browserVoucherClient, type VoucherRecord } from '@/api-clients/voucher-client';
+import { tr } from '../lib/bahasa';
 
 type Target = Pick<VoucherRecord, 'id' | 'code' | 'name' | 'status' | 'version'>;
 
@@ -22,19 +23,21 @@ export function useVoucherLifecycle(
   const activate = async (voucher: Target) => {
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: `${voucher.status === 'ARCHIVED' ? 'Buka arsip dan aktifkan' : 'Aktifkan'} voucher ${voucher.code}?`,
-      message: `Voucher "${voucher.name}" akan dapat digunakan pelanggan sesuai kuota dan periode.`,
-      confirmLabel: 'Aktifkan',
+      title: voucher.status === 'ARCHIVED'
+        ? tr('Buka arsip dan aktifkan voucher {code}?', { code: voucher.code })
+        : tr('Aktifkan voucher {code}?', { code: voucher.code }),
+      message: tr('Voucher "{name}" akan dapat digunakan pelanggan sesuai kuota dan periode.', { name: voucher.name }),
+      confirmLabel: tr('Aktifkan'),
     });
     if (!accepted) return;
     try {
       const updated = await browserVoucherClient.transition(voucher.id, 'activate', voucher.version);
-      feedback.showToast({ tone: 'success', title: 'Voucher berhasil diaktifkan' });
+      feedback.showToast({ tone: 'success', title: tr('Voucher berhasil diaktifkan') });
       await onChanged('activate', updated);
     } catch (failure) {
       feedback.showAlert({
         tone: 'danger',
-        title: 'Gagal mengaktifkan voucher',
+        title: tr('Gagal mengaktifkan voucher'),
         message: await lifecycleFailureMessage(failure),
       });
     }
@@ -45,26 +48,26 @@ export function useVoucherLifecycle(
   const items = (voucher: Target): ActionMenuItem[] => [
     {
       id: 'pause',
-      label: 'Jeda',
+      label: tr('Jeda'),
       hidden: voucher.status !== 'ACTIVE',
       onClick: () => open(voucher, 'deactivate'),
     },
     {
       id: 'activate',
-      label: voucher.status === 'ARCHIVED' ? 'Buka arsip & aktifkan' : 'Aktifkan',
+      label: voucher.status === 'ARCHIVED' ? tr('Buka arsip & aktifkan') : tr('Aktifkan'),
       tone: 'success',
       hidden: !['PAUSED', 'DRAFT', 'ARCHIVED'].includes(voucher.status),
       onClick: () => void activate(voucher),
     },
     {
       id: 'archive',
-      label: 'Arsipkan',
+      label: tr('Arsipkan'),
       hidden: voucher.status === 'ARCHIVED',
       onClick: () => open(voucher, 'archive'),
     },
     {
       id: 'delete',
-      label: 'Hapus',
+      label: tr('Hapus'),
       tone: 'danger',
       divider: true,
       onClick: () => open(voucher, 'delete'),
@@ -90,7 +93,7 @@ export function useVoucherLifecycle(
         setTarget(null);
         feedback.showToast({
           tone: 'success',
-          title: action === 'delete' ? 'Voucher dihapus' : 'Status voucher diperbarui',
+          title: action === 'delete' ? tr('Voucher dihapus') : tr('Status voucher diperbarui'),
           message,
         });
         await onChanged(action);

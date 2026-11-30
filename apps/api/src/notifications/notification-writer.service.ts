@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { randomUUID } from 'crypto';
+import { bahasaPengguna, penyelesaiBahasa, teksUntuk, type TeksAtauString } from '../bahasa/bahasa';
 
 type Tx = Prisma.TransactionClient | PrismaService;
 
@@ -30,8 +31,9 @@ export interface WriteNotificationInput {
   eventKey: string;
   category: NotificationCategory;
   tone: NotificationTone;
-  title: string;
-  message: string;
+  /** String = teks final; `teks(templatIndonesia, variabel)` = diterjemahkan ke bahasa akun penerima. */
+  title: TeksAtauString;
+  message: TeksAtauString;
   href?: string;
   branchId?: string;
   metadataMasked?: unknown;
@@ -44,8 +46,9 @@ export interface WriteForBranchInput {
   eventKey: string;
   category: NotificationCategory;
   tone: NotificationTone;
-  title: string;
-  message: string;
+  /** Diterjemahkan per penerima bila berupa `teks(...)`. */
+  title: TeksAtauString;
+  message: TeksAtauString;
   href?: string;
   expiresInDays?: number;
 }
@@ -63,6 +66,8 @@ export class NotificationWriterService {
     const expiresAt = input.expiresInDays
       ? new Date(Date.now() + input.expiresInDays * 86_400_000)
       : null;
+    const perluBahasa = typeof input.title !== 'string' || typeof input.message !== 'string';
+    const bahasa = perluBahasa ? await bahasaPengguna(client, input.userId) : 'id';
 
     try {
       await client.notification.create({
@@ -72,8 +77,8 @@ export class NotificationWriterService {
           eventKey: input.eventKey,
           category: input.category,
           tone: input.tone,
-          title: input.title,
-          message: input.message,
+          title: teksUntuk(bahasa, input.title),
+          message: teksUntuk(bahasa, input.message),
           href: input.href ?? null,
           branchId: input.branchId ?? null,
           metadataMasked:
@@ -114,8 +119,11 @@ export class NotificationWriterService {
       select: { id: true },
     });
 
+    const perluBahasa = typeof input.title !== 'string' || typeof input.message !== 'string';
+    const bahasaDari = penyelesaiBahasa(client);
     for (const user of users) {
       const eventKey = `${input.eventKey}:${user.id}`;
+      const bahasa = perluBahasa ? await bahasaDari(user.id) : 'id';
       try {
         await client.notification.create({
           data: {
@@ -124,8 +132,8 @@ export class NotificationWriterService {
             eventKey,
             category: input.category,
             tone: input.tone,
-            title: input.title,
-            message: input.message,
+            title: teksUntuk(bahasa, input.title),
+            message: teksUntuk(bahasa, input.message),
             href: input.href ?? null,
             branchId: input.branchId,
             readAt: null,

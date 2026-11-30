@@ -28,6 +28,7 @@ import { InviteUserDrawer, roleSummary, statusLabels } from './user-admin-contro
 import { roleLabel } from '../lib/role-labels';
 import { SearchInput, SearchSelect, SelectInput } from '../components/forms';
 import { ADMIN_PAGE_SIZE, pageOffset } from '../lib/pagination';
+import { localeIntl, useBahasa } from '../lib/bahasa';
 
 const failureCopy: Record<UiFailure, string> = {
   AUTHENTICATION_REQUIRED: 'Sesi berakhir. Silakan masuk kembali.',
@@ -57,6 +58,7 @@ export function UsersView({
   client?: IdentityClient;
   capabilitiesOverride?: readonly string[];
 }) {
+  const { t, bahasa } = useBahasa();
   const context = useSessionContext();
   const capabilities = capabilitiesOverride ?? context?.session?.capabilities ?? [];
   const globalCapabilities =
@@ -167,15 +169,15 @@ export function UsersView({
   return (
     <section className="space-y-6" aria-labelledby="users-title">
       <AdminPageHeader
-        title="Pengguna internal"
+        title={t('Pengguna internal')}
         titleId="users-title"
-        description="Kelola profil staf, peran, cakupan cabang, aktivasi, dan riwayat perubahan. Pelanggan dikelola lewat Data Pelanggan."
+        description={t('Kelola profil staf, peran, cakupan cabang, aktivasi, dan riwayat perubahan. Pelanggan dikelola lewat Data Pelanggan.')}
         badges={
           <>
             <StatusBadge tone={canAdmin ? 'info' : 'neutral'}>
-              {canAdmin ? 'Dapat mengelola' : 'Hanya lihat'}
+              {canAdmin ? t('Dapat mengelola') : t('Hanya lihat')}
             </StatusBadge>
-            <StatusBadge tone="success">Hak akses terverifikasi</StatusBadge>
+            <StatusBadge tone="success">{t('Hak akses terverifikasi')}</StatusBadge>
           </>
         }
         actions={
@@ -184,19 +186,13 @@ export function UsersView({
               <Button
                 leadingIcon={<Plus className="size-4" aria-hidden="true" />}
                 onClick={() => setInviteOpen(true)}
-              >
-                Buat pengguna internal
-              </Button>
+              >{t('Buat pengguna internal')}</Button>
               <ButtonLink
                 variant="secondary"
                 href="/users/roles-permissions"
                 leadingIcon={<ShieldCheck className="size-4" aria-hidden="true" />}
-              >
-                Peran &amp; hak akses
-              </ButtonLink>
-              <ButtonLink variant="secondary" href="/assignments">
-                Kelola penugasan
-              </ButtonLink>
+              >{t('Peran & hak akses')}</ButtonLink>
+              <ButtonLink variant="secondary" href="/assignments">{t('Kelola penugasan')}</ButtonLink>
             </>
           ) : undefined
         }
@@ -205,7 +201,7 @@ export function UsersView({
       <div
         className="flex gap-2 border-b border-dd-line"
         role="tablist"
-        aria-label="Jenis pengguna"
+        aria-label={t('Jenis pengguna')}
       >
         <button
           type="button"
@@ -217,9 +213,7 @@ export function UsersView({
             setVerificationStatus('');
             resetPage();
           }}
-        >
-          Staf
-        </button>
+        >{t('Staf')}</button>
         {canViewCustomers && (
           <button
             type="button"
@@ -231,40 +225,38 @@ export function UsersView({
               setRole('');
               resetPage();
             }}
-          >
-            Pelanggan
-          </button>
+          >{t('Pelanggan')}</button>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Ringkasan pengguna">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={t('Ringkasan pengguna')}>
         <SummaryFilterCard
-          label="Total pengguna"
+          label={t('Total pengguna')}
           value={summary.total}
-          helper="Dalam cakupan saat ini"
+          helper={t('Dalam cakupan saat ini')}
           active={!status}
           onClick={() => setStatusFilter('')}
         />
         <SummaryFilterCard
-          label="Aktif"
+          label={t('Aktif')}
           value={summary.active}
-          helper="Dapat menggunakan akun"
+          helper={t('Dapat menggunakan akun')}
           active={status === 'ACTIVE'}
           tone="success"
           onClick={() => setStatusFilter('ACTIVE')}
         />
         <SummaryFilterCard
-          label="Menunggu aktivasi"
+          label={t('Menunggu aktivasi')}
           value={summary.pendingActivation}
-          helper="Belum menyelesaikan setup"
+          helper={t('Belum menyelesaikan setup')}
           active={status === 'PENDING_ACTIVATION'}
           tone="warning"
           onClick={() => setStatusFilter('PENDING_ACTIVATION')}
         />
         <SummaryFilterCard
-          label="Nonaktif"
+          label={t('Nonaktif')}
           value={summary.inactive}
-          helper="Login dinonaktifkan"
+          helper={t('Login dinonaktifkan')}
           active={status === 'INACTIVE'}
           onClick={() => setStatusFilter('INACTIVE')}
         />
@@ -284,36 +276,36 @@ export function UsersView({
           resetPage();
         }}
         showReset={Boolean(search || status || role || verificationStatus)}
-        label="Filter pengguna"
+        label={t('Filter pengguna')}
       >
         <SearchInput
-          label="Cari nama"
+          label={t('Cari nama')}
           value={draftSearch}
           onChange={(event) => setDraftSearch(event.target.value)}
-          placeholder="Nama pengguna"
+          placeholder={t('Nama pengguna')}
         />
         <SelectInput
-          label="Status"
+          label={t('Status')}
           value={status}
           onChange={(event) => {
             setStatus(event.target.value);
             resetPage();
           }}
         >
-          <option value="">Semua status</option>
-          <option value="PENDING_ACTIVATION">Menunggu aktivasi</option>
-          <option value="ACTIVE">Aktif</option>
-          <option value="INACTIVE">Nonaktif</option>
+          <option value="">{t('Semua status')}</option>
+          <option value="PENDING_ACTIVATION">{t('Menunggu aktivasi')}</option>
+          <option value="ACTIVE">{t('Aktif')}</option>
+          <option value="INACTIVE">{t('Nonaktif')}</option>
         </SelectInput>
         {audience === 'STAFF' && (
           <SearchSelect
-            label="Role"
+            label={t('Role')}
             value={role}
-            placeholder="Semua role"
+            placeholder={t('Semua role')}
             options={catalog.map((item) => ({
               id: item.role,
               label: roleLabel(item.role),
-              description: item.scope === 'BRANCH' ? 'Cakupan cabang' : 'Cakupan global',
+              description: item.scope === 'BRANCH' ? t('Cakupan cabang') : t('Cakupan global'),
             }))}
             onChange={(value) => {
               setRole(value);
@@ -323,17 +315,17 @@ export function UsersView({
         )}
         {audience === 'CUSTOMER' && canReadIdentity && (
           <SelectInput
-            label="Status verifikasi"
+            label={t('Status verifikasi')}
             value={verificationStatus}
             onChange={(event) => {
               setVerificationStatus(event.target.value);
               resetPage();
             }}
           >
-            <option value="">Semua status</option>
-            <option value="PENDING">Menunggu pemeriksaan</option>
-            <option value="ACTION_REQUIRED">Perlu perbaikan</option>
-            <option value="APPROVED">Terverifikasi</option>
+            <option value="">{t('Semua status')}</option>
+            <option value="PENDING">{t('Menunggu pemeriksaan')}</option>
+            <option value="ACTION_REQUIRED">{t('Perlu perbaikan')}</option>
+            <option value="APPROVED">{t('Terverifikasi')}</option>
           </SelectInput>
         )}
       </FilterBar>
@@ -343,8 +335,8 @@ export function UsersView({
           kind={
             failure === 'FORBIDDEN' ? 'forbidden' : failure === 'STALE_VERSION' ? 'stale' : 'error'
           }
-          description={failureCopy[failure]}
-          action={<Button onClick={() => void load()}>Coba lagi</Button>}
+          description={t(failureCopy[failure])}
+          action={<Button onClick={() => void load()}>{t('Coba lagi')}</Button>}
         />
       ) : (
         <DataTable
@@ -354,16 +346,16 @@ export function UsersView({
           rowKey={(user) => user.id}
           emptyTitle={
             search || status || role || verificationStatus
-              ? 'Tidak ada hasil filter'
+              ? t('Tidak ada hasil filter')
               : audience === 'CUSTOMER'
-                ? 'Belum ada pelanggan'
-                : 'Belum ada staf'
+                ? t('Belum ada pelanggan')
+                : t('Belum ada staf')
           }
-          emptyDescription="Ubah filter atau buat pengguna internal sesuai cakupan yang tersedia."
+          emptyDescription={t('Ubah filter atau buat pengguna internal sesuai cakupan yang tersedia.')}
           columns={[
             {
               id: 'user',
-              header: 'Pengguna',
+              header: t('Pengguna'),
               cell: (user) => (
                 <div>
                   <Link
@@ -377,15 +369,14 @@ export function UsersView({
                       @{user.username}
                     </span>
                   )}
-                  <p className="mt-1 text-xs text-dd-muted">
-                    Diperbarui {new Date(user.updatedAt).toLocaleDateString('id-ID')}
+                  <p className="mt-1 text-xs text-dd-muted">{t('Diperbarui {tanggal}', { tanggal: new Date(user.updatedAt).toLocaleDateString(localeIntl(bahasa)) })}
                   </p>
                 </div>
               ),
             },
             {
               id: 'status',
-              header: 'Status',
+              header: t('Status'),
               cell: (user) => (
                 <Badge
                   tone={
@@ -396,33 +387,33 @@ export function UsersView({
                         : 'warning'
                   }
                 >
-                  {statusLabels[user.status]}
+                  {t(statusLabels[user.status])}
                 </Badge>
               ),
             },
             {
               id: 'role',
-              header: audience === 'CUSTOMER' ? 'Verifikasi' : 'Role',
+              header: audience === 'CUSTOMER' ? t('Verifikasi') : t('Role'),
               cell: (user) =>
                 audience === 'CUSTOMER'
-                  ? verificationLabel(user.identityVerification?.status)
-                  : roleSummary(user.roles).join(', ') || 'Belum ada role',
+                  ? t(verificationLabel(user.identityVerification?.status))
+                  : roleSummary(user.roles).join(', ') || t('Belum ada role'),
             },
             {
               id: 'scope',
-              header: audience === 'CUSTOMER' ? 'Dokumen' : 'Cakupan',
+              header: audience === 'CUSTOMER' ? t('Dokumen') : t('Cakupan'),
               cell: (user) =>
                 audience === 'CUSTOMER'
                   ? user.identityVerification
-                    ? `${user.identityVerification.documents.length}/2 tersedia`
-                    : 'Status privat'
+                    ? t('{n}/2 tersedia', { n: user.identityVerification.documents.length })
+                    : t('Status privat')
                   : [...new Set(user.roles.map((item) => item.branch?.name).filter(Boolean))].join(
                       ', ',
-                    ) || 'Global',
+                    ) || t('Global'),
             },
             {
               id: 'action',
-              header: <span className="sr-only">Tindakan</span>,
+              header: <span className="sr-only">{t('Tindakan')}</span>,
               className: 'w-14',
               cell: (user) => <UserActions user={user} canAdmin={canAdmin} />,
             },
@@ -440,8 +431,8 @@ export function UsersView({
                 )}
                 <p className="mt-1 text-sm text-dd-muted">
                   {audience === 'CUSTOMER'
-                    ? verificationLabel(user.identityVerification?.status)
-                    : roleSummary(user.roles).join(', ') || 'Belum ada role'}
+                    ? t(verificationLabel(user.identityVerification?.status))
+                    : roleSummary(user.roles).join(', ') || t('Belum ada role')}
                 </p>
                 <div className="mt-3">
                   <Badge
@@ -453,7 +444,7 @@ export function UsersView({
                           : 'warning'
                     }
                   >
-                    {statusLabels[user.status]}
+                    {t(statusLabels[user.status])}
                   </Badge>
                 </div>
               </div>
@@ -470,7 +461,7 @@ export function UsersView({
         pageSize={ADMIN_PAGE_SIZE}
         hasPrevious={cursorHistory.length > 0 && !loading}
         hasNext={Boolean(nextCursor) && !loading}
-        totalLabel={`${items.length.toLocaleString('id-ID')} ditampilkan dari ${(summary?.total ?? 0).toLocaleString('id-ID')} pengguna`}
+        totalLabel={t('{n} ditampilkan dari {total} pengguna', { n: items.length.toLocaleString('id-ID'), total: (summary?.total ?? 0).toLocaleString('id-ID') })}
         onPrevious={() => {
           const history = [...cursorHistory];
           setCursor(history.pop());
@@ -498,8 +489,8 @@ export function UsersView({
             });
             setMessage(
               result === 'EXISTS'
-                ? 'Akun email ini sudah terdaftar sebelumnya.'
-                : 'Pengguna staf berhasil dibuat dan akun langsung aktif.',
+                ? t('Akun email ini sudah terdaftar sebelumnya.')
+                : t('Pengguna staf berhasil dibuat dan akun langsung aktif.'),
             );
             setInviteOpen(false);
             await load();
@@ -511,7 +502,7 @@ export function UsersView({
         }}
       />
       {message && <Feedback kind="status">{message}</Feedback>}
-      {failure && items.length > 0 && <Feedback kind="error">{failureCopy[failure]}</Feedback>}
+      {failure && items.length > 0 && <Feedback kind="error">{t(failureCopy[failure])}</Feedback>}
     </section>
   );
 }
@@ -553,11 +544,12 @@ function SummaryFilterCard({
 }
 
 function UserActions({ user, canAdmin }: { user: UserSummary; canAdmin: boolean }) {
+  const { t } = useBahasa();
   return (
     <details className="relative">
       <summary
         className="grid size-10 cursor-pointer list-none place-items-center rounded-dd-md border border-dd-line bg-white text-dd-muted hover:text-dd-ink"
-        aria-label={`Tindakan untuk ${user.displayName}`}
+        aria-label={t('Tindakan untuk {nama}', { nama: user.displayName })}
       >
         <MoreHorizontal className="size-4" />
       </summary>
@@ -565,37 +557,29 @@ function UserActions({ user, canAdmin }: { user: UserSummary; canAdmin: boolean 
         <Link
           className="rounded-dd-md px-3 py-2 text-sm font-semibold text-dd-ink no-underline hover:bg-dd-surface-muted"
           href={`/users/${user.id}`}
-        >
-          Lihat detail
-        </Link>
+        >{t('Lihat detail')}</Link>
         {canAdmin && (
           <>
             <Link
               className="rounded-dd-md px-3 py-2 text-sm font-semibold text-dd-ink no-underline hover:bg-dd-surface-muted"
               href={`/users/${user.id}?action=profile`}
-            >
-              Edit profil
-            </Link>
+            >{t('Edit profil')}</Link>
             <Link
               className="rounded-dd-md px-3 py-2 text-sm font-semibold text-dd-ink no-underline hover:bg-dd-surface-muted"
               href={`/users/${user.id}?action=roles`}
-            >
-              Kelola role
-            </Link>
+            >{t('Kelola role')}</Link>
             {user.status === 'ACTIVE' && (
               <Link
                 className="rounded-dd-md px-3 py-2 text-sm font-semibold text-dd-ink no-underline hover:bg-dd-surface-muted"
                 href={`/users/${user.id}?action=password`}
-              >
-                Reset kata sandi
-              </Link>
+              >{t('Reset kata sandi')}</Link>
             )}
             {user.status !== 'PENDING_ACTIVATION' && (
               <Link
                 className="rounded-dd-md px-3 py-2 text-sm font-semibold text-dd-danger no-underline hover:bg-dd-danger-soft"
                 href={`/users/${user.id}?action=status`}
               >
-                {user.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan kembali'}
+                {user.status === 'ACTIVE' ? t('Nonaktifkan') : t('Aktifkan kembali')}
               </Link>
             )}
           </>

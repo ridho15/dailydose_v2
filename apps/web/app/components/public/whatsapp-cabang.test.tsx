@@ -47,10 +47,10 @@ describe('Tombol WhatsApp di beranda', () => {
         </PublicExperience>
       </AppFeedbackProvider>,
     );
-    const tombol = await screen.findByRole('button', { name: 'Chat with Daily Dose on WhatsApp' });
+    const tombol = await screen.findByRole('button', { name: 'Hubungi Daily Dose melalui WhatsApp' });
     await user.click(tombol);
 
-    const panel = screen.getByRole('region', { name: 'Chat with a studio' });
+    const panel = screen.getByRole('region', { name: 'Hubungi studio' });
     const gg = within(panel).getByRole('link', { name: /Green Garden/ });
     expect(gg).toHaveAttribute('target', '_blank');
     expect(gg.getAttribute('href')).toContain('https://wa.me/6281211110001?text=');
@@ -66,7 +66,7 @@ describe('Tombol WhatsApp di beranda', () => {
 
     await user.keyboard('{Escape}');
     await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Chat with a studio' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('region', { name: 'Hubungi studio' })).not.toBeInTheDocument(),
     );
     expect(tombol).toHaveFocus();
   });

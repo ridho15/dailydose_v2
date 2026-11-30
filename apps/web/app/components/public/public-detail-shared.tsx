@@ -11,6 +11,7 @@ import { publicPrimaryButton, publicSecondaryButton } from './public-styles';
 import { useSessionContext } from '../../session-context';
 import { isCustomerOnlySession, packageAudienceState } from '@/lib/session-audience';
 import { resolvePublicImageUrl } from '../../lib/public-image-url';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 export function PublicDetailFrame({
   children,
@@ -19,6 +20,7 @@ export function PublicDetailFrame({
   children: ReactNode;
   breadcrumb: Array<{ label: string; href?: string }>;
 }) {
+  const { t } = useBahasa();
   const session = useSessionContext()?.session;
   const customer = isCustomerOnlySession(session);
   return (
@@ -26,21 +28,21 @@ export function PublicDetailFrame({
       {!customer && <PublicHeader variant="editorial" />}
       <main id="public-detail-main">
         <nav
-          aria-label="Breadcrumb"
+          aria-label={t('Jejak navigasi')}
           className={`ed-wrap flex flex-wrap items-center gap-2 py-4 text-xs text-ed-muted`}
         >
           <Link href="/" className="font-semibold text-ed-green no-underline">
-            Beranda
+            {t('Beranda')}
           </Link>
           {breadcrumb.map((item) => (
             <span className="flex items-center gap-2" key={`${item.label}:${item.href ?? ''}`}>
               <span aria-hidden="true">/</span>
               {item.href ? (
                 <Link href={item.href} className="font-semibold text-ed-green no-underline">
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               ) : (
-                <span aria-current="page">{item.label}</span>
+                <span aria-current="page">{t(item.label)}</span>
               )}
             </span>
           ))}
@@ -53,6 +55,7 @@ export function PublicDetailFrame({
 }
 
 export function DetailLoading({ label }: { label: string }) {
+  const { t } = useBahasa();
   return (
     <div className={`ed-wrap py-16`} aria-live="polite">
       <div className="h-4 w-32 animate-pulse rounded-none bg-ed-line" />
@@ -61,7 +64,7 @@ export function DetailLoading({ label }: { label: string }) {
         <div className="min-h-80 animate-pulse rounded-none bg-ed-line" />
         <div className="min-h-80 animate-pulse rounded-none bg-ed-line" />
       </div>
-      <span className="sr-only">Memuat {label}</span>
+      <span className="sr-only">{t('Memuat {label}', { label: t(label) })}</span>
     </div>
   );
 }
@@ -75,25 +78,26 @@ export function DetailFailure({
   onRetry(): void;
   listHref: string;
 }) {
+  const { t } = useBahasa();
   return (
     <div className={`ed-wrap py-16`}>
       <PublicStatePanel
-        title={message === 'NOT_FOUND' ? 'Detail tidak ditemukan' : 'Belum dapat memuat detail'}
+        title={message === 'NOT_FOUND' ? t('Detail tidak ditemukan') : t('Belum dapat memuat detail')}
         tone={message === 'NOT_FOUND' ? 'neutral' : 'error'}
       >
         <p>
           {message === 'NOT_FOUND'
-            ? 'Konten mungkin sudah tidak aktif atau alamat yang Anda buka tidak valid.'
-            : message}
+            ? t('Konten mungkin sudah tidak aktif atau alamat yang Anda buka tidak valid.')
+            : t(message)}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           {message !== 'NOT_FOUND' && (
             <button type="button" className={publicPrimaryButton} onClick={onRetry}>
-              Coba lagi
+              {t('Coba lagi')}
             </button>
           )}
           <Link href={listHref} className={publicSecondaryButton}>
-            Kembali ke daftar
+            {t('Kembali ke daftar')}
           </Link>
         </div>
       </PublicStatePanel>
@@ -116,6 +120,7 @@ export function DetailHero({
   facts?: ReactNode;
   actions?: ReactNode;
 }) {
+  const { t } = useBahasa();
   return (
     <section className="border-y border-ed-line bg-ed-cream">
       <div
@@ -133,7 +138,7 @@ export function DetailHero({
         <div className="relative min-h-[300px] overflow-hidden rounded-none border border-ed-line bg-ed-tint sm:min-h-[400px]">
           <ResilientImage
             src={resolvePublicImageUrl(imageKey)}
-            alt={`Visual ${title}`}
+            alt={t('Visual {judul}', { judul: title })}
             fill
             priority
             sizes="(max-width: 1024px) 100vw, 44vw"
@@ -160,6 +165,7 @@ export function AudienceAction({
   disabled?: boolean;
   disabledLabel?: string;
 }) {
+  const { t } = useBahasa();
   const session = useSessionContext()?.session;
   const audience = packageAudienceState(session);
   if (disabled)
@@ -168,13 +174,13 @@ export function AudienceAction({
         className="inline-flex min-h-[48px] items-center rounded-none bg-ed-line px-5 text-sm font-bold text-ed-muted"
         aria-disabled="true"
       >
-        {disabledLabel}
+        {t(disabledLabel)}
       </span>
     );
   if (audience === 'STAFF')
     return (
       <Link className={publicPrimaryButton} href="/workspace">
-        Buka Workspace <ArrowRight className="size-4" />
+        {t('Buka Workspace')} <ArrowRight className="size-4" />
       </Link>
     );
   const destination =
@@ -190,10 +196,10 @@ export function AudienceAction({
     return (
       <Link className={publicPrimaryButton} href={destination}>
         {kind === 'package'
-          ? 'Pilih paket'
+          ? t('Pilih paket')
           : kind === 'schedule'
-            ? 'Booking kelas'
-            : 'Lihat jadwal'}{' '}
+            ? t('Booking kelas')
+            : t('Lihat jadwal')}{' '}
         <ArrowRight className="size-4" />
       </Link>
     );
@@ -203,7 +209,7 @@ export function AudienceAction({
       className={publicPrimaryButton}
       href={`/sign-in?returnTo=${encodeURIComponent(destination)}`}
     >
-      Masuk untuk melanjutkan <ArrowRight className="size-4" />
+      {t('Masuk untuk melanjutkan')} <ArrowRight className="size-4" />
     </Link>
   );
 }
@@ -219,8 +225,9 @@ export function RelatedSchedules({
     branch?: { name: string };
   }>;
 }) {
+  const { t, bahasa } = useBahasa();
   if (!items.length)
-    return <p className="text-sm text-ed-muted">Jadwal berikutnya belum tersedia.</p>;
+    return <p className="text-sm text-ed-muted">{t('Jadwal berikutnya belum tersedia.')}</p>;
   return (
     <div className="grid gap-3 md:grid-cols-2">
       {items.map((item) => (
@@ -232,7 +239,7 @@ export function RelatedSchedules({
           <span>
             <strong className="flex items-center gap-2 text-sm font-semibold">
               <CalendarDays className="size-4 text-ed-green" />
-              {new Intl.DateTimeFormat('id-ID', {
+              {new Intl.DateTimeFormat(localeIntl(bahasa), {
                 dateStyle: 'medium',
                 timeStyle: 'short',
                 timeZone: item.timezone,
@@ -252,7 +259,7 @@ export function RelatedSchedules({
                   : 'border-ed-green/30 bg-ed-tint text-ed-forest'
             }`}
           >
-            {item.available < 1 ? 'Penuh' : `Sisa ${item.available} tempat`}
+            {item.available < 1 ? t('Penuh') : t('Sisa {n} tempat', { n: item.available })}
           </span>
         </Link>
       ))}
@@ -299,12 +306,13 @@ export function DetailFactLedger({
 }: {
   items: Array<{ label: string; value: string }>;
 }) {
+  const { t } = useBahasa();
   return (
     <div className="grid grid-cols-2 divide-x divide-y border border-ed-line bg-white sm:grid-cols-4 sm:divide-y-0 divide-ed-line">
       {items.map((item) => (
         <div className="p-3 sm:p-4" key={item.label}>
           <span className="block text-[13px] text-ed-muted">
-            {item.label}
+            {t(item.label)}
           </span>
           <strong className="mt-1 block text-sm font-bold text-ed-ink">{item.value}</strong>
         </div>

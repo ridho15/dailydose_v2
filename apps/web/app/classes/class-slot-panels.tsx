@@ -31,6 +31,7 @@ import {
 import { HapusPresensiInstruktur } from './koreksi-presensi-instruktur';
 import { ActionRow, CapacityMeter, DetailSection, InfoItem } from './class-slot-detail-parts';
 import { ClassRosterSection } from './class-roster-section';
+import { useBahasa } from '../lib/bahasa';
 
 type BranchOption = { id: string; code?: string; name: string; timezone: string };
 
@@ -80,6 +81,7 @@ export function CreatePanel({
     endAt: Date;
   }): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const [selectedBranchId, setSelectedBranchId] = useState(
     branchId || branches?.[0]?.id || '',
   );
@@ -138,7 +140,7 @@ export function CreatePanel({
     <form
       id={formId}
       className="grid gap-4"
-      aria-label="Form buat kelas"
+      aria-label={t('Form buat kelas')}
       aria-busy={busy || undefined}
       onChange={onDirty}
       onSubmit={(event) => {
@@ -171,11 +173,11 @@ export function CreatePanel({
     >
       {branches && branches.length > 1 && (
         <SearchSelect
-          label="Cabang Studio"
+          label={t('Cabang Studio')}
           name="branchId"
           required
           value={selectedBranchId}
-          placeholder="Pilih cabang studio"
+          placeholder={t('Pilih cabang studio')}
           options={branches.map((item) => ({
             id: item.id,
             label: item.name,
@@ -189,61 +191,61 @@ export function CreatePanel({
         />
       )}
       <SearchSelect
-        label="Tipe kelas"
+        label={t('Tipe kelas')}
         name="classTypeId"
         required
         defaultValue={template?.classTypeId}
-        placeholder="Pilih tipe kelas"
+        placeholder={t('Pilih tipe kelas')}
         options={branchClassTypes.map((item) => ({
           id: item.id,
           label: item.name,
         }))}
       />
       <SearchSelect
-        label="Area Studio"
+        label={t('Area Studio')}
         name="studioId"
         required
         value={studioId}
-        placeholder={branchStudios.length ? 'Pilih area studio' : 'Tidak ada studio di cabang ini'}
+        placeholder={branchStudios.length ? t('Pilih area studio') : t('Tidak ada studio di cabang ini')}
         options={branchStudios.map((item) => {
           const b = branches?.find((br) => br.id === item.branchId);
           return {
             id: item.id,
             label: item.name,
-            description: b ? `Cabang ${b.name}` : undefined,
+            description: b ? t('Cabang {nama}', { nama: b.name }) : undefined,
           };
         })}
         onChange={setStudioId}
       />
       {branchStudios.length === 0 && (
         <Feedback kind="warning">
-          Cabang ini belum memiliki Area Studio aktif. Silakan tambahkan Area Studio di menu Data Master &gt; Venues.
+          {t('Cabang ini belum memiliki Area Studio aktif. Silakan tambahkan Area Studio di menu Data Master > Venues.')}
         </Feedback>
       )}
       <SearchSelect
         key={studioId || 'no-studio'}
-        label="Ruangan"
+        label={t('Ruangan')}
         name="roomId"
         defaultValue={studioId === template?.studioId ? (template?.roomId ?? '') : ''}
         disabled={!studioId || rooms.length === 0}
-        placeholder={rooms.length ? 'Opsional' : 'Tidak ada ruangan aktif'}
+        placeholder={rooms.length ? t('Opsional') : t('Tidak ada ruangan aktif')}
         options={rooms.map((item) => ({
           id: item.id,
           label: item.name,
-          description: `${item.code}${item.capacity ? ` · kapasitas ${item.capacity}` : ''}`,
+          description: `${item.code}${item.capacity ? ` · ${t('kapasitas {n}', { n: item.capacity })}` : ''}`,
         }))}
       />
       <SearchSelect
-        label="Instruktur"
+        label={t('Instruktur')}
         name="instructorUserId"
         defaultValue={template?.instructorUserId ?? ''}
-        placeholder="Tetapkan nanti (Dapat disimpan sebagai Draft)"
+        placeholder={t('Tetapkan nanti (Dapat disimpan sebagai Draft)')}
         options={branchInstructors.map((item) => ({ id: item.id, label: item.displayName }))}
       />
       <div className="grid gap-3 sm:grid-cols-3">
-        <DateInput label="Tanggal" name="date" defaultValue={template?.date} required />
+        <DateInput label={t('Tanggal')} name="date" defaultValue={template?.date} required />
         <TextInput
-          label="Mulai"
+          label={t('Mulai')}
           name="startTime"
           type="time"
           value={startTime}
@@ -255,7 +257,7 @@ export function CreatePanel({
         />
         <div>
           <TextInput
-            label="Selesai"
+            label={t('Selesai||jam')}
             name="endTime"
             type="time"
             value={endTime}
@@ -267,27 +269,27 @@ export function CreatePanel({
           />
           {startTime && (
             <div className="mt-1 flex items-center gap-1.5 text-xs text-dd-muted">
-              <span>Durasi cepat:</span>
+              <span>{t('Durasi cepat:')}</span>
               <button
                 type="button"
                 onClick={() => tambahMenit(50)}
                 className="rounded-dd-sm border border-dd-line bg-dd-surface px-2 py-0.5 font-semibold text-dd-ink hover:border-dd-forest cursor-pointer"
               >
-                +50 mnt
+                {t('+{n} mnt', { n: 50 })}
               </button>
               <button
                 type="button"
                 onClick={() => tambahMenit(60)}
                 className="rounded-dd-sm border border-dd-line bg-dd-surface px-2 py-0.5 font-semibold text-dd-ink hover:border-dd-forest cursor-pointer"
               >
-                +60 mnt
+                {t('+{n} mnt', { n: 60 })}
               </button>
             </div>
           )}
         </div>
       </div>
       <Feedback kind="info">
-        Timezone: {activeBranchTimezone}. {summary}
+        {t('Timezone: {zona}.', { zona: activeBranchTimezone })} {t(summary)}
       </Feedback>
     </form>
   );
@@ -372,6 +374,7 @@ export function DetailPanel({
   /** `catatInstruktur`: sekaligus verifikasi manual presensi instruktur sebelum kelas diselesaikan. */
   onComplete(reason: string, catatInstruktur?: boolean): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const sessionContext = useSessionContext();
   const isSuperOwner = isSuperOwnerProp ?? Boolean(sessionContext?.session?.roles?.includes('SUPER_OWNER'));
@@ -400,14 +403,14 @@ export function DetailPanel({
   const location = [details.studio?.name, details.room?.name].filter(Boolean).join(' · ');
   const assignRow = (
     <ActionRow
-      title="Penugasan instruktur"
-      description={slot.instructorUserId ? `Saat ini: ${instructorName}` : 'Belum ada instruktur.'}
+      title={t('Penugasan instruktur')}
+      description={slot.instructorUserId ? t('Saat ini: {nama}', { nama: instructorName }) : t('Belum ada instruktur.')}
       done={Boolean(slot.instructorUserId)}
     >
       <SearchSelect
-        label="Instruktur"
+        label={t('Instruktur')}
         value={instructorId}
-        placeholder="Pilih instruktur"
+        placeholder={t('Pilih instruktur')}
         options={instructors.map((item) => ({ id: item.id, label: item.displayName }))}
         onChange={setInstructorId}
       />
@@ -416,7 +419,7 @@ export function DetailPanel({
         disabled={busy || !instructorId || instructorId === slot.instructorUserId}
         onClick={() => void onAssign(instructorId)}
       >
-        {isDraft || !slot.instructorUserId ? 'Tetapkan instruktur' : 'Ganti instruktur'}
+        {isDraft || !slot.instructorUserId ? t('Tetapkan instruktur') : t('Ganti instruktur')}
       </Button>
     </ActionRow>
   );
@@ -424,66 +427,66 @@ export function DetailPanel({
     <div className="grid gap-4">
       <DetailSection
         id="class-summary-title"
-        title="Ringkasan kelas"
-        description={statusSummaries[slot.status]}
+        title={t('Ringkasan kelas')}
+        description={statusSummaries[slot.status] ? t(statusSummaries[slot.status]!) : undefined}
       >
         <div>
-          <StatusBadge tone={classStatusTone(slot.status)}>{statusLabels[slot.status]}</StatusBadge>
+          <StatusBadge tone={classStatusTone(slot.status)}>{t(statusLabels[slot.status] ?? slot.status)}</StatusBadge>
         </div>
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-4 max-[359px]:grid-cols-1 sm:grid-cols-3">
-          <InfoItem label="Waktu">
+          <InfoItem label={t('Waktu')}>
             {formatBranchTime(slot.startAt, slot.timezone)}–
             {formatBranchTime(slot.endAt, slot.timezone)} {timezoneLabel(slot.timezone)}
           </InfoItem>
-          <InfoItem label="Instruktur">{instructorName}</InfoItem>
-          <InfoItem label="Studio &amp; ruangan">{location || 'Belum diatur'}</InfoItem>
-          <InfoItem label="Kapasitas" className="col-span-full">
+          <InfoItem label={t('Instruktur')}>{instructorName}</InfoItem>
+          <InfoItem label={t('Studio & ruangan')}>{location || t('Belum diatur')}</InfoItem>
+          <InfoItem label={t('Kapasitas')} className="col-span-full">
             <CapacityMeter
               booked={slot.bookedCount}
               capacity={slot.capacity}
               minimum={slot.minimumQuota}
             />
           </InfoItem>
-          <InfoItem label="Batas Booking (Cutoff)" className="col-span-full">
+          <InfoItem label={t('Batas Booking (Cutoff)')} className="col-span-full">
             <span className="font-semibold text-dd-ink text-sm">
               {slot.bookingCutoffHours != null
-                ? `${slot.bookingCutoffHours} jam sebelum kelas (H-${Math.round(slot.bookingCutoffHours / 24) || 1})`
-                : "Mengikuti konfigurasi default (Master Kuota / 24 Jam)"}
+                ? t('{jam} jam sebelum kelas (H-{hari})', { jam: slot.bookingCutoffHours, hari: Math.round(slot.bookingCutoffHours / 24) || 1 })
+                : t('Mengikuti konfigurasi default (Master Kuota / 24 Jam)')}
             </span>
           </InfoItem>
           {cancelReasonLabel && isClosed && (
-            <InfoItem label="Alasan pembatalan" className="col-span-full">
-              {cancelReasonLabel}
+            <InfoItem label={t('Alasan pembatalan')} className="col-span-full">
+              {t(cancelReasonLabel)}
             </InfoItem>
           )}
           {details.notes && (
-            <InfoItem label="Catatan" className="col-span-full">
+            <InfoItem label={t('Catatan')} className="col-span-full">
               {details.notes}
             </InfoItem>
           )}
         </dl>
         {isPublished && slot.bookedCount < slot.minimumQuota && (
           <Feedback kind="warning">
-            Belum mencapai kuota minimum ({slot.bookedCount} dari {slot.minimumQuota} peserta).
-            Kelas dibatalkan otomatis bila kuota tidak terpenuhi pada batas waktu konfirmasi.
+            {t('Belum mencapai kuota minimum ({terisi} dari {minimum} peserta).', { terisi: slot.bookedCount, minimum: slot.minimumQuota })}{' '}
+            {t('Kelas dibatalkan otomatis bila kuota tidak terpenuhi pada batas waktu konfirmasi.')}
           </Feedback>
         )}
       </DetailSection>
 
       {!hasActions && !isClosed && (
-        <Feedback kind="info">Anda hanya dapat melihat kelas ini.</Feedback>
+        <Feedback kind="info">{t('Anda hanya dapat melihat kelas ini.')}</Feedback>
       )}
 
       {isDraft && canManage && (
         <DetailSection
           id="class-prepare-title"
-          title="Persiapan kelas"
-          description="Lengkapi instruktur dan jadwal, lalu publikasikan agar pelanggan dapat memesan."
+          title={t('Persiapan kelas')}
+          description={t('Lengkapi instruktur dan jadwal, lalu publikasikan agar pelanggan dapat memesan.')}
         >
           {assignRow}
           <ActionRow
-            title="Jadwal dan tipe kelas"
-            description="Ubah waktu, tipe kelas, atau instruktur selama kelas masih Draft. Kapasitas dihitung ulang dari konfigurasi."
+            title={t('Jadwal dan tipe kelas')}
+            description={t('Ubah waktu, tipe kelas, atau instruktur selama kelas masih Draft. Kapasitas dihitung ulang dari konfigurasi.')}
           >
             <div>
               <Button
@@ -492,7 +495,7 @@ export function DetailPanel({
                 disabled={busy}
                 onClick={() => setEditOpen((current) => !current)}
               >
-                {editOpen ? 'Tutup edit' : 'Edit kelas'}
+                {editOpen ? t('Tutup edit') : t('Edit kelas')}
               </Button>
             </div>
             {editOpen && (
@@ -510,11 +513,11 @@ export function DetailPanel({
             )}
           </ActionRow>
           <ActionRow
-            title="Publikasikan"
+            title={t('Publikasikan')}
             description={
               slot.instructorUserId
-                ? 'Kelas akan tampil di katalog dan dapat dipesan pelanggan.'
-                : 'Tetapkan instruktur terlebih dahulu untuk mempublikasikan kelas.'
+                ? t('Kelas akan tampil di katalog dan dapat dipesan pelanggan.')
+                : t('Tetapkan instruktur terlebih dahulu untuk mempublikasikan kelas.')
             }
           >
             <div>
@@ -523,7 +526,7 @@ export function DetailPanel({
                 disabled={busy || !slot.instructorUserId}
                 onClick={() => void onPublish()}
               >
-                Publikasikan kelas
+                {t('Publikasikan kelas')}
               </Button>
             </div>
           </ActionRow>
@@ -533,11 +536,11 @@ export function DetailPanel({
       {(isPublished || isConfirmed || (isSuperOwner && slot.status === 'COMPLETED')) && canManage && (
         <DetailSection
           id="class-instructor-title"
-          title="Instruktur kelas"
+          title={t('Instruktur kelas')}
           description={
             isSuperOwner
-              ? "Sebagai Super Admin, Anda dapat mengganti instruktur dan mengubah jadwal atau tipe kelas meskipun sudah ada peserta atau kelas sudah selesai."
-              : "Instruktur dapat diganti selama kelas belum berjalan. Tipe kelas dan jadwal dapat diubah jika belum ada peserta yang memesan."
+              ? t('Sebagai Super Admin, Anda dapat mengganti instruktur dan mengubah jadwal atau tipe kelas meskipun sudah ada peserta atau kelas sudah selesai.')
+              : t('Instruktur dapat diganti selama kelas belum berjalan. Tipe kelas dan jadwal dapat diubah jika belum ada peserta yang memesan.')
           }
         >
           {assignRow}
@@ -545,17 +548,17 @@ export function DetailPanel({
             <ActionRow
               title={
                 (slot.bookedCount ?? 0) > 0
-                  ? 'Edit jadwal, tipe kelas & kapasitas (Super Admin)'
+                  ? t('Edit jadwal, tipe kelas & kapasitas (Super Admin)')
                   : slot.status === 'COMPLETED'
-                  ? 'Koreksi jadwal kelas selesai (Super Admin)'
-                  : 'Jadwal dan tipe kelas'
+                  ? t('Koreksi jadwal kelas selesai (Super Admin)')
+                  : t('Jadwal dan tipe kelas')
               }
               description={
                 (slot.bookedCount ?? 0) > 0
-                  ? `Kelas ini memiliki ${slot.bookedCount} peserta terdaftar. Sebagai Super Admin, Anda dapat mengubah jadwal, tipe kelas, instruktur, studio/ruangan, maupun kapasitas.`
+                  ? t('Kelas ini memiliki {n} peserta terdaftar. Sebagai Super Admin, Anda dapat mengubah jadwal, tipe kelas, instruktur, studio/ruangan, maupun kapasitas.', { n: slot.bookedCount })
                   : slot.status === 'COMPLETED'
-                  ? 'Kelas sudah selesai. Sebagai Super Admin, Anda dapat mengoreksi data jadwal, tipe kelas, atau catatan historis kelas ini.'
-                  : 'Ubah waktu, tipe kelas, studio, atau ruangan sebelum ada peserta yang memesan. Kapasitas dihitung ulang dari konfigurasi.'
+                  ? t('Kelas sudah selesai. Sebagai Super Admin, Anda dapat mengoreksi data jadwal, tipe kelas, atau catatan historis kelas ini.')
+                  : t('Ubah waktu, tipe kelas, studio, atau ruangan sebelum ada peserta yang memesan. Kapasitas dihitung ulang dari konfigurasi.')
               }
             >
               <div>
@@ -565,7 +568,7 @@ export function DetailPanel({
                   disabled={busy}
                   onClick={() => setEditOpen((current) => !current)}
                 >
-                  {editOpen ? 'Tutup edit' : 'Edit kelas (Super Admin)'}
+                  {editOpen ? t('Tutup edit') : t('Edit kelas (Super Admin)')}
                 </Button>
               </div>
               {editOpen && (
@@ -585,8 +588,8 @@ export function DetailPanel({
             </ActionRow>
           ) : (slot.bookedCount ?? 0) === 0 ? (
             <ActionRow
-              title="Jadwal dan tipe kelas"
-              description="Ubah waktu, tipe kelas, studio, atau ruangan sebelum ada peserta yang memesan. Kapasitas dihitung ulang dari konfigurasi."
+              title={t('Jadwal dan tipe kelas')}
+              description={t('Ubah waktu, tipe kelas, studio, atau ruangan sebelum ada peserta yang memesan. Kapasitas dihitung ulang dari konfigurasi.')}
             >
               <div>
                 <Button
@@ -595,7 +598,7 @@ export function DetailPanel({
                   disabled={busy}
                   onClick={() => setEditOpen((current) => !current)}
                 >
-                  {editOpen ? 'Tutup edit' : 'Edit kelas'}
+                  {editOpen ? t('Tutup edit') : t('Edit kelas')}
                 </Button>
               </div>
               {editOpen && (
@@ -615,8 +618,8 @@ export function DetailPanel({
             </ActionRow>
           ) : (slot.bookedCount ?? 0) > 0 ? (
             <ActionRow
-              title="Kapasitas & penyesuaian kelas"
-              description={`${slot.bookedCount} peserta sudah memesan kelas ini. Jadwal dan tipe kelas terkunci, namun Anda dapat menyesuaikan kapasitas slot atau batas cutoff.`}
+              title={t('Kapasitas & penyesuaian kelas')}
+              description={t('{n} peserta sudah memesan kelas ini. Jadwal dan tipe kelas terkunci, namun Anda dapat menyesuaikan kapasitas slot atau batas cutoff.', { n: slot.bookedCount })}
             >
               <div>
                 <Button
@@ -625,7 +628,7 @@ export function DetailPanel({
                   disabled={busy}
                   onClick={() => setEditOpen((current) => !current)}
                 >
-                  {editOpen ? 'Tutup edit' : 'Ubah kapasitas kelas'}
+                  {editOpen ? t('Tutup edit') : t('Ubah kapasitas kelas')}
                 </Button>
               </div>
               {editOpen && (
@@ -648,14 +651,13 @@ export function DetailPanel({
       )}
 
       {(isPublished || isConfirmed || slot.status === 'COMPLETED') && slot.instructorUserId && (
-        <DetailSection id="instructor-attendance-title" title="Presensi instruktur">
+        <DetailSection id="instructor-attendance-title" title={t('Presensi instruktur')}>
           {slot.instructorAttendance ? (
             <Feedback kind="status">
-              Tercatat{' '}
-              {formatBranchTime(new Date(slot.instructorAttendance.checkedInAt), slot.timezone)}{' '}
-              melalui{' '}
-              {slot.instructorAttendance.method === 'QR_SCAN' ? 'scan QR' : 'verifikasi manual admin'}
-              .
+              {t('Tercatat {jam} melalui {metode}.', {
+                jam: formatBranchTime(new Date(slot.instructorAttendance.checkedInAt), slot.timezone),
+                metode: slot.instructorAttendance.method === 'QR_SCAN' ? t('scan QR') : t('verifikasi manual admin'),
+              })}
               {onRemoveInstructor && (
                 <span className="ml-3 inline-block">
                   <HapusPresensiInstruktur onHapus={onRemoveInstructor} />
@@ -665,13 +667,12 @@ export function DetailPanel({
           ) : (
             <>
               <p className="m-0 text-sm text-dd-muted">
-                Belum tercatat. Honor kelas ini ditandai &quot;belum terverifikasi&quot; di laporan
-                keuangan sampai presensi instruktur dicatat.
+                {t('Belum tercatat. Honor kelas ini ditandai "belum terverifikasi" di laporan keuangan sampai presensi instruktur dicatat.')}
               </p>
               {isConfirmed && !canManageAttendance && (
                 <div className="mt-3 flex flex-col justify-between gap-3 rounded-dd-md border border-dd-line bg-dd-surface-muted p-4 sm:flex-row sm:items-center">
                   <span className="text-sm text-dd-muted">
-                    Tunjukkan QR Anda ke staf di meja check-in saat tiba di studio.
+                    {t('Tunjukkan QR Anda ke staf di meja check-in saat tiba di studio.')}
                   </span>
                   <ButtonLink
                     variant="primary"
@@ -679,14 +680,14 @@ export function DetailPanel({
                     href="/check-in-pass"
                     className="w-full shrink-0 sm:w-auto"
                   >
-                    Tampilkan QR saya
+                    {t('Tampilkan QR saya')}
                   </ButtonLink>
                 </div>
               )}
               {isConfirmed && canManageAttendance && (
                 <div className="mt-3 flex flex-col justify-between gap-3 rounded-dd-md border border-dd-line bg-dd-surface-muted p-4 sm:flex-row sm:items-center">
                   <span className="text-sm text-dd-muted">
-                    Pindai QR instruktur di halaman Check-in saat ia tiba.
+                    {t('Pindai QR instruktur di halaman Check-in saat ia tiba.')}
                   </span>
                   <ButtonLink
                     variant="secondary"
@@ -694,17 +695,17 @@ export function DetailPanel({
                     href="/workspace/check-in"
                     className="w-full shrink-0 sm:w-auto"
                   >
-                    Buka Check-in
+                    {t('Buka Check-in')}
                   </ButtonLink>
                 </div>
               )}
               {canVerifyInstructor && onVerifyInstructor && (
                 <>
                   <TextInput
-                    label="Catatan (opsional)"
+                    label={t('Catatan (opsional)')}
                     value={attendanceNote}
                     maxLength={255}
-                    placeholder="Contoh: instruktur lupa scan, hadir sesuai daftar peserta"
+                    placeholder={t('Contoh: instruktur lupa scan, hadir sesuai daftar peserta')}
                     onChange={(event) => setAttendanceNote(event.target.value)}
                   />
                   <div>
@@ -714,7 +715,7 @@ export function DetailPanel({
                       disabled={busy}
                       onClick={() => void onVerifyInstructor(attendanceNote.trim())}
                     >
-                      Verifikasi presensi instruktur
+                      {t('Verifikasi presensi instruktur')}
                     </Button>
                   </div>
                 </>
@@ -727,8 +728,8 @@ export function DetailPanel({
       {isConfirmed && canManageAttendance && (
         <DetailSection
           id="class-qr-title"
-          title="QR check-in peserta"
-          description="Terbitkan pass QR untuk seluruh booking aktif. Setiap pelanggan dikirim lewat tombol WhatsApp masing-masing; browser tidak membuka banyak jendela sekaligus."
+          title={t('QR check-in peserta')}
+          description={t('Terbitkan pass QR untuk seluruh booking aktif. Setiap pelanggan dikirim lewat tombol WhatsApp masing-masing; browser tidak membuka banyak jendela sekaligus.')}
         >
           <div>
             <Button
@@ -740,10 +741,11 @@ export function DetailPanel({
                 void feedback
                   .confirm({
                     tone: 'warning',
-                    title: 'Buat QR untuk semua peserta?',
-                    message:
+                    title: t('Buat QR untuk semua peserta?'),
+                    message: t(
                       'Pass diterbitkan per booking aktif. Kegagalan satu pelanggan tidak membatalkan hasil lainnya.',
-                    confirmLabel: 'Terbitkan QR',
+                    ),
+                    confirmLabel: t('Terbitkan QR'),
                   })
                   .then((accepted) => {
                     if (!accepted) return;
@@ -759,7 +761,7 @@ export function DetailPanel({
                         const failures = response.items.filter((item) => !item.ok);
                         if (failures.length)
                           setIssueFailure(
-                            `${failures.length} booking tidak dapat diterbitkan. Booking lain tetap berhasil.`,
+                            t('{n} booking tidak dapat diterbitkan. Booking lain tetap berhasil.', { n: failures.length }),
                           );
                       })
                       .catch(async (error) => setIssueFailure(await bookingFailure(error)))
@@ -767,19 +769,19 @@ export function DetailPanel({
                   });
               }}
             >
-              {issuing ? 'Menerbitkan…' : 'Buat QR untuk semua peserta'}
+              {issuing ? t('Menerbitkan…') : t('Buat QR untuk semua peserta')}
             </Button>
           </div>
-          {issueFailure && <Feedback kind="warning">{issueFailure}</Feedback>}
+          {issueFailure && <Feedback kind="warning">{t(issueFailure)}</Feedback>}
           {issues.length > 0 && (
-            <ul className="m-0 grid list-none gap-2 p-0" aria-label="QR peserta siap dikirim">
+            <ul className="m-0 grid list-none gap-2 p-0" aria-label={t('QR peserta siap dikirim')}>
               {issues.map((issue) => (
                 <li
                   key={issue.bookingId}
                   className="rounded-dd-md border border-dd-line bg-dd-surface-muted p-3"
                 >
                   <strong className="block text-sm">
-                    {issue.maskedCustomerPhone ?? 'Tanpa WhatsApp'}
+                    {issue.maskedCustomerPhone ?? t('Tanpa WhatsApp')}
                   </strong>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {issue.whatsappUrl && (
@@ -789,7 +791,7 @@ export function DetailPanel({
                         rel="noreferrer"
                         size="sm"
                       >
-                        Buka WhatsApp
+                        {t('Buka WhatsApp')}
                       </ButtonLink>
                     )}
                     {issue.passUrl && (
@@ -799,7 +801,7 @@ export function DetailPanel({
                         size="sm"
                         onClick={() => void navigator.clipboard.writeText(issue.passUrl!)}
                       >
-                        Salin link
+                        {t('Salin link')}
                       </Button>
                     )}
                   </div>
@@ -813,19 +815,19 @@ export function DetailPanel({
       {(isPublished || isConfirmed) && sudahBerakhir && canComplete && (
         <DetailSection
           id="class-complete-title"
-          title="Selesaikan kelas"
-          description="Peserta tanpa presensi dicatat tidak hadir (tanpa check-in palsu), sesi yang dicadangkan dipakai satu kali, dan buku sesi diperbarui sekaligus. Sistem memeriksa ulang daftar peserta sebelum menyimpan."
+          title={t('Selesaikan kelas')}
+          description={t('Peserta tanpa presensi dicatat tidak hadir (tanpa check-in palsu), sesi yang dicadangkan dipakai satu kali, dan buku sesi diperbarui sekaligus. Sistem memeriksa ulang daftar peserta sebelum menyimpan.')}
         >
           <TextInput
-            label="Alasan penyelesaian"
+            label={t('Alasan penyelesaian')}
             value={completionReason}
-            placeholder="Tulis alasan penyelesaian (minimal 3 karakter)"
+            placeholder={t('Tulis alasan penyelesaian (minimal 3 karakter)')}
             onChange={(event) => setCompletionReason(event.target.value)}
           />
           {tawarkanCatatInstruktur && (
             <CheckboxInput
-              label="Catat juga presensi instruktur (verifikasi manual)"
-              description={`${slot.instructorAttendance ? '' : 'Presensi instruktur belum tercatat. '}Tanpa ini honor kelas tetap "belum terverifikasi" di payroll.`}
+              label={t('Catat juga presensi instruktur (verifikasi manual)')}
+              description={`${slot.instructorAttendance ? '' : `${t('Presensi instruktur belum tercatat.')} `}${t('Tanpa ini honor kelas tetap "belum terverifikasi" di payroll.')}`}
               checked={catatInstruktur}
               onChange={(event) => setCatatInstruktur(event.target.checked)}
             />
@@ -836,7 +838,7 @@ export function DetailPanel({
               disabled={busy || completionReason.trim().length < 3}
               onClick={() => void onComplete(completionReason.trim(), tawarkanCatatInstruktur && catatInstruktur)}
             >
-              Tinjau dan selesaikan kelas
+              {t('Tinjau dan selesaikan kelas')}
             </Button>
           </div>
         </DetailSection>
@@ -854,32 +856,32 @@ export function DetailPanel({
         <DetailSection
           id="class-cancel-title"
           tone="danger"
-          title="Batalkan kelas"
+          title={t('Batalkan kelas')}
           description={
             slot.bookedCount > 0
-              ? `Kelas ini punya ${slot.bookedCount} peserta aktif. Reservasi sesi mereka dilepas, notifikasi otomatis dikirim via WhatsApp ke seluruh peserta & instruktur, dan pembatalan dicatat dalam audit. Tindakan ini tidak dapat diurungkan.`
-              : 'Belum ada peserta aktif. Pembatalan dicatat dalam audit dan tidak dapat diurungkan.'
+              ? t('Kelas ini punya {n} peserta aktif. Reservasi sesi mereka dilepas, notifikasi otomatis dikirim via WhatsApp ke seluruh peserta & instruktur, dan pembatalan dicatat dalam audit. Tindakan ini tidak dapat diurungkan.', { n: slot.bookedCount })
+              : t('Belum ada peserta aktif. Pembatalan dicatat dalam audit dan tidak dapat diurungkan.')
           }
         >
           <SelectInput
-            label="Alasan pembatalan"
+            label={t('Alasan pembatalan')}
             value={reason}
             onChange={(event) => setReason(event.target.value as CancellationReason | '')}
           >
-            <option value="">Pilih alasan</option>
+            <option value="">{t('Pilih alasan')}</option>
             {Object.entries(cancellationLabels).map(([value, label]) => (
               <option value={value} key={value}>
-                {label}
+                {t(label)}
               </option>
             ))}
           </SelectInput>
           {reason === 'OTHER_REVIEW_REQUIRED' && (
             <Textarea
-              label="Jelaskan alasan pembatalan"
+              label={t('Jelaskan alasan pembatalan')}
               value={cancelNote}
               maxLength={500}
               required
-              placeholder="Minimal 3 karakter"
+              placeholder={t('Minimal 3 karakter')}
               onChange={(event) => setCancelNote(event.target.value)}
             />
           )}
@@ -892,7 +894,7 @@ export function DetailPanel({
                 if (reason) void onCancel(reason, reason === 'OTHER_REVIEW_REQUIRED' ? cancelNote.trim() : undefined);
               }}
             >
-              Batalkan kelas ini
+              {t('Batalkan kelas ini')}
             </Button>
           </div>
         </DetailSection>
@@ -901,12 +903,12 @@ export function DetailPanel({
       {canManage && onDuplicate && (
         <DetailSection
           id="class-duplicate-title"
-          title="Duplikat kelas"
-          description="Buat draft kelas baru dengan tipe, studio, ruangan, dan instruktur yang sama, dijadwalkan satu minggu kemudian. Anda dapat mengubahnya sebelum disimpan."
+          title={t('Duplikat kelas')}
+          description={t('Buat draft kelas baru dengan tipe, studio, ruangan, dan instruktur yang sama, dijadwalkan satu minggu kemudian. Anda dapat mengubahnya sebelum disimpan.')}
         >
           <div>
             <Button variant="secondary" className="w-full sm:w-auto" disabled={busy} onClick={onDuplicate}>
-              Duplikat sebagai draft
+              {t('Duplikat sebagai draft')}
             </Button>
           </div>
         </DetailSection>
@@ -916,16 +918,16 @@ export function DetailPanel({
         <DetailSection
           id="class-delete-title"
           tone="danger"
-          title="Hapus jadwal kelas"
+          title={t('Hapus jadwal kelas')}
           description={
             isDraft
-              ? 'Draft yang salah dibuat dapat dihapus permanen. Penghapusan dicatat dalam audit dan tidak dapat diurungkan.'
-              : 'Kelas batal yang tidak punya booking atau catatan terkait dapat dihapus permanen. Bila masih ada data terkait, kelas dipertahankan sebagai riwayat.'
+              ? t('Draft yang salah dibuat dapat dihapus permanen. Penghapusan dicatat dalam audit dan tidak dapat diurungkan.')
+              : t('Kelas batal yang tidak punya booking atau catatan terkait dapat dihapus permanen. Bila masih ada data terkait, kelas dipertahankan sebagai riwayat.')
           }
         >
           <div>
             <Button variant="danger" className="w-full sm:w-auto" disabled={busy} onClick={onDelete}>
-              Hapus jadwal kelas
+              {t('Hapus jadwal kelas')}
             </Button>
           </div>
         </DetailSection>
@@ -961,6 +963,7 @@ function DraftEditForm({
     reason?: string;
   }): Promise<boolean | void>;
 }) {
+  const { t } = useBahasa();
   const parts = (value: Date) => {
     const formatted = new Intl.DateTimeFormat('en-CA', {
       timeZone: slot.timezone,
@@ -1003,7 +1006,7 @@ function DraftEditForm({
       unique.unshift({
         id: slot.classTypeId,
         code: slot.classTypeId.slice(0, 8),
-        name: currentName || 'Tipe kelas saat ini',
+        name: currentName || t('Tipe kelas saat ini'),
         branchId: slot.branchId,
       });
     }
@@ -1020,7 +1023,7 @@ function DraftEditForm({
     if (slot.instructorUserId && !unique.some((item) => item.id === slot.instructorUserId)) {
       unique.unshift({
         id: slot.instructorUserId,
-        displayName: currentName || 'Instruktur saat ini',
+        displayName: currentName || t('Instruktur saat ini'),
         branchId: slot.branchId,
       });
     }
@@ -1030,7 +1033,7 @@ function DraftEditForm({
   return (
     <form
       className="grid gap-3 rounded-dd-md border border-dd-line bg-dd-surface p-4"
-      aria-label="Edit draft kelas"
+      aria-label={t('Edit draft kelas')}
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -1039,7 +1042,7 @@ function DraftEditForm({
           const rawCap = String(data.get('capacity') ?? '').trim();
           const parsedCap = rawCap ? Number(rawCap) : undefined;
           if (parsedCap !== undefined && (parsedCap < (slot.bookedCount ?? 0) || parsedCap < 1)) {
-            setFailure(`Kapasitas tidak boleh kurang dari jumlah peserta terdaftar (${slot.bookedCount ?? 0}).`);
+            setFailure(t('Kapasitas tidak boleh kurang dari jumlah peserta terdaftar ({n}).', { n: slot.bookedCount ?? 0 }));
             return;
           }
           const rawCutoff = String(data.get('bookingCutoffHours') ?? '').trim();
@@ -1080,7 +1083,7 @@ function DraftEditForm({
           const rawCap = String(data.get('capacity') ?? '').trim();
           const parsedCap = rawCap ? Number(rawCap) : undefined;
           if (parsedCap !== undefined && (parsedCap < (slot.bookedCount ?? 0) || parsedCap < 1)) {
-            setFailure(`Kapasitas tidak boleh kurang dari jumlah peserta terdaftar (${slot.bookedCount ?? 0}).`);
+            setFailure(t('Kapasitas tidak boleh kurang dari jumlah peserta terdaftar ({n}).', { n: slot.bookedCount ?? 0 }));
             return;
           }
           const rawCutoff = String(data.get('bookingCutoffHours') ?? '').trim();
@@ -1098,27 +1101,29 @@ function DraftEditForm({
             reason: String(data.get('reason') ?? '').trim() || undefined,
           });
         } catch {
-          setFailure('Waktu selesai harus setelah waktu mulai.');
+          setFailure(t('Waktu selesai harus setelah waktu mulai.'));
         }
       }}
     >
       {isSuperOwner && (slot.bookedCount ?? 0) > 0 && (
         <Feedback kind="warning">
-          <strong>Mode Super Admin:</strong> Kelas ini memiliki {slot.bookedCount} peserta terdaftar. Anda memiliki wewenang untuk mengubah jadwal, tipe kelas, atau ruangan. Perubahan jadwal akan otomatis memengaruhi jadwal tiket peserta.
+          <strong>{t('Mode Super Admin:')}</strong>{' '}
+          {t('Kelas ini memiliki {n} peserta terdaftar. Anda memiliki wewenang untuk mengubah jadwal, tipe kelas, atau ruangan. Perubahan jadwal akan otomatis memengaruhi jadwal tiket peserta.', { n: slot.bookedCount })}
         </Feedback>
       )}
       {isSuperOwner && slot.status === 'COMPLETED' && (
         <Feedback kind="info">
-          <strong>Mode Super Admin:</strong> Anda mengoreksi data jadwal, tipe kelas, atau ruangan untuk kelas yang statusnya sudah selesai.
+          <strong>{t('Mode Super Admin:')}</strong>{' '}
+          {t('Anda mengoreksi data jadwal, tipe kelas, atau ruangan untuk kelas yang statusnya sudah selesai.')}
         </Feedback>
       )}
       {isLockedForNormalStaff && (
         <Feedback kind="warning">
-          Kelas ini sudah memiliki {slot.bookedCount} peserta yang booking. Jadwal, tipe kelas, dan ruangan dikunci untuk kenyamanan peserta, namun kapasitas tempat/bed dapat disesuaikan (minimal {slot.bookedCount} peserta).
+          {t('Kelas ini sudah memiliki {n} peserta yang booking. Jadwal, tipe kelas, dan ruangan dikunci untuk kenyamanan peserta, namun kapasitas tempat/bed dapat disesuaikan (minimal {n} peserta).', { n: slot.bookedCount })}
         </Feedback>
       )}
       <SearchSelect
-        label="Tipe kelas"
+        label={t('Tipe kelas')}
         name="classTypeId"
         defaultValue={slot.classTypeId}
         required
@@ -1132,11 +1137,11 @@ function DraftEditForm({
       {branchStudios.length > 0 && (
         <>
           <SearchSelect
-            label="Area Studio"
+            label={t('Area Studio')}
             name="studioId"
             value={selectedStudioId}
             disabled={isLockedForNormalStaff}
-            placeholder="Pilih area studio"
+            placeholder={t('Pilih area studio')}
             options={branchStudios.map((item) => ({
               id: item.id,
               label: item.name,
@@ -1148,68 +1153,68 @@ function DraftEditForm({
           />
           <SearchSelect
             key={selectedStudioId || 'no-studio'}
-            label="Ruangan"
+            label={t('Ruangan')}
             name="roomId"
             value={selectedRoomId}
             disabled={isLockedForNormalStaff || !selectedStudioId || rooms.length === 0}
-            placeholder={rooms.length ? 'Opsional' : 'Tidak ada ruangan aktif'}
+            placeholder={rooms.length ? t('Opsional') : t('Tidak ada ruangan aktif')}
             options={rooms.map((item) => ({
               id: item.id,
               label: item.name,
-              description: `${item.code}${item.capacity ? ` · kapasitas ${item.capacity}` : ''}`,
+              description: `${item.code}${item.capacity ? ` · ${t('kapasitas {n}', { n: item.capacity })}` : ''}`,
             }))}
             onChange={setSelectedRoomId}
           />
         </>
       )}
       <SearchSelect
-        label="Instruktur"
+        label={t('Instruktur')}
         name="instructorUserId"
         defaultValue={slot.instructorUserId ?? ''}
-        placeholder="Tetapkan nanti"
+        placeholder={t('Tetapkan nanti')}
         disabled={isLockedForNormalStaff}
         options={branchInstructors.map((item) => ({ id: item.id, label: item.displayName }))}
       />
       <div className="grid gap-3 sm:grid-cols-3">
-        <DateInput label="Tanggal" name="date" defaultValue={start.date} disabled={isLockedForNormalStaff} required={!isLockedForNormalStaff} />
-        <TextInput label="Mulai" name="startTime" type="time" defaultValue={start.time} disabled={isLockedForNormalStaff} required={!isLockedForNormalStaff} />
-        <TextInput label="Selesai" name="endTime" type="time" defaultValue={end.time} disabled={isLockedForNormalStaff} required={!isLockedForNormalStaff} />
+        <DateInput label={t('Tanggal')} name="date" defaultValue={start.date} disabled={isLockedForNormalStaff} required={!isLockedForNormalStaff} />
+        <TextInput label={t('Mulai')} name="startTime" type="time" defaultValue={start.time} disabled={isLockedForNormalStaff} required={!isLockedForNormalStaff} />
+        <TextInput label={t('Selesai||jam')} name="endTime" type="time" defaultValue={end.time} disabled={isLockedForNormalStaff} required={!isLockedForNormalStaff} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <TextInput
-          label="Kapasitas Slot (Peserta)"
+          label={t('Kapasitas Slot (Peserta)')}
           name="capacity"
           type="number"
           min={slot.bookedCount ?? 1}
           max={99}
           defaultValue={String(slot.capacity)}
-          description={`Minimal ${slot.bookedCount ?? 0} peserta (jumlah saat ini).`}
+          description={t('Minimal {n} peserta (jumlah saat ini).', { n: slot.bookedCount ?? 0 })}
         />
         <SelectInput
-          label="Batas Booking Terakhir (Cutoff)"
+          label={t('Batas Booking Terakhir (Cutoff)')}
           name="bookingCutoffHours"
           defaultValue={slot.bookingCutoffHours != null ? String(slot.bookingCutoffHours) : "default"}
-          description="Batas waktu terakhir member dapat booking kelas ini."
+          description={t('Batas waktu terakhir member dapat booking kelas ini.')}
         >
-          <option value="default">Default Sistem / Kuota Cabang (H-1)</option>
-          <option value="2">2 Jam Sebelum Kelas (Last-minute)</option>
-          <option value="12">12 Jam Sebelum Kelas</option>
-          <option value="24">24 Jam Sebelum Kelas (H-1)</option>
-          <option value="48">48 Jam Sebelum Kelas (H-2)</option>
-          <option value="72">72 Jam Sebelum Kelas (H-3)</option>
+          <option value="default">{t('Default Sistem / Kuota Cabang (H-1)')}</option>
+          <option value="2">{t('2 Jam Sebelum Kelas (Last-minute)')}</option>
+          <option value="12">{t('12 Jam Sebelum Kelas')}</option>
+          <option value="24">{t('24 Jam Sebelum Kelas (H-1)')}</option>
+          <option value="48">{t('48 Jam Sebelum Kelas (H-2)')}</option>
+          <option value="72">{t('72 Jam Sebelum Kelas (H-3)')}</option>
         </SelectInput>
       </div>
       <TextInput
-        label="Alasan perubahan (opsional)"
+        label={t('Alasan perubahan (opsional)')}
         name="reason"
         minLength={3}
         maxLength={500}
-        placeholder="Contoh: penyesuaian jadwal studio"
+        placeholder={t('Contoh: penyesuaian jadwal studio')}
       />
       {failure && <Feedback kind="error">{failure}</Feedback>}
       <div>
         <Button type="submit" className="w-full sm:w-auto" loading={busy}>
-          Simpan perubahan kelas
+          {t('Simpan perubahan kelas')}
         </Button>
       </div>
     </form>

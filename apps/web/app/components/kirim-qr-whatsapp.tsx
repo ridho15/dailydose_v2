@@ -5,6 +5,7 @@ import { MessageCircle } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api-client';
 import { Button } from './actions';
 import { useSessionContext } from '../session-context';
+import { tr, useBahasa } from '../lib/bahasa';
 
 interface HasilKirimQr {
   status: 'SENT' | 'FAILED' | 'SKIPPED_DUPLICATE';
@@ -27,19 +28,19 @@ export function pesanHasilKirim(
   if (hasil.status === 'SKIPPED_DUPLICATE')
     return {
       tone: 'warning',
-      pesan: `QR baru saja dikirim ke ${nama}. Tunggu dua menit sebelum mengirim lagi.`,
+      pesan: tr('QR baru saja dikirim ke {nama}. Tunggu dua menit sebelum mengirim lagi.', { nama }),
     };
   if (hasil.status === 'FAILED')
     return {
       tone: 'danger',
-      pesan: `QR belum terkirim ke ${nama}. Periksa nomor WhatsApp-nya, lalu coba lagi.`,
+      pesan: tr('QR belum terkirim ke {nama}. Periksa nomor WhatsApp-nya, lalu coba lagi.', { nama }),
     };
   if (hasil.provider === 'MOCK')
     return {
       tone: 'warning',
-      pesan: `Tercatat, tetapi belum benar-benar terkirim: kunci WhatsApp belum dipasang di server.`,
+      pesan: tr('Tercatat, tetapi belum benar-benar terkirim: kunci WhatsApp belum dipasang di server.'),
     };
-  return { tone: 'success', pesan: `QR kehadiran terkirim ke WhatsApp ${nama}.` };
+  return { tone: 'success', pesan: tr('QR kehadiran terkirim ke WhatsApp {nama}.', { nama }) };
 }
 
 /** Tombol staf untuk mengirim QR kehadiran ke WhatsApp member atau instruktur. */
@@ -55,6 +56,7 @@ export function KirimQrWhatsApp({
   /** Hanya untuk tes. */
   kirim?: (userId: string) => Promise<HasilKirimQr>;
 }) {
+  const { t } = useBahasa();
   const context = useSessionContext();
   const [sibuk, setSibuk] = useState(false);
   const [hasil, setHasil] = useState<{
@@ -81,10 +83,10 @@ export function KirimQrWhatsApp({
         tone: 'danger',
         pesan:
           issue?.field === 'phone'
-            ? `${nama} belum punya nomor WhatsApp. Isi nomornya di profil dulu.`
+            ? t('{nama} belum punya nomor WhatsApp. Isi nomornya di profil dulu.', { nama })
             : issue?.issue === 'ACCOUNT_INACTIVE'
-              ? `Akun ${nama} tidak aktif.`
-              : 'QR belum terkirim. Coba lagi sebentar.',
+              ? t('Akun {nama} tidak aktif.', { nama })
+              : t('QR belum terkirim. Coba lagi sebentar.'),
       });
     } finally {
       setSibuk(false);
@@ -99,11 +101,11 @@ export function KirimQrWhatsApp({
         variant="secondary"
         size="sm"
         disabled={!punyaNomor || sibuk}
-        title={punyaNomor ? undefined : 'Isi nomor WhatsApp di profil dulu'}
+        title={punyaNomor ? undefined : t('Isi nomor WhatsApp di profil dulu')}
         leadingIcon={<MessageCircle className="size-4" aria-hidden="true" />}
         onClick={() => void tekan()}
       >
-        {sibuk ? 'Mengirim…' : 'Kirim QR via WhatsApp'}
+        {sibuk ? t('Mengirim…') : t('Kirim QR via WhatsApp')}
       </Button>
       {hasil && (
         <span role="status" className={`max-w-xs text-sm ${warna[hasil.tone]}`}>

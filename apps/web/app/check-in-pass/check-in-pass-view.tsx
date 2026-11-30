@@ -6,14 +6,15 @@ import QRCode from 'qrcode';
 import { AlertCircle, ArrowLeft, CalendarX2, Check, Clock, Download, QrCode } from 'lucide-react';
 import { isInstructorOnlySession } from '@/lib/session-audience';
 import { useSessionContext } from '../session-context';
+import { localeIntl, useBahasa } from '../lib/bahasa';
 
-function formatPassSchedule(startAtStr: string, endAtStr: string, timezone = 'Asia/Jakarta') {
+function formatPassSchedule(startAtStr: string, endAtStr: string, timezone = 'Asia/Jakarta', locale = 'id-ID') {
   try {
     const start = new Date(startAtStr);
     const end = new Date(endAtStr);
     if (isNaN(start.getTime())) return null;
 
-    const dateFormatted = new Intl.DateTimeFormat('id-ID', {
+    const dateFormatted = new Intl.DateTimeFormat(locale, {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -152,6 +153,7 @@ async function linkInfo(rawToken: string): Promise<PassInfo | null> {
 }
 
 export function CheckInPassView() {
+  const { t, bahasa } = useBahasa();
   const session = useSessionContext()?.session;
   const instruktur = isInstructorOnlySession(session);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -315,7 +317,7 @@ export function CheckInPassView() {
   }, []);
 
   const schedule = info?.startAt
-    ? formatPassSchedule(info.startAt, info.endAt, info.timezone)
+    ? formatPassSchedule(info.startAt, info.endAt, info.timezone, localeIntl(bahasa))
     : null;
   const state = info?.startAt && info.endAt ? passWindow(info, now) : null;
 
@@ -326,12 +328,12 @@ export function CheckInPassView() {
       <header className="text-center">
         <p className="text-[13px] font-bold text-dd-danger-soft">Daily Dose Pilates</p>
         <h1 className="mt-1 font-serif text-2xl font-normal tracking-tight text-white sm:text-3xl">
-          {statis ? 'QR kehadiran Anda' : 'QR Pass Kelas'}
+          {statis ? t('QR kehadiran Anda') : t('QR Pass Kelas')}
         </h1>
         <p className="mt-2 max-w-sm text-center text-sm font-normal text-white/85">
           {statis
-            ? 'Simpan sekali ke galeri. Tunjukkan ke staf di meja check-in setiap datang, tanpa perlu masuk aplikasi.'
-            : 'Tunjukkan QR ini ke pemindai tablet di meja resepsionis atau kiosk studio.'}
+            ? t('Simpan sekali ke galeri. Tunjukkan ke staf di meja check-in setiap datang, tanpa perlu masuk aplikasi.')
+            : t('Tunjukkan QR ini ke pemindai tablet di meja resepsionis atau kiosk studio.')}
         </p>
       </header>
 
@@ -339,23 +341,23 @@ export function CheckInPassView() {
         <section className="mt-6 box-border w-full max-w-sm rounded-2xl bg-white p-6 text-center text-ed-ink shadow-2xl">
           <CalendarX2 className="mx-auto size-12 text-ed-forest" />
           <h2 className="mt-3 font-serif text-lg font-bold text-ed-ink">
-            Belum ada booking mendatang
+            {t('Belum ada booking mendatang')}
           </h2>
           <p className="mt-2 text-sm text-ed-muted">
-            QR Pass muncul setelah Anda booking kelas. Pilih kelas di jadwal, lalu kembali ke sini.
+            {t('QR Pass muncul setelah Anda booking kelas. Pilih kelas di jadwal, lalu kembali ke sini.')}
           </p>
           <div className="mt-6 space-y-2">
             <Link
               href="/classes#schedule"
               className="inline-flex h-11 min-h-[44px] w-full items-center justify-center rounded-xl bg-ed-green text-sm font-bold text-white transition hover:bg-ed-ink"
             >
-              Lihat jadwal kelas
+              {t('Lihat jadwal kelas')}
             </Link>
             <Link
               href="/account"
               className="inline-flex h-11 min-h-[44px] w-full items-center justify-center text-sm font-semibold text-ed-forest"
             >
-              Kembali ke Beranda
+              {t('Kembali ke Beranda')}
             </Link>
           </div>
         </section>
@@ -365,14 +367,14 @@ export function CheckInPassView() {
           className="mt-6 box-border w-full max-w-sm rounded-2xl bg-white p-6 text-center text-ed-ink shadow-2xl"
         >
           <AlertCircle className="mx-auto size-12 text-ed-danger" />
-          <h2 className="mt-3 font-serif text-lg font-bold text-ed-ink">Pass Tidak Tersedia</h2>
-          <p className="mt-2 text-sm text-ed-muted">{error}</p>
+          <h2 className="mt-3 font-serif text-lg font-bold text-ed-ink">{t('Pass Tidak Tersedia')}</h2>
+          <p className="mt-2 text-sm text-ed-muted">{t(error)}</p>
           <div className="mt-6">
             <Link
               href="/account"
               className="inline-flex h-11 min-h-[44px] w-full items-center justify-center rounded-xl bg-ed-green text-sm font-bold text-white transition hover:bg-ed-ink"
             >
-              Kembali ke Beranda
+              {t('Kembali ke Beranda')}
             </Link>
           </div>
         </section>
@@ -396,9 +398,9 @@ export function CheckInPassView() {
                 )}
                 <span>
                   {state === 'TOO_EARLY' &&
-                    `Belum aktif. QR dapat dipindai mulai pukul ${formatOpensAt(info!.startAt, info!.timezone)} WIB, 45 menit sebelum kelas.`}
-                  {state === 'OPEN' && 'QR aktif. Tunjukkan ke petugas saat tiba di studio.'}
-                  {state === 'ENDED' && 'Kelas sudah selesai. QR ini tidak berlaku lagi.'}
+                    t('Belum aktif. QR dapat dipindai mulai pukul {jam} WIB, 45 menit sebelum kelas.', { jam: formatOpensAt(info!.startAt, info!.timezone) })}
+                  {state === 'OPEN' && t('QR aktif. Tunjukkan ke petugas saat tiba di studio.')}
+                  {state === 'ENDED' && t('Kelas sudah selesai. QR ini tidak berlaku lagi.')}
                 </span>
               </p>
             )}
@@ -406,7 +408,7 @@ export function CheckInPassView() {
               ref={canvasRef}
               className={`mx-auto box-border rounded-xl bg-white p-2 shadow-inner ${state === 'ENDED' ? 'opacity-30' : ''}`}
               style={{ width: 'min(260px, 100%)', minWidth: '230px', height: 'auto' }}
-              aria-label="QR check-in"
+              aria-label={t('QR check-in')}
             />
 
             <div className="mt-5 border-t border-ed-line pt-4 text-left space-y-1.5">
@@ -417,8 +419,8 @@ export function CheckInPassView() {
                   )}
                   <p className="text-sm text-ed-muted">
                     {instruktur
-                      ? 'QR ini sama untuk semua kelas yang Anda ajar. Presensi tercatat bila staf memindainya mulai 45 menit sebelum kelas sampai 10 menit setelah kelas mulai. Lewat dari itu, staf meja check-in mencatatnya manual dan Super Owner diberi tahu.'
-                      : 'QR ini sama untuk semua kelas Anda. Kehadiran tercatat bila Anda punya kelas di studio itu, mulai 45 menit sebelum kelas sampai kelas selesai.'}
+                      ? t('QR ini sama untuk semua kelas yang Anda ajar. Presensi tercatat bila staf memindainya mulai 45 menit sebelum kelas sampai 10 menit setelah kelas mulai. Lewat dari itu, staf meja check-in mencatatnya manual dan Super Owner diberi tahu.')
+                      : t('QR ini sama untuk semua kelas Anda. Kehadiran tercatat bila Anda punya kelas di studio itu, mulai 45 menit sebelum kelas sampai kelas selesai.')}
                   </p>
                 </>
               ) : info ? (
@@ -432,49 +434,49 @@ export function CheckInPassView() {
                   <div className="pt-1 space-y-1 text-xs text-ed-muted">
                     {info.studioName && (
                       <p>
-                        Studio: <span className="font-medium text-ed-ink">{info.studioName}</span>
+                        {t('Studio:')} <span className="font-medium text-ed-ink">{info.studioName}</span>
                       </p>
                     )}
                     {info.instructorName && (
                       <p>
-                        Instruktur:{' '}
+                        {t('Instruktur:')}{' '}
                         <span className="font-medium text-ed-ink">{info.instructorName}</span>
                       </p>
                     )}
                     {passHolder && (
                       <p>
-                        Pemegang Pass: <span className="font-medium text-ed-ink">{passHolder}</span>
+                        {t('Pemegang Pass:')} <span className="font-medium text-ed-ink">{passHolder}</span>
                       </p>
                     )}
                   </div>
                 </>
               ) : (
                 <p className="text-sm text-ed-muted animate-pulse" aria-live="polite">
-                  Memuat detail kelas…
+                  {t('Memuat detail kelas…')}
                 </p>
               )}
             </div>
 
             {!statis && (
               <p className="mt-4 rounded-xl border border-ed-green/20 bg-dd-danger-soft/60 p-2.5 text-center text-xs leading-relaxed text-ed-green">
-                Kode berlaku mulai 45 menit sebelum sesi dimulai hingga kelas selesai.
+                {t('Kode berlaku mulai 45 menit sebelum sesi dimulai hingga kelas selesai.')}
               </p>
             )}
 
             <button
               type="button"
               onClick={downloadQr}
-              aria-label="Simpan ke galeri"
+              aria-label={t('Simpan ke galeri')}
               className="mt-4 inline-flex h-11 min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-ed-green px-6 text-sm font-bold text-white shadow-xs transition hover:bg-ed-ink active:scale-[0.99]"
             >
               {saved ? <Check className="size-4" /> : <Download className="size-4" />}
-              <span>{saved ? 'Tersimpan di galeri ✓' : 'Simpan ke galeri'}</span>
+              <span>{saved ? t('Tersimpan di galeri ✓') : t('Simpan ke galeri')}</span>
             </button>
 
             <p className="mt-3 text-[11px] text-ed-muted">
               {statis
-                ? 'Jangan bagikan QR ini. Staf mencocokkan wajah Anda dengan foto selfie saat check-in.'
-                : 'Pass terenkripsi · jangan teruskan ke pihak lain'}
+                ? t('Jangan bagikan QR ini. Staf mencocokkan wajah Anda dengan foto selfie saat check-in.')
+                : t('Pass terenkripsi · jangan teruskan ke pihak lain')}
             </p>
           </section>
 
@@ -484,7 +486,7 @@ export function CheckInPassView() {
               className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-white/80 transition hover:text-white"
             >
               <ArrowLeft className="size-4" />
-              <span>Kembali ke Beranda</span>
+              <span>{t('Kembali ke Beranda')}</span>
             </Link>
           </nav>
         </>

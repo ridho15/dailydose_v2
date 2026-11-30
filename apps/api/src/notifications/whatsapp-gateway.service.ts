@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { WaTertautService } from './wa-tertaut.service';
+import { bahasaPengguna, teksUntuk, type TeksAtauString } from '../bahasa/bahasa';
 
 export interface WhatsAppSendResult {
   success: boolean;
@@ -13,7 +14,10 @@ export interface WhatsAppSendResult {
 
 export interface SendWhatsAppOptions {
   to: string;
-  text: string;
+  /** String = teks final; `teks(templatIndonesia, variabel)` = diterjemahkan ke bahasa akun `recipientUserId`. */
+  text: TeksAtauString;
+  /** Akun penerima; menentukan bahasa pesan bila `text` berupa `teks(...)` (tanpa ini: bahasa Indonesia). */
+  recipientUserId?: string | null;
   recipientType: 'CUSTOMER' | 'INSTRUCTOR' | 'ADMIN' | 'OWNER' | 'MANAGER';
   reminderType: string;
   payload?: Record<string, any>;
@@ -345,11 +349,15 @@ export class WhatsAppGatewayService {
     try {
       // 2. Eksekusi Pengiriman Pesan via Provider
       const provider = await this.penyediaUntuk(options);
+      const text =
+        typeof options.text === 'string'
+          ? options.text
+          : teksUntuk(await bahasaPengguna(this.db, options.recipientUserId), options.text);
       const result = options.imagePng
         ? provider.sendImage
-          ? await provider.sendImage(phone, options.imagePng, options.text)
+          ? await provider.sendImage(phone, options.imagePng, text)
           : { success: false, error: 'Penyedia WhatsApp tidak mendukung gambar' }
-        : await provider.sendMessage(phone, options.text, options.payload);
+        : await provider.sendMessage(phone, text, options.payload);
 
       // 3. Catat ke tabel ReminderLog
       const status = result.success ? 'SENT' : 'FAILED';
@@ -362,7 +370,7 @@ export class WhatsAppGatewayService {
             ...(options.payload ?? {}),
             provider: provider.name,
             messageId: result.messageId,
-            textPreview: options.text.slice(0, 160),
+            textPreview: text.slice(0, 160),
             ...(options.imagePng ? { image: 'image/png' } : {}),
             error: result.error,
           },

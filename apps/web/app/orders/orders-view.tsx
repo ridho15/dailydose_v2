@@ -22,6 +22,7 @@ import { ADMIN_PAGE_SIZE } from '../lib/pagination';
 import { formatRupiah } from '../lib/formatters';
 import { useSessionContext } from '../session-context';
 import { VerificationStatusBanner } from '../components/verification-status-banner';
+import { localeIntl, useBahasa } from '../lib/bahasa';
 
 const emptySummary: CustomerOrderSummary = {
   total: 0,
@@ -62,7 +63,14 @@ function urgency(order: CustomerOrder) {
   return 'Pesanan sudah berakhir';
 }
 
+/** Fallback Suspense halaman pesanan (dirender dari server component). */
+export function OrdersFallback() {
+  const { t } = useBahasa();
+  return <p role="status">{t('Memuat pesanan…')}</p>;
+}
+
 export function OrdersView() {
+  const { t, bahasa } = useBahasa();
   const router = useTrackedRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -111,14 +119,14 @@ export function OrdersView() {
   return (
     <main className="space-y-6">
       <PageHeader
-        eyebrow="Portal Member"
-        title="Pesanan Saya"
-        description="Pantau pembayaran, pemeriksaan bukti, aktivasi paket, dan riwayat setiap pesanan."
+        eyebrow={t('Portal Member')}
+        title={t('Pesanan Saya')}
+        description={t('Pantau pembayaran, pemeriksaan bukti, aktivasi paket, dan riwayat setiap pesanan.')}
         backHref="/account"
-        backLabel="Kembali ke Beranda"
+        backLabel={t('Kembali ke Beranda')}
         context={
           <ButtonLink href="/packages" leadingIcon={<PackagePlus className="size-4" />}>
-            Beli paket
+            {t('Beli paket')}
           </ButtonLink>
         }
       />
@@ -126,7 +134,7 @@ export function OrdersView() {
       <VerificationStatusBanner status={session?.identityVerificationStatus} returnTo="/orders" />
 
       <section
-        aria-label="Ringkasan pesanan"
+        aria-label={t('Ringkasan pesanan')}
         className="flex gap-2.5 overflow-x-auto pb-2 pt-0.5 no-scrollbar lg:grid lg:grid-cols-7 lg:overflow-visible"
       >
         {summaryCards.map((card) => {
@@ -146,7 +154,7 @@ export function OrdersView() {
               <span
                 className={`block text-[13px] font-bold ${selected ? 'text-white/80' : 'text-ed-muted'}`}
               >
-                {card.label}
+                {t(card.label)}
               </span>
               <strong className="mt-1 block font-serif text-2xl font-normal">
                 {summary[card.key]}
@@ -164,38 +172,38 @@ export function OrdersView() {
         }}
       >
         <SearchInput
-          label="Cari pesanan"
+          label={t('Cari pesanan')}
           value={draftQuery}
           onChange={(event) => setDraftQuery(event.target.value)}
-          placeholder="Nama paket atau studio"
+          placeholder={t('Nama paket atau studio')}
           leadingIcon={<Search className="size-4" />}
         />
         <SelectInput
-          label="Status"
+          label={t('Status')}
           value={status}
           onChange={(event) => updateFilters({ status: event.target.value })}
         >
-          <option value="">Semua status</option>
+          <option value="">{t('Semua status')}</option>
           {Object.entries(orderStatusLabels).map(([value, label]) => (
             <option key={value} value={value}>
-              {label}
+              {t(label)}
             </option>
           ))}
         </SelectInput>
         <DateInput
-          label="Dari tanggal"
+          label={t('Dari tanggal')}
           value={from}
           max={until || undefined}
           onChange={(event) => updateFilters({ from: event.target.value })}
         />
         <DateInput
-          label="Sampai tanggal"
+          label={t('Sampai tanggal')}
           value={until}
           min={from || undefined}
           onChange={(event) => updateFilters({ until: event.target.value })}
         />
         <div className="flex items-end gap-2">
-          <Button type="submit">Cari</Button>
+          <Button type="submit">{t('Cari')}</Button>
           {(q || status || from || until || cursor) && (
             <Button
               type="button"
@@ -205,22 +213,22 @@ export function OrdersView() {
                 router.replace(pathname, { scroll: false });
               }}
             >
-              Reset
+              {t('Reset')}
             </Button>
           )}
         </div>
       </form>
 
-      {error && <Feedback kind="error">{error}</Feedback>}
+      {error && <Feedback kind="error">{t(error)}</Feedback>}
       {loading ? (
-        <Skeleton label="Memuat pesanan" />
+        <Skeleton label={t('Memuat pesanan')} />
       ) : !data?.items.length ? (
         <EmptyState
-          title={q || status || from || until ? 'Pesanan tidak ditemukan' : 'Belum ada pesanan'}
+          title={q || status || from || until ? t('Pesanan tidak ditemukan') : t('Belum ada pesanan')}
           description={
             q || status || from || until
-              ? 'Ubah atau reset filter untuk melihat pesanan lainnya.'
-              : 'Pilih paket yang sesuai lalu buat pesanan sebelum melakukan transfer.'
+              ? t('Ubah atau reset filter untuk melihat pesanan lainnya.')
+              : t('Pilih paket yang sesuai lalu buat pesanan sebelum melakukan transfer.')
           }
         />
       ) : (
@@ -241,25 +249,25 @@ export function OrdersView() {
                       {item.packageName}
                     </strong>
                     <StatusBadge tone={tone(item.status)}>
-                      {orderStatusLabels[item.status]}
+                      {t(orderStatusLabels[item.status])}
                     </StatusBadge>
                   </span>
                   <small className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ed-muted">
                     <span>{item.branchName}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{item.submittedAt.toLocaleDateString('id-ID')}</span>
+                    <span>{item.submittedAt.toLocaleDateString(localeIntl(bahasa))}</span>
                     {item.expiresAt && item.status === 'AWAITING_PAYMENT' && (
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1 text-amber-800">
                           <CalendarClock className="size-3.5" />
-                          Bayar sebelum {item.expiresAt.toLocaleString('id-ID')}
+                          {t('Bayar sebelum {waktu}', { waktu: item.expiresAt.toLocaleString(localeIntl(bahasa)) })}
                         </span>
                       </>
                     )}
                   </small>
                   <span className="mt-2.5 block text-xs font-semibold text-ed-muted">
-                    {urgency(item)}
+                    {t(urgency(item))}
                   </span>
                 </span>
                 <span className="flex items-center justify-between gap-4 sm:justify-end">
@@ -283,8 +291,8 @@ export function OrdersView() {
             hasNext={Boolean(data.page.hasMore && data.page.nextCursor)}
             totalLabel={
               effectiveTotal <= data.items.length
-                ? `${data.items.length.toLocaleString('id-ID')} pesanan`
-                : `${data.items.length.toLocaleString('id-ID')} dari ${effectiveTotal.toLocaleString('id-ID')} pesanan`
+                ? t('{n} pesanan', { n: data.items.length.toLocaleString('id-ID') })
+                : t('{n} dari {total} pesanan', { n: data.items.length.toLocaleString('id-ID'), total: effectiveTotal.toLocaleString('id-ID') })
             }
             onPrevious={() => {
               const previous = cursorHistory.at(-1) ?? '';

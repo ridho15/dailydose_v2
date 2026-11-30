@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
 import { Camera, CameraOff, ScanLine } from 'lucide-react';
 import type { HasilPindai } from '../../api-clients/check-in-desk-client';
+import { tr, useBahasa } from '../../lib/bahasa';
 
 /** Kode yang sama diabaikan selama ini, karena kamera membaca QR berkali-kali per detik. */
 const JEDA_KODE_SAMA_MS = 5_000;
@@ -26,65 +27,81 @@ export function kalimatHasil(hasil: HasilPindai): {
   judul: string;
   isi: string;
 } {
-  const nama = hasil.orang?.nama ?? 'Pemilik QR ini';
+  const nama = hasil.orang?.nama ?? tr('Pemilik QR ini');
   const tz = hasil.timezone;
   const kelas = hasil.kelas;
-  const namaKelas = kelas?.namaKelas ?? 'kelas';
+  const namaKelas = kelas?.namaKelas ?? tr('kelas');
   if (hasil.tercatat && hasil.orang) {
+    const instruktur = hasil.orang.peran === 'INSTRUKTUR';
     return {
       nada: 'berhasil',
-      judul: `${nama} tercatat${hasil.orang.peran === 'INSTRUKTUR' ? ' (instruktur)' : ''}`,
+      judul: instruktur ? tr('{nama} tercatat (instruktur)', { nama }) : tr('{nama} tercatat', { nama }),
       isi: kelas
-        ? `${namaKelas} ${jam(kelas.mulai, tz)} sampai ${jam(kelas.selesai, tz)}${kelas.studio ? ` · ${kelas.studio}` : ''}.${
-            hasil.orang.peran === 'INSTRUKTUR' ? ' Masuk ke hitungan honor.' : ''
-          }`
-        : 'Kehadiran tercatat.',
+        ? `${tr('{kelas} {mulai} sampai {selesai}', { kelas: namaKelas, mulai: jam(kelas.mulai, tz), selesai: jam(kelas.selesai, tz) })}${
+            kelas.studio ? ` · ${kelas.studio}` : ''
+          }.${instruktur ? ` ${tr('Masuk ke hitungan honor.')}` : ''}`
+        : tr('Kehadiran tercatat.'),
     };
   }
   switch (hasil.alasan) {
     case 'PASS_TIDAK_DIKENALI':
       return {
         nada: 'tolak',
-        judul: 'QR tidak dikenali',
-        isi: 'Bukan QR kehadiran Daily Dose. Minta orangnya membuka QR dari menu Akun di aplikasi, atau dari foto yang ia simpan.',
+        judul: tr('QR tidak dikenali'),
+        isi: tr('Bukan QR kehadiran Daily Dose. Minta orangnya membuka QR dari menu Akun di aplikasi, atau dari foto yang ia simpan.'),
       };
     case 'AKUN_BERHENTI':
-      return { nada: 'tolak', judul: 'Akun tidak aktif', isi: `Akun ${nama} sudah tidak aktif.` };
+      return { nada: 'tolak', judul: tr('Akun tidak aktif'), isi: tr('Akun {nama} sudah tidak aktif.', { nama }) };
     case 'BELUM_WAKTUNYA':
       return {
         nada: 'tolak',
-        judul: 'Belum waktunya',
+        judul: tr('Belum waktunya'),
         isi: kelas
-          ? `${namaKelas} pukul ${jam(kelas.mulai, tz)} baru bisa dipindai mulai ${jam(
-              new Date(
-                new Date(kelas.mulai).getTime() - (hasil.bukaPadaMenitSebelum ?? 45) * 60_000,
-              ).toISOString(),
-              tz,
-            )}.`
-          : `Kelas ${nama} belum bisa dipindai sekarang.`,
+          ? tr('{kelas} pukul {jam} baru bisa dipindai mulai {buka}.', {
+              kelas: namaKelas,
+              jam: jam(kelas.mulai, tz),
+              buka: jam(
+                new Date(
+                  new Date(kelas.mulai).getTime() - (hasil.bukaPadaMenitSebelum ?? 45) * 60_000,
+                ).toISOString(),
+                tz,
+              ),
+            })
+          : tr('Kelas {nama} belum bisa dipindai sekarang.', { nama }),
       };
     case 'KELAS_SUDAH_LEWAT':
       return {
         nada: 'tolak',
-        judul: 'Kelas sudah selesai',
+        judul: tr('Kelas sudah selesai'),
         isi: kelas
-          ? `${namaKelas} pukul ${jam(kelas.mulai, tz)} sudah selesai. Bila ${nama} tadi hadir, pakai "Catat kehadiran manual".`
-          : `Kelas ${nama} sudah selesai. Pakai "Catat kehadiran manual" bila ia tadi hadir.`,
+          ? tr('{kelas} pukul {jam} sudah selesai. Bila {nama} tadi hadir, pakai "Catat kehadiran manual".', {
+              kelas: namaKelas,
+              jam: jam(kelas.mulai, tz),
+              nama,
+            })
+          : tr('Kelas {nama} sudah selesai. Pakai "Catat kehadiran manual" bila ia tadi hadir.', { nama }),
       };
     case 'SUDAH_TERCATAT':
       return {
         nada: 'info',
-        judul: 'Sudah tercatat',
+        judul: tr('Sudah tercatat'),
         isi: kelas
-          ? `${nama} sudah tercatat untuk ${namaKelas} pukul ${jam(kelas.mulai, tz)}. Tidak perlu dipindai lagi.`
-          : `${nama} sudah tercatat. Tidak perlu dipindai lagi.`,
+          ? tr('{nama} sudah tercatat untuk {kelas} pukul {jam}. Tidak perlu dipindai lagi.', {
+              nama,
+              kelas: namaKelas,
+              jam: jam(kelas.mulai, tz),
+            })
+          : tr('{nama} sudah tercatat. Tidak perlu dipindai lagi.', { nama }),
       };
     case 'TIDAK_ADA_KELAS':
     default:
       return {
         nada: 'tolak',
-        judul: 'Tidak ada kelas',
-        isi: `${nama} tidak punya kelas di ${hasil.namaCabang} sekitar jam ini. QR-nya benar, tetapi jadwalnya tidak cocok, jadi dihitung tidak hadir.`,
+        judul: tr('Tidak ada kelas'),
+        isi: tr('{nama} tidak punya kelas di {cabang} sekitar jam ini. QR-nya benar, tetapi jadwalnya tidak cocok, jadi dihitung tidak hadir.', {
+          nama,
+          cabang: hasil.namaCabang,
+        }),
       };
   }
 }
@@ -121,6 +138,7 @@ export function PemindaiMeja({
   /** Hanya untuk tes: sembunyikan tombol kamera. */
   kameraTersedia?: boolean;
 }) {
+  const { t } = useBahasa();
   const kolom = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const kontrol = useRef<IScannerControls | undefined>(undefined);
@@ -158,7 +176,7 @@ export function PemindaiMeja({
         timer.current = window.setTimeout(() => setHasil(null), DURASI_HASIL_MS);
         if (jawaban.tercatat) onTercatatRef.current(jawaban);
       } catch {
-        setGangguan('Pindaian belum terkirim. Periksa koneksi internet, lalu pindai lagi.');
+        setGangguan(tr('Pindaian belum terkirim. Periksa koneksi internet, lalu pindai lagi.'));
         terakhir.current = null;
       } finally {
         sibuk.current = false;
@@ -233,7 +251,7 @@ export function PemindaiMeja({
           className="m-0 flex items-center gap-2 text-lg font-semibold text-dd-ink"
         >
           <ScanLine className="size-5 text-dd-forest" aria-hidden="true" />
-          Pindai QR member atau instruktur
+          {t('Pindai QR member atau instruktur')}
         </h2>
         {kameraTersedia && (
           <button
@@ -246,7 +264,7 @@ export function PemindaiMeja({
             ) : (
               <Camera className="size-4" aria-hidden="true" />
             )}
-            {kamera === 'menyala' ? 'Matikan kamera' : 'Pakai kamera'}
+            {kamera === 'menyala' ? t('Matikan kamera') : t('Pakai kamera')}
           </button>
         )}
       </div>
@@ -257,8 +275,8 @@ export function PemindaiMeja({
           autoFocus
           value={isi}
           onChange={(e) => setIsi(e.target.value)}
-          aria-label="Isi QR"
-          placeholder="Arahkan barcode scanner ke QR; isinya masuk di sini"
+          aria-label={t('Isi QR')}
+          placeholder={t('Arahkan barcode scanner ke QR; isinya masuk di sini')}
           autoComplete="off"
           className="min-h-12 min-w-0 flex-1 rounded-dd-lg border border-dd-border-interactive bg-white px-4 text-[15px] text-dd-ink"
         />
@@ -267,7 +285,7 @@ export function PemindaiMeja({
           disabled={!isi.trim()}
           className="min-h-12 rounded-dd-lg bg-dd-forest px-5 text-[15px] font-semibold text-white disabled:opacity-50"
         >
-          Catat
+          {t('Catat')}
         </button>
       </form>
       {kamera !== 'mati' && (
@@ -275,7 +293,7 @@ export function PemindaiMeja({
           <video ref={video} muted playsInline className="aspect-video w-full object-cover" />
           {kamera === 'gagal' && (
             <p className="absolute inset-0 m-0 grid place-items-center p-4 text-center text-[15px] text-white">
-              Kamera tidak bisa dibuka. Izinkan akses kamera di browser, atau pakai barcode scanner.
+              {t('Kamera tidak bisa dibuka. Izinkan akses kamera di browser, atau pakai barcode scanner.')}
             </p>
           )}
         </div>
@@ -290,7 +308,7 @@ export function PemindaiMeja({
           </div>
         ) : (
           <p className="m-0 text-[15px] text-dd-muted">
-            Siap memindai. Hanya orang yang punya kelas di cabang ini pada jamnya yang tercatat.
+            {t('Siap memindai. Hanya orang yang punya kelas di cabang ini pada jamnya yang tercatat.')}
           </p>
         )}
       </div>

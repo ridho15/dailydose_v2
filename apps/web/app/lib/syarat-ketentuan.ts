@@ -1,3 +1,5 @@
+import { tr } from './bahasa';
+
 /**
  * Syarat & Ketentuan Daily Dose Pilates: satu sumber teks untuk halaman /terms, layar persetujuan
  * akun, dan ringkasan di checkout. Versi harus sama dengan `VERSI_SYARAT` di API
@@ -207,19 +209,21 @@ export function ringkasanPembelian(
   input: { masaBerlakuHari?: number | null; perpanjangan?: boolean; hariPerpanjangan?: number | null } = {},
 ): string[] {
   if (input.perpanjangan) {
-    const tambah = input.hariPerpanjangan ? `${input.hariPerpanjangan} hari` : 'sesuai paket perpanjangan yang dibeli';
+    const tambah = input.hariPerpanjangan
+      ? tr('{hari} hari', { hari: input.hariPerpanjangan })
+      : tr('sesuai paket perpanjangan yang dibeli');
     return [
-      `Perpanjangan menambah masa berlaku ${tambah} dari tanggal berakhir saat ini, tanpa menambah sesi, setelah pembayaran disetujui.`,
-      'Setiap paket maksimal 3 kali perpanjangan (termasuk yang masih menunggu). Setelah itu tidak bisa diperpanjang lagi dan sisa sesi hangus saat masa berlaku habis.',
-      'Untuk paket yang sudah berakhir, masa berlaku baru dihitung dari hari pembayaran disetujui.',
-      'Pembayaran perpanjangan final dan tidak dapat dikembalikan.',
+      tr('Perpanjangan menambah masa berlaku {tambah} dari tanggal berakhir saat ini, tanpa menambah sesi, setelah pembayaran disetujui.', { tambah }),
+      tr('Setiap paket maksimal 3 kali perpanjangan (termasuk yang masih menunggu). Setelah itu tidak bisa diperpanjang lagi dan sisa sesi hangus saat masa berlaku habis.'),
+      tr('Untuk paket yang sudah berakhir, masa berlaku baru dihitung dari hari pembayaran disetujui.'),
+      tr('Pembayaran perpanjangan final dan tidak dapat dikembalikan.'),
     ];
   }
-  const hari = input.masaBerlakuHari ? `${input.masaBerlakuHari} hari` : 'sesuai paket yang dibeli';
+  const hari = input.masaBerlakuHari ? tr('{hari} hari', { hari: input.masaBerlakuHari }) : tr('sesuai paket yang dibeli');
   return [
-    `Masa berlaku paket ini ${hari} sejak aktif. Setelah lewat, sisa sesi hangus otomatis dan tidak bisa diuangkan.`,
-    'Perpanjangan masa berlaku berbayar, lamanya sesuai paket perpanjangan yang dibeli, dan maksimal 3 kali per paket.',
-    'Batal, ganti jadwal, atau pindah sesi paling lambat 12 jam sebelum kelas dan tergantung kondisi di lapangan. Lewat dari itu, atau tidak hadir, sesi tetap terpotong.',
-    'Bayar dalam 24 jam. Pembayaran final dan tidak dapat dikembalikan. Studio berhak memotong, membekukan, atau membatalkan paket sesuai Syarat & Ketentuan.',
+    tr('Masa berlaku paket ini {hari} sejak aktif. Setelah lewat, sisa sesi hangus otomatis dan tidak bisa diuangkan.', { hari }),
+    tr('Perpanjangan masa berlaku berbayar, lamanya sesuai paket perpanjangan yang dibeli, dan maksimal 3 kali per paket.'),
+    tr('Batal, ganti jadwal, atau pindah sesi paling lambat 12 jam sebelum kelas dan tergantung kondisi di lapangan. Lewat dari itu, atau tidak hadir, sesi tetap terpotong.'),
+    tr('Bayar dalam 24 jam. Pembayaran final dan tidak dapat dikembalikan. Studio berhak memotong, membekukan, atau membatalkan paket sesuai Syarat & Ketentuan.'),
   ];
 }

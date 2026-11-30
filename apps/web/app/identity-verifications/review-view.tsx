@@ -46,6 +46,7 @@ import {
   SummaryButton,
 } from './review-components';
 import { ADMIN_PAGE_SIZE } from '../lib/pagination';
+import { localeIntl, useBahasa } from '../lib/bahasa';
 
 type ReviewClient = Pick<
   typeof verificationClient,
@@ -74,6 +75,7 @@ export function IdentityReviewView({
   client?: ReviewClient;
   capabilitiesOverride?: readonly string[];
 }) {
+  const { t, bahasa } = useBahasa();
   const feedback = useAppFeedback();
   const session = useSessionContext();
   const capabilities = capabilitiesOverride ?? session?.session?.capabilities ?? [];
@@ -275,8 +277,8 @@ export function IdentityReviewView({
       setDecision(undefined);
       feedback.showToast({
         tone: 'success',
-        title: kind === 'approve' ? 'Dokumen disetujui' : 'Perbaikan diminta',
-        message: `${kindLabel(document.kind)} berhasil diperbarui.`,
+        title: kind === 'approve' ? t('Dokumen disetujui') : t('Perbaikan diminta'),
+        message: t('{jenis} berhasil diperbarui.', { jenis: kindLabel(document.kind) }),
         correlationReference: result.auditReference,
       });
       await load();
@@ -316,7 +318,7 @@ export function IdentityReviewView({
       feedback.showToast({
         tone: result.status === 'DELETE_FAILED' ? 'warning' : 'success',
         title:
-          result.status === 'DELETE_FAILED' ? 'Penghapusan perlu dicoba ulang' : 'File dihapus',
+          result.status === 'DELETE_FAILED' ? t('Penghapusan perlu dicoba ulang') : t('File dihapus'),
         correlationReference: result.auditReference,
       });
       await load();
@@ -348,16 +350,14 @@ export function IdentityReviewView({
     <section className="space-y-6 font-sans text-dd-ink" aria-labelledby="identity-review-title">
       <div className="space-y-4">
         <AdminPageHeader
-          title="Verifikasi pelanggan"
+          title={t('Verifikasi pelanggan')}
           titleId="identity-review-title"
-          description="Cari pelanggan, bandingkan selfie dan KTP, lalu ambil keputusan yang tercatat."
-          badges={<StatusBadge tone="success">Hak akses terverifikasi</StatusBadge>}
+          description={t('Cari pelanggan, bandingkan selfie dan KTP, lalu ambil keputusan yang tercatat.')}
+          badges={<StatusBadge tone="success">{t('Hak akses terverifikasi')}</StatusBadge>}
           actions={
             <>
               {canDecide && (
-                <ButtonLink href="/identity-verifications/cepat" variant="secondary">
-                  Mode cepat
-                </ButtonLink>
+                <ButtonLink href="/identity-verifications/cepat" variant="secondary">{t('Mode cepat')}</ButtonLink>
               )}
               <Button
                 variant="secondary"
@@ -369,25 +369,20 @@ export function IdentityReviewView({
                   />
                 }
                 onClick={() => void load()}
-              >
-                Segarkan
-              </Button>
+              >{t('Segarkan')}</Button>
             </>
           }
         />
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-dd-muted">
           <span className="font-semibold text-dd-ink">
-            {(summary.totalCustomers ?? 0).toLocaleString('id-ID')} pelanggan
-          </span>
+            {t('{n} pelanggan', { n: (summary.totalCustomers ?? 0).toLocaleString('id-ID') })}</span>
           <span>•</span>
           <span className="font-semibold text-dd-ink">
-            {(summary.totalDocuments ?? 0).toLocaleString('id-ID')} dokumen
-          </span>
+            {t('{n} dokumen', { n: (summary.totalDocuments ?? 0).toLocaleString('id-ID') })}</span>
           <span>•</span>
-          <span>
-            Diperbarui{' '}
+          <span>{t('Diperbarui')}{' '}
             {generatedAt
-              ? new Date(generatedAt).toLocaleString('id-ID', {
+              ? new Date(generatedAt).toLocaleString(localeIntl(bahasa), {
                   dateStyle: 'medium',
                   timeStyle: 'short',
                 })
@@ -399,7 +394,7 @@ export function IdentityReviewView({
       {/* Summary KPI Filter Buttons */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <SummaryButton
-          label="Pelanggan dalam antrean"
+          label={t('Pelanggan dalam antrean')}
           value={summary.pendingCustomers ?? summary.pendingDocuments}
           active={status === 'PENDING'}
           onClick={() => {
@@ -408,7 +403,7 @@ export function IdentityReviewView({
           }}
         />
         <SummaryButton
-          label="Pelanggan disetujui"
+          label={t('Pelanggan disetujui')}
           value={summary.approvedCustomers ?? summary.approvedDocuments}
           active={status === 'APPROVED'}
           onClick={() => {
@@ -417,7 +412,7 @@ export function IdentityReviewView({
           }}
         />
         <SummaryButton
-          label="Perlu diperbaiki"
+          label={t('Perlu diperbaiki')}
           value={summary.rejectedDocuments}
           active={status === 'REJECTED'}
           onClick={() => {
@@ -426,7 +421,7 @@ export function IdentityReviewView({
           }}
         />
         <SummaryButton
-          label="Masalah penghapusan"
+          label={t('Masalah penghapusan')}
           value={summary.deletionIssues}
           active={status === 'DELETE_FAILED'}
           tone="danger"
@@ -440,14 +435,14 @@ export function IdentityReviewView({
       {/* Filter Bar */}
       <FilterBar>
         <SearchInput
-          label="Cari pelanggan atau ID"
+          label={t('Cari pelanggan atau ID')}
           value={draftQ}
           onChange={(event) => setDraftQ(event.target.value)}
-          placeholder="Nama, nomor telepon, atau UUID"
+          placeholder={t('Nama, nomor telepon, atau UUID')}
           wrapperClassName="min-w-[min(100%,18rem)] flex-1"
         />
         <FilterSelect
-          label="Status"
+          label={t('Status')}
           value={status}
           onChange={(value) => {
             setStatus(value);
@@ -456,7 +451,7 @@ export function IdentityReviewView({
           options={Object.entries(statusLabels)}
         />
         <FilterSelect
-          label="Dokumen"
+          label={t('Dokumen')}
           value={kind}
           onChange={(value) => {
             setKind(value);
@@ -468,7 +463,7 @@ export function IdentityReviewView({
           ]}
         />
         <FilterSelect
-          label="Status scan"
+          label={t('Status scan')}
           value={scanStatus}
           onChange={(value) => {
             setScanStatus(value);
@@ -477,7 +472,7 @@ export function IdentityReviewView({
           options={Object.entries(scanLabels)}
         />
         <DateInput
-          label="Dari"
+          label={t('Dari')}
           value={from}
           onChange={(event) => {
             setFrom(event.target.value);
@@ -486,7 +481,7 @@ export function IdentityReviewView({
           wrapperClassName="min-w-40"
         />
         <DateInput
-          label="Sampai"
+          label={t('Sampai')}
           value={until}
           onChange={(event) => {
             setUntil(event.target.value);
@@ -494,16 +489,14 @@ export function IdentityReviewView({
           }}
           wrapperClassName="min-w-40"
         />
-        <Button variant="ghost" onClick={resetFilters}>
-          Reset
-        </Button>
+        <Button variant="ghost" onClick={resetFilters}>{t('Reset')}</Button>
       </FilterBar>
 
       {error && (
         <AlertBanner
           tone="danger"
           {...error}
-          action={{ label: 'Coba lagi', onSelect: () => void load() }}
+          action={{ label: t('Coba lagi'), onSelect: () => void load() }}
         />
       )}
 
@@ -517,30 +510,30 @@ export function IdentityReviewView({
         showRowNumbers={true}
         emptyTitle={
           q || kind || scanStatus || from || until
-            ? 'Tidak ada hasil yang sesuai'
-            : 'Antrean verifikasi kosong'
+            ? t('Tidak ada hasil yang sesuai')
+            : t('Antrean verifikasi kosong')
         }
         emptyDescription={
           q || kind || scanStatus || from || until
-            ? 'Ubah pencarian atau reset filter untuk melihat data lain.'
-            : 'Tidak ada pelanggan yang perlu diperiksa pada status ini.'
+            ? t('Ubah pencarian atau reset filter untuk melihat data lain.')
+            : t('Tidak ada pelanggan yang perlu diperiksa pada status ini.')
         }
         columns={[
           {
             id: 'customer',
-            header: 'Pelanggan',
+            header: t('Pelanggan'),
             cell: (item) => (
               <div className="py-1">
                 <strong className="font-bold text-sm text-dd-ink">{item.user.displayName}</strong>
                 <p className="mt-0.5 text-xs text-dd-muted">
-                  {item.user.phoneMasked ?? 'Kontak tidak tersedia'}
+                  {item.user.phoneMasked ?? t('Kontak tidak tersedia')}
                 </p>
               </div>
             ),
           },
           {
             id: 'selfie',
-            header: 'Selfie',
+            header: t('Selfie'),
             cell: (item) => (
               <DocumentBadge
                 document={item.documents.find((document) => document.kind === 'SELFIE')}
@@ -558,14 +551,14 @@ export function IdentityReviewView({
           },
           {
             id: 'age',
-            header: 'Umur antrean',
+            header: t('Umur antrean'),
             cell: (item) => (
               <span className="text-xs font-semibold text-dd-muted">{ageLabel(item.oldestAt)}</span>
             ),
           },
           {
             id: 'action',
-            header: <span className="sr-only">Tindakan</span>,
+            header: <span className="sr-only">{t('Tindakan')}</span>,
             cell: (item) => (
               <Button
                 variant="secondary"
@@ -574,9 +567,7 @@ export function IdentityReviewView({
                   event.stopPropagation();
                   setSelected(item);
                 }}
-              >
-                Periksa
-              </Button>
+              >{t('Periksa')}</Button>
             ),
           },
         ]}
@@ -586,7 +577,7 @@ export function IdentityReviewView({
               <div>
                 <strong className="text-sm font-bold text-dd-ink">{item.user.displayName}</strong>
                 <p className="text-xs text-dd-muted">
-                  {item.user.phoneMasked ?? 'Kontak tidak tersedia'}
+                  {item.user.phoneMasked ?? t('Kontak tidak tersedia')}
                 </p>
               </div>
               <span className="text-xs text-dd-muted">{ageLabel(item.oldestAt)}</span>
@@ -599,9 +590,7 @@ export function IdentityReviewView({
                 document={item.documents.find((document) => document.kind === 'KTP_FRONT')}
               />
             </div>
-            <Button variant="secondary" size="sm" fullWidth onClick={() => setSelected(item)}>
-              Periksa
-            </Button>
+            <Button variant="secondary" size="sm" fullWidth onClick={() => setSelected(item)}>{t('Periksa')}</Button>
           </div>
         )}
       />
@@ -622,23 +611,19 @@ export function IdentityReviewView({
       <Drawer
         open={Boolean(selected)}
         onClose={closeDrawer}
-        title={selected ? `Verifikasi · ${selected.user.displayName}` : 'Verifikasi pelanggan'}
-        description="Periksa kejelasan foto, bandingkan wajah dengan foto KTP, lalu tentukan keputusan verifikasi."
+        title={selected ? t('Verifikasi · {nama}', { nama: selected.user.displayName }) : t('Verifikasi pelanggan')}
+        description={t('Periksa kejelasan foto, bandingkan wajah dengan foto KTP, lalu tentukan keputusan verifikasi.')}
         className="max-w-5xl"
         footer={
           <div className="flex w-full items-center justify-between gap-3">
             <div className="text-xs text-dd-muted">
-              {staleDocumentId && 'Status dokumen berubah. Klik Segarkan Data untuk memuat ulang.'}
+              {staleDocumentId && t('Status dokumen berubah. Klik Segarkan Data untuk memuat ulang.')}
             </div>
             <div className="flex items-center gap-2">
               {staleDocumentId && (
-                <Button variant="secondary" onClick={() => void refreshSelected()}>
-                  Segarkan Data
-                </Button>
+                <Button variant="secondary" onClick={() => void refreshSelected()}>{t('Segarkan Data')}</Button>
               )}
-              <Button variant="secondary" onClick={closeDrawer}>
-                Tutup
-              </Button>
+              <Button variant="secondary" onClick={closeDrawer}>{t('Tutup')}</Button>
             </div>
           </div>
         }
@@ -648,23 +633,14 @@ export function IdentityReviewView({
             {staleDocumentId && (
               <AlertBanner
                 tone="warning"
-                title="Dokumen telah diperbarui"
-                message="Dokumen telah diubah oleh reviewer lain atau diperbarui oleh pelanggan."
-                action={{ label: 'Segarkan', onSelect: () => void refreshSelected() }}
+                title={t('Dokumen telah diperbarui')}
+                message={t('Dokumen telah diubah oleh reviewer lain atau diperbarui oleh pelanggan.')}
+                action={{ label: t('Segarkan'), onSelect: () => void refreshSelected() }}
               />
             )}
 
             <div className="rounded-dd-md border border-dd-line/80 bg-dd-surface-muted/30 p-4 text-xs leading-relaxed text-dd-muted">
-              <strong className="block text-sm font-bold text-dd-ink mb-1">
-                Panduan Pemeriksaan:
-              </strong>
-              1. Pastikan foto selfie menampilkan wajah pelanggan dengan jelas tanpa kacamata
-              hitam/topi.
-              <br />
-              2. Pastikan KTP asli, seluruh sudut terlihat, nama &amp; NIK terbaca tajam.
-              <br />
-              3. Bandingkan kesesuaian wajah selfie dengan foto di KTP.
-            </div>
+              <strong className="block text-sm font-bold text-dd-ink mb-1">{t('Panduan Pemeriksaan:')}</strong>{t('1. Pastikan foto selfie menampilkan wajah pelanggan dengan jelas tanpa kacamata hitam/topi.')}<br />{t('2. Pastikan KTP asli, seluruh sudut terlihat, nama & NIK terbaca tajam.')}<br />{t('3. Bandingkan kesesuaian wajah selfie dengan foto di KTP.')}</div>
 
             <div className="grid gap-6 md:grid-cols-2">
               <DocumentReviewCard
@@ -725,8 +701,8 @@ export function IdentityReviewView({
         <DestructiveDialog
           open
           busy={submitting}
-          title={`Hapus permanen ${kindLabel(deleteTarget.kind)}?`}
-          impact="File fisik akan dihapus permanen dari penyimpanan privat."
+          title={t('Hapus permanen {jenis}?', { jenis: kindLabel(deleteTarget.kind) })}
+          impact={t('File fisik akan dihapus permanen dari penyimpanan privat.')}
           onClose={() => setDeleteTarget(undefined)}
         >
           <form
@@ -735,19 +711,15 @@ export function IdentityReviewView({
             className="space-y-4"
           >
             <Textarea
-              label="Alasan penghapusan (wajib audit)"
+              label={t('Alasan penghapusan (wajib audit)')}
               name="reason"
               required
               minLength={5}
-              placeholder="Contoh: Permintaan penghapusan data pribadi (GDPR/UU PDP)"
+              placeholder={t('Contoh: Permintaan penghapusan data pribadi (GDPR/UU PDP)')}
             />
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={() => setDeleteTarget(undefined)}>
-                Batal
-              </Button>
-              <Button type="submit" variant="danger" loading={submitting}>
-                Hapus Permanen
-              </Button>
+              <Button variant="secondary" onClick={() => setDeleteTarget(undefined)}>{t('Batal')}</Button>
+              <Button type="submit" variant="danger" loading={submitting}>{t('Hapus Permanen')}</Button>
             </div>
           </form>
         </DestructiveDialog>

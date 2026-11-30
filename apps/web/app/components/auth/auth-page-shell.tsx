@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { BrandMark } from '../public/brand-mark';
+import { useBahasa } from '../../lib/bahasa';
 
 export function AuthPageShell({
   eyebrow,
@@ -10,7 +11,7 @@ export function AuthPageShell({
   children,
   compactMobileVisual = false,
   visualSrc = '/images/public/landing/studio-showcase.png',
-  loginLabel = 'Sign in',
+  loginLabel = 'Masuk',
   loginHref = '/sign-in',
 }: {
   eyebrow: string;
@@ -22,6 +23,7 @@ export function AuthPageShell({
   loginLabel?: string;
   loginHref?: string;
 }) {
+  const { t } = useBahasa();
   return (
     <main
       className="ed-scope grid min-h-svh w-full grid-cols-1 lg:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.15fr)] bg-ed-cream text-ed-ink"
@@ -31,7 +33,7 @@ export function AuthPageShell({
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-ed-forest focus:text-white focus:text-[13px] focus:font-bold focus: focus: focus:shadow-lg focus:outline-none focus:rounded-none"
         href="#auth-form"
       >
-        Skip to form
+        {t('Langsung ke formulir')}
       </a>
       {/* Left Visual Panel */}
       <section
@@ -45,7 +47,7 @@ export function AuthPageShell({
           <Image
             className="object-cover object-center"
             src={visualSrc}
-            alt="Daily Dose Studio Atmosphere"
+            alt={t('Suasana studio Daily Dose')}
             fill
             priority
             sizes="(max-width: 800px) 100vw, 45vw"
@@ -56,6 +58,7 @@ export function AuthPageShell({
         {/* Top Brand Tag */}
         <div className="flex items-center gap-2 text-white/90">
           <span className="text-[13px] font-bold text-ed-mint">
+            {/* i18n-abaikan: nama merek */}
             Daily Dose Pilates Studio
           </span>
         </div>
@@ -64,25 +67,26 @@ export function AuthPageShell({
         <div className={`space-y-4 text-white max-w-lg ${compactMobileVisual ? 'max-[800px]:hidden' : ''}`}>
           <div className="space-y-2">
             <p className="ed-eyebrow text-ed-mint tracking-[0.18em]">
-              Move better, live better
+              {t('Bergerak lebih baik, hidup lebih baik')}
             </p>
             <h2 className="ed-display text-3xl xl:text-4xl font-normal leading-[1.05] tracking-[-0.04em] text-ed-cream">
-              Move with ease,{' '}
-              <span className="ed-serif italic text-ed-mint">breathe with intention.</span>
+              {t('Bergerak dengan ringan,')}{' '}
+              <span className="ed-serif italic text-ed-mint">{t('bernapas dengan penuh kesadaran.')}</span>
             </h2>
             <p className="text-sm leading-relaxed text-ed-cream/80 max-w-md">
-              Small classes, attentive instructors, and a calm studio built around how your body
-              feels.
+              {t(
+                'Kelas kecil, instruktur yang penuh perhatian, dan studio yang tenang, dirancang sesuai yang dirasakan tubuh Anda.',
+              )}
             </p>
           </div>
 
           <div
             className="flex items-center gap-4 text-xs font-medium text-ed-cream/75 pt-3 border-t border-white/10"
-            aria-label="About the studio"
+            aria-label={t('Tentang studio')}
           >
-            <span>Private &amp; semi-private</span>
+            <span>{t('Privat & semi-privat')}</span>
             <span>•</span>
-            <span>Certified instructors</span>
+            <span>{t('Instruktur bersertifikat')}</span>
           </div>
         </div>
       </section>
@@ -100,7 +104,7 @@ export function AuthPageShell({
               className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 sm:gap-2 rounded-none px-2.5 sm:px-3 text-[13px] font-bold text-ed-forest hover:bg-ed-tint transition-colors no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ed-forest"
               href={loginHref}
             >
-              <span>{loginLabel}</span>
+              <span>{t(loginLabel)}</span>
               <ArrowRight className="size-3.5 shrink-0" />
             </Link>
           </div>
@@ -108,12 +112,12 @@ export function AuthPageShell({
           {/* Form Eyebrow & Title */}
           <div className="space-y-2">
             <p className="ed-eyebrow text-ed-green">
-              {eyebrow}
+              {t(eyebrow)}
             </p>
             <h1 className="ed-display text-2xl sm:text-3xl font-normal tracking-[-0.04em] text-ed-ink">
-              {title}
+              {t(title)}
             </h1>
-            <p className="text-sm leading-relaxed text-ed-muted">{description}</p>
+            <p className="text-sm leading-relaxed text-ed-muted">{t(description)}</p>
           </div>
 
           {/* Form Content */}

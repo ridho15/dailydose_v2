@@ -1688,3 +1688,13 @@ model LaporanMember {
   @@index([pelaporId, createdAt])
   @@map("laporan_member")
 }
+
+/// Bahasa tampilan pilihan akun ('id' | 'en' | 'zh'); juga bahasa notifikasi, WhatsApp, dan email
+/// yang dikirim ke akun ini. Tanpa relasi: tabel tambahan (SQL di docs/DEPLOY.md), boleh belum ada.
+model PreferensiBahasa {
+  userId     String   @id @db.Char(36)
+  bahasa     String   @db.VarChar(5)
+  diubahPada DateTime @default(now()) @updatedAt
+
+  @@map("preferensi_bahasa")
+}

@@ -5,8 +5,10 @@ import { useEffect } from 'react';
 import { useTrackedRouter } from '../components/app-loading';
 import { LedgerView } from './ledger-view';
 import { Skeleton } from '../ui';
+import { useBahasa } from '../lib/bahasa';
 
 export function LedgerPageView() {
+  const { t } = useBahasa();
   const params = useSearchParams();
   const router = useTrackedRouter();
   const tab = params.get('tab') === 'adjustments' ? 'adjustments' : 'balances';
@@ -16,7 +18,7 @@ export function LedgerPageView() {
     query.delete('tab');
     router.replace(`/ledger/adjustments${query.size ? `?${query.toString()}` : ''}`);
   }, [params, router, tab]);
-  if (tab === 'adjustments') return <Skeleton label="Membuka Penyesuaian Sesi" />;
+  if (tab === 'adjustments') return <Skeleton label={t('Membuka Penyesuaian Sesi')} />;
   return (
     <LedgerView
       initialWorkspaceTab={tab}

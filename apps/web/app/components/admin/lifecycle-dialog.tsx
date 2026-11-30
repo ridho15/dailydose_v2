@@ -10,6 +10,7 @@ import {
   type LifecycleKind,
 } from '../../api-clients/lifecycle-client';
 import { ReasonDialog } from './reason-dialog';
+import { useBahasa } from '../../lib/bahasa';
 
 export type LifecycleAction = 'deactivate' | 'archive' | 'delete';
 
@@ -70,6 +71,7 @@ export function LifecycleDialog({
   /** Dipanggil setelah berhasil; `message` siap ditampilkan sebagai toast. */
   onDone(message: string): void | Promise<void>;
 }) {
+  const { t } = useBahasa();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [check, setCheck] = useState<Deletability | 'loading' | 'failed' | null>(null);
@@ -104,31 +106,37 @@ export function LifecycleDialog({
   }, [requestKey]);
 
   if (!request) return null;
-  const noun = NOUN[request.kind];
+  const noun = t(NOUN[request.kind]);
+  const aksiJeda = t(pauseVerb(request.kind));
+  const hasilJeda = pauseVerb(request.kind) === 'Jeda' ? t('dijeda') : t('dinonaktifkan');
 
   if (deleting && check !== null && typeof check === 'object' && check.deletable === false) {
     return (
       <Modal
         open
-        title={`${capitalize(noun)} belum dapat dihapus`}
-        description={`"${request.name}" masih memiliki data terkait, sehingga ${
-          request.kind === 'class-slot'
-            ? 'dipertahankan sebagai riwayat; batalkan kelas bila sudah terbit'
-            : `hanya bisa ${pauseVerb(request.kind) === 'Jeda' ? 'dijeda' : 'dinonaktifkan'}${ARCHIVABLE.has(request.kind) ? ' atau diarsipkan' : ''}`
-        }.`}
+        title={t('{benda} belum dapat dihapus', { benda: capitalize(noun) })}
+        description={t('"{nama}" masih memiliki data terkait, sehingga {alasan}.', {
+          nama: request.name,
+          alasan:
+            request.kind === 'class-slot'
+              ? t('dipertahankan sebagai riwayat; batalkan kelas bila sudah terbit')
+              : ARCHIVABLE.has(request.kind)
+                ? t('hanya bisa {aksi} atau diarsipkan', { aksi: hasilJeda })
+                : t('hanya bisa {aksi}', { aksi: hasilJeda }),
+        })}
         onClose={onClose}
         footer={
           <div className="flex justify-end">
             <Button type="button" variant="secondary" onClick={onClose}>
-              Mengerti
+              {t('Mengerti')}
             </Button>
           </div>
         }
       >
-        <ul className="grid gap-1.5 text-sm" aria-label="Data terkait">
+        <ul className="grid gap-1.5 text-sm" aria-label={t('Data terkait')}>
           {check.blockers.map((blocker) => (
             <li key={blocker.kind} className="flex justify-between gap-4 rounded-lg bg-dd-surface-muted px-3 py-2">
-              <span>{capitalize(blocker.label)}</span>
+              <span>{capitalize(t(blocker.label))}</span>
               <strong>{blocker.count.toLocaleString('id-ID')}</strong>
             </li>
           ))}
@@ -139,8 +147,10 @@ export function LifecycleDialog({
 
   if (deleting && (check === 'loading' || check === null)) {
     return (
-      <Modal open title={`Memeriksa ${noun}…`} onClose={onClose} busy>
-        <p className="text-sm text-dd-muted">Memeriksa data yang terkait dengan “{request.name}”.</p>
+      <Modal open title={t('Memeriksa {benda}…', { benda: noun })} onClose={onClose} busy>
+        <p className="text-sm text-dd-muted">
+          {t('Memeriksa data yang terkait dengan “{nama}”.', { nama: request.name })}
+        </p>
       </Modal>
     );
   }
@@ -149,12 +159,12 @@ export function LifecycleDialog({
     return (
       <Modal
         open
-        title="Pemeriksaan gagal"
+        title={t('Pemeriksaan gagal')}
         onClose={onClose}
         footer={
           <div className="flex justify-end">
             <Button type="button" variant="secondary" onClick={onClose}>
-              Tutup
+              {t('Tutup')}
             </Button>
           </div>
         }
@@ -168,24 +178,33 @@ export function LifecycleDialog({
 
   const copy = {
     deactivate: {
-      title: `${pauseVerb(request.kind)} ${noun}?`,
-      description: `"${request.name}" tidak lagi dipakai untuk data baru, riwayatnya tetap utuh, dan bisa diaktifkan kembali.`,
-      confirmLabel: pauseVerb(request.kind),
-      success: `${capitalize(noun)} "${request.name}" berhasil ${pauseVerb(request.kind) === 'Jeda' ? 'dijeda' : 'dinonaktifkan'}.`,
+      title: t('{aksi} {benda}?', { aksi: aksiJeda, benda: noun }),
+      description: t(
+        '"{nama}" tidak lagi dipakai untuk data baru, riwayatnya tetap utuh, dan bisa diaktifkan kembali.',
+        { nama: request.name },
+      ),
+      confirmLabel: aksiJeda,
+      success: t('{benda} "{nama}" berhasil {hasil}.', { benda: capitalize(noun), nama: request.name, hasil: hasilJeda }),
       tone: 'primary' as const,
     },
     archive: {
-      title: `Arsipkan ${noun}?`,
-      description: `"${request.name}" disembunyikan dari daftar kerja. Riwayat tetap utuh dan bisa dibuka lagi lewat filter Diarsipkan.`,
-      confirmLabel: 'Arsipkan',
-      success: `${capitalize(noun)} "${request.name}" berhasil diarsipkan.`,
+      title: t('Arsipkan {benda}?', { benda: noun }),
+      description: t(
+        '"{nama}" disembunyikan dari daftar kerja. Riwayat tetap utuh dan bisa dibuka lagi lewat filter Diarsipkan.',
+        { nama: request.name },
+      ),
+      confirmLabel: t('Arsipkan'),
+      success: t('{benda} "{nama}" berhasil diarsipkan.', { benda: capitalize(noun), nama: request.name }),
       tone: 'primary' as const,
     },
     delete: {
-      title: `Hapus ${noun} permanen?`,
-      description: `"${request.name}" tidak memiliki data terkait dan akan dihapus permanen. Tindakan ini tidak dapat dibatalkan; salinan datanya tersimpan di catatan audit.`,
-      confirmLabel: 'Hapus permanen',
-      success: `${capitalize(noun)} "${request.name}" berhasil dihapus.`,
+      title: t('Hapus {benda} permanen?', { benda: noun }),
+      description: t(
+        '"{nama}" tidak memiliki data terkait dan akan dihapus permanen. Tindakan ini tidak dapat dibatalkan; salinan datanya tersimpan di catatan audit.',
+        { nama: request.name },
+      ),
+      confirmLabel: t('Hapus permanen'),
+      success: t('{benda} "{nama}" berhasil dihapus.', { benda: capitalize(noun), nama: request.name }),
       tone: 'danger' as const,
     },
   }[request.action];
@@ -216,7 +235,7 @@ export function LifecycleDialog({
       open
       title={copy.title}
       description={copy.description}
-      label="Alasan"
+      label={t('Alasan')}
       optional={!reasonRequired}
       confirmLabel={copy.confirmLabel}
       tone={copy.tone}

@@ -121,7 +121,7 @@ export function CustomerNavigation({
           <BrandMark
             className="w-36 sm:w-40"
             href="/"
-            ariaLabel="Daily Dose Pilates — Kembali ke situs utama"
+            ariaLabel={t('Daily Dose Pilates — Kembali ke situs utama')}
           />
           <IconButton
             label={t('Tutup navigasi akun')}

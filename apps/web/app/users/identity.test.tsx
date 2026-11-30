@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignInView } from '@/sign-in/sign-in-view';
 import { UsersView } from '@/users/users-view';
 import { UserDetailView } from '@/users/[id]/user-detail-view';
@@ -20,10 +20,15 @@ import { AppFeedbackProvider } from '@/components/app-feedback';
 import type { AccessClient } from '@/api-clients/access-client';
 import type { LedgerClient } from '@/api-clients/ledger-client';
 
-// Tes ini memeriksa salinan berbahasa Inggris: render dalam bahasa EN (bawaan aplikasi bahasa Indonesia).
+// Salinan login diperiksa dalam bahasa EN; layar staf (pengguna, penugasan, master, audit, keamanan)
+// diperiksa dalam bahasa Indonesia (bawaan aplikasi) lewat `bahasaTes.kode = 'id'` di tesnya.
+const bahasaTes = vi.hoisted(() => ({ kode: 'en' as 'en' | 'id' }));
 vi.mock('../lib/bahasa', async (asli) => {
   const m = await asli<typeof import('../lib/bahasa')>();
-  return { ...m, useBahasa: () => ({ bahasa: 'en' as const, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan('en', x, v) }) };
+  return { ...m, useBahasa: () => ({ bahasa: bahasaTes.kode, setBahasa: () => undefined, t: (x: string, v?: Record<string, string | number>) => m.terjemahkan(bahasaTes.kode, x, v) }) };
+});
+beforeEach(() => {
+  bahasaTes.kode = 'en';
 });
 
 
@@ -204,6 +209,8 @@ describe('identity UI', () => {
   });
 
   it('supports authoritative invite and links every user to a dedicated detail route', async () => {
+
+    bahasaTes.kode = 'id';
     const user = {
       id: 'user-1',
       displayName: 'Staff Finance',
@@ -247,6 +254,8 @@ describe('identity UI', () => {
   });
 
   it('keeps customer management separate from the internal user list', async () => {
+
+    bahasaTes.kode = 'id';
     const customer = {
       id: 'customer-1',
       displayName: 'Ayu Customer',
@@ -295,6 +304,8 @@ describe('identity UI', () => {
   });
 
   it('shows customer identity metadata without loading images on the user detail page', async () => {
+
+    bahasaTes.kode = 'id';
     const customer = {
       id: 'customer-1',
       displayName: 'Ayu Customer',
@@ -399,6 +410,8 @@ describe('identity UI', () => {
   });
 
   it('manages lifecycle from the dedicated user detail page', async () => {
+
+    bahasaTes.kode = 'id';
     window.history.replaceState({}, '', '/users/user-1');
     const user = {
       id: 'user-1',
@@ -432,6 +445,8 @@ describe('identity UI', () => {
   });
 
   it('asks for a reason before saving a role change and sends it (no invented default)', async () => {
+
+    bahasaTes.kode = 'id';
     window.history.replaceState({}, '', '/users/user-2?action=roles');
     const user = {
       id: 'user-2',
@@ -477,6 +492,8 @@ describe('identity UI', () => {
   });
 
   it('defaults user mutations to deny and exposes searchable dynamic role management', async () => {
+
+    bahasaTes.kode = 'id';
     const fake = client({
       roleCatalog: vi.fn().mockResolvedValue([
         {
@@ -542,6 +559,8 @@ describe('identity UI', () => {
   });
 
   it('filters the masked global access audit without exposing credential data', async () => {
+
+    bahasaTes.kode = 'id';
     const fake = client({
       listAuditLogs: vi.fn().mockResolvedValue({
         items: [
@@ -572,6 +591,8 @@ describe('identity UI', () => {
   });
 
   it('enables a private audit export only after a valid date range is provided', async () => {
+
+    bahasaTes.kode = 'id';
     const createAuditExport = vi.fn().mockResolvedValue({
       id: 'export-1',
       status: 'QUEUED',
@@ -633,6 +654,7 @@ describe('identity UI', () => {
     );
     activation.unmount();
 
+    bahasaTes.kode = 'id';
     const security = render(
       <AppFeedbackProvider>
         <SecurityView client={fake} />
@@ -658,6 +680,7 @@ const assignmentClient = (overrides: Partial<AssignmentClient> = {}): Assignment
 describe('assignment UI', () => {
   const branches = [{ id: 'branch-1', code: 'GG', name: 'Green Garden' }];
   it('is accessible and exposes scoped loading/empty state', async () => {
+    bahasaTes.kode = 'id';
     const view = render(
       <AssignmentsView
         client={assignmentClient()}
@@ -671,6 +694,8 @@ describe('assignment UI', () => {
   });
 
   it('creates and ends with expected version through keyboard-operable forms', async () => {
+
+    bahasaTes.kode = 'id';
     const fake = assignmentClient({
       listUsers: vi.fn().mockResolvedValue([{ id: 'user-1', displayName: 'Instructor Satu' }]),
       list: vi.fn().mockResolvedValue({
@@ -737,6 +762,7 @@ describe('assignment UI', () => {
     [404, 'RESOURCE_NOT_FOUND'],
     [422, 'VALIDATION_ERROR'],
   ])('shows safe failure for HTTP %s', async (status, code) => {
+    bahasaTes.kode = 'id';
     render(
       <AssignmentsView
         branchOptions={branches}
@@ -773,6 +799,8 @@ describe('assignment UI', () => {
   });
 
   it('supports self-contained branch selection in global mode without active branch', async () => {
+
+    bahasaTes.kode = 'id';
     const fake = assignmentClient({
       listUsers: vi.fn().mockResolvedValue([{ id: 'user-2', displayName: 'Coach Dua' }]),
     });
@@ -836,6 +864,7 @@ const masterClient = (overrides: Partial<MasterClient> = {}): MasterClient => ({
 
 describe('effective master UI', () => {
   it('is accessible and has no production numeric defaults', async () => {
+    bahasaTes.kode = 'id';
     const view = render(
       <AppFeedbackProvider>
         <MasterView client={masterClient()} activeTab="capacity" access={{ canManage: true, canFinance: true }} />
@@ -852,6 +881,8 @@ describe('effective master UI', () => {
   });
 
   it('submits a half-open quota setting and displays safe conflicts', async () => {
+
+    bahasaTes.kode = 'id';
     const fake = masterClient({
       listBranches: vi.fn().mockResolvedValue({
         items: [

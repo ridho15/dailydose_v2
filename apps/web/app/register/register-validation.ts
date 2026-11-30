@@ -27,31 +27,31 @@ export function validateRegisterField(
   switch (name) {
     case 'displayName': {
       const displayName = values.displayName.trim();
-      if (!displayName) return 'Please enter your full name.';
-      if (displayName.length > 160) return 'Full name can be up to 160 characters.';
+      if (!displayName) return 'Masukkan nama lengkap Anda.';
+      if (displayName.length > 160) return 'Nama lengkap maksimal 160 karakter.';
       return undefined;
     }
     case 'phone': {
       const raw = values.phone.trim();
-      if (!raw) return 'Please enter your WhatsApp number.';
+      if (!raw) return 'Masukkan nomor WhatsApp Anda.';
       const normalized = normalizeRegistrationPhone(raw);
       if (!indonesianMobilePattern.test(normalized))
-        return 'Please enter a valid Indonesian WhatsApp number starting with 08 or +62, for example 0812 3456 7890.';
+        return 'Masukkan nomor WhatsApp Indonesia yang valid, diawali 08 atau +62, misalnya 0812 3456 7890.';
       return undefined;
     }
     case 'email':
-      if (!values.email.trim()) return 'Please enter your email.';
-      if (!emailPattern.test(values.email.trim())) return 'Please enter a valid email address.';
-      if (values.email.trim().length > 254) return 'Email can be up to 254 characters.';
+      if (!values.email.trim()) return 'Masukkan email Anda.';
+      if (!emailPattern.test(values.email.trim())) return 'Masukkan alamat email yang valid.';
+      if (values.email.trim().length > 254) return 'Email maksimal 254 karakter.';
       return undefined;
     case 'password':
-      if (!values.password) return 'Please choose a password.';
-      if (values.password.length < 8) return 'Your password needs at least 8 characters.';
-      if (values.password.length > 128) return 'Your password can be up to 128 characters.';
+      if (!values.password) return 'Buat password terlebih dahulu.';
+      if (values.password.length < 8) return 'Password minimal 8 karakter.';
+      if (values.password.length > 128) return 'Password maksimal 128 karakter.';
       return undefined;
     case 'consent':
       if (!values.consent)
-        return 'Please agree to the Terms & Conditions and Privacy Policy to continue.';
+        return 'Setujui Syarat & Ketentuan dan Kebijakan Privasi untuk melanjutkan.';
       return undefined;
   }
 }
@@ -78,20 +78,20 @@ export function registrationRequestErrorMessage(
   details?: Array<{ field?: string; issue?: string }>,
 ): string {
   if (code === 'PHONE_ALREADY_REGISTERED') {
-    return 'This WhatsApp number is already registered. The studio may have created your account for you, so just sign in.';
+    return 'Nomor WhatsApp ini sudah terdaftar. Studio mungkin sudah membuatkan akun untuk Anda, jadi silakan langsung masuk.';
   }
   if (code === 'EMAIL_ALREADY_REGISTERED') {
-    return 'This email is already registered. Sign in instead, or use a different email.';
+    return 'Email ini sudah terdaftar. Silakan masuk, atau gunakan email lain.';
   }
   if (code === 'UPLOAD_REJECTED') {
-    return 'Please use a JPG, PNG, or WEBP photo.';
+    return 'Gunakan foto JPG, PNG, atau WEBP.';
   }
-  if (status === 409) return 'This email or WhatsApp number is already in use.';
+  if (status === 409) return 'Email atau nomor WhatsApp ini sudah dipakai.';
   if (status === 422) {
-    // Pesan rinci dari server berbahasa Indonesia; halaman daftar memakai bahasa Inggris.
-    if (details?.[0]?.field === 'selfie') return 'Please take a clear selfie to continue.';
-    if (details?.[0]?.field === 'consent') return 'Please agree to the Terms & Conditions and Privacy Policy to continue.';
-    return 'Please check your details and try again.';
+    // Pesan rinci dari server tidak dipakai: teks di sini menjadi kunci kamus (lihat lib/kamus/publik.ts).
+    if (details?.[0]?.field === 'selfie') return 'Ambil selfie yang jelas untuk melanjutkan.';
+    if (details?.[0]?.field === 'consent') return 'Setujui Syarat & Ketentuan dan Kebijakan Privasi untuk melanjutkan.';
+    return 'Periksa kembali data Anda lalu coba lagi.';
   }
-  return "We couldn't create your account just now. Please try again.";
+  return 'Akun Anda belum dapat dibuat saat ini. Silakan coba lagi.';
 }

@@ -15,8 +15,10 @@ import { Badge } from '../../components/admin/admin-ui';
 import { useSessionContext } from '../../session-context';
 import { FeeInstruktur } from './fee-instruktur';
 import { browserIdentityClient } from '@/api-clients/identity-client';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 export function InstructorDetailView({ id }: { id: string }) {
+  const { t, bahasa } = useBahasa();
   const sessionContext = useSessionContext();
   const session = sessionContext?.session;
   const feedback = useAppFeedback();
@@ -99,16 +101,16 @@ export function InstructorDetailView({ id }: { id: string }) {
     if (!editForm.displayName.trim()) {
       feedback.showToast({
         tone: 'danger',
-        title: 'Nama lengkap wajib diisi',
+        title: t('Nama lengkap wajib diisi'),
       });
       return;
     }
 
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Simpan perubahan profil instruktur?',
-      message: 'Perubahan nama, kontak, penugasan cabang, dan rekening payroll akan langsung diperbarui.',
-      confirmLabel: 'Simpan Perubahan',
+      title: t('Simpan perubahan profil instruktur?'),
+      message: t('Perubahan nama, kontak, penugasan cabang, dan rekening payroll akan langsung diperbarui.'),
+      confirmLabel: t('Simpan Perubahan'),
     });
     if (!accepted) return;
 
@@ -134,7 +136,7 @@ export function InstructorDetailView({ id }: { id: string }) {
       });
       feedback.showToast({
         tone: 'success',
-        title: 'Profil instruktur berhasil diperbarui',
+        title: t('Profil instruktur berhasil diperbarui'),
       });
       setEditDirty(false);
       setEditOpen(false);
@@ -142,8 +144,8 @@ export function InstructorDetailView({ id }: { id: string }) {
     } catch {
       feedback.showToast({
         tone: 'danger',
-        title: 'Gagal memperbarui profil',
-        message: 'Periksa kembali data atau coba beberapa saat lagi.',
+        title: t('Gagal memperbarui profil'),
+        message: t('Periksa kembali data atau coba beberapa saat lagi.'),
       });
     } finally {
       setBusy(false);
@@ -154,16 +156,16 @@ export function InstructorDetailView({ id }: { id: string }) {
     if (!data || busy) return;
     const isActivating = data.status !== 'ACTIVE';
     const action = isActivating ? 'reactivate' : 'deactivate';
-    const actionTitle = isActivating ? 'Aktifkan kembali instruktur?' : 'Nonaktifkan instruktur?';
+    const actionTitle = isActivating ? t('Aktifkan kembali instruktur?') : t('Nonaktifkan instruktur?');
     const actionMessage = isActivating
-      ? `Instruktur "${data.displayName}" akan aktif kembali dan dapat dijadwalkan untuk sesi kelas baru.`
-      : `Instruktur "${data.displayName}" tidak akan dapat dipilih pada sesi kelas baru hingga diaktifkan kembali.`;
+      ? t('Instruktur "{nama}" akan aktif kembali dan dapat dijadwalkan untuk sesi kelas baru.', { nama: data.displayName })
+      : t('Instruktur "{nama}" tidak akan dapat dipilih pada sesi kelas baru hingga diaktifkan kembali.', { nama: data.displayName });
 
     const accepted = await feedback.confirm({
       tone: isActivating ? 'warning' : 'danger',
       title: actionTitle,
       message: actionMessage,
-      confirmLabel: isActivating ? 'Aktifkan' : 'Nonaktifkan',
+      confirmLabel: isActivating ? t('Aktifkan') : t('Nonaktifkan'),
     });
     if (!accepted) return;
 
@@ -173,23 +175,23 @@ export function InstructorDetailView({ id }: { id: string }) {
       feedback.showToast({
         tone: 'success',
         title: isActivating
-          ? 'Instruktur berhasil diaktifkan kembali'
-          : 'Instruktur berhasil dinonaktifkan',
+          ? t('Instruktur berhasil diaktifkan kembali')
+          : t('Instruktur berhasil dinonaktifkan'),
       });
       await load();
     } catch {
       feedback.showToast({
         tone: 'danger',
-        title: 'Gagal mengubah status instruktur',
-        message: 'Silakan muat ulang atau periksa hak akses Anda.',
+        title: t('Gagal mengubah status instruktur'),
+        message: t('Silakan muat ulang atau periksa hak akses Anda.'),
       });
     } finally {
       setBusy(false);
     }
   };
 
-  if (error) return <Feedback kind="error">Profil instruktur tidak tersedia.</Feedback>;
-  if (!data) return <Skeleton label="Memuat profil instruktur" />;
+  if (error) return <Feedback kind="error">{t('Profil instruktur tidak tersedia.')}</Feedback>;
+  if (!data) return <Skeleton label={t('Memuat profil instruktur')} />;
 
   const blockers = data.blockers;
 
@@ -200,18 +202,18 @@ export function InstructorDetailView({ id }: { id: string }) {
         className="inline-flex items-center gap-1.5 font-semibold text-dd-forest hover:underline text-sm"
       >
         <ArrowLeft className="size-4" />
-        <span>Kembali ke Daftar Instruktur</span>
+        <span>{t('Kembali ke Daftar Instruktur')}</span>
       </Link>
 
       <div className="rounded-dd-lg border border-dd-line bg-white p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <AdminPageHeader
             title={data.displayName}
-            description={`${data.email ?? 'Email belum tersedia'} · ${data.phoneE164 ?? 'Telepon belum tersedia'}`}
+            description={`${data.email ?? t('Email belum tersedia')} · ${data.phoneE164 ?? t('Telepon belum tersedia')}`}
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge tone={data.status === 'ACTIVE' ? 'success' : 'warning'}>
-                  {data.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}
+                  {data.status === 'ACTIVE' ? t('Aktif') : t('Nonaktif')}
                 </StatusBadge>
                 {data.status === 'ACTIVE' && (
                   <KirimQrWhatsApp
@@ -230,9 +232,7 @@ export function InstructorDetailView({ id }: { id: string }) {
                 size="sm"
                 leadingIcon={<Pencil className="size-4" />}
                 onClick={() => setEditOpen(true)}
-              >
-                Edit Profil
-              </Button>
+              >{t('Edit Profil')}</Button>
               <Button
                 variant={data.status === 'ACTIVE' ? 'ghost' : 'secondary'}
                 size="sm"
@@ -251,16 +251,14 @@ export function InstructorDetailView({ id }: { id: string }) {
                 disabled={busy}
                 onClick={() => void handleToggleStatus()}
               >
-                {data.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}
+                {data.status === 'ACTIVE' ? t('Nonaktifkan') : t('Aktifkan')}
               </Button>
               <ButtonLink
                 variant="secondary"
                 size="sm"
                 leadingIcon={<Building2 className="size-4" />}
                 href={`/assignments?q=${encodeURIComponent(data.displayName)}`}
-              >
-                Kelola Penugasan
-              </ButtonLink>
+              >{t('Kelola Penugasan')}</ButtonLink>
               {bolehResetSandi && data.status === 'ACTIVE' && (
                 <Button
                   variant="secondary"
@@ -271,9 +269,7 @@ export function InstructorDetailView({ id }: { id: string }) {
                     setResetGagal('');
                     setResetOpen(true);
                   }}
-                >
-                  Reset kata sandi
-                </Button>
+                >{t('Reset kata sandi')}</Button>
               )}
             </div>
           )}
@@ -281,9 +277,7 @@ export function InstructorDetailView({ id }: { id: string }) {
 
         {/* Assigned branches badge pills */}
         <div className="mt-5 border-t border-dd-line pt-4">
-          <span className="text-[13px] font-bold text-dd-muted">
-            Studio / Cabang Penugasan:
-          </span>
+          <span className="text-[13px] font-bold text-dd-muted">{t('Studio / Cabang Penugasan:')}</span>
           <div className="mt-2 flex flex-wrap gap-2">
             {data.assignments?.length ? (
               data.assignments.map((a) => (
@@ -296,27 +290,23 @@ export function InstructorDetailView({ id }: { id: string }) {
                 </span>
               ))
             ) : (
-              <span className="text-xs text-dd-muted italic">
-                Belum ada cabang yang ditugaskan.
-              </span>
+              <span className="text-xs text-dd-muted italic">{t('Belum ada cabang yang ditugaskan.')}</span>
             )}
           </div>
         </div>
 
         {/* Bank & Payroll account information */}
         <div className="mt-5 border-t border-dd-line pt-4">
-          <span className="text-[13px] font-bold text-dd-muted">
-            Rekening Payroll &amp; Honor:
-          </span>
+          <span className="text-[13px] font-bold text-dd-muted">{t('Rekening Payroll & Honor:')}</span>
           {data.profile?.bankInfo?.accountNumber ? (
             <div className="mt-2 flex flex-wrap items-center gap-6 rounded-dd-md bg-dd-surface-muted px-4 py-2.5 text-sm">
               <div className="flex items-center gap-2">
                 <CreditCard className="size-4 text-dd-forest" />
-                <span className="text-xs text-dd-muted">Bank:</span>
+                <span className="text-xs text-dd-muted">{t('Bank:')}</span>
                 <span className="font-semibold text-dd-ink">{data.profile.bankInfo.bankName || '—'}</span>
               </div>
               <div>
-                <span className="text-xs text-dd-muted mr-1">No. Rek:</span>
+                <span className="text-xs text-dd-muted mr-1">{t('No. Rek:')}</span>
                 <span className="font-mono font-bold text-dd-ink">{data.profile.bankInfo.accountNumber}</span>
               </div>
               <div>
@@ -325,9 +315,7 @@ export function InstructorDetailView({ id }: { id: string }) {
               </div>
             </div>
           ) : (
-            <p className="mt-2 text-xs text-dd-muted italic">
-              Rekening bank belum diatur. Klik &quot;Edit Profil&quot; untuk mengisi rekening honor instruktur.
-            </p>
+            <p className="mt-2 text-xs text-dd-muted italic">{t('Rekening bank belum diatur. Klik "Edit Profil" untuk mengisi rekening honor instruktur.')}</p>
           )}
         </div>
       </div>
@@ -335,27 +323,25 @@ export function InstructorDetailView({ id }: { id: string }) {
       {blockers.completedWithoutCheckIn || blockers.completedWithoutFee ? (
         <Feedback kind="warning">
           {blockers.completedWithoutCheckIn > 0 &&
-            `Bulan ini ada ${blockers.completedWithoutCheckIn} kelas selesai tanpa presensi instruktur; honornya ditandai belum terverifikasi, verifikasi dari detail kelas. `}
+            `${t('Bulan ini ada {n} kelas selesai tanpa presensi instruktur; honornya ditandai belum terverifikasi, verifikasi dari detail kelas.', { n: blockers.completedWithoutCheckIn })} `}
           {blockers.completedWithoutFee > 0 &&
-            `${blockers.completedWithoutFee} kelas memakai fee bawaan karena belum ada konfigurasi fee yang cocok.`}
+            t('{n} kelas memakai fee bawaan karena belum ada konfigurasi fee yang cocok.', { n: blockers.completedWithoutFee })}
         </Feedback>
       ) : (
-        <Feedback kind="status">
-          Presensi dan konfigurasi fee kelas selesai bulan ini sudah lengkap.
-        </Feedback>
+        <Feedback kind="status">{t('Presensi dan konfigurasi fee kelas selesai bulan ini sudah lengkap.')}</Feedback>
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Metric label="Penugasan Cabang" value={data.assignments.length} />
-        <Metric label="Sesi Kelas Diampu" value={data.instructedClassSlots.length} />
+        <Metric label={t('Penugasan Cabang')} value={data.assignments.length} />
+        <Metric label={t('Sesi Kelas Diampu')} value={data.instructedClassSlots.length} />
         <Metric
-          label="Honor Bulan Ini (kelas selesai)"
+          label={t('Honor Bulan Ini (kelas selesai)')}
           value={data.compensationRp === null ? '—' : formatRupiah(data.compensationRp)}
           hint={
             data.compensationRp === null
-              ? 'Nominal honor hanya untuk peran dengan akses honor.'
+              ? t('Nominal honor hanya untuk peran dengan akses honor.')
               : data.unverifiedCompensationRp
-                ? `${formatRupiah(data.unverifiedCompensationRp)} belum terverifikasi`
+                ? t('{nominal} belum terverifikasi', { nominal: formatRupiah(data.unverifiedCompensationRp) })
                 : undefined
           }
         />
@@ -375,14 +361,12 @@ export function InstructorDetailView({ id }: { id: string }) {
 
       <div className="rounded-dd-lg border border-dd-line bg-white p-6">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-lg">Riwayat Sesi Kelas Terbaru</h2>
+          <h2 className="font-semibold text-lg">{t('Riwayat Sesi Kelas Terbaru')}</h2>
           <ButtonLink
             variant="ghost"
             size="sm"
             href={`/workspace/classes?q=${encodeURIComponent(data.displayName)}`}
-          >
-            Buka Kalender Kelas
-          </ButtonLink>
+          >{t('Buka Kalender Kelas')}</ButtonLink>
         </div>
         <ul className="mt-4 divide-y divide-dd-line">
           {data.instructedClassSlots.length ? (
@@ -392,7 +376,7 @@ export function InstructorDetailView({ id }: { id: string }) {
                   <strong className="font-medium text-dd-ink">{slot.classType.name}</strong>
                   <span className="text-dd-muted"> · {slot.branch.name}</span>
                   <div className="text-xs text-dd-muted mt-0.5">
-                    {new Date(slot.startAt).toLocaleString('id-ID', {
+                    {new Date(slot.startAt).toLocaleString(localeIntl(bahasa), {
                       dateStyle: 'medium',
                       timeStyle: 'short',
                     })}
@@ -419,9 +403,7 @@ export function InstructorDetailView({ id }: { id: string }) {
               </li>
             ))
           ) : (
-            <li className="py-8 text-center text-dd-muted text-sm">
-              Belum ada riwayat sesi kelas untuk instruktur ini.
-            </li>
+            <li className="py-8 text-center text-dd-muted text-sm">{t('Belum ada riwayat sesi kelas untuk instruktur ini.')}</li>
           )}
         </ul>
       </div>
@@ -429,16 +411,16 @@ export function InstructorDetailView({ id }: { id: string }) {
       {/* Drawer: Edit Profil Instruktur */}
       <Drawer
         open={editOpen}
-        title="Edit Profil Instruktur"
-        description="Perbarui informasi data diri dan nomor kontak instruktur."
+        title={t('Edit Profil Instruktur')}
+        description={t('Perbarui informasi data diri dan nomor kontak instruktur.')}
         busy={busy}
         dirty={editDirty}
         onDirtyClose={() =>
           feedback.confirm({
             tone: 'warning',
-            title: 'Batalkan perubahan profil?',
-            message: 'Perubahan yang belum disimpan akan hilang.',
-            confirmLabel: 'Buang perubahan',
+            title: t('Batalkan perubahan profil?'),
+            message: t('Perubahan yang belum disimpan akan hilang.'),
+            confirmLabel: t('Buang perubahan'),
           })
         }
         onClose={() => {
@@ -455,17 +437,13 @@ export function InstructorDetailView({ id }: { id: string }) {
                 setEditOpen(false);
               }}
               disabled={busy}
-            >
-              Batal
-            </Button>
+            >{t('Batal')}</Button>
             <Button
               type="submit"
               form="edit-instructor-form"
               leadingIcon={<UserCheck className="size-4" />}
               loading={busy}
-            >
-              Simpan Perubahan
-            </Button>
+            >{t('Simpan Perubahan')}</Button>
           </div>
         }
       >
@@ -477,40 +455,34 @@ export function InstructorDetailView({ id }: { id: string }) {
         >
           {/* Bagian 1: Identitas & Kontak */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-dd-forest">
-              1. Identitas &amp; Kontak Akun
-            </h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-dd-forest">{t('1. Identitas & Kontak Akun')}</h3>
             <TextInput
-              label="Nama Lengkap Instruktur"
+              label={t('Nama Lengkap Instruktur')}
               value={editForm.displayName}
               onChange={(e) => setEditForm((prev) => ({ ...prev, displayName: e.target.value }))}
               required
             />
             <TextInput
-              label="Alamat Email (Akun)"
+              label={t('Alamat Email (Akun)')}
               type="email"
               value={editForm.email}
               onChange={(e) => setEditForm((prev) => ({ ...prev, email: e.target.value }))}
-              placeholder="nama@dailydose.id"
-              description="Email login instruktur. Perubahan email akan mengubah username login sesi."
+              placeholder={t('nama@dailydose.id')}
+              description={t('Email login instruktur. Perubahan email akan mengubah username login sesi.')}
             />
             <TextInput
-              label="Nomor WhatsApp / HP"
-              placeholder="08123456789 atau +628123456789"
+              label={t('Nomor WhatsApp / HP')}
+              placeholder={t('08123456789 atau +628123456789')}
               value={editForm.phoneE164}
               onChange={(e) => setEditForm((prev) => ({ ...prev, phoneE164: e.target.value }))}
-              description="Digunakan untuk koordinasi operasional kelas dan notifikasi sesi."
+              description={t('Digunakan untuk koordinasi operasional kelas dan notifikasi sesi.')}
             />
           </div>
 
           {/* Bagian 2: Cabang Mengajar */}
           <div className="space-y-3 border-t border-dd-line pt-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-dd-forest">
-              2. Studio / Cabang Penugasan Mengajar
-            </h3>
-            <p className="text-xs text-dd-muted">
-              Pilih cabang tempat instruktur bertugas. Nama instruktur otomatis tampil di dropdown timetable cabang terpilih.
-            </p>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-dd-forest">{t('2. Studio / Cabang Penugasan Mengajar')}</h3>
+            <p className="text-xs text-dd-muted">{t('Pilih cabang tempat instruktur bertugas. Nama instruktur otomatis tampil di dropdown timetable cabang terpilih.')}</p>
             <div className="space-y-2">
               {(session?.branches ?? []).map((branch) => {
                 const checked = editForm.branchIds.includes(branch.id);
@@ -531,36 +503,32 @@ export function InstructorDetailView({ id }: { id: string }) {
                 );
               })}
               {(!session?.branches || session.branches.length === 0) && (
-                <p className="text-xs text-dd-muted italic">Tidak ada cabang terdaftar.</p>
+                <p className="text-xs text-dd-muted italic">{t('Tidak ada cabang terdaftar.')}</p>
               )}
             </div>
           </div>
 
           {/* Bagian 3: Data Honor & Payroll */}
           <div className="space-y-3 border-t border-dd-line pt-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-dd-forest">
-              3. Rekening Payroll &amp; Pembayaran Honor
-            </h3>
-            <p className="text-xs text-dd-muted">
-              Data rekening bank untuk transfer honor mengajar instruktur.
-            </p>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-dd-forest">{t('3. Rekening Payroll & Pembayaran Honor')}</h3>
+            <p className="text-xs text-dd-muted">{t('Data rekening bank untuk transfer honor mengajar instruktur.')}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <TextInput
-                label="Nama Bank"
-                placeholder="contoh: BCA, Mandiri, BRI, BNI"
+                label={t('Nama Bank')}
+                placeholder={t('contoh: BCA, Mandiri, BRI, BNI')}
                 value={editForm.bankName}
                 onChange={(e) => setEditForm((prev) => ({ ...prev, bankName: e.target.value }))}
               />
               <TextInput
-                label="Nomor Rekening"
-                placeholder="contoh: 1234567890"
+                label={t('Nomor Rekening')}
+                placeholder={t('contoh: 1234567890')}
                 value={editForm.accountNumber}
                 onChange={(e) => setEditForm((prev) => ({ ...prev, accountNumber: e.target.value }))}
               />
             </div>
             <TextInput
-              label="Atas Nama Pemilik Rekening"
-              placeholder="contoh: Sarah Kartika"
+              label={t('Atas Nama Pemilik Rekening')}
+              placeholder={t('contoh: Sarah Kartika')}
               value={editForm.accountHolder}
               onChange={(e) => setEditForm((prev) => ({ ...prev, accountHolder: e.target.value }))}
             />
@@ -568,14 +536,10 @@ export function InstructorDetailView({ id }: { id: string }) {
 
           {/* Bagian 4: Data Pribadi & Kontak Darurat */}
           <div className="space-y-3 border-t border-dd-line pt-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-dd-forest">
-              4. Data Pribadi &amp; Kontak Darurat (Opsional)
-            </h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-dd-forest">{t('4. Data Pribadi & Kontak Darurat (Opsional)')}</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <label className="text-xs font-bold text-dd-ink" htmlFor="inst-gender-select">
-                  Jenis Kelamin
-                </label>
+                <label className="text-xs font-bold text-dd-ink" htmlFor="inst-gender-select">{t('Jenis Kelamin')}</label>
                 <select
                   id="inst-gender-select"
                   value={editForm.gender}
@@ -585,42 +549,40 @@ export function InstructorDetailView({ id }: { id: string }) {
                   }}
                   className="w-full rounded-dd-md border border-dd-line bg-white px-3 py-2 text-sm text-dd-ink outline-none focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15"
                 >
-                  <option value="">Pilih Jenis Kelamin</option>
-                  <option value="FEMALE">Perempuan</option>
-                  <option value="MALE">Laki-laki</option>
+                  <option value="">{t('Pilih Jenis Kelamin')}</option>
+                  <option value="FEMALE">{t('Perempuan')}</option>
+                  <option value="MALE">{t('Laki-laki')}</option>
                 </select>
               </div>
               <TextInput
                 type="date"
-                label="Tanggal Lahir"
+                label={t('Tanggal Lahir')}
                 value={editForm.birthDate}
                 onChange={(e) => setEditForm((prev) => ({ ...prev, birthDate: e.target.value }))}
               />
             </div>
             <TextInput
-              label="Alamat Domisili"
-              placeholder="Alamat tempat tinggal instruktur"
+              label={t('Alamat Domisili')}
+              placeholder={t('Alamat tempat tinggal instruktur')}
               value={editForm.address}
               onChange={(e) => setEditForm((prev) => ({ ...prev, address: e.target.value }))}
             />
             <div className="grid gap-3 sm:grid-cols-2">
               <TextInput
-                label="Nama Kontak Darurat"
-                placeholder="Nama keluarga / rekan"
+                label={t('Nama Kontak Darurat')}
+                placeholder={t('Nama keluarga / rekan')}
                 value={editForm.emergencyContactName}
                 onChange={(e) => setEditForm((prev) => ({ ...prev, emergencyContactName: e.target.value }))}
               />
               <TextInput
-                label="Nomor Kontak Darurat"
+                label={t('Nomor Kontak Darurat')}
                 placeholder="08123456789"
                 value={editForm.emergencyContactPhone}
                 onChange={(e) => setEditForm((prev) => ({ ...prev, emergencyContactPhone: e.target.value }))}
               />
             </div>
             <div className="grid gap-1.5">
-              <label className="text-xs font-bold text-dd-ink" htmlFor="inst-notes">
-                Catatan Tambahan
-              </label>
+              <label className="text-xs font-bold text-dd-ink" htmlFor="inst-notes">{t('Catatan Tambahan')}</label>
               <textarea
                 id="inst-notes"
                 rows={2}
@@ -629,7 +591,7 @@ export function InstructorDetailView({ id }: { id: string }) {
                   setEditDirty(true);
                   setEditForm((prev) => ({ ...prev, notes: e.target.value }));
                 }}
-                placeholder="Catatan sertifikasi, spesialisasi, atau preferensi jam mengajar"
+                placeholder={t('Catatan sertifikasi, spesialisasi, atau preferensi jam mengajar')}
                 className="w-full rounded-dd-md border border-dd-line bg-white px-3 py-2 text-sm text-dd-ink outline-none focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15"
               />
             </div>
@@ -640,15 +602,13 @@ export function InstructorDetailView({ id }: { id: string }) {
       {/* Drawer: Reset kata sandi instruktur */}
       <Drawer
         open={resetOpen}
-        title="Reset kata sandi"
-        description={`Atur kata sandi baru untuk ${data?.displayName ?? 'instruktur'}. Semua sesi login instruktur ini akan keluar.`}
+        title={t('Reset kata sandi')}
+        description={t('Atur kata sandi baru untuk {nama}. Semua sesi login instruktur ini akan keluar.', { nama: data?.displayName ?? t('instruktur') })}
         busy={busy}
         onClose={() => setResetOpen(false)}
         footer={
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setResetOpen(false)} disabled={busy}>
-              Batal
-            </Button>
+            <Button type="button" variant="secondary" onClick={() => setResetOpen(false)} disabled={busy}>{t('Batal')}</Button>
             <Button
               type="button"
               disabled={busy || sandiBaru.trim().length < 8}
@@ -661,29 +621,27 @@ export function InstructorDetailView({ id }: { id: string }) {
                   setResetOpen(false);
                   feedback.showToast({
                     tone: 'success',
-                    title: 'Kata sandi diganti',
-                    message: `Berikan kata sandi baru ke ${data.displayName}. Sesi login lamanya sudah diakhiri.`,
+                    title: t('Kata sandi diganti'),
+                    message: t('Berikan kata sandi baru ke {nama}. Sesi login lamanya sudah diakhiri.', { nama: data.displayName }),
                   });
                 } catch (error) {
-                  setResetGagal(error instanceof Error ? error.message : 'Kata sandi gagal diganti.');
+                  setResetGagal(error instanceof Error ? error.message : t('Kata sandi gagal diganti.'));
                 } finally {
                   setBusy(false);
                 }
               }}
-            >
-              Simpan kata sandi
-            </Button>
+            >{t('Simpan kata sandi')}</Button>
           </div>
         }
       >
         <div className="grid gap-3">
           <TextInput
-            label="Kata sandi baru"
+            label={t('Kata sandi baru')}
             type="password"
             autoComplete="new-password"
             value={sandiBaru}
             onChange={(event) => setSandiBaru(event.target.value)}
-            description="Minimal 8 karakter."
+            description={t('Minimal 8 karakter.')}
           />
           {resetGagal && <Feedback kind="error">{resetGagal}</Feedback>}
         </div>

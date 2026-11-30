@@ -11,6 +11,7 @@ import {
   type WhatsAppReminderContext,
   type WhatsAppPreset,
 } from './whatsapp-reminder-presets';
+import { useBahasa } from '../lib/bahasa';
 
 export interface WhatsAppReminderDialogProps {
   open: boolean;
@@ -26,6 +27,7 @@ export function WhatsAppReminderDialog({
   defaultPresetId = 'class_reminder',
 }: WhatsAppReminderDialogProps) {
   const feedback = useAppFeedback();
+  const { t } = useBahasa();
   const [selectedPresetId, setSelectedPresetId] = useState<WhatsAppPreset['id']>(defaultPresetId);
   const [customText, setCustomText] = useState('');
   const [inputPhone, setInputPhone] = useState('');
@@ -60,15 +62,15 @@ export function WhatsAppReminderDialog({
       setCopied(true);
       feedback.showToast({
         tone: 'success',
-        title: 'Teks Disalin',
-        message: 'Pesan pengingat WhatsApp berhasil disalin ke clipboard.',
+        title: t('Teks Disalin'),
+        message: t('Pesan pengingat WhatsApp berhasil disalin ke clipboard.'),
       });
       setTimeout(() => setCopied(false), 2500);
     } catch {
       feedback.showToast({
         tone: 'danger',
-        title: 'Gagal Menyalin',
-        message: 'Silakan salin teks secara manual dari kotak pesan.',
+        title: t('Gagal Menyalin'),
+        message: t('Silakan salin teks secara manual dari kotak pesan.'),
       });
     }
   };
@@ -77,8 +79,8 @@ export function WhatsAppReminderDialog({
     if (!waLink) {
       feedback.showToast({
         tone: 'warning',
-        title: 'Nomor WhatsApp Diperlukan',
-        message: 'Silakan masukkan nomor WhatsApp pelanggan terlebih dahulu.',
+        title: t('Nomor WhatsApp Diperlukan'),
+        message: t('Silakan masukkan nomor WhatsApp pelanggan terlebih dahulu.'),
       });
       return;
     }
@@ -92,8 +94,8 @@ export function WhatsAppReminderDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Kirim Pesan WhatsApp: ${context.customerName}`}
-      description="Pilih salah satu template pesan operasional di bawah ini. Pesan dapat diedit sebelum dikirim."
+      title={t('Kirim Pesan WhatsApp: {nama}', { nama: context.customerName })}
+      description={t('Pilih salah satu template pesan operasional di bawah ini. Pesan dapat diedit sebelum dikirim.')}
       className="max-w-lg"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2.5 w-full">
@@ -106,18 +108,18 @@ export function WhatsAppReminderDialog({
             {copied ? (
               <>
                 <Check className="size-3.5 text-dd-forest" />
-                <span>Tersalin!</span>
+                <span>{t('Tersalin!')}</span>
               </>
             ) : (
               <>
                 <Copy className="size-3.5 text-dd-muted" />
-                <span>Salin Teks</span>
+                <span>{t('Salin Teks')}</span>
               </>
             )}
           </Button>
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               type="button"
@@ -125,7 +127,7 @@ export function WhatsAppReminderDialog({
               className="flex items-center gap-1.5 bg-[#25D366] text-white hover:bg-[#1EBE5D] border-0"
             >
               <MessageSquare className="size-4" />
-              <span>Buka WhatsApp</span>
+              <span>{t('Buka WhatsApp')}</span>
               <ExternalLink className="size-3 opacity-80" />
             </Button>
           </div>
@@ -136,7 +138,7 @@ export function WhatsAppReminderDialog({
         {/* Pilihan Preset Pesan */}
         <div className="space-y-1.5">
           <label className="block text-xs font-bold text-dd-muted uppercase tracking-wider">
-            Pilih Template Pesan
+            {t('Pilih Template Pesan')}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {WHATSAPP_REMINDER_PRESETS.map((preset) => {
@@ -152,9 +154,9 @@ export function WhatsAppReminderDialog({
                       : 'border-dd-line bg-white hover:border-dd-forest/60 text-dd-ink'
                   }`}
                 >
-                  <span className="text-xs font-bold">{preset.badge}</span>
+                  <span className="text-xs font-bold">{t(preset.badge)}</span>
                   <span className="text-[13px] font-medium leading-tight mt-0.5 line-clamp-1">
-                    {preset.label}
+                    {t(preset.label)}
                   </span>
                 </button>
               );
@@ -165,19 +167,19 @@ export function WhatsAppReminderDialog({
         {/* Nomor WhatsApp Pelanggan */}
         <div className="space-y-1">
           <label htmlFor="wa-target-phone" className="block text-xs font-bold text-dd-muted uppercase tracking-wider">
-            Nomor WhatsApp Pelanggan
+            {t('Nomor WhatsApp Pelanggan')}
           </label>
           <input
             id="wa-target-phone"
             type="tel"
-            placeholder="Contoh: 08123456789 atau +628..."
+            placeholder={t('Contoh: 08123456789 atau +628...')}
             value={inputPhone}
             onChange={(e) => setInputPhone(e.target.value)}
             className="w-full min-h-10 rounded-dd-md border border-dd-border-ui bg-white px-3 py-1.5 text-sm text-dd-ink focus:border-dd-forest focus:outline-none"
           />
           {!cleanWhatsAppPhone(effectivePhone) && (
             <p className="text-[12px] text-dd-warning">
-              Nomor belum valid untuk tautan otomatis. Anda tetap dapat menyalin teks di atas.
+              {t('Nomor belum valid untuk tautan otomatis. Anda tetap dapat menyalin teks di atas.')}
             </p>
           )}
         </div>
@@ -185,7 +187,7 @@ export function WhatsAppReminderDialog({
         {/* Tinjauan & Edit Isi Pesan */}
         <div className="space-y-1">
           <label htmlFor="wa-message-text" className="block text-xs font-bold text-dd-muted uppercase tracking-wider">
-            Teks Pesan (Dapat Disesuaikan)
+            {t('Teks Pesan (Dapat Disesuaikan)')}
           </label>
           <textarea
             id="wa-message-text"

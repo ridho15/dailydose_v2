@@ -12,6 +12,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import type * as LeafletType from 'leaflet';
+import { tr, useBahasa } from '../../lib/bahasa';
 
 export interface LocationMapPickerProps {
   initialLatitude?: number | null;
@@ -36,6 +37,7 @@ export function LocationMapPicker({
   branchName = 'Cabang',
   onChange,
 }: LocationMapPickerProps) {
+  const { t } = useBahasa();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const leafletRef = useRef<typeof LeafletType | null>(null);
   const mapInstanceRef = useRef<LeafletType.Map | null>(null);
@@ -139,7 +141,7 @@ export function LocationMapPicker({
           const marker = L.marker([lat, lng], {
             draggable: true,
             icon: customPinIcon,
-            title: `Lokasi ${branchName}`,
+            title: tr('Lokasi {nama}', { nama: tr(branchName) }),
           }).addTo(map);
           markerRef.current = marker;
 
@@ -186,7 +188,7 @@ export function LocationMapPicker({
             const marker = L.marker([newLat, newLng], {
               draggable: true,
               icon: customPinIcon,
-              title: `Lokasi ${branchName}`,
+              title: tr('Lokasi {nama}', { nama: tr(branchName) }),
             }).addTo(map);
             markerRef.current = marker;
 
@@ -298,7 +300,7 @@ export function LocationMapPicker({
             const marker = L.marker([userLat, userLng], {
               draggable: true,
               icon: customPinIcon,
-              title: `Lokasi ${branchName}`,
+              title: tr('Lokasi {nama}', { nama: tr(branchName) }),
             }).addTo(map);
             markerRef.current = marker;
 
@@ -390,7 +392,7 @@ export function LocationMapPicker({
     const marker = L.marker([newLat, newLng], {
       draggable: true,
       icon: customPinIcon,
-      title: `Lokasi ${branchName}`,
+      title: tr('Lokasi {nama}', { nama: tr(branchName) }),
     }).addTo(map);
     markerRef.current = marker;
 
@@ -435,9 +437,9 @@ export function LocationMapPicker({
             <MapPin className="size-4" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-dd-ink">Peta Interaktif Geofence Absensi</h3>
+            <h3 className="text-sm font-semibold text-dd-ink">{t('Peta Interaktif Geofence Absensi')}</h3>
             <p className="text-xs text-dd-muted">
-              Tentukan titik studio dan radius lingkaran validasi kehadiran smartphone instruktur.
+              {t('Tentukan titik studio dan radius lingkaran validasi kehadiran smartphone instruktur.')}
             </p>
           </div>
         </div>
@@ -446,12 +448,12 @@ export function LocationMapPicker({
           {isGeofenceActive ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
               <ShieldCheck className="size-3.5" />
-              Geofence Aktif ({radius}m)
+              {t('Geofence Aktif ({radius}m)', { radius })}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-600/20">
               <ShieldAlert className="size-3.5" />
-              Mode Bypass (Tanpa Batas Radius)
+              {t('Mode Bypass (Tanpa Batas Radius)')}
             </span>
           )}
         </div>
@@ -467,7 +469,7 @@ export function LocationMapPicker({
             className="inline-flex items-center gap-1.5 rounded-dd-md border border-dd-line bg-white px-3 py-1.5 text-xs font-medium text-dd-ink transition hover:bg-dd-surface-muted hover:border-dd-forest/40 focus:outline-hidden disabled:opacity-50"
           >
             <Crosshair className={`size-3.5 text-dd-forest ${isLocating ? 'animate-spin' : ''}`} />
-            {isLocating ? 'Mendeteksi GPS…' : '📍 Deteksi Lokasi Perangkat Saya'}
+            {isLocating ? t('Mendeteksi GPS…') : `📍 ${t('Deteksi Lokasi Perangkat Saya')}`}
           </button>
 
           {!isGeofenceActive ? (
@@ -477,7 +479,7 @@ export function LocationMapPicker({
               className="inline-flex items-center gap-1.5 rounded-dd-md border border-dd-forest/30 bg-dd-forest/10 px-3 py-1.5 text-xs font-medium text-dd-forest transition hover:bg-dd-forest/20 focus:outline-hidden"
             >
               <MapPin className="size-3.5" />
-              Pasang Titik di Peta
+              {t('Pasang Titik di Peta')}
             </button>
           ) : (
             <button
@@ -486,12 +488,12 @@ export function LocationMapPicker({
               className="inline-flex items-center gap-1.5 rounded-dd-md border border-red-200 bg-red-50/70 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100 hover:border-red-300 focus:outline-hidden"
             >
               <RotateCcw className="size-3" />
-              Hapus Titik (Bypass GPS)
+              {t('Hapus Titik (Bypass GPS)')}
             </button>
           )}
         </div>
 
-        {locateError && <span className="text-xs text-red-600 font-medium">{locateError}</span>}
+        {locateError && <span className="text-xs text-red-600 font-medium">{t(locateError)}</span>}
       </div>
 
       {/* Peta Interaktif Leaflet */}
@@ -500,7 +502,7 @@ export function LocationMapPicker({
 
         {/* Petunjuk Interaktif Pin Overlay */}
         <div className="pointer-events-none absolute bottom-2 left-2 z-[500] rounded-md bg-white/90 px-2.5 py-1 text-[11px] font-medium text-dd-ink shadow-sm backdrop-blur-xs">
-          💡 Klik peta atau seret (drag) pin hijau untuk memindahkan titik cabang
+          💡 {t('Klik peta atau seret (drag) pin hijau untuk memindahkan titik cabang')}
         </div>
       </div>
 
@@ -511,13 +513,15 @@ export function LocationMapPicker({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-dd-ink flex items-center gap-1">
               <MapPin className="size-3.5 text-dd-forest" />
-              Koordinat GPS:
+              {t('Koordinat GPS:')}
             </span>
             <div className="font-mono text-xs font-medium text-dd-ink">
               <span className="rounded bg-dd-surface-muted px-2 py-0.5">
+                {/* i18n-abaikan: singkatan koordinat */}
                 Lat: {latitude !== null ? latitude.toFixed(6) : '-'}
               </span>
               <span className="ml-1.5 rounded bg-dd-surface-muted px-2 py-0.5">
+                {/* i18n-abaikan: singkatan koordinat */}
                 Lng: {longitude !== null ? longitude.toFixed(6) : '-'}
               </span>
             </div>
@@ -528,14 +532,14 @@ export function LocationMapPicker({
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-dd-ink flex items-center gap-1">
                 <Sliders className="size-3.5 text-dd-forest" />
-                Radius Toleransi Absensi:
+                {t('Radius Toleransi Absensi:')}
               </span>
-              <span className="font-bold text-dd-forest text-sm">{radius} meter</span>
+              <span className="font-bold text-dd-forest text-sm">{t('{radius} meter', { radius })}</span>
             </div>
 
             {/* Tombol Preset Radius Cepat */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-medium text-dd-muted mr-1">Preset Cepat:</span>
+              <span className="text-[11px] font-medium text-dd-muted mr-1">{t('Preset Cepat:')}</span>
               {RADIUS_PRESETS.map((preset) => {
                 const isActive = radius === preset;
                 return (
@@ -571,7 +575,10 @@ export function LocationMapPicker({
               <span className="text-[11px] font-mono text-dd-muted">500m</span>
             </div>
             <p className="text-[11px] text-dd-muted leading-relaxed">
-              Instruktur hanya dapat melakukan check-in sesi jika berada di dalam lingkaran hijau ({radius} meter dari titik pin).
+              {t(
+                'Instruktur hanya dapat melakukan check-in sesi jika berada di dalam lingkaran hijau ({radius} meter dari titik pin).',
+                { radius },
+              )}
             </p>
           </div>
         </div>
@@ -579,9 +586,14 @@ export function LocationMapPicker({
         <div className="flex items-start gap-2.5 rounded-dd-md border border-amber-200/80 bg-amber-50/60 p-3 text-xs text-amber-800">
           <Info className="size-4 shrink-0 text-amber-600 mt-0.5" />
           <div className="grid gap-0.5">
-            <span className="font-semibold text-amber-900">Geofence Bypass Aktif</span>
+            <span className="font-semibold text-amber-900">{t('Geofence Bypass Aktif')}</span>
             <p className="text-amber-700 leading-relaxed">
-              Cabang ini belum memiliki koordinat GPS tersimpan. Instruktur dapat melakukan absensi dari mana saja tanpa validasi jarak. Klik tombol <strong>&ldquo;Pasang Titik di Peta&rdquo;</strong> atau <strong>&ldquo;Deteksi Lokasi Perangkat Saya&rdquo;</strong> di atas untuk mengaktifkan proteksi geofence.
+              {t(
+                'Cabang ini belum memiliki koordinat GPS tersimpan. Instruktur dapat melakukan absensi dari mana saja tanpa validasi jarak.',
+              )}{' '}
+              {t('Klik tombol')} <strong>“{t('Pasang Titik di Peta')}”</strong> {t('atau')}{' '}
+              <strong>“{t('Deteksi Lokasi Perangkat Saya')}”</strong>{' '}
+              {t('di atas untuk mengaktifkan proteksi geofence.')}
             </p>
           </div>
         </div>

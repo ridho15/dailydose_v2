@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { verificationClient } from '@/api-clients/identity-verification-client';
 import { AmbilSelfie } from '../../components/ambil-selfie';
+import { useBahasa } from '../../lib/bahasa';
 import { useSessionContext } from '../../session-context';
 import { Feedback, Skeleton } from '../../ui';
 import {
@@ -25,6 +26,7 @@ export function VerificationView({
 }: {
   client?: Pick<typeof verificationClient, 'mine' | 'submit'>;
 } = {}) {
+  const { t } = useBahasa();
   const router = useRouter();
   const params = useSearchParams();
   const context = useSessionContext();
@@ -72,23 +74,23 @@ export function VerificationView({
           id="verifikasi-title"
           className="m-0 text-[26px] font-semibold tracking-[-0.02em] text-dd-ink"
         >
-          Foto selfie
+          {t('Foto selfie')}
         </h1>
         <p className="m-0 mt-1 text-[15px] text-dd-muted">
-          Satu foto wajah, tanpa KTP. Wajib sebelum membeli paket dan booking kelas.
+          {t('Satu foto wajah, tanpa KTP. Wajib sebelum membeli paket dan booking kelas.')}
         </p>
       </header>
 
       {gagal && (
-        <Feedback kind="error">Status foto belum dapat dimuat. Coba muat ulang halaman.</Feedback>
+        <Feedback kind="error">{t('Status foto belum dapat dimuat. Coba muat ulang halaman.')}</Feedback>
       )}
-      {!ringkasan && !gagal && <Skeleton label="Memuat status foto" />}
+      {!ringkasan && !gagal && <Skeleton label={t('Memuat status foto')} />}
 
       {ringkasan && ringkasan.status === 'REJECTED' && (
         <Feedback kind="warning">
-          Foto sebelumnya belum bisa dipakai
-          {ringkasan.rejectionReason ? ` (${ringkasan.rejectionReason})` : ''}. Ambil foto baru di
-          bawah.
+          {ringkasan.rejectionReason
+            ? t('Foto sebelumnya belum bisa dipakai ({alasan}). Ambil foto baru di bawah.', { alasan: ringkasan.rejectionReason })
+            : t('Foto sebelumnya belum bisa dipakai. Ambil foto baru di bawah.')}
         </Feedback>
       )}
 
@@ -96,24 +98,24 @@ export function VerificationView({
         <div className="space-y-3 rounded-dd-xl border border-dd-line bg-white p-5">
           <p className="m-0 flex items-center gap-2 text-lg font-semibold text-dd-forest">
             <CheckCircle2 className="size-5" aria-hidden="true" />
-            {baruTersimpan ? 'Foto selfie tersimpan' : 'Foto selfie sudah ada'}
+            {baruTersimpan ? t('Foto selfie tersimpan') : t('Foto selfie sudah ada')}
           </p>
           <p className="m-0 text-[15px] text-dd-muted">
-            Anda sudah bisa membeli paket dan booking kelas.
+            {t('Anda sudah bisa membeli paket dan booking kelas.')}
           </p>
           <div className="flex flex-wrap gap-2">
             <Link
               href="/classes"
               className="inline-flex min-h-11 items-center rounded-dd-lg bg-dd-forest px-4 text-[15px] font-semibold text-white no-underline"
             >
-              Lihat jadwal kelas
+              {t('Lihat jadwal kelas')}
             </Link>
             <button
               type="button"
               onClick={() => setGanti(true)}
               className="min-h-11 rounded-dd-lg border border-dd-border-interactive bg-white px-4 text-[15px] font-semibold text-dd-ink"
             >
-              Ganti foto
+              {t('Ganti foto')}
             </button>
           </div>
         </div>

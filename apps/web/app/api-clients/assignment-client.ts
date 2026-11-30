@@ -1,6 +1,7 @@
 import { appLoading } from '../components/app-loading';
 import { ApiError, parseApiError } from '../lib/api-client';
 import { notifySessionFailure } from './session-client';
+import { tr } from '../lib/bahasa';
 
 export type AssignmentFailure =
   | 'EFFECTIVE_PERIOD_OVERLAP'
@@ -211,13 +212,13 @@ export function assignmentFailureDetail(error: unknown): string | undefined {
     );
     if (reasonIssue) {
       if (reasonIssue.issue === 'REQUIRED') {
-        return 'Alasan wajib diisi (minimal 3 karakter tanpa spasi kosong).';
+        return tr('Alasan wajib diisi (minimal 3 karakter tanpa spasi kosong).');
       }
       if (reasonIssue.issue === 'TOO_SHORT') {
-        return 'Alasan terlalu pendek (minimal 3 karakter).';
+        return tr('Alasan terlalu pendek (minimal 3 karakter).');
       }
       if (reasonIssue.issue === 'TOO_LONG') {
-        return 'Alasan melebihi batas maksimum 500 karakter.';
+        return tr('Alasan melebihi batas maksimum 500 karakter.');
       }
     }
   }

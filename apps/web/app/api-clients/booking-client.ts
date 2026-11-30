@@ -3,6 +3,7 @@ import { foregroundFetch } from '../components/app-loading';
 import { notifySessionFailure } from './session-client';
 import type { ClassSlot } from './class-slot-client';
 import { paketBerlakuDiCabang } from './ledger-client';
+import { tr } from '../lib/bahasa';
 
 export type { ClassSlot };
 
@@ -483,7 +484,7 @@ export function normalizePackageBalance(item: any): CustomerPackageBalance {
     ...item,
     customerUserId: item.customer?.id ?? item.customerUserId,
     customer: item.customer,
-    packageName: item.packageName ?? item.name ?? 'Paket',
+    packageName: item.packageName ?? item.name ?? tr('Paket'),
     classTypeId: item.classTypeId ?? null,
     classTypeName: item.classTypeName,
     branchName: item.branchName,
@@ -648,7 +649,7 @@ export const browserBookingClient: BookingClient = {
           ...item,
           customerUserId: item.customer?.id ?? item.customerUserId ?? customerId,
           customer: item.customer,
-          packageName: item.packageName ?? item.name ?? 'Paket',
+          packageName: item.packageName ?? item.name ?? tr('Paket'),
           classTypeId: item.classTypeId ?? null,
           classTypeName: item.classTypeName,
           branchName: item.branchName,
@@ -726,7 +727,7 @@ export const browserBookingClient: BookingClient = {
     return {
       customers: (customerLookup.items ?? []).map((user) => ({
         id: user.id,
-        displayName: user.label || 'Pelanggan',
+        displayName: user.label || tr('Pelanggan'),
         phoneMasked: user.description,
         eligiblePackageCount: user.metadata?.eligiblePackageCount,
       })),
@@ -777,7 +778,7 @@ export const browserBookingClient: BookingClient = {
     }>(`/lookups/customers?${params.toString()}`, { label: 'Mencari data pelanggan…' });
     return (customerLookup.items ?? []).map((user) => ({
       id: user.id,
-      displayName: user.label || 'Pelanggan',
+      displayName: user.label || tr('Pelanggan'),
       phoneMasked: user.description,
       eligiblePackageCount: user.metadata?.eligiblePackageCount,
     }));
@@ -790,7 +791,7 @@ export const browserBookingClient: BookingClient = {
     }>(`/lookups/customers?${params.toString()}`, { label: 'Mencari member…' });
     const customers = (lookup.items ?? []).map((user) => ({
       id: user.id,
-      displayName: user.label || 'Pelanggan',
+      displayName: user.label || tr('Pelanggan'),
       phoneMasked: user.description,
     }));
     const halaman = await Promise.all(
@@ -1362,7 +1363,7 @@ export async function bookingProblem(error: unknown): Promise<BookingProblem> {
 
   return {
     code,
-    message: messages[code] ?? serverMessage ?? messages.OFFLINE_OR_REQUEST_FAILED!,
+    message: tr(messages[code] ?? serverMessage ?? messages.OFFLINE_OR_REQUEST_FAILED!),
   };
 }
 

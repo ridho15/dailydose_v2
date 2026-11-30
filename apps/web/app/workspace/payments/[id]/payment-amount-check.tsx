@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { formatRupiah } from '../../../lib/formatters';
+import { tr, useBahasa } from '../../../lib/bahasa';
 
 /** Angka dari isian petugas (titik, koma, dan "Rp" diabaikan); kosong atau tanpa angka menjadi null. */
 export function parseRupiahInput(value: string): number | null {
@@ -21,25 +22,29 @@ export function describeAmountDifference(
   seenRp: number | null,
 ): AmountDifference {
   if (seenRp === null)
-    return { kind: 'EMPTY', text: 'Isi nominal yang terlihat di bukti untuk melihat selisihnya.' };
+    return { kind: 'EMPTY', text: tr('Isi nominal yang terlihat di bukti untuk melihat selisihnya.') };
   if (seenRp === expectedRp)
     return {
       kind: 'EQUAL',
-      text: 'Nominal pada bukti sama persis dengan nominal paket yang diminta.',
+      text: tr('Nominal pada bukti sama persis dengan nominal paket yang diminta.'),
     };
   if (seenRp < expectedRp) {
     const differenceRp = expectedRp - seenRp;
     return {
       kind: 'LESS',
       differenceRp,
-      text: `Selisih ${formatRupiah(differenceRp)} kurang dari nominal paket. Kurang ${formatRupiah(differenceRp)} dari nominal yang diminta. Kode unik mungkin tidak terbawa.`,
+      text: tr('Selisih {selisih} kurang dari nominal paket. Kurang {selisih} dari nominal yang diminta. Kode unik mungkin tidak terbawa.', {
+        selisih: formatRupiah(differenceRp),
+      }),
     };
   }
   const differenceRp = seenRp - expectedRp;
   return {
     kind: 'MORE',
     differenceRp,
-    text: `Selisih ${formatRupiah(differenceRp)} lebih dari nominal paket. Lebih ${formatRupiah(differenceRp)} dari nominal yang diminta.`,
+    text: tr('Selisih {selisih} lebih dari nominal paket. Lebih {selisih} dari nominal yang diminta.', {
+      selisih: formatRupiah(differenceRp),
+    }),
   };
 }
 
@@ -61,6 +66,7 @@ export function PaymentAmountCheck({
   expectedRp: number;
   initialSeenRp?: number | null;
 }) {
+  const { t } = useBahasa();
   const [typed, setTyped] = useState(() => (initialSeenRp ? String(initialSeenRp) : ''));
   const parsed = parseRupiahInput(typed);
   const result = describeAmountDifference(expectedRp, parsed);
@@ -68,13 +74,13 @@ export function PaymentAmountCheck({
   return (
     <div
       role="group"
-      aria-label="Perbandingan nominal"
+      aria-label={t('Perbandingan nominal')}
       className={`space-y-4 rounded-dd-xl border-y border-r border-dd-border-interactive border-l-4 p-5 shadow-sm sm:p-6 ${toneStyles[result.kind]}`}
     >
       <div className="grid gap-6 md:grid-cols-[1fr_1fr_1.4fr] md:items-center">
         {/* Kolom 1: Nominal pada paket */}
         <div className="space-y-1">
-          <p className="text-[13px] font-bold text-dd-muted">Nominal pada paket</p>
+          <p className="text-[13px] font-bold text-dd-muted">{t('Nominal pada paket')}</p>
           <p className="text-3xl font-black tracking-tight text-dd-ink sm:text-4xl tabular-nums">
             {formatRupiah(expectedRp)}
           </p>
@@ -84,16 +90,16 @@ export function PaymentAmountCheck({
         <div className="space-y-1">
           <label className="block">
             <span className="text-[13px] font-bold text-dd-muted">
-              Nominal pada bukti (Rp)
-              <span className="sr-only"> / Nominal yang terlihat di bukti</span>
+              {t('Nominal pada bukti (Rp)')}
+              <span className="sr-only"> / {t('Nominal yang terlihat di bukti')}</span>
             </span>
             <input
               inputMode="numeric"
               autoComplete="off"
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
-              placeholder="Ketik angka bukti"
-              aria-label="Nominal yang terlihat di bukti"
+              placeholder={t('Ketik angka bukti')}
+              aria-label={t('Nominal yang terlihat di bukti')}
               className="mt-1 w-full rounded-dd-md border border-dd-border-interactive bg-white px-3 py-1.5 text-3xl font-black tracking-tight text-dd-ink shadow-inner sm:text-4xl tabular-nums focus:border-dd-forest focus:outline-none focus:ring-2 focus:ring-dd-forest/20"
             />
           </label>
@@ -101,7 +107,7 @@ export function PaymentAmountCheck({
 
         {/* Kolom 3: Penjelasan selisih dengan kata */}
         <div className="border-t border-dd-line pt-3 md:border-l md:border-t-0 md:pl-5 md:pt-0">
-          <p className="text-[13px] font-bold text-dd-muted mb-1">Status selisih</p>
+          <p className="text-[13px] font-bold text-dd-muted mb-1">{t('Status selisih')}</p>
           <p role="status" className="text-sm font-bold leading-relaxed sm:text-base">
             {result.text}
           </p>

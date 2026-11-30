@@ -18,6 +18,7 @@ import { Button, ButtonLink } from '../../components/actions';
 import { useSessionContext } from '../../session-context';
 import { isCustomerOnlySession } from '@/lib/session-audience';
 import { PageHeader, Skeleton } from '../../ui';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 const statusLabels: Record<string, string> = {
   BOOKED: 'Terjadwal',
@@ -34,6 +35,7 @@ export function BookingDetailView({
   id: string;
   client?: BookingClient;
 }) {
+  const { t, bahasa } = useBahasa();
   const context = useSessionContext();
   const canLoadReschedule =
     context === null ||
@@ -61,7 +63,7 @@ export function BookingDetailView({
     cutoffRef && booking?.classSlot?.startAt
       ? Math.round((booking.classSlot.startAt.getTime() - new Date(cutoffRef).getTime()) / 3600e3)
       : null;
-  const batasLabel = jamBatas && jamBatas > 0 ? `${jamBatas} jam sebelum kelas dimulai` : 'batas waktu yang ditentukan studio';
+  const batasLabel = jamBatas && jamBatas > 0 ? t('{jam} jam sebelum kelas dimulai', { jam: jamBatas }) : t('batas waktu yang ditentukan studio');
 
   // Pilihan ganti jadwal dimuat di dialog Ganti jadwal; di sini hanya untuk status permintaan terakhir.
   const loadRescheduleOptions = useCallback(async () => {
@@ -172,22 +174,22 @@ export function BookingDetailView({
   if (loading)
     return (
       <section className="rounded-none border border-ed-line bg-white p-6 shadow-none">
-        <Skeleton label="Memuat detail booking" />
+        <Skeleton label={t('Memuat detail booking')} />
       </section>
     );
   if (!booking)
     return (
       <section className="rounded-none border border-ed-line bg-white p-6 shadow-none">
-        <h1 className="font-serif text-2xl font-normal tracking-tight text-ed-ink">Booking tidak tersedia</h1>
+        <h1 className="font-serif text-2xl font-normal tracking-tight text-ed-ink">{t('Booking tidak tersedia')}</h1>
         {detailError && (
           <div className="mt-4">
-            <AlertBanner tone="danger" title="Detail belum dapat dimuat" message={detailError} />
+            <AlertBanner tone="danger" title={t('Detail belum dapat dimuat')} message={t(detailError)} />
           </div>
         )}
         <div className="mt-5 flex flex-wrap gap-3">
-          <ButtonLink href="/bookings">Kembali</ButtonLink>
+          <ButtonLink href="/bookings">{t('Kembali')}</ButtonLink>
           <ButtonLink href="/contact" variant="secondary">
-            Hubungi studio
+            {t('Hubungi studio')}
           </ButtonLink>
         </div>
       </section>
@@ -196,20 +198,20 @@ export function BookingDetailView({
   return (
     <main className="space-y-6" aria-labelledby="booking-detail-title">
       <PageHeader
-        eyebrow="Detail booking"
-        title={booking.classSlot?.classType.name ?? 'Kelas Daily Dose'}
-        description={`${statusLabels[booking.status] ?? 'Status booking'} · Booking •${booking.id.slice(-8)}`}
+        eyebrow={t('Detail booking')}
+        title={booking.classSlot?.classType.name ?? t('Kelas Daily Dose')}
+        description={t('{status} · Booking •{kode}', { status: t(statusLabels[booking.status] ?? 'Status booking'), kode: booking.id.slice(-8) })}
         titleId="booking-detail-title"
         backHref="/bookings"
-        backLabel="Kembali ke Booking Saya"
+        backLabel={t('Kembali ke Booking Saya')}
       />
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
           <CalendarDays className="size-6 text-ed-forest" />
-          <h2 className="mt-4 text-[13px] font-bold text-ed-muted">Waktu Sesi</h2>
+          <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Waktu Sesi')}</h2>
           <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
             {booking.classSlot
-              ? booking.classSlot.startAt.toLocaleString('id-ID', {
+              ? booking.classSlot.startAt.toLocaleString(localeIntl(bahasa), {
                   weekday: 'short',
                   day: 'numeric',
                   month: 'short',
@@ -220,52 +222,56 @@ export function BookingDetailView({
                   minute: '2-digit',
                   timeZone: booking.classSlot.timezone,
                 })
-              : 'Jadwal tidak tersedia'}
+              : t('Jadwal tidak tersedia')}
           </p>
         </article>
 
         <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
           <MapPin className="size-6 text-ed-forest" />
-          <h2 className="mt-4 text-[13px] font-bold text-ed-muted">Studio & Lokasi</h2>
+          <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Studio & Lokasi')}</h2>
           <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
             {booking.classSlot?.studio?.name
               ? `${booking.classSlot.studio.name} · ${booking.branch?.name}`
-              : (booking.branch?.name ?? 'Studio Daily Dose')}
+              : (booking.branch?.name ?? t('Studio Daily Dose'))}
           </p>
         </article>
 
         <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
           <User className="size-6 text-ed-forest" />
-          <h2 className="mt-4 text-[13px] font-bold text-ed-muted">Instruktur</h2>
+          <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Instruktur')}</h2>
           <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
-            {booking.classSlot?.instructor?.displayName ?? 'Tim Daily Dose'}
+            {booking.classSlot?.instructor?.displayName ?? t('Tim Daily Dose')}
           </p>
         </article>
 
         {booking.status === 'CANCELLED' ? (
           <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
             <CalendarX className="size-6 text-rose-800" />
-            <h2 className="mt-4 text-[13px] font-bold text-rose-800">Status Booking</h2>
+            <h2 className="mt-4 text-[13px] font-bold text-rose-800">{t('Status Booking')}</h2>
             <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
-              Booking dibatalkan
+              {t('Booking dibatalkan')}
             </p>
           </article>
         ) : booking.status === 'ATTENDED' ? (
           <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
             <CheckCircle className="size-6 text-ed-green" />
-            <h2 className="mt-4 text-[13px] font-bold text-ed-muted">Status Kehadiran</h2>
+            <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Status Kehadiran')}</h2>
             <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
-              Selesai dihadiri
+              {t('Selesai dihadiri')}
             </p>
           </article>
         ) : (
           <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
             <Users className="size-6 text-ed-forest" />
-            <h2 className="mt-4 text-[13px] font-bold text-ed-muted">Kapasitas Slot</h2>
+            <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Kapasitas Slot')}</h2>
             <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
               {booking.classSlot?.capacity
-                ? `${booking.classSlot.bookedCount ?? 1}/${booking.classSlot.capacity} terisi (${Math.max(0, booking.classSlot.capacity - (booking.classSlot.bookedCount ?? 1))} sisa tempat)`
-                : 'Tersedia'}
+                ? t('{terisi}/{kapasitas} terisi ({sisa} sisa tempat)', {
+                    terisi: booking.classSlot.bookedCount ?? 1,
+                    kapasitas: booking.classSlot.capacity,
+                    sisa: Math.max(0, booking.classSlot.capacity - (booking.classSlot.bookedCount ?? 1)),
+                  })
+                : t('Tersedia')}
             </p>
           </article>
         )}
@@ -273,14 +279,14 @@ export function BookingDetailView({
       {booking.attendance && (
         <AlertBanner
           tone="success"
-          title="Kehadiran tercatat"
-          message={`Check-in pada ${booking.attendance.checkedInAt.toLocaleString('id-ID')}.`}
+          title={t('Kehadiran tercatat')}
+          message={t('Check-in pada {waktu}.', { waktu: booking.attendance.checkedInAt.toLocaleString(localeIntl(bahasa)) })}
         />
       )}
       {booking.status === 'BOOKED' && !booking.attendance && (
         <section
           className="overflow-hidden rounded-none border border-ed-line bg-ed-tint/30 p-6 shadow-none"
-          aria-label="Pass Check-in Studio"
+          aria-label={t('Pass Check-in Studio')}
         >
           <div className="flex flex-col items-center text-center sm:flex-row sm:items-start sm:text-left sm:gap-6">
             <div className="flex flex-col items-center">
@@ -288,7 +294,7 @@ export function BookingDetailView({
                 <canvas ref={canvasRef} className="block size-[220px]" />
               </div>
               {qrLoading && (
-                <p className="mt-2 text-xs text-ed-muted animate-pulse">Menyiapkan QR Pass…</p>
+                <p className="mt-2 text-xs text-ed-muted animate-pulse">{t('Menyiapkan QR Pass…')}</p>
               )}
               {qrPayload && (
                 <Button
@@ -298,29 +304,28 @@ export function BookingDetailView({
                   leadingIcon={<Download className="size-3.5" />}
                   onClick={downloadQr}
                 >
-                  Unduh QR (PNG)
+                  {t('Unduh QR (PNG)')}
                 </Button>
               )}
             </div>
             <div className="mt-4 flex-1 sm:mt-0">
               <span className="inline-flex items-center gap-1.5 rounded-none border border-ed-line bg-ed-tint px-3 py-1 text-[13px] font-bold text-ed-forest">
                 <QrCode className="size-3.5" />
-                Pass Check-in Studio
+                {t('Pass Check-in Studio')}
               </span>
               <h2 className="font-serif mt-2 text-lg font-normal tracking-tight text-ed-ink">
-                Tunjukkan QR Ini Saat Tiba di Studio
+                {t('Tunjukkan QR Ini Saat Tiba di Studio')}
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-ed-muted sm:text-sm">
-                Tunjukkan kode QR ini ke meja resepsionis untuk mencatat kehadiran Anda.
-                QR aktif mulai 45 menit sebelum sesi kelas dimulai.
+                {t('Tunjukkan kode QR ini ke meja resepsionis untuk mencatat kehadiran Anda. QR aktif mulai 45 menit sebelum sesi kelas dimulai.')}
               </p>
               <div className="mt-4 flex flex-wrap gap-2 text-xs text-ed-muted">
                 <span className="rounded-none bg-white px-2.5 py-1 border border-ed-line font-mono font-medium">
-                  Ref: •{booking.id.slice(-8)}
+                  {t('Ref: •{kode}', { kode: booking.id.slice(-8) })}
                 </span>
                 {booking.classSlot && (
                   <span className="rounded-none bg-white px-2.5 py-1 border border-ed-line">
-                    Studio: {booking.classSlot.studio?.name ?? booking.branch?.name ?? 'Daily Dose'}
+                    {t('Studio: {nama}', { nama: booking.classSlot.studio?.name ?? booking.branch?.name ?? 'Daily Dose' })}
                   </span>
                 )}
               </div>
@@ -332,14 +337,14 @@ export function BookingDetailView({
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-xs font-semibold text-ed-forest underline hover:text-ed-green"
                   >
-                    Buka tampilan QR layar penuh
+                    {t('Buka tampilan QR layar penuh')}
                     <ExternalLink className="size-3" />
                   </a>
                 </div>
               )}
               {qrError && !qrPayload && (
                 <p className="mt-3 text-xs text-amber-900 bg-amber-50 rounded-none p-2 border border-amber-800/20">
-                  {qrError}
+                  {t(qrError)}
                 </p>
               )}
             </div>
@@ -357,17 +362,17 @@ export function BookingDetailView({
           }
           title={
             options.latestRequest.status === 'APPROVED'
-              ? 'Jadwal sudah dipindah'
+              ? t('Jadwal sudah dipindah')
               : options.latestRequest.status === 'REJECTED'
-                ? 'Ganti jadwal ditolak'
-                : 'Menunggu persetujuan'
+                ? t('Ganti jadwal ditolak')
+                : t('Menunggu persetujuan')
           }
           message={
             options.latestRequest.status === 'PENDING'
-              ? 'Kursi Anda pada jadwal kelas awal tetap aman sampai tim studio memberikan keputusan.'
+              ? t('Kursi Anda pada jadwal kelas awal tetap aman sampai tim studio memberikan keputusan.')
               : options.latestRequest.status === 'APPROVED'
-                ? 'Booking Anda sudah dipindahkan ke jadwal baru.'
-                : 'Booking tetap berada di jadwal semula. Hubungi studio bila Anda memerlukan bantuan.'
+                ? t('Booking Anda sudah dipindahkan ke jadwal baru.')
+                : t('Booking tetap berada di jadwal semula. Hubungi studio bila Anda memerlukan bantuan.')
           }
         />
       )}
@@ -377,17 +382,17 @@ export function BookingDetailView({
           className="space-y-3 rounded-dd-xl border border-dd-line bg-white p-5 sm:p-6"
         >
           <h2 id="ubah-booking" className="m-0 text-xl font-semibold text-dd-ink">
-            Ubah atau batalkan
+            {t('Ubah atau batalkan')}
           </h2>
           <p className="m-0 text-base text-dd-muted">
-            Ganti jadwal dan pembatalan langsung bisa sampai {batasLabel}. Setelah itu, ajukan pembatalan dan Manager studio yang memutuskan.
+            {t('Ganti jadwal dan pembatalan langsung bisa sampai {batas}. Setelah itu, ajukan pembatalan dan Manager studio yang memutuskan.', { batas: batasLabel })}
           </p>
           <AksiBooking
             booking={{
               id: booking.id,
               classSlotId: booking.classSlot?.id ?? '',
               customerPackageId: booking.customerPackageId ?? null,
-              className: booking.classSlot?.classType?.name ?? 'Kelas',
+              className: booking.classSlot?.classType?.name ?? t('Kelas'),
               timezone: booking.classSlot?.timezone ?? 'Asia/Jakarta',
             }}
             client={client as BookingClient}

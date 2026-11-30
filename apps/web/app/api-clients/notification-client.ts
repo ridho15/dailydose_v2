@@ -1,4 +1,5 @@
 import { notifySessionFailure } from './session-client';
+import { tr } from '../lib/bahasa';
 
 export type NotificationTone = 'success' | 'info' | 'warning' | 'danger';
 
@@ -81,26 +82,26 @@ export function getNotificationActionLabel(item: {
   const cat = (item.category ?? '').toUpperCase();
 
   if (href.includes('/purchases') || href.includes('/payments')) {
-    return 'Verifikasi Pembayaran';
+    return tr('Verifikasi Pembayaran');
   }
   if (cat === 'PAYMENT' || href.includes('/orders')) {
-    return 'Lihat Pesanan';
+    return tr('Lihat Pesanan');
   }
   if (cat === 'APPROVAL') {
-    return 'Tinjau Pengajuan';
+    return tr('Tinjau Pengajuan');
   }
   if (cat === 'BOOKING' || href.includes('/bookings')) {
-    return 'Lihat Booking';
+    return tr('Lihat Booking');
   }
   if (cat === 'SCHEDULE' || href.includes('/schedule') || href.includes('/classes') || href.includes('/instructor')) {
-    return 'Lihat Jadwal';
+    return tr('Lihat Jadwal');
   }
   if (cat === 'PACKAGE' || href.includes('/packages')) {
-    return 'Lihat Paket';
+    return tr('Lihat Paket');
   }
   if (href.includes('/account')) {
-    return 'Buka Akun';
+    return tr('Buka Akun');
   }
-  return 'Buka Halaman';
+  return tr('Buka Halaman');
 }
 

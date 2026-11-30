@@ -1,4 +1,5 @@
 import type { FinanceRange } from './finance-client';
+import { bahasaAktif, localeIntl, tr } from '../lib/bahasa';
 
 const DAY_MS = 86_400_000;
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -37,10 +38,10 @@ export function presetRange(preset: RangePreset, now: Date = new Date()): Financ
 /** Pesan galat untuk rentang yang tidak bisa diminta ke server; `undefined` bila rentang sah. */
 export function rangeProblem({ from, until }: FinanceRange): string | undefined {
   const day = /^\d{4}-\d{2}-\d{2}$/;
-  if (!day.test(from) || !day.test(until)) return 'Isi tanggal awal dan tanggal akhir.';
-  if (from > until) return 'Tanggal akhir tidak boleh sebelum tanggal awal.';
+  if (!day.test(from) || !day.test(until)) return tr('Isi tanggal awal dan tanggal akhir.');
+  if (from > until) return tr('Tanggal akhir tidak boleh sebelum tanggal awal.');
   const days = (Date.parse(`${until}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS + 1;
-  if (days > MAX_REPORT_RANGE_DAYS) return `Rentang terlalu lebar. Pilih paling lama ${MAX_REPORT_RANGE_DAYS} hari.`;
+  if (days > MAX_REPORT_RANGE_DAYS) return tr('Rentang terlalu lebar. Pilih paling lama {n} hari.', { n: MAX_REPORT_RANGE_DAYS });
   return undefined;
 }
 
@@ -48,5 +49,5 @@ export function rangeProblem({ from, until }: FinanceRange): string | undefined 
 export function formatDay(value: string): string {
   const date = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return date.toLocaleDateString(localeIntl(bahasaAktif()), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }

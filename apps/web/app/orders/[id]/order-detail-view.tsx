@@ -10,6 +10,7 @@ import { ButtonLink } from '../../components/actions';
 import { browserOrderClient, orderError, type CustomerOrder } from '@/api-clients/order-client';
 import { orderReasonLabels, orderTimelineLabels } from '@/lib/order-presenters';
 import { PageHeader, Skeleton, StatusBadge } from '../../ui';
+import { localeIntl, useBahasa, type Bahasa } from '../../lib/bahasa';
 
 // Halaman yang boleh menjadi tujuan "kembali" dari detail pesanan (jalur persis, bukan awalan).
 const TUJUAN_KEMBALI = new Set(['/orders', '/account/packages']);
@@ -26,7 +27,14 @@ function safeReturnTo(value: string | null) {
   }
 }
 
+/** Fallback Suspense detail pesanan (dirender dari server component). */
+export function OrderDetailFallback() {
+  const { t } = useBahasa();
+  return <p role="status">{t('Memuat detail pesanan…')}</p>;
+}
+
 export function OrderDetailView({ id }: { id: string }) {
+  const { t, bahasa } = useBahasa();
   const searchParams = useSearchParams();
   const returnTo = safeReturnTo(searchParams.get('returnTo'));
   const [order, setOrder] = useState<CustomerOrder | null>(null);
@@ -49,38 +57,38 @@ export function OrderDetailView({ id }: { id: string }) {
   if (loading)
     return (
       <section className="rounded-none border border-ed-line bg-white p-6 shadow-none">
-        <Skeleton label="Memuat pesanan" />
+        <Skeleton label={t('Memuat pesanan')} />
       </section>
     );
 
   if (!order)
     return (
       <section className="rounded-none border border-ed-line bg-white p-6 shadow-none">
-        <p className="text-[13px] font-bold text-ed-green">Pesanan</p>
-        <h1 className="font-serif mt-2 text-2xl font-normal tracking-tight text-ed-ink">Pesanan tidak tersedia</h1>
+        <p className="text-[13px] font-bold text-ed-green">{t('Pesanan')}</p>
+        <h1 className="font-serif mt-2 text-2xl font-normal tracking-tight text-ed-ink">{t('Pesanan tidak tersedia')}</h1>
         <p className="mt-2 text-sm text-ed-muted">
-          Pesanan mungkin sudah tidak dapat diakses atau bukan milik akun ini.
+          {t('Pesanan mungkin sudah tidak dapat diakses atau bukan milik akun ini.')}
         </p>
         {error && (
           <div className="mt-5">
             <AlertBanner
               tone="danger"
-              title="Pesanan belum dapat dimuat"
-              message={error}
+              title={t('Pesanan belum dapat dimuat')}
+              message={t(error)}
               onDismiss={() => setError('')}
             />
           </div>
         )}
         <div className="mt-5 flex flex-wrap gap-3">
-          <ButtonLink href={returnTo}>Kembali ke pesanan</ButtonLink>
+          <ButtonLink href={returnTo}>{t('Kembali ke pesanan')}</ButtonLink>
           <ButtonLink href="/contact" variant="secondary">
-            Hubungi studio
+            {t('Hubungi studio')}
           </ButtonLink>
         </div>
       </section>
     );
 
-  const formatter = new Intl.DateTimeFormat('id-ID', {
+  const formatter = new Intl.DateTimeFormat(localeIntl(bahasa), {
     dateStyle: 'medium',
     timeStyle: 'short',
     ...(order.branchTimezone ? { timeZone: order.branchTimezone } : {}),
@@ -89,12 +97,12 @@ export function OrderDetailView({ id }: { id: string }) {
   return (
     <main className="space-y-6" aria-labelledby="order-title">
       <PageHeader
-        eyebrow={`Pesanan •${order.id.slice(-8)}`}
+        eyebrow={t('Pesanan •{kode}', { kode: order.id.slice(-8) })}
         title={order.packageName}
-        description="Pantau pembayaran, unggah bukti, dan lihat riwayat pesanan pada satu halaman."
+        description={t('Pantau pembayaran, unggah bukti, dan lihat riwayat pesanan pada satu halaman.')}
         titleId="order-title"
         backHref={returnTo}
-        backLabel="Semua pesanan"
+        backLabel={t('Semua pesanan')}
       />
 
       <CustomerPaymentFlow
@@ -110,23 +118,21 @@ export function OrderDetailView({ id }: { id: string }) {
           aria-labelledby="order-extension-title"
           className="rounded-none border border-ed-line bg-ed-tint/60 p-5 sm:p-6"
         >
-          <p className="text-[13px] font-bold text-ed-green">Perpanjangan masa aktif</p>
+          <p className="text-[13px] font-bold text-ed-green">{t('Perpanjangan masa aktif')}</p>
           <h2 id="order-extension-title" className="font-serif mt-1 text-xl font-normal tracking-tight text-ed-ink">
-            {order.extension.targetPackageName ?? 'Paket kamu'}
+            {order.extension.targetPackageName ?? t('Paket kamu')}
           </h2>
           <p className="mt-2 text-sm text-ed-muted">
             {order.extension.rolledBackAt
-              ? `Perpanjangan ${order.extension.days} hari dibatalkan karena pembelian ini dibatalkan studio.`
+              ? t('Perpanjangan {hari} hari dibatalkan karena pembelian ini dibatalkan studio.', { hari: order.extension.days })
               : order.extension.appliedAt && order.extension.validUntilAfter
-                ? `Masa aktif bertambah ${order.extension.days} hari, sekarang berlaku sampai ${tanggalWib(order.extension.validUntilAfter)}.`
-                : `Masa aktif akan bertambah ${order.extension.days} hari setelah pembayaran disetujui${
-                    order.extension.targetValidUntil
-                      ? `, dihitung dari tanggal berakhir saat ini (${tanggalWib(order.extension.targetValidUntil)})`
-                      : ''
-                  }. Paket harus masih aktif saat pembayaran diperiksa.`}
+                ? t('Masa aktif bertambah {hari} hari, sekarang berlaku sampai {tanggal}.', { hari: order.extension.days, tanggal: tanggalWib(order.extension.validUntilAfter, bahasa) })
+                : order.extension.targetValidUntil
+                  ? t('Masa aktif akan bertambah {hari} hari setelah pembayaran disetujui, dihitung dari tanggal berakhir saat ini ({tanggal}). Paket harus masih aktif saat pembayaran diperiksa.', { hari: order.extension.days, tanggal: tanggalWib(order.extension.targetValidUntil, bahasa) })
+                  : t('Masa aktif akan bertambah {hari} hari setelah pembayaran disetujui. Paket harus masih aktif saat pembayaran diperiksa.', { hari: order.extension.days })}
           </p>
           <ButtonLink href="/account/packages" size="sm" className="mt-4">
-            Lihat Paket Saya
+            {t('Lihat Paket Saya')}
           </ButtonLink>
         </section>
       )}
@@ -139,16 +145,18 @@ export function OrderDetailView({ id }: { id: string }) {
             </span>
             <div>
               <p className="text-[13px] font-bold text-ed-green">
-                Paket aktif
+                {t('Paket aktif')}
               </p>
               <h2 className="font-serif mt-1 text-xl font-normal tracking-tight text-ed-ink">{order.packageName}</h2>
               <p className="mt-2 text-sm text-ed-muted">
-                {order.activation.sessionCount} sesi · aktif sejak{' '}
-                {new Date(order.activation.activationDate).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })} · berlaku sampai{' '}
-                {new Date(order.activation.expiryAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}
+                {t('{n} sesi · aktif sejak {mulai} · berlaku sampai {akhir}', {
+                  n: order.activation.sessionCount,
+                  mulai: new Date(order.activation.activationDate).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' }),
+                  akhir: new Date(order.activation.expiryAt).toLocaleDateString(localeIntl(bahasa), { timeZone: 'Asia/Jakarta' }),
+                })}
               </p>
               <ButtonLink href="/account/packages" size="sm" className="mt-4">
-                Lihat Paket Saya
+                {t('Lihat Paket Saya')}
               </ButtonLink>
             </div>
           </div>
@@ -159,25 +167,25 @@ export function OrderDetailView({ id }: { id: string }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[13px] font-bold text-ed-green">
-              Histori pesanan
+              {t('Histori pesanan')}
             </p>
-            <h2 className="font-serif mt-1 text-xl font-normal tracking-tight text-ed-ink">Timeline pembayaran</h2>
+            <h2 className="font-serif mt-1 text-xl font-normal tracking-tight text-ed-ink">{t('Timeline pembayaran')}</h2>
           </div>
           <StatusBadge tone={order.timelineComplete ? 'success' : 'neutral'}>
-            {order.timelineComplete ? 'Riwayat lengkap' : 'Riwayat legacy'}
+            {order.timelineComplete ? t('Riwayat lengkap') : t('Riwayat legacy')}
           </StatusBadge>
         </div>
         {!order.timelineComplete && (
           <div className="mt-4">
             <AlertBanner
               tone="info"
-              title="Riwayat pesanan lama"
-              message="Timeline hanya menampilkan kejadian yang dapat dipastikan dari data transaksi. Tahap yang tidak tercatat tidak dibuat ulang."
+              title={t('Riwayat pesanan lama')}
+              message={t('Timeline hanya menampilkan kejadian yang dapat dipastikan dari data transaksi. Tahap yang tidak tercatat tidak dibuat ulang.')}
             />
           </div>
         )}
         {order.timeline?.items.length ? (
-          <ol className="mt-6 space-y-0" aria-label="Timeline pesanan">
+          <ol className="mt-6 space-y-0" aria-label={t('Timeline pesanan')}>
             {order.timeline.items.map((item, index) => {
               const copy = orderTimelineLabels[item.type];
               const reason = item.reasonCode ? orderReasonLabels[item.reasonCode] : undefined;
@@ -200,7 +208,7 @@ export function OrderDetailView({ id }: { id: string }) {
                     )}
                   </span>
                   <div>
-                    <strong className="block text-sm text-ed-ink">{copy.title}</strong>
+                    <strong className="block text-sm text-ed-ink">{t(copy.title)}</strong>
                     <time
                       className="mt-1 block text-xs text-ed-muted"
                       dateTime={item.occurredAt.toISOString()}
@@ -208,7 +216,7 @@ export function OrderDetailView({ id }: { id: string }) {
                       {formatter.format(item.occurredAt)}
                     </time>
                     <p className="mt-2 text-sm leading-relaxed text-ed-muted">
-                      {reason ?? copy.description}
+                      {t(reason ?? copy.description)}
                     </p>
                   </div>
                 </li>
@@ -217,7 +225,7 @@ export function OrderDetailView({ id }: { id: string }) {
           </ol>
         ) : (
           <p className="mt-5 rounded-none border border-ed-line bg-ed-tint/40 p-4 text-sm text-ed-muted">
-            Belum ada histori yang dapat ditampilkan.
+            {t('Belum ada histori yang dapat ditampilkan.')}
           </p>
         )}
       </section>
@@ -225,6 +233,6 @@ export function OrderDetailView({ id }: { id: string }) {
   );
 }
 
-function tanggalWib(value: string) {
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(new Date(value));
+function tanggalWib(value: string, bahasa: Bahasa) {
+  return new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(new Date(value));
 }

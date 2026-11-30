@@ -6,6 +6,7 @@ import {
   type PublicScheduleSummary,
 } from './public-api-client';
 import { appLoading } from '../components/app-loading';
+import { tr } from '../lib/bahasa';
 
 export type { PublicBranch };
 
@@ -55,9 +56,9 @@ export const browserPublicClassCatalogClient: PublicClassCatalogClient = {
 
 export function publicCatalogFailure(error: unknown) {
   const status = publicApiStatus(error);
-  if (status === 404) return 'Studio tidak tersedia.';
-  if (status === 422) return 'Rentang tanggal tidak valid.';
-  if (status === 503) return 'Jadwal sedang tidak tersedia. Silakan coba kembali.';
-  return 'Jadwal gagal dimuat. Koneksi internet terputus saat mengambil data.';
+  if (status === 404) return tr('Studio tidak tersedia.');
+  if (status === 422) return tr('Rentang tanggal tidak valid.');
+  if (status === 503) return tr('Jadwal sedang tidak tersedia. Silakan coba kembali.');
+  return tr('Jadwal gagal dimuat. Koneksi internet terputus saat mengambil data.');
 }
 

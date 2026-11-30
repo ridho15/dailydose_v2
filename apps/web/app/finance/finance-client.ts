@@ -1,4 +1,5 @@
 import { appLoading } from '../components/app-loading';
+import { tr } from '../lib/bahasa';
 
 export interface Money {
   amountMinor: number;
@@ -325,7 +326,7 @@ export const browserFinanceClient: FinanceClient = {
       financeFetch<FinanceReconciliationOverview>(
         `/finance/reconciliation/overview?${params.toString()}`,
       ),
-      { label: 'Memuat rekonsiliasi…' },
+      { label: tr('Memuat rekonsiliasi…') },
     );
   },
   async anomalies(input, cursor) {
@@ -339,7 +340,7 @@ export const browserFinanceClient: FinanceClient = {
 
     const result = await appLoading.track(
       financeFetch<any>(`/finance/reconciliation/anomalies?${params.toString()}`),
-      { label: 'Memuat anomali rekonsiliasi…' },
+      { label: tr('Memuat anomali rekonsiliasi…') },
     );
     return {
       items: result.items || [],
@@ -363,7 +364,7 @@ export const browserFinanceClient: FinanceClient = {
       financeFetch<LegacyFinancialEntryPage>(
         `/finance/reconciliation/legacy-cashflow?${params.toString()}`,
       ),
-      { label: 'Memuat legacy cashflow…' },
+      { label: tr('Memuat arus kas lama (v1)…') },
     );
   },
   exportReport(input) {
@@ -376,7 +377,7 @@ export const browserFinanceClient: FinanceClient = {
           until: `${input.until}T00:00:00.000Z`,
         }),
       }),
-      { label: 'Membuat export Finance…' },
+      { label: tr('Membuat export Finance…') },
     );
   },
   createOtherCost(command) {
@@ -386,7 +387,7 @@ export const browserFinanceClient: FinanceClient = {
         headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify(command),
       }),
-      { label: 'Mencatat biaya lain…' },
+      { label: tr('Mencatat biaya lain…') },
     );
   },
   // Laporan keuangan menurut rentang tanggal

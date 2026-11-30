@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -32,6 +32,15 @@ import {
 } from '@/lib/session-audience';
 import { useSessionContext } from '../session-context';
 import { SearchSelect } from '../components/forms';
+import { localeIntl, useBahasa } from '../lib/bahasa';
+
+/** Mengisi `{kunci}` di teks terjemahan dengan elemen (mis. angka tebal) tanpa memecah kalimat. */
+function sisipkan(teks: string, isi: Record<string, ReactNode>) {
+  return teks.split(/(\{\w+\})/).map((bagian, i) => {
+    const kunci = /^\{(\w+)\}$/.exec(bagian)?.[1];
+    return <Fragment key={i}>{kunci && kunci in isi ? isi[kunci] : bagian}</Fragment>;
+  });
+}
 
 export const PRICE_RANGES = [
   { id: 'under-2m', label: '< Rp 2.000.000', min: 0, max: 1_999_999 },
@@ -214,6 +223,7 @@ export function PublicPackagesView({
 }: {
   client?: PublicPackageCatalogClient;
 }) {
+  const { t } = useBahasa();
   const session = useSessionContext()?.session;
   const inCustomerShell = isCustomerOnlySession(session);
   const audience = packageAudienceState(session);
@@ -419,7 +429,7 @@ export function PublicPackagesView({
   return (
     <div className="min-w-0 overflow-x-clip bg-dd-surface text-dd-ink min-h-screen">
       <a className="skip-link" href="#packages-main">
-        Langsung ke paket
+        {t('Langsung ke paket')}
       </a>
       {!inCustomerShell && <PublicHeader variant="editorial" />}
 
@@ -430,12 +440,12 @@ export function PublicPackagesView({
             <Link
               href={inCustomerShell ? '/account' : '/'}
               className="inline-flex size-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-dd-md border border-dd-border-interactive bg-white text-dd-forest transition hover:bg-dd-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dd-forest"
-              aria-label={inCustomerShell ? 'Kembali ke Beranda' : 'Kembali ke situs utama'}
+              aria-label={inCustomerShell ? t('Kembali ke Beranda') : t('Kembali ke situs utama')}
             >
               <ChevronLeft className="size-5" aria-hidden="true" />
             </Link>
             <h1 className="text-xl font-bold tracking-tight text-dd-ink sm:text-2xl">
-              Pilih paket
+              {t('Pilih paket')}
             </h1>
           </div>
           {currentBranch && (
@@ -452,11 +462,11 @@ export function PublicPackagesView({
             id="studio-selection-heading"
             className="block text-[13px] font-bold text-dd-forest mb-2"
           >
-            Pilih Studio
+            {t('Pilih Studio')}
           </span>
 
           {status === 'loading' && !branches.length ? (
-            <div className="flex gap-2" role="status" aria-label="Memuat studio">
+            <div className="flex gap-2" role="status" aria-label={t('Memuat studio')}>
               {[0, 1].map((item) => (
                 <div
                   className="h-11 w-36 animate-pulse rounded-full border border-dd-line/80 bg-white"
@@ -494,16 +504,16 @@ export function PublicPackagesView({
 
         {/* Baris Tab Tipe Kelas & Pengurutan (Spesifikasi 5.6 Poin 2 & 3) */}
         {branchId && (
-          <section className="mt-5 space-y-3 rounded-dd-md border border-dd-line/70 bg-white p-3.5 sm:p-4" aria-label="Filter dan pengurutan paket">
+          <section className="mt-5 space-y-3 rounded-dd-md border border-dd-line/70 bg-white p-3.5 sm:p-4" aria-label={t('Filter dan pengurutan paket')}>
             {/* Baris Tab Tipe Kelas */}
             <div>
               <span className="block text-[13px] font-bold text-dd-forest mb-2">
-                Tipe Kelas
+                {t('Tipe Kelas')}
               </span>
               <div
                 className="flex flex-wrap items-center gap-1.5"
                 role="tablist"
-                aria-label="Filter tipe kelas"
+                aria-label={t('Filter tipe kelas')}
               >
                 <button
                   type="button"
@@ -519,7 +529,7 @@ export function PublicPackagesView({
                       : 'bg-dd-surface-muted text-dd-muted hover:text-dd-ink hover:bg-dd-surface-muted/80'
                   }`}
                 >
-                  Semua
+                  {t('Semua')}
                 </button>
                 {classTypes.map((type) => {
                   const isActive = classTypeId === type.id;
@@ -557,7 +567,7 @@ export function PublicPackagesView({
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dd-line/50 pt-3">
               {/* Opsi Urutkan */}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-dd-muted">Urutkan:</span>
+                <span className="text-xs font-semibold text-dd-muted">{t('Urutkan:')}</span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {PACKAGE_SORT_OPTIONS.map((opt) => {
                     const isSelected = sortOption === opt.id;
@@ -583,7 +593,7 @@ export function PublicPackagesView({
                             : 'border border-dd-line/60 bg-white text-dd-muted hover:text-dd-ink hover:border-dd-forest/30'
                         }`}
                       >
-                        {opt.label}
+                        {t(opt.label)}
                       </button>
                     );
                   })}
@@ -593,7 +603,7 @@ export function PublicPackagesView({
               {/* Pencarian Teks */}
               <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
                 <label htmlFor="package-search-input" className="sr-only">
-                  Nama paket
+                  {t('Nama paket')}
                 </label>
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-dd-muted"
@@ -616,13 +626,13 @@ export function PublicPackagesView({
                       sortOption,
                     );
                   }}
-                  placeholder="Cari nama paket…"
+                  placeholder={t('Cari nama paket…')}
                   className="min-h-[44px] w-full rounded-dd-sm border border-dd-border-interactive bg-white pl-8 pr-7 text-xs text-dd-ink placeholder:text-dd-muted hover:border-dd-forest/40 focus:border-dd-forest focus:outline-hidden focus:ring-1 focus:ring-dd-forest/20 disabled:cursor-not-allowed disabled:bg-dd-surface-muted"
                 />
                 {searchQuery && (
                   <button
                     type="button"
-                    aria-label="Hapus kata kunci pencarian"
+                    aria-label={t('Hapus kata kunci pencarian')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-dd-muted hover:text-dd-ink cursor-pointer"
                     onClick={() => {
                       setSearchQuery('');
@@ -647,11 +657,11 @@ export function PublicPackagesView({
               <div className="min-w-0">
                 <SearchSelect
                   variant="editorial"
-                  label="Tipe kelas"
+                  label={t('Tipe kelas')}
                   compact
                   value={classTypeId}
                   disabled={!branchId}
-                  placeholder="Semua tipe kelas"
+                  placeholder={t('Semua tipe kelas')}
                   options={classTypes.map((item) => ({ id: item.id, label: item.name }))}
                   onChange={(selected) => {
                     setClassTypeId(selected);
@@ -670,11 +680,11 @@ export function PublicPackagesView({
               <div className="min-w-0">
                 <SearchSelect
                   variant="editorial"
-                  label="Rentang harga"
+                  label={t('Rentang harga')}
                   compact
                   value={priceRange}
                   disabled={!branchId}
-                  placeholder="Semua harga"
+                  placeholder={t('Semua harga')}
                   options={PRICE_RANGES.map((item) => ({ id: item.id, label: item.label }))}
                   onChange={(selected) => {
                     setPriceRange(selected);
@@ -693,12 +703,12 @@ export function PublicPackagesView({
               <div className="min-w-0">
                 <SearchSelect
                   variant="editorial"
-                  label="Jumlah sesi"
+                  label={t('Jumlah sesi')}
                   compact
                   value={sessionRange}
                   disabled={!branchId}
-                  placeholder="Semua sesi"
-                  options={SESSION_RANGES.map((item) => ({ id: item.id, label: item.label }))}
+                  placeholder={t('Semua sesi')}
+                  options={SESSION_RANGES.map((item) => ({ id: item.id, label: t(item.label) }))}
                   onChange={(selected) => {
                     setSessionRange(selected);
                     syncCatalogQuery(
@@ -717,8 +727,10 @@ export function PublicPackagesView({
             {/* Status Filter & Reset */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-dd-muted">
               <span>
-                Menampilkan <strong className="text-dd-ink">{visible.length}</strong> dari{' '}
-                <strong className="text-dd-ink">{items.length}</strong> paket tersedia
+                {sisipkan(t('Menampilkan {n} dari {total} paket tersedia'), {
+                  n: <strong className="text-dd-ink">{visible.length}</strong>,
+                  total: <strong className="text-dd-ink">{items.length}</strong>,
+                })}
               </span>
               {hasActiveFilters && (
                 <button
@@ -727,7 +739,7 @@ export function PublicPackagesView({
                   onClick={resetAllFilters}
                 >
                   <RotateCcw className="size-3" aria-hidden="true" />
-                  Reset filter
+                  {t('Reset filter')}
                 </button>
               )}
             </div>
@@ -748,31 +760,30 @@ export function PublicPackagesView({
               </div>
             )}
             {status === 'error' && (
-              <PublicStatePanel title="Paket belum dapat dimuat" tone="error" role="alert">
-                <p>{message}</p>
+              <PublicStatePanel title={t('Paket belum dapat dimuat')} tone="error" role="alert">
+                <p>{t(message)}</p>
                 <button
                   type="button"
                   className="mt-4 min-h-11 rounded-dd-md border border-red-900/30 bg-white px-5 font-bold text-sm text-red-900 transition hover:bg-red-50 cursor-pointer"
                   onClick={() => void retryCatalog()}
                 >
-                  Coba lagi
+                  {t('Coba lagi')}
                 </button>
               </PublicStatePanel>
             )}
             {status === 'ready' && !branchId && (
-              <PublicStatePanel title="Pilih studio untuk melihat paket">
-                Harga, tipe kelas, dan masa berlaku paket akan muncul setelah Anda menentukan
-                lokasi latihan.
+              <PublicStatePanel title={t('Pilih studio untuk melihat paket')}>
+                {t('Harga, tipe kelas, dan masa berlaku paket akan muncul setelah Anda menentukan lokasi latihan.')}
               </PublicStatePanel>
             )}
             {status === 'ready' && branchId && visible.length === 0 && (
               <PublicStatePanel
-                title={items.length > 0 ? 'Tidak ada paket yang sesuai' : 'Belum ada paket aktif'}
+                title={items.length > 0 ? t('Tidak ada paket yang sesuai') : t('Belum ada paket aktif')}
               >
                 <p>
                   {items.length > 0
-                    ? 'Coba ubah kata kunci pencarian, longgarkan filter harga atau jumlah sesi untuk menemukan paket yang sesuai.'
-                    : 'Paket untuk studio ini belum tersedia. Silakan pilih studio Daily Dose lainnya untuk melihat pilihan paket yang tersedia.'}
+                    ? t('Coba ubah kata kunci pencarian, longgarkan filter harga atau jumlah sesi untuk menemukan paket yang sesuai.')
+                    : t('Paket untuk studio ini belum tersedia. Silakan pilih studio Daily Dose lainnya untuk melihat pilihan paket yang tersedia.')}
                 </p>
                 {items.length > 0 && hasActiveFilters && (
                   <button
@@ -780,7 +791,7 @@ export function PublicPackagesView({
                     className="mt-4 min-h-11 rounded-dd-md border border-dd-border-interactive bg-white px-5 font-bold text-sm text-dd-forest transition hover:bg-dd-surface-muted cursor-pointer"
                     onClick={resetAllFilters}
                   >
-                    Reset semua filter
+                    {t('Reset semua filter')}
                   </button>
                 )}
                 {items.length === 0 && branches.filter((b) => b.id !== branchId).length > 0 && (
@@ -795,7 +806,7 @@ export function PublicPackagesView({
                           onClick={() => void selectBranch(otherBranch.id)}
                         >
                           <MapPin className="size-4" />
-                          <span>Lihat paket {otherBranch.name}</span>
+                          <span>{t('Lihat paket {nama}', { nama: otherBranch.name })}</span>
                         </button>
                       ))}
                   </div>
@@ -807,7 +818,7 @@ export function PublicPackagesView({
 
         {/* Daftar Paket Terkelompok (Spesifikasi 5.6 Poin 4 & 5) */}
         {status === 'ready' && visible.length > 0 && (
-          <div className="mt-6 space-y-8" aria-label="Daftar paket aktif">
+          <div className="mt-6 space-y-8" aria-label={t('Daftar paket aktif')}>
             {/* Grup 1: COBA DULU, 1 SAMPAI 3 SESI */}
             {introductory.length > 0 && (
               <section aria-labelledby="heading-coba-dulu">
@@ -816,10 +827,10 @@ export function PublicPackagesView({
                     id="heading-coba-dulu"
                     className="text-[13px] font-bold text-dd-forest"
                   >
-                    COBA DULU, 1 SAMPAI 3 SESI
+                    {t('COBA DULU, 1 SAMPAI 3 SESI')}
                   </h2>
                   <span className="text-xs text-dd-muted font-medium">
-                    ({introductory.length} paket)
+                    {t('({n} paket)', { n: introductory.length })}
                   </span>
                 </div>
                 <div className="grid gap-4 sm:gap-5 md:grid-cols-2">
@@ -846,10 +857,10 @@ export function PublicPackagesView({
                     id="heading-paket-rutin"
                     className="text-[13px] font-bold text-dd-forest"
                   >
-                    PAKET RUTIN, 5 SESI KE ATAS
+                    {t('PAKET RUTIN, 5 SESI KE ATAS')}
                   </h2>
                   <span className="text-xs text-dd-muted font-medium">
-                    ({routine.length} paket)
+                    {t('({n} paket)', { n: routine.length })}
                   </span>
                 </div>
                 <div className="grid gap-4 sm:gap-5 md:grid-cols-2">
@@ -876,10 +887,10 @@ export function PublicPackagesView({
                     id="heading-perpanjangan"
                     className="text-[13px] font-bold text-dd-forest"
                   >
-                    PERPANJANGAN MASA AKTIF
+                    {t('PERPANJANGAN MASA AKTIF')}
                   </h2>
                   <span className="text-xs text-dd-muted font-medium">
-                    ({extensions.length} paket)
+                    {t('({n} paket)', { n: extensions.length })}
                   </span>
                 </div>
                 <div className="grid gap-4 sm:gap-5 md:grid-cols-2">
@@ -901,12 +912,10 @@ export function PublicPackagesView({
             {/* Baris Penutup (Spesifikasi 5.6 Poin 6) */}
             <footer className="mt-8 rounded-dd-md border border-dd-line/70 bg-white p-4 text-center text-xs text-dd-muted">
               <p>
-                Menampilkan <strong className="font-semibold text-dd-ink">{visible.length}</strong>{' '}
-                paket aktif untuk{' '}
-                <strong className="font-semibold text-dd-ink">
-                  {currentBranch?.name ?? 'Studio'}
-                </strong>
-                . Paket promo yang sudah lewat periodenya tidak ditampilkan.
+                {sisipkan(t('Menampilkan {n} paket aktif untuk {studio}. Paket promo yang sudah lewat periodenya tidak ditampilkan.'), {
+                  n: <strong className="font-semibold text-dd-ink">{visible.length}</strong>,
+                  studio: <strong className="font-semibold text-dd-ink">{currentBranch?.name ?? t('Studio')}</strong>,
+                })}
               </p>
             </footer>
           </div>
@@ -933,6 +942,7 @@ function PackageCard({
   classTypeId: string;
   continuationSlot: string;
 }) {
+  const { t, bahasa } = useBahasa();
   const purchase = `/checkout?package=${item.id}&branch=${item.branchId}${classTypeId ? `&classType=${encodeURIComponent(classTypeId)}` : ''}${continuationSlot ? `&slot=${encodeURIComponent(continuationSlot)}` : ''}`;
   const href = packageCtaHref(audience, purchase);
 
@@ -953,7 +963,7 @@ function PackageCard({
           </span>
           {isCheapest && (
             <span className="inline-flex items-center gap-1 rounded-full bg-dd-forest px-2.5 py-0.5 text-[13px] font-bold text-white">
-              TERMURAH PER SESI
+              {t('TERMURAH PER SESI')}
             </span>
           )}
         </div>
@@ -978,28 +988,28 @@ function PackageCard({
           {item.perpanjanganMasaAktif ? (
             <>
               <div>
-                <dt className="font-medium text-dd-muted">Jenis paket</dt>
-                <dd className="mt-0.5 text-sm sm:text-base font-bold text-dd-ink">Perpanjangan masa aktif</dd>
+                <dt className="font-medium text-dd-muted">{t('Jenis paket')}</dt>
+                <dd className="mt-0.5 text-sm sm:text-base font-bold text-dd-ink">{t('Perpanjangan masa aktif')}</dd>
               </div>
               <div>
-                <dt className="font-medium text-dd-muted">Tambahan masa aktif</dt>
+                <dt className="font-medium text-dd-muted">{t('Tambahan masa aktif')}</dt>
                 <dd className="mt-0.5 text-sm sm:text-base font-bold text-dd-ink">
-                  {item.extensionDays ?? 30} hari
+                  {t('{n} hari', { n: item.extensionDays ?? 30 })}
                 </dd>
               </div>
             </>
           ) : (
             <>
               <div>
-                <dt className="font-medium text-dd-muted">Jumlah sesi</dt>
+                <dt className="font-medium text-dd-muted">{t('Jumlah sesi')}</dt>
                 <dd className="mt-0.5 text-sm sm:text-base font-bold text-dd-ink">
-                  {item.sessionCount} sesi
+                  {t('{n} sesi', { n: item.sessionCount })}
                 </dd>
               </div>
               <div>
-                <dt className="font-medium text-dd-muted">Masa berlaku</dt>
+                <dt className="font-medium text-dd-muted">{t('Masa berlaku')}</dt>
                 <dd className="mt-0.5 text-sm sm:text-base font-bold text-dd-ink">
-                  {item.durationDays} hari
+                  {t('{n} hari', { n: item.durationDays ?? '–' })}
                 </dd>
               </div>
             </>
@@ -1010,10 +1020,10 @@ function PackageCard({
           <CalendarDays className="size-3.5 text-dd-forest shrink-0" aria-hidden="true" />
           <span>
             {item.effectiveUntil
-              ? `Tersedia sampai ${new Intl.DateTimeFormat('id-ID', {
-                  dateStyle: 'medium',
-                }).format(new Date(item.effectiveUntil))}`
-              : 'Tersedia untuk pembelian'}
+              ? t('Tersedia sampai {tanggal}', {
+                  tanggal: new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'medium' }).format(new Date(item.effectiveUntil)),
+                })
+              : t('Tersedia untuk pembelian')}
           </span>
         </p>
       </div>
@@ -1021,7 +1031,7 @@ function PackageCard({
       <div className="mt-5 pt-3 border-t border-dd-line/50">
         {audience === 'STAFF' && (
           <p className="mb-2 rounded-dd-sm bg-dd-surface-muted px-2.5 py-1.5 text-xs text-dd-muted">
-            Pembelian paket menggunakan akun customer.
+            {t('Pembelian paket menggunakan akun customer.')}
           </p>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1029,13 +1039,13 @@ function PackageCard({
             href={`/packages/${item.id}`}
             className="inline-flex h-11 min-h-[44px] w-full items-center justify-center rounded-dd-md border border-dd-border-interactive bg-white px-4 text-xs sm:text-sm font-semibold text-dd-forest shadow-2xs hover:bg-dd-surface-muted transition"
           >
-            Lihat detail
+            {t('Lihat detail')}
           </Link>
           <Link
             href={href}
             className="inline-flex h-11 min-h-[44px] w-full items-center justify-center rounded-dd-md bg-dd-forest px-4 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-dd-forest-hover transition"
           >
-            {ctaLabel === 'Pilih paket' ? 'Beli paket ini' : ctaLabel}
+            {ctaLabel === 'Pilih paket' ? t('Beli paket ini') : t(ctaLabel)}
           </Link>
         </div>
       </div>

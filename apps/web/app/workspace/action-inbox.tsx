@@ -31,6 +31,7 @@ import { Textarea } from '../components/forms';
 import { useDelayedAction } from '../lib/use-delayed-action';
 import { Feedback, Skeleton } from '../ui';
 import { TransferProofViewer, type KeputusanTransfer } from './transfer-proof-viewer';
+import { bahasaAktif, localeIntl, tr, useBahasa } from '../lib/bahasa';
 
 const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
 
@@ -83,13 +84,13 @@ const ALASAN_TOLAK: Partial<Record<JenisTindakan, Alasan[]>> = {
 /** "26 hari", "4 jam": satuan terbesar yang masih utuh. */
 export function lamaMenunggu(sejak: string, now: number): string {
   const jam = Math.floor((now - new Date(sejak).getTime()) / 3_600_000);
-  if (jam >= 48) return `${Math.floor(jam / 24)} hari`;
-  if (jam >= 24) return '1 hari';
-  return jam <= 0 ? 'kurang dari 1 jam' : `${jam} jam`;
+  if (jam >= 48) return tr('{n} hari', { n: Math.floor(jam / 24) });
+  if (jam >= 24) return tr('1 hari');
+  return jam <= 0 ? tr('kurang dari 1 jam') : tr('{n} jam', { n: jam });
 }
 
 function waktuKelas(iso: string) {
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -102,13 +103,19 @@ function waktuKelas(iso: string) {
 function rincianItem(item: ItemTindakan): string {
   const bagian: string[] = [];
   if (item.jenis === 'RESCHEDULE' && item.kelas && item.kelasTujuan)
-    bagian.push(`${item.kelas.nama} ${waktuKelas(item.kelas.mulai)} ke ${waktuKelas(item.kelasTujuan.mulai)}`);
+    bagian.push(
+      tr('{kelas} {asal} ke {tujuan}', {
+        kelas: item.kelas.nama,
+        asal: waktuKelas(item.kelas.mulai),
+        tujuan: waktuKelas(item.kelasTujuan.mulai),
+      }),
+    );
   else if (item.kelas) bagian.push(`${item.kelas.nama} ${waktuKelas(item.kelas.mulai)}`);
   else bagian.push(item.rincian);
   if (item.nilaiRp != null) bagian.push(rp(item.nilaiRp));
   if (item.jenis === 'PENYESUAIAN' && item.sesi != null)
-    bagian.push(`${item.sesi > 0 ? '+' : ''}${item.sesi} sesi`);
-  if (item.jenis === 'PEMBATALAN' && item.sesi) bagian.push(`${item.sesi} sesi kembali bila disetujui`);
+    bagian.push(tr('{n} sesi', { n: `${item.sesi > 0 ? '+' : ''}${item.sesi}` }));
+  if (item.jenis === 'PEMBATALAN' && item.sesi) bagian.push(tr('{n} sesi kembali bila disetujui', { n: item.sesi }));
   if (item.branchName) bagian.push(item.branchName);
   return bagian.join(' · ');
 }
@@ -117,13 +124,19 @@ function rincianItem(item: ItemTindakan): string {
 function pesanSetujui(item: ItemTindakan): string {
   switch (item.jenis) {
     case 'PENJUALAN_LANGSUNG':
-      return `${item.nama} · ${rincianItem(item)}. Dicatat oleh ${item.pencatat ?? 'staf'}. Pastikan uangnya sudah Anda terima; paket langsung aktif.`;
+      return tr('{nama} · {rincian}. Dicatat oleh {pencatat}. Pastikan uangnya sudah Anda terima; paket langsung aktif.', {
+        nama: item.nama,
+        rincian: rincianItem(item),
+        pencatat: item.pencatat ?? tr('staf'),
+      });
     case 'RESCHEDULE':
-      return `Booking ${item.nama} dipindah: ${rincianItem(item)}.`;
+      return tr('Booking {nama} dipindah: {rincian}.', { nama: item.nama, rincian: rincianItem(item) });
     case 'PEMBATALAN':
-      return `Booking ${item.nama} dibatalkan dan kursinya terbuka. ${item.sesi ? `${item.sesi} sesi kembali ke paket.` : 'Sesi member tetap utuh.'} Alasan: ${item.alasan ?? '-'}`;
+      return `${tr('Booking {nama} dibatalkan dan kursinya terbuka.', { nama: item.nama })} ${
+        item.sesi ? tr('{n} sesi kembali ke paket.', { n: item.sesi }) : tr('Sesi member tetap utuh.')
+      } ${tr('Alasan: {alasan}', { alasan: item.alasan ?? '-' })}`;
     default:
-      return `${item.nama} · ${rincianItem(item)}. Alasan: ${item.alasan ?? '-'}`;
+      return `${item.nama} · ${rincianItem(item)}. ${tr('Alasan: {alasan}', { alasan: item.alasan ?? '-' })}`;
   }
 }
 
@@ -139,7 +152,7 @@ export function ActionInbox({
   bookingClient = browserBookingClient,
   ledgerClient = browserLedgerClient,
   now = Date.now(),
-  emptyMessage = 'Tidak ada yang perlu Anda putuskan saat ini.',
+  emptyMessage,
   tampilan = 'daftar',
 }: {
   branchId?: string;
@@ -159,6 +172,7 @@ export function ActionInbox({
   // wajib lewat dialog konfirmasi.
   const optionalFeedback = useOptionalAppFeedback();
   const feedback = optionalFeedback!;
+  const { t } = useBahasa();
   // Tautan notifikasi membawa `?tindakan=<jenis>`; dibaca sekali di browser.
   const [fokus, setFokus] = useState<JenisTindakan | undefined>();
   useEffect(() => {
@@ -258,9 +272,9 @@ export function ActionInbox({
       langsung ||
       (await feedback.confirm({
         tone: item.jenis === 'PEMBATALAN' ? 'danger' : 'warning',
-        title: `Setujui ${JUDUL_JENIS[item.jenis].toLowerCase()}?`,
+        title: t('Setujui {jenis}?', { jenis: t(JUDUL_JENIS[item.jenis]).toLowerCase() }),
         message: pesan[item.jenis],
-        confirmLabel: 'Setujui',
+        confirmLabel: t('Setujui'),
       }));
     if (!yakin) return;
     const kunci = crypto.randomUUID();
@@ -268,7 +282,7 @@ export function ActionInbox({
       await jalankan(
         item,
         async () => purchaseClient.approve(item.id, await versiPembelian(item.id), kunci),
-        'Penjualan disetujui, paket member aktif',
+        t('Penjualan disetujui, paket member aktif'),
       );
     else if (item.jenis === 'RESCHEDULE')
       await jalankan(
@@ -280,13 +294,13 @@ export function ActionInbox({
             { reasonCode: 'ELIGIBILITY_VERIFIED', expectedVersion: item.version || 1 },
             kunci,
           ),
-        'Reschedule disetujui, booking sudah dipindah',
+        t('Reschedule disetujui, booking sudah dipindah'),
       );
     else if (item.jenis === 'PEMBATALAN')
       await jalankan(
         item,
         () => bookingClient.putuskanPembatalan!(item.id, 'approve', item.version),
-        'Pembatalan disetujui',
+        t('Pembatalan disetujui'),
       );
     else
       await jalankan(
@@ -298,7 +312,7 @@ export function ActionInbox({
             { reasonCode: 'CORRECTION_VERIFIED', expectedVersion: item.version },
             kunci,
           ),
-        'Penyesuaian sesi disetujui',
+        t('Penyesuaian sesi disetujui'),
       );
   };
 
@@ -310,15 +324,15 @@ export function ActionInbox({
     if (item.jenis === 'PEMBATALAN') {
       const yakin = langsung || await feedback.confirm({
         tone: 'warning',
-        title: `Tolak pembatalan ${item.nama}?`,
-        message: 'Booking tetap terjadwal dan sesi tidak berubah. Member diberi tahu.',
-        confirmLabel: 'Tolak',
+        title: t('Tolak pembatalan {nama}?', { nama: item.nama }),
+        message: t('Booking tetap terjadwal dan sesi tidak berubah. Member diberi tahu.'),
+        confirmLabel: t('Tolak'),
       });
       if (yakin)
         await jalankan(
           item,
           () => bookingClient.putuskanPembatalan!(item.id, 'reject', item.version),
-          'Pembatalan ditolak, booking tetap terjadwal',
+          t('Pembatalan ditolak, booking tetap terjadwal'),
         );
       return;
     }
@@ -358,7 +372,7 @@ export function ActionInbox({
             kunci,
           );
       },
-      'Penolakan tersimpan',
+      t('Penolakan tersimpan'),
     );
     setTolak(null);
   };
@@ -372,7 +386,9 @@ export function ActionInbox({
     idTertunda.current = item.id;
     setDitunda((d) => new Set(d).add(item.id));
     const label =
-      k.keputusan === 'approve' ? `Setujui pembayaran ${item.nama}` : `Tolak pembayaran ${item.nama}`;
+      k.keputusan === 'approve'
+        ? t('Setujui pembayaran {nama}', { nama: item.nama })
+        : t('Tolak pembayaran {nama}', { nama: item.nama });
     const terjadwal = tunda.schedule(label, () =>
       jalankan(
         item,
@@ -380,11 +396,11 @@ export function ActionInbox({
           k.keputusan === 'approve'
             ? purchaseClient.approve(item.id, k.purchase.version, crypto.randomUUID())
             : purchaseClient.reject(item.id, k.purchase.version, k.kode!, crypto.randomUUID(), k.catatan),
-        k.keputusan === 'approve' ? 'Pembayaran disetujui, paket member aktif' : 'Pembayaran ditolak',
+        k.keputusan === 'approve' ? t('Pembayaran disetujui, paket member aktif') : t('Pembayaran ditolak'),
       ),
     );
     if (!terjadwal)
-      setGalat('Masih ada keputusan yang menunggu dikirim. Kirim sekarang atau batalkan dulu.');
+      setGalat(t('Masih ada keputusan yang menunggu dikirim. Kirim sekarang atau batalkan dulu.'));
   };
 
   const muatLagi = async (jenis: JenisTindakan, cursor?: string) => {
@@ -398,7 +414,7 @@ export function ActionInbox({
       });
       setLanjutan((l) => ({ ...l, [jenis]: hal.nextCursor }));
     } catch {
-      setGalat('Daftar berikutnya belum dapat dimuat. Coba lagi.');
+      setGalat(t('Daftar berikutnya belum dapat dimuat. Coba lagi.'));
     }
   };
 
@@ -428,7 +444,7 @@ export function ActionInbox({
     setBuktiId(null);
     feedback.showToast({
       tone: 'success',
-      title: dilewati.size ? `Selesai. ${dilewati.size} item dilewati dan masih menunggu.` : 'Semua sudah diperiksa',
+      title: dilewati.size ? t('Selesai. {n} item dilewati dan masih menunggu.', { n: dilewati.size }) : t('Semua sudah diperiksa'),
       durationMs: 6000,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -449,7 +465,7 @@ export function ActionInbox({
     <section aria-labelledby="perlu-tindakan-judul" id="perlu-tindakan" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="perlu-tindakan-judul" className="m-0 text-xl font-semibold text-dd-ink">
-          {tampilan === 'ringkas' ? 'Perlu keputusan' : 'Perlu tindakan'}
+          {tampilan === 'ringkas' ? t('Perlu keputusan') : t('Perlu tindakan')}
           {total > 0 ? ` (${total})` : ''}
         </h2>
       </div>
@@ -459,7 +475,7 @@ export function ActionInbox({
           className="flex flex-wrap items-center gap-3 rounded-dd-lg border border-dd-warning-line/60 bg-dd-warning-soft p-4"
         >
           <span className="min-w-0 flex-1 text-[15px] text-dd-ink">
-            <strong>{tunda.pending.label}</strong> dikirim dalam {tunda.pending.secondsLeft} detik.
+            <strong>{tunda.pending.label}</strong> {t('dikirim dalam {n} detik.', { n: tunda.pending.secondsLeft })}
           </span>
           <Button
             variant="secondary"
@@ -475,10 +491,10 @@ export function ActionInbox({
                 });
             }}
           >
-            Batalkan
+            {t('Batalkan')}
           </Button>
           <Button size="sm" onClick={() => tunda.flush()}>
-            Kirim sekarang
+            {t('Kirim sekarang')}
           </Button>
         </div>
       )}
@@ -489,41 +505,42 @@ export function ActionInbox({
       )}
       {gagalMuat && (
         <Feedback kind="error">
-          Daftar keputusan belum dapat dimuat.{' '}
+          {t('Daftar keputusan belum dapat dimuat.')}{' '}
           <button type="button" className="font-semibold underline" onClick={() => void muat()}>
-            Coba lagi
+            {t('Coba lagi')}
           </button>
         </Feedback>
       )}
       {data && data.gagal.length > 0 && (
         <Feedback kind="warning">
-          Sebagian daftar belum dapat dimuat ({data.gagal.map((j) => JUDUL_JENIS[j]).join(', ')}).
-          Angka di bawah belum lengkap.
+          {t('Sebagian daftar belum dapat dimuat ({daftar}). Angka di bawah belum lengkap.', {
+            daftar: data.gagal.map((j) => t(JUDUL_JENIS[j])).join(', '),
+          })}
         </Feedback>
       )}
-      {!data && !gagalMuat && <Skeleton label="Memuat yang perlu diputuskan" />}
+      {!data && !gagalMuat && <Skeleton label={t('Memuat yang perlu diputuskan')} />}
       {data && total === 0 && data.gagal.length === 0 && (
         <p className="m-0 flex items-center gap-2 rounded-dd-lg border border-dd-line bg-white p-4 text-[15px] text-dd-muted">
           <CheckCircle2 className="size-5 shrink-0 text-dd-forest" aria-hidden="true" />
-          {emptyMessage}
+          {emptyMessage ?? t('Tidak ada yang perlu Anda putuskan saat ini.')}
         </p>
       )}
       {tampilan === 'ringkas' && total > 0 && (
-        <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-4" aria-label="Keputusan per jenis">
+        <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-4" aria-label={t('Keputusan per jenis')}>
           {kelompok.map((k) => (
             <li key={k.jenis}>
               <button
                 type="button"
                 onClick={() => mulaiPeriksa(k.jenis)}
                 className="flex h-full min-h-11 w-full flex-col items-start gap-1 rounded-dd-lg border border-dd-line bg-white p-3 text-left transition hover:border-dd-forest focus-visible:outline focus-visible:outline-2 focus-visible:outline-dd-forest sm:p-4"
-                aria-label={`Periksa ${k.jumlah} ${LABEL_UBIN[k.jenis].toLowerCase()}`}
+                aria-label={t('Periksa {n} {jenis}', { n: k.jumlah, jenis: t(LABEL_UBIN[k.jenis]).toLowerCase() })}
               >
                 <span className="text-[28px] font-semibold leading-none tabular-nums text-dd-ink">{k.jumlah}</span>
-                <span className="text-[15px] font-semibold text-dd-ink">{LABEL_UBIN[k.jenis]}</span>
+                <span className="text-[15px] font-semibold text-dd-ink">{t(LABEL_UBIN[k.jenis])}</span>
                 {k.items[0] && (
-                  <span className="text-sm text-dd-muted">Terlama {lamaMenunggu(k.items[0].masukPada, now)}</span>
+                  <span className="text-sm text-dd-muted">{t('Terlama {lama}', { lama: lamaMenunggu(k.items[0].masukPada, now) })}</span>
                 )}
-                <span className="mt-1 hidden text-sm font-semibold text-dd-forest sm:inline">Periksa satu per satu</span>
+                <span className="mt-1 hidden text-sm font-semibold text-dd-forest sm:inline">{t('Periksa satu per satu')}</span>
               </button>
             </li>
           ))}
@@ -534,7 +551,7 @@ export function ActionInbox({
           href="/workspace/pembatalan"
           className="inline-flex min-h-11 items-center text-[15px] font-semibold text-dd-forest underline"
         >
-          Lihat semua pengajuan batal dalam daftar, dengan filter dan keputusan massal
+          {t('Lihat semua pengajuan batal dalam daftar, dengan filter dan keputusan massal')}
         </Link>
       )}
       {tampilan === 'daftar' && kelompok.map((k) => {
@@ -549,14 +566,14 @@ export function ActionInbox({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 id={`tindakan-${k.jenis}`} className="m-0 text-[15px] font-semibold text-dd-muted">
-                {JUDUL_JENIS[k.jenis]} ({k.jumlah})
+                {t(JUDUL_JENIS[k.jenis])} ({k.jumlah})
               </h3>
               {k.jenis === 'PEMBATALAN' && (
                 <Link
                   href="/workspace/pembatalan"
                   className="inline-flex min-h-11 items-center text-[15px] font-semibold text-dd-forest underline"
                 >
-                  Daftar lengkap, filter, dan putuskan massal
+                  {t('Daftar lengkap, filter, dan putuskan massal')}
                 </Link>
               )}
             </div>
@@ -570,11 +587,11 @@ export function ActionInbox({
                     <p className="m-0 text-[17px] font-semibold text-dd-ink">{item.nama}</p>
                     <p className="m-0 mt-0.5 text-[15px] text-dd-muted">{rincianItem(item)}</p>
                     {item.alasan && item.jenis !== 'RESCHEDULE' && (
-                      <p className="m-0 mt-0.5 text-[15px] text-dd-ink">Alasan: {item.alasan}</p>
+                      <p className="m-0 mt-0.5 text-[15px] text-dd-ink">{t('Alasan: {alasan}', { alasan: item.alasan })}</p>
                     )}
                     {item.jenis === 'PEMBATALAN' && item.alasan?.startsWith('[IZIN MEDIS]') && !item.buktiUrl && (
                       <p className="m-0 text-[15px] font-semibold text-dd-danger">
-                        Izin medis tanpa bukti. Minta surat dokter dulu sebelum menyetujui.
+                        {t('Izin medis tanpa bukti. Minta surat dokter dulu sebelum menyetujui.')}
                       </p>
                     )}
                     {item.buktiUrl && (
@@ -584,12 +601,12 @@ export function ActionInbox({
                         rel="noreferrer"
                         className="inline-flex min-h-11 items-center text-[15px] font-semibold text-dd-forest underline"
                       >
-                        Lihat bukti pendukung
+                        {t('Lihat bukti pendukung')}
                       </a>
                     )}
                     <p className="m-0 mt-0.5 text-sm text-dd-muted">
-                      Menunggu {lamaMenunggu(item.masukPada, now)}
-                      {item.pencatat ? ` · diajukan ${item.pencatat}` : ''}
+                      {t('Menunggu {lama}', { lama: lamaMenunggu(item.masukPada, now) })}
+                      {item.pencatat ? t(' · diajukan {nama}', { nama: item.pencatat }) : ''}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
@@ -598,14 +615,14 @@ export function ActionInbox({
                       disabled={sibukId !== null}
                       onClick={() => void mulaiTolak(item)}
                     >
-                      Tolak
+                      {t('Tolak')}
                     </Button>
                     <Button
                       loading={sibukId === item.id}
                       disabled={sibukId !== null && sibukId !== item.id}
                       onClick={() => void setujui(item)}
                     >
-                      {item.jenis === 'TRANSFER' ? 'Periksa bukti' : 'Setujui'}
+                      {item.jenis === 'TRANSFER' ? t('Periksa bukti') : t('Setujui')}
                     </Button>
                   </div>
                 </li>
@@ -613,14 +630,14 @@ export function ActionInbox({
             </ul>
             {masihAda && (
               <Button variant="ghost" size="sm" onClick={() => void muatLagi(k.jenis, cursor)}>
-                Tampilkan lebih banyak
+                {t('Tampilkan lebih banyak')}
               </Button>
             )}
           </section>
         );
       })}
       {data && data.pengingat.length > 0 && (
-        <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0" aria-label="Perlu diperhatikan">
+        <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0" aria-label={t('Perlu diperhatikan')}>
           {data.pengingat.map((p) => (
             <li key={p.key}>
               <Link
@@ -628,10 +645,10 @@ export function ActionInbox({
                 className="inline-flex min-h-11 items-center rounded-dd-md border border-dd-border-interactive bg-white px-3 text-[15px] font-semibold text-dd-ink no-underline hover:border-dd-forest"
               >
                 {p.key === 'renewal'
-                  ? `${p.jumlah} member paketnya habis dan belum renew`
+                  ? t('{n} member paketnya habis dan belum renew', { n: p.jumlah })
                   : p.key === 'perpanjangan'
-                    ? `${p.jumlah} member masih punya sesi, paketnya berakhir dalam 14 hari`
-                    : `${p.jumlah} kelas di bawah kuota minimum`}
+                    ? t('{n} member masih punya sesi, paketnya berakhir dalam 14 hari', { n: p.jumlah })
+                    : t('{n} kelas di bawah kuota minimum', { n: p.jumlah })}
               </Link>
             </li>
           ))}
@@ -643,7 +660,7 @@ export function ActionInbox({
         client={purchaseClient}
         onClose={periksa ? selesaiPeriksa : () => setBuktiId(null)}
         onDecide={keputusanTransfer}
-        posisi={periksa === 'TRANSFER' ? `sisa ${sisaPeriksa}` : undefined}
+        posisi={periksa === 'TRANSFER' ? t('sisa {n}', { n: sisaPeriksa }) : undefined}
         onLewati={
           periksa === 'TRANSFER' && itemPeriksa
             ? () => {
@@ -658,7 +675,7 @@ export function ActionInbox({
       {periksa && periksa !== 'TRANSFER' && itemPeriksa && (
         <Modal
           open={!tolak}
-          title={`${JUDUL_JENIS[periksa]} (sisa ${sisaPeriksa})`}
+          title={t('{jenis} (sisa {n})', { jenis: t(JUDUL_JENIS[periksa]), n: sisaPeriksa })}
           busy={sibukId !== null}
           onClose={selesaiPeriksa}
           footer={
@@ -668,17 +685,17 @@ export function ActionInbox({
                 disabled={sibukId !== null}
                 onClick={() => setDilewati((d) => new Set(d).add(itemPeriksa.id))}
               >
-                Lewati
+                {t('Lewati')}
               </Button>
               <Button
                 variant="secondary"
                 disabled={sibukId !== null}
                 onClick={() => void mulaiTolak(itemPeriksa, true)}
               >
-                Tolak
+                {t('Tolak')}
               </Button>
               <Button loading={sibukId === itemPeriksa.id} onClick={() => void setujui(itemPeriksa, true)}>
-                Setujui
+                {t('Setujui')}
               </Button>
             </div>
           }
@@ -687,11 +704,11 @@ export function ActionInbox({
             <p className="m-0 text-[19px] font-semibold text-dd-ink">{itemPeriksa.nama}</p>
             <p className="m-0 text-[15px] text-dd-muted">{rincianItem(itemPeriksa)}</p>
             {itemPeriksa.alasan && itemPeriksa.jenis !== 'RESCHEDULE' && (
-              <p className="m-0 text-[15px] text-dd-ink">Alasan: {itemPeriksa.alasan}</p>
+              <p className="m-0 text-[15px] text-dd-ink">{t('Alasan: {alasan}', { alasan: itemPeriksa.alasan })}</p>
             )}
             {itemPeriksa.jenis === 'PEMBATALAN' && itemPeriksa.alasan?.startsWith('[IZIN MEDIS]') && !itemPeriksa.buktiUrl && (
               <p className="m-0 text-[15px] font-semibold text-dd-danger">
-                Izin medis tanpa bukti. Minta surat dokter dulu sebelum menyetujui.
+                {t('Izin medis tanpa bukti. Minta surat dokter dulu sebelum menyetujui.')}
               </p>
             )}
             {itemPeriksa.buktiUrl && (
@@ -701,15 +718,15 @@ export function ActionInbox({
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center text-[15px] font-semibold text-dd-forest underline"
               >
-                Lihat bukti pendukung
+                {t('Lihat bukti pendukung')}
               </a>
             )}
             <p className="m-0 text-sm text-dd-muted">
-              Menunggu {lamaMenunggu(itemPeriksa.masukPada, now)}
-              {itemPeriksa.pencatat ? ` · diajukan ${itemPeriksa.pencatat}` : ''}
+              {t('Menunggu {lama}', { lama: lamaMenunggu(itemPeriksa.masukPada, now) })}
+              {itemPeriksa.pencatat ? t(' · diajukan {nama}', { nama: itemPeriksa.pencatat }) : ''}
             </p>
             <p className="m-0 mt-2 rounded-dd-md bg-dd-surface-muted p-3 text-[15px] text-dd-ink">
-              Bila disetujui: {pesanSetujui(itemPeriksa)}
+              {t('Bila disetujui: {pesan}', { pesan: pesanSetujui(itemPeriksa) })}
             </p>
           </div>
         </Modal>
@@ -717,14 +734,14 @@ export function ActionInbox({
 
       <Modal
         open={tolak !== null}
-        title={tolak ? `Tolak: ${tolak.nama}` : 'Tolak'}
+        title={tolak ? t('Tolak: {nama}', { nama: tolak.nama }) : t('Tolak')}
         description={tolak ? rincianItem(tolak) : undefined}
         busy={sibukId !== null}
         onClose={() => setTolak(null)}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" disabled={sibukId !== null} onClick={() => setTolak(null)}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               variant="danger"
@@ -732,13 +749,13 @@ export function ActionInbox({
               disabled={!kode || (perluCatatan && catatan.trim().length < 3)}
               onClick={() => void kirimTolak()}
             >
-              Tolak
+              {t('Tolak')}
             </Button>
           </div>
         }
       >
         <div className="grid gap-3">
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Alasan penolakan">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('Alasan penolakan')}>
             {alasan.map((a) => (
               <button
                 key={a.kode}
@@ -752,12 +769,12 @@ export function ActionInbox({
                     : 'border-dd-border-interactive bg-white text-dd-ink'
                 }`}
               >
-                {a.label}
+                {t(a.label)}
               </button>
             ))}
           </div>
           <Textarea
-            label={perluCatatan ? 'Catatan (wajib)' : 'Catatan (opsional)'}
+            label={perluCatatan ? t('Catatan (wajib)') : t('Catatan (opsional)')}
             value={catatan}
             maxLength={500}
             onChange={(event) => setCatatan(event.target.value)}

@@ -27,6 +27,7 @@ import {
   type InternalPackageRecord,
 } from '@/api-clients/package-promotion-client';
 import { browserMasterClient } from '@/api-clients/master-client';
+import { useBahasa, localeIntl, tr } from '../lib/bahasa';
 
 const statusLabel: Record<string, string> = {
   DRAFT: 'Draft',
@@ -38,6 +39,7 @@ const statusLabel: Record<string, string> = {
 };
 
 export function VoucherDetailView({ id }: { id: string }) {
+  const { t, bahasa } = useBahasa();
   const session = useSessionContext();
   const [voucher, setVoucher] = useState<VoucherRecord | null>(null);
   const [error, setError] = useState('');
@@ -59,7 +61,7 @@ export function VoucherDetailView({ id }: { id: string }) {
     void browserVoucherClient
       .detail(id)
       .then(setVoucher)
-      .catch(() => setError('Voucher tidak dapat dimuat.'));
+      .catch(() => setError(tr('Voucher tidak dapat dimuat.')));
   }, [id]);
   useEffect(() => {
     void browserVoucherClient
@@ -86,9 +88,9 @@ export function VoucherDetailView({ id }: { id: string }) {
   const confirmDiscardEdit = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan perubahan voucher?',
-      message: 'Perubahan yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang perubahan',
+      title: t('Batalkan perubahan voucher?'),
+      message: t('Perubahan yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang perubahan'),
     });
   const closeEdit = async () => {
     if (!editDirty || (await confirmDiscardEdit())) {
@@ -105,27 +107,27 @@ export function VoucherDetailView({ id }: { id: string }) {
     if (updated) setVoucher(updated);
     else await browserVoucherClient.detail(id).then(setVoucher);
   });
-  if (!session || session.status === 'loading') return <Skeleton label="Memuat detail voucher" />;
-  if (error) return <AlertBanner tone="danger" title="Voucher tidak tersedia" message={error} />;
-  if (!voucher) return <Skeleton label="Memuat detail voucher" />;
+  if (!session || session.status === 'loading') return <Skeleton label={t('Memuat detail voucher')} />;
+  if (error) return <AlertBanner tone="danger" title={t('Voucher tidak tersedia')} message={error} />;
+  if (!voucher) return <Skeleton label={t('Memuat detail voucher')} />;
   return (
     <section className="grid gap-5" aria-labelledby="voucher-detail-title">
       <Link
         href="/workspace/vouchers"
         className="inline-flex items-center gap-2 text-sm font-semibold text-dd-forest no-underline"
       >
-        <ArrowLeft className="size-4" /> Kembali ke voucher
+        <ArrowLeft className="size-4" />{' '}{t('Kembali ke voucher')}
       </Link>
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-dd-line pb-5">
         <div>
           <p className="text-[13px] font-bold text-dd-forest">
-            Voucher & promo
+            {t('Voucher & promo')}
           </p>
           <h1 id="voucher-detail-title" className="mt-1 text-3xl font-semibold">
             {voucher.code}
           </h1>
           <p className="mt-2 text-sm text-dd-muted">
-            {voucher.name} · {voucher.branch?.name ?? 'Semua cabang'}
+            {voucher.name} · {voucher.branch?.name ?? t('Semua cabang')}
           </p>
         </div>
         <Badge
@@ -137,12 +139,12 @@ export function VoucherDetailView({ id }: { id: string }) {
                 : 'warning'
           }
         >
-          {statusLabel[voucher.status]}
+          {t(statusLabel[voucher.status] ?? '')}
         </Badge>
       </header>
       <Panel className="grid gap-4 p-5 sm:grid-cols-2">
         <div>
-          <span className="text-xs text-dd-muted">Diskon</span>
+          <span className="text-xs text-dd-muted">{t('Diskon')}</span>
           <strong className="mt-1 block">
             {(String(voucher.discountType).toUpperCase() === 'PERCENTAGE' ||
             String(voucher.discountType).toUpperCase() === 'PERCENT' ||
@@ -152,50 +154,50 @@ export function VoucherDetailView({ id }: { id: string }) {
           </strong>
         </div>
         <div>
-          <span className="text-xs text-dd-muted">Periode</span>
+          <span className="text-xs text-dd-muted">{t('Periode')}</span>
           <strong className="mt-1 block">
-            {new Date(voucher.activeFrom).toLocaleString('id-ID')} –{' '}
+            {new Date(voucher.activeFrom).toLocaleString(localeIntl(bahasa))} –{' '}
             {voucher.activeUntil
-              ? new Date(voucher.activeUntil).toLocaleString('id-ID')
-              : 'tanpa batas'}
+              ? new Date(voucher.activeUntil).toLocaleString(localeIntl(bahasa))
+              : t('tanpa batas')}
           </strong>
         </div>
         <div>
-          <span className="text-xs text-dd-muted">Minimum pembelian</span>
+          <span className="text-xs text-dd-muted">{t('Minimum pembelian')}</span>
           <strong className="mt-1 block">
             Rp {(voucher.minimumPurchaseRp ?? 0).toLocaleString('id-ID')}
           </strong>
         </div>
         <div>
-          <span className="text-xs text-dd-muted">Penggunaan</span>
+          <span className="text-xs text-dd-muted">{t('Penggunaan')}</span>
           <strong className="mt-1 block">
             {voucher.redeemedCount ?? 0}
             {(voucher.totalUsageLimit ?? 0) > 0 ? ` / ${voucher.totalUsageLimit}` : ''}
           </strong>
         </div>
         <div className="sm:col-span-2">
-          <span className="text-xs text-dd-muted">Cakupan paket</span>
+          <span className="text-xs text-dd-muted">{t('Cakupan paket')}</span>
           <strong className="mt-1 block">
             {voucher.packages?.length
               ? voucher.packages.map((item) => item.name).join(', ')
-              : 'Semua paket'}
+              : t('Semua paket')}
           </strong>
         </div>
         <div>
-          <span className="text-xs text-dd-muted">Cakupan tipe kelas</span>
-          <strong className="mt-1 block">{voucher.classType?.name ?? 'Semua tipe kelas'}</strong>
+          <span className="text-xs text-dd-muted">{t('Cakupan tipe kelas')}</span>
+          <strong className="mt-1 block">{voucher.classType?.name ?? t('Semua tipe kelas')}</strong>
         </div>
         <div>
-          <span className="text-xs text-dd-muted">Sisa kuota</span>
+          <span className="text-xs text-dd-muted">{t('Sisa kuota')}</span>
           <strong className="mt-1 block">
             {voucher.totalUsageLimit == null || voucher.totalUsageLimit === 0
-              ? 'Tanpa batas'
+              ? t('Tanpa batas')
               : Math.max(0, (voucher.totalUsageLimit ?? 0) - (voucher.redeemedCount ?? 0))}
           </strong>
         </div>
         {voucher.description && (
           <div className="sm:col-span-2">
-            <span className="text-xs text-dd-muted">Deskripsi</span>
+            <span className="text-xs text-dd-muted">{t('Deskripsi')}</span>
             <p className="mt-1 text-sm">{voucher.description}</p>
           </div>
         )}
@@ -207,47 +209,47 @@ export function VoucherDetailView({ id }: { id: string }) {
             leadingIcon={<Pencil className="size-4" aria-hidden="true" />}
             onClick={() => setEditOpen(true)}
           >
-            Edit konfigurasi
+            {t('Edit konfigurasi')}
           </Button>
           {/* Kedaluwarsa/kuota habis tetap "menyala" di data, jadi hanya PAUSED yang perlu diaktifkan. */}
           {voucher.status === 'PAUSED' && (
             <Button disabled={busy} onClick={() => void lifecycle.activate(voucher)}>
-              Aktifkan
+              {t('Aktifkan')}
             </Button>
           )}
           {voucher.status === 'ACTIVE' && (
             <Button variant="secondary" disabled={busy} onClick={() => lifecycle.open(voucher, 'deactivate')}>
-              Jeda
+              {t('Jeda')}
             </Button>
           )}
           <Button variant="secondary" disabled={busy} onClick={() => lifecycle.open(voucher, 'archive')}>
-            Arsipkan
+            {t('Arsipkan')}
           </Button>
           <Button variant="danger" disabled={busy} onClick={() => lifecycle.open(voucher, 'delete')}>
-            Hapus
+            {t('Hapus')}
           </Button>
         </div>
       )}
       {canManage && voucher.status === 'ARCHIVED' && (
         <div className="flex flex-wrap gap-2">
           <Button disabled={busy} onClick={() => void lifecycle.activate(voucher)}>
-            Buka arsip &amp; aktifkan
+            {t('Buka arsip & aktifkan')}
           </Button>
           <Button variant="danger" disabled={busy} onClick={() => lifecycle.open(voucher, 'delete')}>
-            Hapus
+            {t('Hapus')}
           </Button>
         </div>
       )}
       {lifecycle.dialog}
       <Panel className="overflow-hidden p-0">
         <div className="border-b border-dd-line px-5 py-4">
-          <h2 className="text-lg font-semibold">Riwayat penggunaan</h2>
+          <h2 className="text-lg font-semibold">{t('Riwayat penggunaan')}</h2>
           <p className="mt-1 text-sm text-dd-muted">
-            Pesanan yang menggunakan snapshot voucher ini.
+            {t('Pesanan yang menggunakan snapshot voucher ini.')}
           </p>
         </div>
         {!redemptions?.items.length ? (
-          <p className="px-5 py-6 text-sm text-dd-muted">Belum ada penggunaan voucher.</p>
+          <p className="px-5 py-6 text-sm text-dd-muted">{t('Belum ada penggunaan voucher.')}</p>
         ) : (
           <div className="divide-y divide-dd-line">
             {redemptions.items.map((item) => (
@@ -262,11 +264,11 @@ export function VoucherDetailView({ id }: { id: string }) {
                 <div>
                   <strong className="block">{item.purchase.branch.name}</strong>
                   <span className="text-dd-muted">
-                    {new Date(item.redeemedAt).toLocaleString('id-ID')}
+                    {new Date(item.redeemedAt).toLocaleString(localeIntl(bahasa))}
                   </span>
                 </div>
                 <strong className="text-dd-forest">
-                  − Rp {(item.discountRp ?? 0).toLocaleString('id-ID')}
+                  − Rp {(item.discountRp ?? 0).toLocaleString('id-ID')} {/* i18n-abaikan: format Rupiah */}
                 </strong>
               </div>
             ))}
@@ -292,9 +294,9 @@ export function VoucherDetailView({ id }: { id: string }) {
         </div>
       </Panel>
       <Panel className="p-5">
-        <h2 className="text-lg font-semibold">Aktivitas audit</h2>
+        <h2 className="text-lg font-semibold">{t('Aktivitas audit')}</h2>
         {!voucher.auditActivity?.length ? (
-          <p className="mt-3 text-sm text-dd-muted">Belum ada perubahan tercatat.</p>
+          <p className="mt-3 text-sm text-dd-muted">{t('Belum ada perubahan tercatat.')}</p>
         ) : (
           <ol className="mt-3 grid gap-2">
             {voucher.auditActivity.map((item) => (
@@ -306,7 +308,7 @@ export function VoucherDetailView({ id }: { id: string }) {
                     .replace(/^./u, (value) => value.toUpperCase())}
                 </span>
                 <time className="text-xs text-dd-muted">
-                  {new Date(item.occurredAt).toLocaleString('id-ID')}
+                  {new Date(item.occurredAt).toLocaleString(localeIntl(bahasa))}
                 </time>
               </li>
             ))}
@@ -315,7 +317,7 @@ export function VoucherDetailView({ id }: { id: string }) {
       </Panel>
       <Drawer
         open={editOpen}
-        title="Edit voucher"
+        title={t('Edit voucher')}
         onClose={() => {
           setEditDirty(false);
           setEditOpen(false);
@@ -331,10 +333,10 @@ export function VoucherDetailView({ id }: { id: string }) {
               onClick={() => void closeEdit()}
               disabled={busy}
             >
-              Batal
+              {t('Batal')}
             </Button>
             <Button type="submit" form="voucher-edit-form" loading={busy}>
-              Simpan perubahan
+              {t('Simpan perubahan')}
             </Button>
           </div>
         }
@@ -349,10 +351,10 @@ export function VoucherDetailView({ id }: { id: string }) {
             const data = new FormData(event.currentTarget);
             const accepted = await feedback.confirm({
               tone: 'warning',
-              title: 'Simpan perubahan voucher?',
+              title: t('Simpan perubahan voucher?'),
               message:
-                'Pesanan lama tetap memakai snapshot sebelumnya. Perubahan hanya berlaku untuk pemakaian berikutnya.',
-              confirmLabel: 'Simpan perubahan',
+                t('Pesanan lama tetap memakai snapshot sebelumnya. Perubahan hanya berlaku untuk pemakaian berikutnya.'),
+              confirmLabel: t('Simpan perubahan'),
             });
             if (!accepted) return;
             setBusy(true);
@@ -396,29 +398,29 @@ export function VoucherDetailView({ id }: { id: string }) {
               setEditOpen(false);
               feedback.showToast({
                 tone: 'success',
-                title: 'Voucher diperbarui',
-                message: 'Konfigurasi baru berlaku untuk validasi berikutnya.',
+                title: t('Voucher diperbarui'),
+                message: t('Konfigurasi baru berlaku untuk validasi berikutnya.'),
               });
             } catch {
-              setEditFailure('Data mungkin telah berubah. Muat ulang lalu coba kembali.');
+              setEditFailure(t('Data mungkin telah berubah. Muat ulang lalu coba kembali.'));
             } finally {
               setBusy(false);
             }
           }}
         >
           {editFailure && (
-            <AlertBanner tone="danger" title="Voucher belum diperbarui" message={editFailure} />
+            <AlertBanner tone="danger" title={t('Voucher belum diperbarui')} message={editFailure} />
           )}
-          <TextInput name="code" label="Kode voucher" required defaultValue={voucher.code} />
-          <TextInput name="name" label="Nama voucher" required defaultValue={voucher.name} />
-          <Textarea name="description" label="Deskripsi" defaultValue={voucher.description ?? ''} />
-          <SelectInput name="discountType" label="Tipe diskon" defaultValue={voucher.discountType}>
-            <option value="PERCENTAGE">Persentase</option>
-            <option value="FIXED_AMOUNT">Nominal tetap</option>
+          <TextInput name="code" label={t('Kode voucher')} required defaultValue={voucher.code} />
+          <TextInput name="name" label={t('Nama voucher')} required defaultValue={voucher.name} />
+          <Textarea name="description" label={t('Deskripsi')} defaultValue={voucher.description ?? ''} />
+          <SelectInput name="discountType" label={t('Tipe diskon')} defaultValue={voucher.discountType}>
+            <option value="PERCENTAGE">{t('Persentase')}</option>
+            <option value="FIXED_AMOUNT">{t('Nominal tetap')}</option>
           </SelectInput>
           <TextInput
             name="discountValue"
-            label="Nilai diskon"
+            label={t('Nilai diskon')}
             type="number"
             min={1}
             required
@@ -426,21 +428,21 @@ export function VoucherDetailView({ id }: { id: string }) {
           />
           <TextInput
             name="minimumPurchaseRp"
-            label="Minimum pembelian"
+            label={t('Minimum pembelian')}
             type="number"
             min={0}
             defaultValue={voucher.minimumPurchaseRp}
           />
           <TextInput
             name="maxDiscountRp"
-            label="Batas maksimum diskon"
+            label={t('Batas maksimum diskon')}
             type="number"
             min={0}
             defaultValue={voucher.maxDiscountRp ?? ''}
           />
           <TextInput
             name="activeFrom"
-            label="Mulai aktif"
+            label={t('Mulai aktif')}
             type="datetime-local"
             required
             defaultValue={(() => {
@@ -450,7 +452,7 @@ export function VoucherDetailView({ id }: { id: string }) {
           />
           <TextInput
             name="activeUntil"
-            label="Berakhir"
+            label={t('Berakhir')}
             type="datetime-local"
             defaultValue={
               voucher.activeUntil
@@ -463,22 +465,22 @@ export function VoucherDetailView({ id }: { id: string }) {
           />
           <TextInput
             name="totalUsageLimit"
-            label="Kuota total"
+            label={t('Kuota total')}
             type="number"
             min={0}
             defaultValue={voucher.totalUsageLimit ?? ''}
           />
           <TextInput
             name="perCustomerUsageLimit"
-            label="Batas per pelanggan"
+            label={t('Batas per pelanggan')}
             type="number"
             min={0}
             defaultValue={voucher.perCustomerUsageLimit ?? ''}
           />
           <SearchSelect
-            label="Cakupan cabang"
+            label={t('Cakupan cabang')}
             value={editBranchId}
-            placeholder="Semua cabang"
+            placeholder={t('Semua cabang')}
             options={(session.session?.branches ?? []).map((branch) => ({
               id: branch.id,
               label: branch.name,
@@ -490,9 +492,9 @@ export function VoucherDetailView({ id }: { id: string }) {
                   selectedPackageIds.length > 0 &&
                   !(await feedback.confirm({
                     tone: 'warning',
-                    title: 'Ganti cakupan cabang?',
-                    message: 'Pilihan paket yang sudah dipilih akan dikosongkan.',
-                    confirmLabel: 'Ganti cabang',
+                    title: t('Ganti cakupan cabang?'),
+                    message: t('Pilihan paket yang sudah dipilih akan dikosongkan.'),
+                    confirmLabel: t('Ganti cabang'),
                   }))
                 )
                   return;
@@ -507,9 +509,9 @@ export function VoucherDetailView({ id }: { id: string }) {
           />
           <SearchSelect
             name="classTypeId"
-            label="Cakupan tipe kelas"
+            label={t('Cakupan tipe kelas')}
             value={editClassTypeId}
-            placeholder="Semua tipe kelas"
+            placeholder={t('Semua tipe kelas')}
             options={classTypes.map((item) => ({ id: item.id, label: item.name }))}
             onChange={(classTypeId) => {
               void (async () => {
@@ -517,9 +519,9 @@ export function VoucherDetailView({ id }: { id: string }) {
                   selectedPackageIds.length > 0 &&
                   !(await feedback.confirm({
                     tone: 'warning',
-                    title: 'Ganti cakupan tipe kelas?',
-                    message: 'Pilihan paket yang sudah dipilih akan dikosongkan.',
-                    confirmLabel: 'Ganti tipe kelas',
+                    title: t('Ganti cakupan tipe kelas?'),
+                    message: t('Pilihan paket yang sudah dipilih akan dikosongkan.'),
+                    confirmLabel: t('Ganti tipe kelas'),
                   }))
                 )
                   return;
@@ -530,9 +532,9 @@ export function VoucherDetailView({ id }: { id: string }) {
             }}
           />
           <AsyncMultiSearchSelect
-            label="Cakupan paket"
-            description="Tanpa pilihan berarti semua paket dalam cakupan cabang dan tipe kelas."
-            placeholder="Cari dan pilih paket"
+            label={t('Cakupan paket')}
+            description={t('Tanpa pilihan berarti semua paket dalam cakupan cabang dan tipe kelas.')}
+            placeholder={t('Cari dan pilih paket')}
             value={selectedPackageIds}
             selectedOptions={packageOptions.map((item) => ({
               id: item.id,
@@ -568,10 +570,10 @@ export function VoucherDetailView({ id }: { id: string }) {
           />
           <TextInput
             name="reason"
-            label="Alasan perubahan"
+            label={t('Alasan perubahan')}
             minLength={3}
             required
-            placeholder="Contoh: Penyesuaian promo Agustus"
+            placeholder={t('Contoh: Penyesuaian promo Agustus')}
           />
         </form>
       </Drawer>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '../actions';
 import { Modal } from '../app-feedback';
 import { Textarea } from '../forms';
+import { useBahasa } from '../../lib/bahasa';
 
 /**
  * Dialog konfirmasi dengan alasan (wajib, atau opsional bila `optional`) untuk aksi staf yang tercatat (batalkan booking, bekukan paket, …).
@@ -45,6 +46,7 @@ export function ReasonDialog({
   /** Isian tambahan di atas alasan (mis. jumlah hari perpanjangan). */
   children?: React.ReactNode;
 }) {
+  const { t } = useBahasa();
   const [reason, setReason] = useState('');
   useEffect(() => {
     if (open) setReason('');
@@ -64,7 +66,7 @@ export function ReasonDialog({
       footer={
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
-            Batal
+            {t('Batal')}
           </Button>
           <Button
             type="button"
@@ -81,12 +83,19 @@ export function ReasonDialog({
       <div className="grid gap-4">
         {children}
         <Textarea
-          label={optional ? `${label} (opsional)` : label}
+          label={optional ? t('{label} (opsional)', { label: t(label) }) : t(label)}
           value={reason}
           maxLength={maxLength}
-          placeholder={optional ? `Boleh dikosongkan; bila diisi minimal ${minLength} karakter` : `Minimal ${minLength} karakter`}
+          placeholder={
+            optional
+              ? t('Boleh dikosongkan; bila diisi minimal {min} karakter', { min: minLength })
+              : t('Minimal {min} karakter', { min: minLength })
+          }
           onChange={(event) => setReason(event.target.value)}
-          description={`${trimmed.length}/${maxLength} karakter. Alasan tersimpan pada catatan.`}
+          description={t('{jumlah}/{maks} karakter. Alasan tersimpan pada catatan.', {
+            jumlah: trimmed.length,
+            maks: maxLength,
+          })}
         />
         {error && (
           <p role="alert" className="text-sm text-dd-danger">

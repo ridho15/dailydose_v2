@@ -26,6 +26,7 @@ import {
   Textarea,
   TextInput,
 } from '../components/forms';
+import { useBahasa, localeIntl, bahasaAktif, tr } from '../lib/bahasa';
 
 type PackageOption = LedgerBalance & { label: string; description: string };
 type PackageStatus = '' | 'ACTIVE' | 'EXPIRED' | 'INACTIVE' | 'DEPLETED' | 'FROZEN';
@@ -43,8 +44,9 @@ const packageStatus: Record<
 };
 
 const getPackageStatusInfo = (status?: string | null) => {
-  if (!status) return { label: 'Tidak aktif', tone: 'neutral' as const };
-  return packageStatus[status] ?? { label: status, tone: 'neutral' as const };
+  if (!status) return { label: tr('Tidak aktif'), tone: 'neutral' as const };
+  const info = packageStatus[status];
+  return info ? { ...info, label: tr(info.label) } : { label: status, tone: 'neutral' as const };
 };
 
 const adjustmentStatus: Record<
@@ -57,8 +59,9 @@ const adjustmentStatus: Record<
 };
 
 const getAdjustmentStatusInfo = (status?: string | null) => {
-  if (!status) return { label: 'Menunggu', tone: 'warning' as const };
-  return adjustmentStatus[status] ?? { label: status, tone: 'neutral' as const };
+  if (!status) return { label: tr('Menunggu'), tone: 'warning' as const };
+  const info = adjustmentStatus[status];
+  return info ? { ...info, label: tr(info.label) } : { label: status, tone: 'neutral' as const };
 };
 
 const adjustmentReasonLabels: Record<string, string> = {
@@ -87,7 +90,7 @@ function date(value: Date | string | null | undefined, withTime = false) {
   if (!value) return '—';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '—';
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     dateStyle: 'medium',
     ...(withTime ? { timeStyle: 'short' as const } : {}),
     timeZone: 'Asia/Jakarta',
@@ -102,18 +105,19 @@ function safeIsoDate(value?: string | null, endOfDay = false): string | undefine
 }
 
 function BalanceValues({ item }: { item: LedgerBalance }) {
+  const { t } = useBahasa();
   return (
     <div className="grid grid-cols-3 gap-2 text-center">
       <div>
-        <span className="block text-xs text-dd-muted">Saldo</span>
+        <span className="block text-xs text-dd-muted">{t('Saldo')}</span>
         <strong>{item.ledgerBalance}</strong>
       </div>
       <div>
-        <span className="block text-xs text-dd-muted">Tertahan</span>
+        <span className="block text-xs text-dd-muted">{t('Tertahan')}</span>
         <strong>{item.reserved}</strong>
       </div>
       <div>
-        <span className="block text-xs text-dd-muted">Tersedia</span>
+        <span className="block text-xs text-dd-muted">{t('Tersedia')}</span>
         <strong className="text-dd-success">{item.available}</strong>
       </div>
     </div>
@@ -176,6 +180,7 @@ export function LedgerView({
   }): void;
   onAdjustmentPageNumberChange?(page: number): void;
 }) {
+  const { t } = useBahasa();
   const [branchId, setBranchId] = useActiveBranchState();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -384,8 +389,8 @@ export function LedgerView({
       const result = await client.list(branchId || undefined, undefined, query, 'ACTIVE,DEPLETED');
       return result.items.map((item) => ({
         ...item,
-        label: `${item.customer?.displayName ?? 'Pelanggan'} · ${item.packageName ?? 'Paket'}`,
-        description: `${item.branchName ?? 'Cabang'} · ${item.status === 'DEPLETED' || item.available <= 0 ? 'saldo 0 sesi (habis)' : `tersedia ${item.available} sesi`} · berakhir ${date(item.expiryAt)}`,
+        label: `${item.customer?.displayName ?? tr('Pelanggan')} · ${item.packageName ?? tr('Paket')}`,
+        description: tr('{cabang} · {saldo} · berakhir {expiryAt}', { cabang: item.branchName ?? tr('Cabang'), saldo: item.status === 'DEPLETED' || item.available <= 0 ? tr('saldo 0 sesi (habis)') : tr('tersedia {available} sesi', { available: item.available }), expiryAt: date(item.expiryAt) }),
       }));
     },
     [branchId, client],
@@ -456,9 +461,9 @@ export function LedgerView({
   const confirmDiscardRequest = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan penyesuaian sesi?',
-      message: 'Pelanggan, paket, dan perubahan sesi yang dipilih akan dikosongkan.',
-      confirmLabel: 'Buang input',
+      title: t('Batalkan penyesuaian sesi?'),
+      message: t('Pelanggan, paket, dan perubahan sesi yang dipilih akan dikosongkan.'),
+      confirmLabel: t('Buang input'),
     });
   const closeRequest = async () => {
     if (!requestDirty || (await confirmDiscardRequest())) {
@@ -474,9 +479,9 @@ export function LedgerView({
     const isDirect = canDecide && Boolean(client.directAdjustment);
     const accepted = await feedback.confirm({
       tone: projectedAvailable < 0 ? 'danger' : 'warning',
-      title: isDirect ? 'Konfirmasi penyesuaian sesi langsung' : 'Konfirmasi permintaan penyesuaian',
-      message: `${selectedPackage.customer?.displayName ?? 'Pelanggan'} · ${selectedPackage.packageName} · perubahan ${quantity} sesi · saldo tersedia setelah perubahan ${projectedAvailable} sesi · cakupan ${selectedPackage.branchName ?? 'cabang aktif'} · alasan ${adjustmentReasonLabels[reasonCode] ?? 'tercatat'}.`,
-      confirmLabel: isDirect ? 'Terapkan sekarang (Posting)' : 'Buat permintaan',
+      title: isDirect ? t('Konfirmasi penyesuaian sesi langsung') : t('Konfirmasi permintaan penyesuaian'),
+      message: t('{nama} · {packageName} · perubahan {quantity} sesi · saldo tersedia setelah perubahan {projectedAvailable} sesi · cakupan {cabang} · alasan {alasan}.', { nama: selectedPackage.customer?.displayName ?? t('Pelanggan'), packageName: selectedPackage.packageName ?? '', quantity, projectedAvailable, cabang: selectedPackage.branchName ?? t('cabang aktif'), alasan: t(adjustmentReasonLabels[reasonCode] ?? 'tercatat') }),
+      confirmLabel: isDirect ? t('Terapkan sekarang (Posting)') : t('Buat permintaan'),
     });
     if (!accepted) return;
     await runMutation(async () => {
@@ -503,8 +508,8 @@ export function LedgerView({
       await refreshOperationalData();
       setMessage(
         isDirect
-          ? `Penyesuaian sesi (${Number(quantity) > 0 ? `+${quantity}` : quantity} sesi) berhasil diterapkan langsung ke saldo member.`
-          : 'Permintaan penyesuaian dibuat dan menunggu keputusan tanpa mengubah saldo.',
+          ? t('Penyesuaian sesi ({nilai} sesi) berhasil diterapkan langsung ke saldo member.', { nilai: Number(quantity) > 0 ? `+${quantity}` : quantity })
+          : t('Permintaan penyesuaian dibuat dan menunggu keputusan tanpa mengubah saldo.'),
       );
     });
   };
@@ -514,9 +519,9 @@ export function LedgerView({
     const reason = decision === 'approve' ? 'CORRECTION_VERIFIED' : decisionReason;
     const accepted = await feedback.confirm({
       tone: decision === 'approve' ? 'warning' : 'danger',
-      title: decision === 'approve' ? 'Setujui penyesuaian sesi' : 'Tolak penyesuaian sesi',
-      message: `${item.customer?.displayName ?? 'Pelanggan'} · perubahan ${item.quantity} sesi · proyeksi tersedia ${item.projectedAvailable ?? 'tidak tersedia'} · cakupan ${item.branch?.name ?? 'cabang aktif'} · alasan ${adjustmentReasonLabels[reason] ?? 'tercatat'} · versi ${item.version}.`,
-      confirmLabel: decision === 'approve' ? 'Setujui dan posting' : 'Tolak permintaan',
+      title: decision === 'approve' ? t('Setujui penyesuaian sesi') : t('Tolak penyesuaian sesi'),
+      message: t('{nama} · perubahan {quantity} sesi · proyeksi tersedia {proyeksi} · cakupan {cabang} · alasan {alasan} · versi {version}.', { nama: item.customer?.displayName ?? t('Pelanggan'), quantity: item.quantity, proyeksi: item.projectedAvailable ?? t('tidak tersedia'), cabang: item.branch?.name ?? t('cabang aktif'), alasan: t(adjustmentReasonLabels[reason] ?? 'tercatat'), version: item.version }),
+      confirmLabel: decision === 'approve' ? t('Setujui dan posting') : t('Tolak permintaan'),
     });
     if (!accepted) return;
     await runMutation(async () => {
@@ -538,7 +543,13 @@ export function LedgerView({
       setDecisionNote('');
       await refreshOperationalData();
       setMessage(
-        `Permintaan ${decision === 'approve' ? 'disetujui dan diposting' : 'ditolak'}${result.auditReference ? ` · referensi audit ${result.auditReference}` : ''}.`,
+        (decision === 'approve'
+          ? result.auditReference
+            ? t('Permintaan disetujui dan diposting · referensi audit {ref}.', { ref: result.auditReference })
+            : t('Permintaan disetujui dan diposting.')
+          : result.auditReference
+            ? t('Permintaan ditolak · referensi audit {ref}.', { ref: result.auditReference })
+            : t('Permintaan ditolak.')),
       );
     });
   };
@@ -548,7 +559,7 @@ export function LedgerView({
       {asSection ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="ledger-title" className="m-0 text-[22px] font-semibold text-dd-ink">
-            Permintaan dan riwayat
+            {t('Permintaan dan riwayat')}
           </h2>
           <Button
             variant="secondary"
@@ -556,17 +567,17 @@ export function LedgerView({
             leadingIcon={<RefreshCw className="size-4" aria-hidden="true" />}
             onClick={() => void refreshOperationalData()}
           >
-            Segarkan
+            {t('Segarkan')}
           </Button>
         </div>
       ) : (
         <AdminPageHeader
-          title={adjustmentsOnly ? 'Penyesuaian Sesi' : 'Sesi Pelanggan'}
+          title={adjustmentsOnly ? t('Penyesuaian Sesi') : t('Sesi Pelanggan')}
           titleId="ledger-title"
           description={
             adjustmentsOnly
-              ? 'Permintaan tidak langsung mengubah saldo dan harus diputuskan pihak berizin yang berbeda dari pemohon. Tinjau sesuai hak akses dan cakupan cabang.'
-              : 'Pantau saldo paket, sesi terpakai, tertahan, dan tersedia berdasarkan catatan sesi resmi.'
+              ? t('Permintaan tidak langsung mengubah saldo dan harus diputuskan pihak berizin yang berbeda dari pemohon. Tinjau sesuai hak akses dan cakupan cabang.')
+              : t('Pantau saldo paket, sesi terpakai, tertahan, dan tersedia berdasarkan catatan sesi resmi.')
           }
           actions={
             <Button
@@ -575,7 +586,7 @@ export function LedgerView({
               leadingIcon={<RefreshCw className="size-4" aria-hidden="true" />}
               onClick={() => void refreshOperationalData()}
             >
-              Segarkan
+              {t('Segarkan')}
             </Button>
           }
         />
@@ -584,10 +595,10 @@ export function LedgerView({
       {!adjustmentsOnly && (
         <Tabs
           items={[
-            { value: 'balances', label: 'Saldo & Riwayat', count: summary?.packageCount },
+            { value: 'balances', label: t('Saldo & Riwayat'), count: summary?.packageCount },
             {
               value: 'adjustments',
-              label: 'Penyesuaian Sesi',
+              label: t('Penyesuaian Sesi'),
               count: adjustmentMode === 'PENDING' ? adjustments.length : undefined,
             },
           ]}
@@ -603,7 +614,7 @@ export function LedgerView({
       {!adjustmentsOnly && workspaceTab === 'balances' && (
         <>
           <FilterBar
-            label="Filter saldo paket"
+            label={t('Filter saldo paket')}
             applying={loading}
             onApply={applyFilters}
             onReset={resetFilters}
@@ -612,83 +623,83 @@ export function LedgerView({
             {injectedAccess && !sessionContext && (
               <TextInput
                 wrapperClassName="min-w-52"
-                label="Cabang"
+                label={t('Cabang')}
                 value={branchId}
                 onChange={(event) => setBranchId(event.target.value)}
-                placeholder="ID cabang untuk pengujian"
+                placeholder={t('ID cabang untuk pengujian')}
               />
             )}
             <TextInput
               wrapperClassName="min-w-64 flex-1"
-              label="Cari pelanggan atau paket"
+              label={t('Cari pelanggan atau paket')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Nama pelanggan, paket, atau tipe kelas"
+              placeholder={t('Nama pelanggan, paket, atau tipe kelas')}
             />
             <SelectInput
               wrapperClassName="min-w-44"
-              label="Status paket"
+              label={t('Status paket')}
               value={status}
               onChange={(event) => setStatus(event.target.value as PackageStatus)}
             >
-              <option value="">Semua status</option>
-              <option value="ACTIVE">Aktif</option>
-              <option value="EXPIRED">Berakhir</option>
-              <option value="DEPLETED">Habis</option>
-              <option value="FROZEN">Dibekukan</option>
-              <option value="INACTIVE">Tidak aktif</option>
+              <option value="">{t('Semua status')}</option>
+              <option value="ACTIVE">{t('Aktif')}</option>
+              <option value="EXPIRED">{t('Berakhir')}</option>
+              <option value="DEPLETED">{t('Habis')}</option>
+              <option value="FROZEN">{t('Dibekukan')}</option>
+              <option value="INACTIVE">{t('Tidak aktif')}</option>
             </SelectInput>
           </FilterBar>
 
           {summary ? (
             <section
               className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-              aria-label="Ringkasan sesi"
+              aria-label={t('Ringkasan sesi')}
             >
               <StatCard
-                label="Paket aktif"
+                label={t('Paket aktif')}
                 value={(summary.activePackageCount ?? summary.packageCount).toLocaleString('id-ID')}
-                helper={`${summary.expiringSoon ?? 0} segera berakhir`}
+                helper={t('{jumlah} segera berakhir', { jumlah: summary.expiringSoon ?? 0 })}
               />
               <StatCard
-                label="Sesi tertahan"
+                label={t('Sesi tertahan')}
                 value={summary.reserved.toLocaleString('id-ID')}
                 tone="warning"
               />
               <StatCard
-                label="Sesi tersedia"
+                label={t('Sesi tersedia')}
                 value={summary.available.toLocaleString('id-ID')}
                 tone="success"
               />
               <StatCard
-                label="Sesi terpakai"
+                label={t('Sesi terpakai')}
                 value={(summary.usedSessions ?? 0).toLocaleString('id-ID')}
               />
             </section>
           ) : (
-            <Skeleton label="Memuat ringkasan sesi" />
+            <Skeleton label={t('Memuat ringkasan sesi')} />
           )}
 
           <Panel className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dd-line px-5 py-4">
               <div>
-                <h2 className="font-semibold text-dd-ink">Paket dan saldo pelanggan</h2>
+                <h2 className="font-semibold text-dd-ink">{t('Paket dan saldo pelanggan')}</h2>
                 <p className="mt-1 text-sm text-dd-muted">
-                  Pilih paket untuk melihat histori sesi secara lengkap.
+                  {t('Pilih paket untuk melihat histori sesi secara lengkap.')}
                 </p>
               </div>
-              {summary && <Badge tone="info">{summary.packageCount} paket</Badge>}
+              {summary && <Badge tone="info">{t('{packageCount} paket', { packageCount: summary.packageCount })}</Badge>}
             </div>
 
             {loading && items.length === 0 ? (
               <div className="p-5">
-                <Skeleton label="Memuat paket pelanggan" />
+                <Skeleton label={t('Memuat paket pelanggan')} />
               </div>
             ) : items.length === 0 ? (
               <div className="p-5">
                 <EmptyState
-                  title="Paket pelanggan tidak ditemukan"
-                  description="Ubah cabang atau filter pencarian untuk melihat data lainnya."
+                  title={t('Paket pelanggan tidak ditemukan')}
+                  description={t('Ubah cabang atau filter pencarian untuk melihat data lainnya.')}
                 />
               </div>
             ) : (
@@ -697,11 +708,11 @@ export function LedgerView({
                   <table className="w-full border-collapse text-left text-sm">
                     <thead className="bg-dd-surface-muted text-[13px] text-dd-muted">
                       <tr>
-                        <th className="px-5 py-3">Pelanggan</th>
-                        <th className="px-4 py-3">Paket</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3 text-center">Saldo / tertahan / tersedia</th>
-                        <th className="px-5 py-3 text-right">Aksi</th>
+                        <th className="px-5 py-3">{t('Pelanggan')}</th>
+                        <th className="px-4 py-3">{t('Paket')}</th>
+                        <th className="px-4 py-3">{t('Status')}</th>
+                        <th className="px-4 py-3 text-center">{t('Saldo / tertahan / tersedia')}</th>
+                        <th className="px-5 py-3 text-right">{t('Aksi')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-dd-line">
@@ -709,20 +720,19 @@ export function LedgerView({
                         <tr key={item.id} className="hover:bg-dd-surface-muted/60">
                           <td className="px-5 py-4">
                             <strong className="block text-dd-ink">
-                              {item.customer?.displayName ?? 'Pelanggan'}
+                              {item.customer?.displayName ?? t('Pelanggan')}
                             </strong>
                             <span className="mt-1 block text-xs text-dd-muted">
-                              {item.customer?.phoneMasked ?? 'Telepon tidak tersedia'} ·{' '}
-                              {item.branchName ?? 'Cabang'}
+                              {item.customer?.phoneMasked ?? t('Telepon tidak tersedia')} ·{' '}
+                              {item.branchName ?? t('Cabang')}
                             </span>
                           </td>
                           <td className="px-4 py-4">
                             <strong className="block text-dd-ink">
-                              {item.packageName ?? 'Paket'}
+                              {item.packageName ?? t('Paket')}
                             </strong>
                             <span className="mt-1 block text-xs text-dd-muted">
-                              {item.classTypeName ?? 'Semua tipe kelas'} · berakhir{' '}
-                              {date(item.expiryAt)}
+                              {item.classTypeName ?? t('Semua tipe kelas')}{' '}{t('· berakhir {expiryAt}', { expiryAt: date(item.expiryAt) })}
                             </span>
                           </td>
                           <td className="px-4 py-4">
@@ -739,7 +749,7 @@ export function LedgerView({
                               variant="ghost"
                               href={`/ledger/${item.id}?returnTo=${encodeURIComponent(returnTo)}`}
                             >
-                              Lihat detail
+                              {t('Lihat detail')}
                             </ButtonLink>
                           </td>
                         </tr>
@@ -748,16 +758,16 @@ export function LedgerView({
                   </table>
                 </div>
 
-                <ul className="divide-y divide-dd-line md:hidden" aria-label="Daftar saldo paket">
+                <ul className="divide-y divide-dd-line md:hidden" aria-label={t('Daftar saldo paket')}>
                   {items.map((item) => (
                     <li key={item.id} className="p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <strong className="text-dd-ink">
-                            {item.customer?.displayName ?? 'Pelanggan'}
+                            {item.customer?.displayName ?? t('Pelanggan')}
                           </strong>
                           <span className="mt-1 block text-xs text-dd-muted">
-                            {item.packageName ?? 'Paket'} · {item.branchName ?? 'Cabang'}
+                            {item.packageName ?? t('Paket')} · {item.branchName ?? t('Cabang')}
                           </span>
                         </div>
                         {(() => {
@@ -773,9 +783,9 @@ export function LedgerView({
                         className="w-full"
                         leadingIcon={<History className="size-4" aria-hidden="true" />}
                         href={`/ledger/${item.id}?returnTo=${encodeURIComponent(returnTo)}`}
-                        aria-label={`Lihat histori ${item.customer?.displayName ?? 'customer'} ${item.packageName ?? 'paket'}`}
+                        aria-label={t('Lihat histori {nama} {paket}', { nama: item.customer?.displayName ?? t('customer'), paket: item.packageName ?? t('paket') })}
                       >
-                        Lihat detail
+                        {t('Lihat detail')}
                       </ButtonLink>
                     </li>
                   ))}
@@ -797,7 +807,7 @@ export function LedgerView({
                 showPageNumbers={balanceTotalPages > 1}
                 hasPrevious={balancePage > 1 || Boolean(balanceCursor) || Boolean(previousCursor)}
                 hasNext={Boolean(nextCursor) || balancePage < balanceTotalPages}
-                totalLabel={`${balanceTotalItems || summary?.packageCount || items.length} paket pelanggan`}
+                totalLabel={t('{jumlah} paket pelanggan', { jumlah: balanceTotalItems || summary?.packageCount || items.length })}
                 onPageChange={(target) => {
                   setBalancePage(target);
                   setBalanceCursor('');
@@ -834,12 +844,11 @@ export function LedgerView({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[13px] font-bold text-dd-forest">
-                  Kontrol saldo
+                  {t('Kontrol saldo')}
                 </p>
-                <h2 className="mt-1 text-xl font-semibold text-dd-ink">Penyesuaian sesi</h2>
+                <h2 className="mt-1 text-xl font-semibold text-dd-ink">{t('Penyesuaian sesi')}</h2>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-dd-muted">
-                  Permintaan tidak langsung mengubah saldo dan harus diputuskan pihak berizin yang
-                  berbeda dari pemohon.
+                  {t('Permintaan tidak langsung mengubah saldo dan harus diputuskan pihak berizin yang berbeda dari pemohon.')}
                 </p>
               </div>
               <UsersRound className="size-6 text-dd-brass" aria-hidden="true" />
@@ -848,16 +857,14 @@ export function LedgerView({
 
           {canRequest && (
             <div className={adjustmentsOnly ? '' : 'mt-5'}>
-              <Button onClick={() => setRequestOpen(true)}>Buat permintaan penyesuaian</Button>
+              <Button onClick={() => setRequestOpen(true)}>{t('Buat permintaan penyesuaian')}</Button>
             </div>
           )}
 
           {canRequest && !isDirect && canDecide && (
             <div className={adjustmentsOnly ? '' : 'mt-3'}>
               <Feedback kind="status">
-                Anda dapat mengajukan sekaligus memutus penyesuaian. Pengajuan Anda sendiri tidak
-                dapat Anda setujui; pengajuan itu harus diputuskan oleh penyetuju lain agar
-                pemisahan tugas tetap terjaga.
+                {t('Anda dapat mengajukan sekaligus memutus penyesuaian. Pengajuan Anda sendiri tidak dapat Anda setujui; pengajuan itu harus diputuskan oleh penyetuju lain agar pemisahan tugas tetap terjaga.')}
               </Feedback>
             </div>
           )}
@@ -865,8 +872,7 @@ export function LedgerView({
           {canRequest && isDirect && (
             <div className={adjustmentsOnly ? '' : 'mt-3'}>
               <Feedback kind="status">
-                Sebagai Manager/Owner, Anda memiliki wewenang untuk langsung menyesuaikan saldo sesi
-                paket pelanggan secara langsung tanpa menunggu persetujuan pihak lain.
+                {t('Sebagai Manager/Owner, Anda memiliki wewenang untuk langsung menyesuaikan saldo sesi paket pelanggan secara langsung tanpa menunggu persetujuan pihak lain.')}
               </Feedback>
             </div>
           )}
@@ -874,8 +880,7 @@ export function LedgerView({
           {!canRequest && canDecide && (
             <div className={adjustmentsOnly ? '' : 'mt-5'}>
               <Feedback kind="status">
-                Anda berperan sebagai penyetuju. Permintaan dibuat oleh Admin dan harus diputuskan
-                oleh staf/manajer lain agar pemisahan tugas tetap terjaga.
+                {t('Anda berperan sebagai penyetuju. Permintaan dibuat oleh Admin dan harus diputuskan oleh staf/manajer lain agar pemisahan tugas tetap terjaga.')}
               </Feedback>
             </div>
           )}
@@ -883,7 +888,7 @@ export function LedgerView({
           {canReview && (
             <div className="mt-6">
               <FilterBar
-                label="Filter penyesuaian sesi"
+                label={t('Filter penyesuaian sesi')}
                 applying={adjustmentLoading}
                 onApply={applyAdjustmentFilters}
                 onReset={resetAdjustmentFilters}
@@ -893,17 +898,17 @@ export function LedgerView({
               >
                 <TextInput
                   wrapperClassName="min-w-56 flex-1"
-                  label="Cari pelanggan atau paket"
+                  label={t('Cari pelanggan atau paket')}
                   value={adjustmentSearch}
                   onChange={(event) => setAdjustmentSearch(event.target.value)}
                 />
                 <DateInput
-                  label="Dari tanggal"
+                  label={t('Dari tanggal')}
                   value={adjustmentFrom}
                   onChange={(event) => setAdjustmentFrom(event.target.value)}
                 />
                 <DateInput
-                  label="Sampai tanggal"
+                  label={t('Sampai tanggal')}
                   value={adjustmentUntil}
                   onChange={(event) => setAdjustmentUntil(event.target.value)}
                 />
@@ -911,21 +916,21 @@ export function LedgerView({
               {adjustmentSummary && (
                 <section
                   className="my-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-                  aria-label="Ringkasan penyesuaian sesi"
+                  aria-label={t('Ringkasan penyesuaian sesi')}
                 >
-                  <StatCard label="Total permintaan" value={String(adjustmentSummary.total)} />
+                  <StatCard label={t('Total permintaan')} value={String(adjustmentSummary.total)} />
                   <StatCard
-                    label="Menunggu keputusan"
+                    label={t('Menunggu keputusan')}
                     value={String(adjustmentSummary.pending)}
                     tone="warning"
                   />
                   <StatCard
-                    label="Diposting"
+                    label={t('Diposting')}
                     value={String(adjustmentSummary.posted)}
                     tone="success"
                   />
                   <StatCard
-                    label="Ditolak"
+                    label={t('Ditolak')}
                     value={String(adjustmentSummary.rejected)}
                     tone="danger"
                   />
@@ -933,8 +938,8 @@ export function LedgerView({
               )}
               <Tabs
                 items={[
-                  { value: 'PENDING', label: 'Menunggu keputusan' },
-                  { value: 'HISTORY', label: 'Riwayat' },
+                  { value: 'PENDING', label: t('Menunggu keputusan') },
+                  { value: 'HISTORY', label: t('Riwayat') },
                 ]}
                 value={adjustmentMode}
                 onChange={(value) => {
@@ -948,21 +953,21 @@ export function LedgerView({
 
               {adjustmentLoading && adjustments.length === 0 ? (
                 <div className="mt-4">
-                  <Skeleton label="Memuat penyesuaian sesi" />
+                  <Skeleton label={t('Memuat penyesuaian sesi')} />
                 </div>
               ) : adjustments.length === 0 ? (
                 <div className="mt-4">
                   <EmptyState
                     title={
                       adjustmentMode === 'PENDING'
-                        ? 'Tidak ada permintaan yang menunggu'
-                        : 'Belum ada riwayat keputusan'
+                        ? t('Tidak ada permintaan yang menunggu')
+                        : t('Belum ada riwayat keputusan')
                     }
-                    description="Data akan tampil sesuai cabang dan status yang dipilih."
+                    description={t('Data akan tampil sesuai cabang dan status yang dipilih.')}
                   />
                 </div>
               ) : (
-                <ul className="mt-4 grid gap-3" aria-label="Antrean adjustment">
+                <ul className="mt-4 grid gap-3" aria-label={t('Antrean adjustment')}>
                   {adjustments.map((item) => (
                     <li
                       key={item.id}
@@ -971,11 +976,11 @@ export function LedgerView({
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <strong className="text-dd-ink">
-                            {item.customer?.displayName ?? 'Pelanggan legacy'}
+                            {item.customer?.displayName ?? t('Pelanggan legacy')}
                           </strong>
                           <span className="mt-1 block text-sm text-dd-muted">
-                            {item.package?.name ?? 'Paket'} · {item.classType?.name ?? 'Tipe kelas'}{' '}
-                            · {item.branch?.name ?? 'Cabang'}
+                            {item.package?.name ?? t('Paket')} · {item.classType?.name ?? t('Tipe kelas')}{' '}
+                            · {item.branch?.name ?? t('Cabang')}
                           </span>
                         </div>
                         {(() => {
@@ -985,43 +990,45 @@ export function LedgerView({
                       </div>
                       <div className="mt-4 grid gap-3 rounded-dd-md bg-dd-surface-muted p-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
                         <span>
-                          <small className="block text-dd-muted">Perubahan</small>
+                          <small className="block text-dd-muted">{t('Perubahan')}</small>
                           <strong>{item.quantity > 0 ? `+${item.quantity}` : item.quantity}</strong>
                         </span>
                         <span>
-                          <small className="block text-dd-muted">Saldo saat diminta</small>
-                          <strong>{item.ledgerBalanceAtRequest ?? 'Legacy'}</strong>
+                          <small className="block text-dd-muted">{t('Saldo saat diminta')}</small>
+                          <strong>{item.ledgerBalanceAtRequest ?? t('Legacy')}</strong>
                         </span>
                         <span>
-                          <small className="block text-dd-muted">Tertahan sekarang</small>
+                          <small className="block text-dd-muted">{t('Tertahan sekarang')}</small>
                           <strong>{item.currentReserved ?? '—'}</strong>
                         </span>
                         <span>
-                          <small className="block text-dd-muted">Saldo sekarang</small>
+                          <small className="block text-dd-muted">{t('Saldo sekarang')}</small>
                           <strong>{item.currentBalance ?? '—'}</strong>
                         </span>
                         <span>
-                          <small className="block text-dd-muted">Proyeksi saldo</small>
+                          <small className="block text-dd-muted">{t('Proyeksi saldo')}</small>
                           <strong>{item.projectedLedgerBalance ?? '—'}</strong>
                         </span>
                         <span>
-                          <small className="block text-dd-muted">Proyeksi tersedia</small>
+                          <small className="block text-dd-muted">{t('Proyeksi tersedia')}</small>
                           <strong>{item.projectedAvailable ?? '—'}</strong>
                         </span>
                       </div>
                       <div className="mt-3 text-xs leading-5 text-dd-muted">
-                        Diminta oleh {item.requestedBy?.displayName ?? 'data legacy'} ·{' '}
+                        {t('Diminta oleh {nama}', { nama: item.requestedBy?.displayName ?? t('data legacy') })} ·{' '}
                         {date(item.createdAt, true)} ·{' '}
-                        {adjustmentReasonLabels[item.reasonCode] ?? 'Alasan tercatat'}
+                        {t(adjustmentReasonLabels[item.reasonCode] ?? 'Alasan tercatat')}
                         {item.decidedBy
-                          ? ` · diputuskan ${item.decidedBy.displayName} pada ${date(item.decidedAt, true)}`
+                          ? t(' · diputuskan {displayName} pada {decidedAt}', { displayName: item.decidedBy.displayName, decidedAt: date(item.decidedAt, true) })
                           : ''}
                       </div>
                       {item.eligibilityReason && item.status === 'PENDING' && (
                         <div className="mt-3">
                           <Feedback kind="warning">
-                            {eligibilityMessages[item.eligibilityReason] ??
-                              'Permintaan perlu diperiksa ulang sebelum diputuskan.'}
+                            {t(
+                              eligibilityMessages[item.eligibilityReason] ??
+                                'Permintaan perlu diperiksa ulang sebelum diputuskan.',
+                            )}
                           </Feedback>
                         </div>
                       )}
@@ -1030,7 +1037,7 @@ export function LedgerView({
                           variant="ghost"
                           href={`/ledger/adjustments/${item.id}?returnTo=${encodeURIComponent(returnTo)}`}
                         >
-                          Lihat detail
+                          {t('Lihat detail')}
                         </ButtonLink>
                       </div>
                       {item.status === 'PENDING' && canDecide && (
@@ -1043,7 +1050,7 @@ export function LedgerView({
                               setDecisionIntent({ item, decision: 'approve' });
                             }}
                           >
-                            Setujui
+                            {t('Setujui')}
                           </Button>
                           <Button
                             variant="secondary"
@@ -1054,11 +1061,11 @@ export function LedgerView({
                               setDecisionIntent({ item, decision: 'reject' });
                             }}
                           >
-                            Tolak
+                            {t('Tolak')}
                           </Button>
                           {isOwnRequest(item) && (
                             <span className="text-xs text-dd-muted">
-                              Diajukan oleh Anda — perlu penyetuju lain.
+                              {t('Diajukan oleh Anda — perlu penyetuju lain.')}
                             </span>
                           )}
                         </div>
@@ -1087,7 +1094,7 @@ export function LedgerView({
                     Boolean(adjustmentPreviousCursor)
                   }
                   hasNext={Boolean(adjustmentCursor) || adjustmentPage < adjustmentTotalPages}
-                  totalLabel={`${adjustmentTotalItems || adjustmentSummary?.total || adjustments.length} penyesuaian`}
+                  totalLabel={t('{jumlah} penyesuaian', { jumlah: adjustmentTotalItems || adjustmentSummary?.total || adjustments.length })}
                   onPageChange={(target) => {
                     setAdjustmentPage(target);
                     setActiveAdjustmentCursor('');
@@ -1138,11 +1145,11 @@ export function LedgerView({
 
       <Drawer
         open={requestOpen}
-        title={isDirect ? 'Penyesuaian sesi langsung (Manager/Owner)' : 'Buat permintaan penyesuaian'}
+        title={isDirect ? t('Penyesuaian sesi langsung (Manager/Owner)') : t('Buat permintaan penyesuaian')}
         description={
           isDirect
-            ? 'Penyesuaian sesi akan langsung diterapkan ke saldo sesi member secara instan tanpa perlu persetujuan lain.'
-            : 'Permintaan koreksi sesi akan diajukan ke manajer/staf berwenang untuk disetujui.'
+            ? t('Penyesuaian sesi akan langsung diterapkan ke saldo sesi member secara instan tanpa perlu persetujuan lain.')
+            : t('Permintaan koreksi sesi akan diajukan ke manajer/staf berwenang untuk disetujui.')
         }
         busy={mutationLoading}
         dirty={requestDirty}
@@ -1160,7 +1167,7 @@ export function LedgerView({
               disabled={mutationLoading}
               onClick={() => void closeRequest()}
             >
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               type="button"
@@ -1168,17 +1175,17 @@ export function LedgerView({
               disabled={!selectedPackage || !quantity || Number(quantity) === 0}
               onClick={() => void submitAdjustmentRequest()}
             >
-              {isDirect ? 'Tinjau dan terapkan sekarang' : 'Tinjau dan buat permintaan'}
+              {isDirect ? t('Tinjau dan terapkan sekarang') : t('Tinjau dan buat permintaan')}
             </Button>
           </div>
         }
       >
         <div className="grid gap-4">
           <AsyncSearchSelect
-            label="Cari pelanggan atau paket aktif"
+            label={t('Cari pelanggan atau paket aktif')}
             value={selectedPackage?.id ?? ''}
             selectedOption={selectedPackage}
-            placeholder="Ketik minimal 2 karakter"
+            placeholder={t('Ketik minimal 2 karakter')}
             loadOptions={searchPackages}
             onChange={(_id, option) => {
               setSelectedPackage(option as PackageOption | undefined);
@@ -1186,18 +1193,18 @@ export function LedgerView({
             }}
           />
           <TextInput
-            label="Perubahan sesi"
+            label={t('Perubahan sesi')}
             type="number"
             value={quantity}
             onChange={(event) => {
               setQuantity(event.target.value);
               requestIntent.current = undefined;
             }}
-            placeholder="Contoh: 2 atau -1"
-            description="Gunakan angka positif untuk menambah sesi (misal: 2), atau tanda minus untuk mengurangi sesi (misal: -1)."
+            placeholder={t('Contoh: 2 atau -1')}
+            description={t('Gunakan angka positif untuk menambah sesi (misal: 2), atau tanda minus untuk mengurangi sesi (misal: -1).')}
           />
           <SelectInput
-            label="Alasan"
+            label={t('Alasan')}
             value={reasonCode}
             onChange={(event) => {
               setReasonCode(event.target.value);
@@ -1211,19 +1218,19 @@ export function LedgerView({
               'SUPPORT_RECONCILIATION',
             ].map((code) => (
               <option key={code} value={code}>
-                {adjustmentReasonLabels[code]}
+                {t(adjustmentReasonLabels[code] ?? '')}
               </option>
             ))}
           </SelectInput>
           {selectedPackage && quantity && Number(quantity) !== 0 && (
             <div className="rounded-dd-md border border-dd-line bg-dd-surface-muted p-4 text-sm">
-              <strong className="block text-dd-ink">Proyeksi setelah perubahan</strong>
+              <strong className="block text-dd-ink">{t('Proyeksi setelah perubahan')}</strong>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <span>
-                  Saldo <strong>{selectedPackage.ledgerBalance + Number(quantity)}</strong>
+                  {t('Saldo')}{' '}<strong>{selectedPackage.ledgerBalance + Number(quantity)}</strong>
                 </span>
                 <span>
-                  Tersedia{' '}
+                  {t('Tersedia')}
                   <strong>
                     {selectedPackage.ledgerBalance + Number(quantity) - selectedPackage.reserved}
                   </strong>
@@ -1238,10 +1245,10 @@ export function LedgerView({
         open={Boolean(decisionIntent)}
         title={
           decisionIntent?.decision === 'approve'
-            ? 'Persetujuan penyesuaian'
-            : 'Penolakan penyesuaian'
+            ? t('Persetujuan penyesuaian')
+            : t('Penolakan penyesuaian')
         }
-        description="Keputusan dicatat dalam riwayat audit dan harus diputuskan oleh staf/manajer yang berbeda dari pembuat permintaan."
+        description={t('Keputusan dicatat dalam riwayat audit dan harus diputuskan oleh staf/manajer yang berbeda dari pembuat permintaan.')}
         busy={mutationLoading}
         dirty={Boolean(decisionNote)}
         onClose={() => {
@@ -1258,7 +1265,7 @@ export function LedgerView({
                 setDecisionNote('');
               }}
             >
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               variant={decisionIntent?.decision === 'reject' ? 'danger' : 'primary'}
@@ -1269,7 +1276,7 @@ export function LedgerView({
               }
               onClick={() => void submitAdjustmentDecision()}
             >
-              Konfirmasi keputusan
+              {t('Konfirmasi keputusan')}
             </Button>
           </div>
         }
@@ -1277,12 +1284,11 @@ export function LedgerView({
         {decisionIntent && (
           <div className="grid gap-4">
             <p className="text-sm leading-6 text-dd-muted">
-              {decisionIntent.item.customer?.displayName ?? 'Pelanggan'} · perubahan{' '}
-              {decisionIntent.item.quantity} · proyeksi tersedia{' '}
+              {t('{nama} · perubahan {quantity} · proyeksi tersedia', { nama: decisionIntent.item.customer?.displayName ?? t('Pelanggan'), quantity: decisionIntent.item.quantity })}
               {decisionIntent.item.projectedAvailable ?? '—'}.
             </p>
             <SelectInput
-              label="Alasan keputusan"
+              label={t('Alasan keputusan')}
               value={decisionReason}
               onChange={(event) => setDecisionReason(event.target.value)}
             >
@@ -1291,16 +1297,16 @@ export function LedgerView({
                 : ['INVALID_EVIDENCE', 'DUPLICATE_REQUEST', 'OUT_OF_SCOPE']
               ).map((code) => (
                 <option key={code} value={code}>
-                  {adjustmentReasonLabels[code]}
+                  {t(adjustmentReasonLabels[code] ?? '')}
                 </option>
               ))}
             </SelectInput>
             <Textarea
-              label="Catatan keputusan (opsional)"
+              label={t('Catatan keputusan (opsional)')}
               value={decisionNote}
               maxLength={500}
               onChange={(event) => setDecisionNote(event.target.value)}
-              description={`${decisionNote.length}/500 karakter. Catatan aman akan disimpan pada keputusan.`}
+              description={t('{length}/500 karakter. Catatan aman akan disimpan pada keputusan.', { length: decisionNote.length })}
             />
           </div>
         )}

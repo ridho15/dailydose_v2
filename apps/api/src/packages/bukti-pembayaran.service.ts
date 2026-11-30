@@ -20,6 +20,7 @@ import {
   pastikanPemilik,
   teksPendek,
 } from './bukti-aman';
+import { teks } from '../bahasa/bahasa';
 
 const MAKS_BUKTI_BYTE = 10_000_000;
 const digest = (v: string) => createHash('sha256').update(v).digest('hex');
@@ -150,8 +151,10 @@ export class PaymentProofService {
             eventKey: `payment.proof.uploaded:${purchase.id}:${id}`,
             category: 'PAYMENT',
             tone: 'INFO',
-            title: 'Bukti Pembayaran Baru',
-            message: `Bukti transfer baru diunggah untuk pesanan #${purchase.id.slice(0, 8)}. Silakan verifikasi.`,
+            title: teks('Bukti Pembayaran Baru'),
+            message: teks('Bukti transfer baru diunggah untuk pesanan #{pesanan}. Silakan verifikasi.', {
+              pesanan: purchase.id.slice(0, 8),
+            }),
             href: '/workspace/payments',
           })
           .catch(() => {});
@@ -164,8 +167,8 @@ export class PaymentProofService {
             eventKey: `payment.proof.submitted:${purchase.id}:${id}`,
             category: 'PAYMENT',
             tone: 'SUCCESS',
-            title: 'Bukti Pembayaran Diterima',
-            message: 'Bukti transfer Anda telah diterima dan sedang menunggu verifikasi oleh kasir.',
+            title: teks('Bukti Pembayaran Diterima'),
+            message: teks('Bukti transfer Anda telah diterima dan sedang menunggu verifikasi oleh kasir.'),
             href: `/orders/${purchase.id}`,
           })
           .catch(() => {});
@@ -268,8 +271,10 @@ export class PaymentProofService {
           eventKey: `payment.proof.reuploaded:${current.id}:${nextId}`,
           category: 'PAYMENT',
           tone: 'INFO',
-          title: 'Unggah Ulang Bukti Bayar',
-          message: `Bukti transfer revisi telah diunggah untuk pesanan #${current.id.slice(0, 8)}. Silakan verifikasi ulang.`,
+          title: teks('Unggah Ulang Bukti Bayar'),
+          message: teks('Bukti transfer revisi telah diunggah untuk pesanan #{pesanan}. Silakan verifikasi ulang.', {
+            pesanan: current.id.slice(0, 8),
+          }),
           href: '/workspace/payments',
         })
         .catch(() => {});

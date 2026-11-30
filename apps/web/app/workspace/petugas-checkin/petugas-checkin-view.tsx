@@ -7,6 +7,7 @@ import { Modal } from '../../components/app-feedback';
 import { SelectInput, TextInput } from '../../components/forms';
 import { Feedback, Skeleton } from '../../ui';
 import { useSessionContext } from '../../session-context';
+import { tr, useBahasa } from '../../lib/bahasa';
 
 export interface Petugas {
   userId: string;
@@ -26,18 +27,18 @@ export interface PetugasClient {
 }
 
 export const browserPetugasClient: PetugasClient = {
-  daftar: () => apiFetch('/checkin-staff', { label: 'Memuat petugas check-in…' }),
-  buat: (input) => apiFetch('/checkin-staff', { method: 'POST', body: JSON.stringify(input), label: 'Membuat akun petugas…' }),
+  daftar: () => apiFetch('/checkin-staff', { label: tr('Memuat petugas check-in…') }),
+  buat: (input) => apiFetch('/checkin-staff', { method: 'POST', body: JSON.stringify(input), label: tr('Membuat akun petugas…') }),
   gantiPassword: (userId, password) =>
     apiFetch(`/checkin-staff/${encodeURIComponent(userId)}/password`, {
       method: 'POST',
       body: JSON.stringify({ password }),
-      label: 'Mengganti kata sandi…',
+      label: tr('Mengganti kata sandi…'),
     }),
   ubahStatus: (userId, aktif) =>
     apiFetch(`/checkin-staff/${encodeURIComponent(userId)}/${aktif ? 'reactivate' : 'deactivate'}`, {
       method: 'POST',
-      label: aktif ? 'Mengaktifkan akun…' : 'Menonaktifkan akun…',
+      label: aktif ? tr('Mengaktifkan akun…') : tr('Menonaktifkan akun…'),
     }),
 };
 
@@ -51,11 +52,11 @@ async function pesanGalat(error: unknown): Promise<string> {
   const e = error as { data?: { code?: string; error?: { code?: string; details?: Array<{ field?: string; issue?: string }> } } };
   const code = e?.data?.error?.code ?? e?.data?.code ?? '';
   const detail = e?.data?.error?.details?.[0];
-  if (PESAN[code]) return PESAN[code];
-  if (detail?.field === 'username') return 'Username 3 sampai 32 karakter: huruf kecil, angka, titik, strip, atau garis bawah, tanpa spasi.';
-  if (detail?.field === 'password') return 'Kata sandi minimal 8 karakter.';
-  if (detail?.field === 'displayName') return 'Nama 2 sampai 80 karakter.';
-  return 'Permintaan belum berhasil. Periksa koneksi lalu coba lagi.';
+  if (PESAN[code]) return tr(PESAN[code]);
+  if (detail?.field === 'username') return tr('Username 3 sampai 32 karakter: huruf kecil, angka, titik, strip, atau garis bawah, tanpa spasi.');
+  if (detail?.field === 'password') return tr('Kata sandi minimal 8 karakter.');
+  if (detail?.field === 'displayName') return tr('Nama 2 sampai 80 karakter.');
+  return tr('Permintaan belum berhasil. Periksa koneksi lalu coba lagi.');
 }
 
 /**
@@ -63,6 +64,7 @@ async function pesanGalat(error: unknown): Promise<string> {
  * membuka layar check-in cabangnya: memindai QR dan mencatat kehadiran manual.
  */
 export function PetugasCheckinView({ client = browserPetugasClient }: { client?: PetugasClient }) {
+  const { t } = useBahasa();
   const ctx = useSessionContext();
   const cabangList = (ctx?.session?.branches ?? []).map((b) => ({ id: b.id, name: b.name }));
   const [items, setItems] = useState<Petugas[] | null>(null);
@@ -94,7 +96,7 @@ export function PetugasCheckinView({ client = browserPetugasClient }: { client?:
     setInfo('');
     try {
       const p = await client.buat({ ...form, displayName: form.displayName.trim(), username: form.username.trim().toLowerCase() });
-      setInfo(`Akun ${p.displayName} dibuat. Login dengan username "${p.username}" dan kata sandi yang Anda isi.`);
+      setInfo(t('Akun {nama} dibuat. Login dengan username "{username}" dan kata sandi yang Anda isi.', { nama: p.displayName, username: p.username ?? '' }));
       setForm((f) => ({ ...f, displayName: '', username: '', password: '' }));
       void muat();
     } catch (error) {
@@ -108,7 +110,11 @@ export function PetugasCheckinView({ client = browserPetugasClient }: { client?:
     setGalat('');
     try {
       await client.ubahStatus(p.userId, p.status !== 'ACTIVE');
-      setInfo(p.status === 'ACTIVE' ? `Akun ${p.displayName} dinonaktifkan dan langsung keluar.` : `Akun ${p.displayName} aktif lagi.`);
+      setInfo(
+        p.status === 'ACTIVE'
+          ? t('Akun {nama} dinonaktifkan dan langsung keluar.', { nama: p.displayName })
+          : t('Akun {nama} aktif lagi.', { nama: p.displayName }),
+      );
       void muat();
     } catch (error) {
       setGalat(await pesanGalat(error));
@@ -120,7 +126,7 @@ export function PetugasCheckinView({ client = browserPetugasClient }: { client?:
     setSibuk(true);
     try {
       await client.gantiPassword(ganti.userId, sandiBaru);
-      setInfo(`Kata sandi ${ganti.displayName} diganti. Sesi lamanya keluar otomatis.`);
+      setInfo(t('Kata sandi {nama} diganti. Sesi lamanya keluar otomatis.', { nama: ganti.displayName }));
       setGanti(null);
       setSandiBaru('');
     } catch (error) {
@@ -133,11 +139,9 @@ export function PetugasCheckinView({ client = browserPetugasClient }: { client?:
   return (
     <main className="mx-auto grid max-w-4xl gap-5 p-4">
       <header>
-        <h1 className="m-0 text-2xl font-semibold text-dd-ink">Petugas Check-in</h1>
+        <h1 className="m-0 text-2xl font-semibold text-dd-ink">{t('Petugas Check-in')}</h1>
         <p className="m-0 mt-1 text-[15px] text-dd-muted">
-          Akun untuk sales atau OB yang hanya bertugas check-in. Mereka hanya bisa membuka layar check-in cabangnya:
-          memindai QR member dan instruktur, dan mencatat kehadiran manual. Tidak bisa melihat penjualan, member, jadwal,
-          atau keuangan.
+          {t('Akun untuk sales atau OB yang hanya bertugas check-in. Mereka hanya bisa membuka layar check-in cabangnya: memindai QR member dan instruktur, dan mencatat kehadiran manual. Tidak bisa melihat penjualan, member, jadwal, atau keuangan.')}
         </p>
       </header>
 
@@ -145,32 +149,32 @@ export function PetugasCheckinView({ client = browserPetugasClient }: { client?:
       {galat && <Feedback kind="error">{galat}</Feedback>}
 
       <form onSubmit={(e) => void buat(e)} className="grid gap-3 rounded-dd-lg border border-dd-line bg-white p-4 sm:grid-cols-2">
-        <h2 className="m-0 text-lg font-semibold text-dd-ink sm:col-span-2">Tambah petugas</h2>
+        <h2 className="m-0 text-lg font-semibold text-dd-ink sm:col-span-2">{t('Tambah petugas')}</h2>
         <TextInput
-          label="Nama"
+          label={t('Nama')}
           value={form.displayName}
           onChange={(e) => setForm((f) => ({ ...f, displayName: e.target.value }))}
           maxLength={80}
         />
         <TextInput
-          label="Username untuk login"
+          label={t('Username untuk login')}
           value={form.username}
           onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
           autoCapitalize="none"
           autoComplete="off"
           maxLength={32}
-          description="Huruf kecil, angka, titik atau strip. Contoh: andi.gg"
+          description={t('Huruf kecil, angka, titik atau strip. Contoh: andi.gg')}
         />
         <TextInput
-          label="Kata sandi awal"
+          label={t('Kata sandi awal')}
           type="password"
           value={form.password}
           onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
           autoComplete="new-password"
-          description="Minimal 8 karakter. Berikan langsung ke petugasnya."
+          description={t('Minimal 8 karakter. Berikan langsung ke petugasnya.')}
         />
-        <SelectInput label="Cabang" value={form.branchId} onChange={(e) => setForm((f) => ({ ...f, branchId: e.target.value }))}>
-          <option value="">Pilih cabang</option>
+        <SelectInput label={t('Cabang')} value={form.branchId} onChange={(e) => setForm((f) => ({ ...f, branchId: e.target.value }))}>
+          <option value="">{t('Pilih cabang')}</option>
           {cabangList.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
@@ -179,18 +183,18 @@ export function PetugasCheckinView({ client = browserPetugasClient }: { client?:
         </SelectInput>
         <div className="sm:col-span-2">
           <Button type="submit" disabled={!siap} loading={sibuk}>
-            Buat akun petugas
+            {t('Buat akun petugas')}
           </Button>
         </div>
       </form>
 
       <section aria-labelledby="daftar-petugas" className="grid gap-2">
         <h2 id="daftar-petugas" className="m-0 text-lg font-semibold text-dd-ink">
-          Daftar petugas
+          {t('Daftar petugas')}
         </h2>
-        {items === null && <Skeleton label="Memuat petugas check-in" />}
+        {items === null && <Skeleton label={t('Memuat petugas check-in')} />}
         {items?.length === 0 && !galat && (
-          <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-4 text-[15px] text-dd-muted">Belum ada petugas check-in.</p>
+          <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-4 text-[15px] text-dd-muted">{t('Belum ada petugas check-in.')}</p>
         )}
         {items && items.length > 0 && (
           <ul className="m-0 grid list-none gap-0 rounded-dd-lg border border-dd-line bg-white p-0">
@@ -199,15 +203,15 @@ export function PetugasCheckinView({ client = browserPetugasClient }: { client?:
                 <div className="grid gap-0.5">
                   <span className="text-[15px] font-semibold text-dd-ink">{p.displayName}</span>
                   <span className="text-sm text-dd-muted">
-                    {p.username ?? '-'} · {p.branchName ?? '-'} · {p.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}
+                    {p.username ?? '-'} · {p.branchName ?? '-'} · {p.status === 'ACTIVE' ? t('Aktif') : t('Nonaktif')}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => setGanti(p)} disabled={p.status !== 'ACTIVE'}>
-                    Ganti kata sandi
+                    {t('Ganti kata sandi')}
                   </Button>
                   <Button variant={p.status === 'ACTIVE' ? 'danger' : 'secondary'} onClick={() => void ubahStatus(p)}>
-                    {p.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan lagi'}
+                    {p.status === 'ACTIVE' ? t('Nonaktifkan') : t('Aktifkan lagi')}
                   </Button>
                 </div>
               </li>
@@ -218,27 +222,27 @@ export function PetugasCheckinView({ client = browserPetugasClient }: { client?:
 
       <Modal
         open={ganti !== null}
-        title={`Ganti kata sandi ${ganti?.displayName ?? ''}`}
+        title={t('Ganti kata sandi {nama}', { nama: ganti?.displayName ?? '' })}
         busy={sibuk}
         onClose={() => setGanti(null)}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" disabled={sibuk} onClick={() => setGanti(null)}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button disabled={sandiBaru.length < 8} loading={sibuk} onClick={() => void simpanSandi()}>
-              Simpan kata sandi
+              {t('Simpan kata sandi')}
             </Button>
           </div>
         }
       >
         <TextInput
-          label="Kata sandi baru"
+          label={t('Kata sandi baru')}
           type="password"
           value={sandiBaru}
           onChange={(e) => setSandiBaru(e.target.value)}
           autoComplete="new-password"
-          description="Minimal 8 karakter. Petugas langsung keluar dari perangkat yang sedang dipakai."
+          description={t('Minimal 8 karakter. Petugas langsung keluar dari perangkat yang sedang dipakai.')}
         />
       </Modal>
     </main>

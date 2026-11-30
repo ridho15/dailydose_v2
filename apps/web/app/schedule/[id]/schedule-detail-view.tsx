@@ -29,6 +29,7 @@ import {
   publicSecondaryButton,
 } from '../../components/public/public-detail-shared';
 import { classLevelLabel } from '../../lib/class-level';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 export function ScheduleDetailView({
   id,
@@ -37,6 +38,7 @@ export function ScheduleDetailView({
   id: string;
   initialData?: PublicScheduleDetail | null;
 }) {
+  const { t, bahasa } = useBahasa();
   const [item, setItem] = useState<PublicScheduleDetail | null>(initialData);
   const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -72,7 +74,7 @@ export function ScheduleDetailView({
         { label: item?.classType.name ?? 'Detail' },
       ]}
     >
-      {!item && !failure && <DetailLoading label="jadwal" />}
+      {!item && !failure && <DetailLoading label={t('jadwal')} />}
       {failure && (
         <DetailFailure
           message={failure}
@@ -83,15 +85,15 @@ export function ScheduleDetailView({
       {item && start && end && (
         <>
           <DetailHero
-            eyebrow="Jadwal kelas"
+            eyebrow={t('Jadwal kelas')}
             title={item.classType.name}
-            summary={`${new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: item.timezone }).format(start)} · Studio ${item.branch.name}.`}
+            summary={t('{tanggal} · Studio {studio}.', { tanggal: new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'full', timeZone: item.timezone }).format(start), studio: item.branch.name })}
             imageKey={item.classProfile.heroImageKey}
             facts={
               <div className="flex flex-wrap gap-2 text-sm">
                 {/* Tanggal */}
                 <DetailFactTag icon={CalendarDays}>
-                  {new Intl.DateTimeFormat('id-ID', {
+                  {new Intl.DateTimeFormat(localeIntl(bahasa), {
                     weekday: 'short',
                     day: 'numeric',
                     month: 'short',
@@ -102,13 +104,13 @@ export function ScheduleDetailView({
 
                 {/* Jam Mulai - Selesai */}
                 <DetailFactTag icon={Clock3}>
-                  {new Intl.DateTimeFormat('id-ID', {
+                  {new Intl.DateTimeFormat(localeIntl(bahasa), {
                     hour: '2-digit',
                     minute: '2-digit',
                     timeZone: item.timezone,
                   }).format(start)}{' '}
                   –{' '}
-                  {new Intl.DateTimeFormat('id-ID', {
+                  {new Intl.DateTimeFormat(localeIntl(bahasa), {
                     hour: '2-digit',
                     minute: '2-digit',
                     timeZone: item.timezone,
@@ -118,14 +120,14 @@ export function ScheduleDetailView({
 
                 {/* Durasi Jadwal */}
                 <DetailFactTag icon={Timer} variant="accent">
-                  Durasi {durationMinutes} Menit
+                  {t('Durasi {n} Menit', { n: durationMinutes })}
                 </DetailFactTag>
 
                 {/* Instruktur */}
                 <DetailFactTag icon={UserCheck}>
                   {item.instructor?.displayName
-                    ? `Instruktur: ${item.instructor.displayName}`
-                    : 'Instruktur: Tim Daily Dose'}
+                    ? t('Instruktur: {nama}', { nama: item.instructor.displayName })
+                    : t('Instruktur: Tim Daily Dose')}
                 </DetailFactTag>
 
                 {/* Ketersediaan Tempat */}
@@ -134,14 +136,14 @@ export function ScheduleDetailView({
                   variant={isFull ? 'danger' : item.available <= 2 ? 'warning' : 'default'}
                 >
                   {isFull
-                    ? 'Kelas Penuh (0 tempat)'
-                    : `${item.available} dari ${item.capacity} tempat tersisa`}
+                    ? t('Kelas Penuh (0 tempat)')
+                    : t('{sisa} dari {kapasitas} tempat tersisa', { sisa: item.available, kapasitas: item.capacity })}
                 </DetailFactTag>
 
                 {/* Level */}
                 {item.classProfile.level && (
                   <DetailFactTag icon={Gauge}>
-                    {classLevelLabel(item.classProfile.level)}
+                    {t(classLevelLabel(item.classProfile.level))}
                   </DetailFactTag>
                 )}
               </div>
@@ -155,13 +157,13 @@ export function ScheduleDetailView({
                   disabledLabel={isFull ? 'Tempat tidak tersedia' : 'Pemesanan sudah ditutup'}
                 />
                 <Link className={publicSecondaryButton} href={`/classes/${item.classProfile.slug}`}>
-                  Detail kelas
+                  {t('Detail kelas')}
                 </Link>
                 <Link
                   className={publicSecondaryButton}
                   href={`/locations/${item.branch.publicProfile.slug}`}
                 >
-                  Detail studio
+                  {t('Detail studio')}
                 </Link>
               </>
             }
@@ -173,7 +175,7 @@ export function ScheduleDetailView({
             <article className="space-y-6">
               <div>
                 <p className="ed-eyebrow text-ed-green">
-                  Tentang Kelas Ini
+                  {t('Tentang Kelas Ini')}
                 </p>
                 <h2 className="mt-2 text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">
                   {item.classType.name}
@@ -188,7 +190,7 @@ export function ScheduleDetailView({
                 <div className="rounded-none border border-ed-line bg-white p-6">
                   <h3 className="flex items-center gap-2 text-lg font-bold text-ed-ink">
                     <Check className="size-4 text-ed-green" />
-                    Manfaat Latihan
+                    {t('Manfaat Latihan')}
                   </h3>
                   <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                     {item.classProfile.benefits.map((benefit) => (
@@ -209,7 +211,7 @@ export function ScheduleDetailView({
                 <div className="rounded-none border border-ed-line bg-white p-6">
                   <h3 className="flex items-center gap-2 text-lg font-bold text-ed-ink">
                     <Info className="size-4 text-ed-green" />
-                    Perlengkapan Sesi
+                    {t('Perlengkapan Sesi')}
                   </h3>
                   <div className="mt-4 flex flex-wrap gap-2">
                     {item.classProfile.equipment.map((eq) => (
@@ -232,7 +234,7 @@ export function ScheduleDetailView({
               <div className="rounded-none border border-ed-line bg-white p-6 ">
                 <div className="flex items-center gap-2 text-[13px] font-bold text-ed-green">
                   <MapPin className="size-4" />
-                  Lokasi Studio
+                  {t('Lokasi Studio')}
                 </div>
                 <h3 className="mt-2 text-xl font-bold text-ed-ink">{item.branch.name}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-ed-muted">
@@ -241,14 +243,14 @@ export function ScheduleDetailView({
 
                 {item.branch.publicProfile.arrivalInformation && (
                   <div className="mt-4 rounded-none border border-ed-line bg-ed-cream p-3.5 text-xs leading-relaxed text-ed-muted">
-                    <strong className="block font-semibold text-ed-ink">Akses Masuk:</strong>
+                    <strong className="block font-semibold text-ed-ink">{t('Akses Masuk:')}</strong>
                     {item.branch.publicProfile.arrivalInformation}
                   </div>
                 )}
 
                 {item.branch.publicProfile.parkingInformation && (
                   <div className="mt-2 rounded-none border border-ed-line bg-ed-cream p-3.5 text-xs leading-relaxed text-ed-muted">
-                    <strong className="block font-semibold text-ed-ink">Info Parkir:</strong>
+                    <strong className="block font-semibold text-ed-ink">{t('Info Parkir:')}</strong>
                     {item.branch.publicProfile.parkingInformation}
                   </div>
                 )}
@@ -258,7 +260,7 @@ export function ScheduleDetailView({
                     className={publicSecondaryButton}
                     href={`/locations/${item.branch.publicProfile.slug}`}
                   >
-                    Detail studio
+                    {t('Detail studio')}
                   </Link>
                   {item.branch.supportWhatsappE164 && (
                     <a
@@ -268,7 +270,7 @@ export function ScheduleDetailView({
                       rel="noopener noreferrer"
                     >
                       <MessageCircle className="size-4 text-ed-green" />
-                      Chat WhatsApp Studio
+                      {t('Chat WhatsApp Studio')}
                     </a>
                   )}
                 </div>
@@ -276,7 +278,7 @@ export function ScheduleDetailView({
 
               {/* Panduan Sebelum Datang */}
               <div className="rounded-none border border-ed-line bg-ed-tint/60 p-6">
-                <h3 className="text-lg font-bold text-ed-ink">Sebelum Datang ke Studio</h3>
+                <h3 className="text-lg font-bold text-ed-ink">{t('Sebelum Datang ke Studio')}</h3>
                 <ul className="mt-4 space-y-3 text-sm leading-relaxed text-ed-muted">
                   <li className="flex items-start gap-2.5">
                     <span className="flex size-5 shrink-0 items-center justify-center rounded-none bg-ed-green text-[11px] font-bold text-white">
@@ -284,9 +286,9 @@ export function ScheduleDetailView({
                     </span>
                     <span>
                       <strong className="font-semibold text-ed-ink">
-                        Datang 15 menit lebih awal
+                        {t('Datang 15 menit lebih awal')}
                       </strong>{' '}
-                      untuk proses check-in QR pass dan persiapan sesi.
+                      {t('untuk proses check-in QR pass dan persiapan sesi.')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
@@ -295,9 +297,9 @@ export function ScheduleDetailView({
                     </span>
                     <span>
                       <strong className="font-semibold text-ed-ink">
-                        Wajib memakai grip socks
+                        {t('Wajib memakai grip socks')}
                       </strong>{' '}
-                      demi keamanan dan kenyamanan selama di studio.
+                      {t('demi keamanan dan kenyamanan selama di studio.')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
@@ -306,9 +308,9 @@ export function ScheduleDetailView({
                     </span>
                     <span>
                       <strong className="font-semibold text-ed-ink">
-                        Fasilitas studio tersedia
+                        {t('Fasilitas studio tersedia')}
                       </strong>{' '}
-                      seperti loker penyimpanan barang, ruang ganti, dan air minum.
+                      {t('seperti loker penyimpanan barang, ruang ganti, dan air minum.')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
@@ -316,8 +318,8 @@ export function ScheduleDetailView({
                       4
                     </span>
                     <span>
-                      <strong className="font-semibold text-ed-ink">Kebijakan pembatalan</strong>{' '}
-                      dapat dilakukan melalui dashboard akun sesuai ketentuan paket Anda.
+                      <strong className="font-semibold text-ed-ink">{t('Kebijakan pembatalan')}</strong>{' '}
+                      {t('dapat dilakukan melalui dashboard akun sesuai ketentuan paket Anda.')}
                     </span>
                   </li>
                 </ul>

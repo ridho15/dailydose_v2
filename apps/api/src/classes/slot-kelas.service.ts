@@ -14,6 +14,7 @@ import type { SessionPrincipal } from '../identity/identity.service';
 import { PolicyService } from '../identity/policy.service';
 import { ApiProblem, ENTITY_ID_REGEX, newId } from '../identity/security';
 import { cabangPublik, instrukturPublik } from '../foundation/tampilan-publik';
+import { penyelesaiBahasa, tanggalServer, terjemahkanServer, teks, type TeksAtauString } from '../bahasa/bahasa';
 
 const UUID = ENTITY_ID_REGEX;
 const OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -586,11 +587,11 @@ export class ClassSlotService {
         if (this.notificationWriter && slot.instructorId) {
           const className = slot.classType?.name ?? 'Pilates';
           const branchName = slot.branch?.name ?? 'Studio';
-          const timeStr = new Intl.DateTimeFormat('id-ID', {
+          const timeStr = tanggalServer(slot.startAt, {
             dateStyle: 'medium',
             timeStyle: 'short',
             timeZone: slot.branch?.timezone || 'Asia/Jakarta',
-          }).format(slot.startAt);
+          });
 
           void this.notificationWriter
             .writeForUser(tx, {
@@ -599,8 +600,12 @@ export class ClassSlotService {
               eventKey: `instructor.assigned:${slot.id}:${slot.instructorId}`,
               category: 'SCHEDULE',
               tone: 'INFO',
-              title: 'Penugasan Mengajar Baru',
-              message: `Anda dijadwalkan mengajar kelas "${className}" di ${branchName} pada ${timeStr}.`,
+              title: teks('Penugasan Mengajar Baru'),
+              message: teks('Anda dijadwalkan mengajar kelas "{kelas}" di {cabang} pada {waktu}.', {
+                kelas: className,
+                cabang: branchName,
+                waktu: timeStr,
+              }),
               href: '/workspace/classes',
             })
             .catch(() => {});
@@ -672,11 +677,11 @@ export class ClassSlotService {
           if (slotDetails) {
             const className = slotDetails.classType?.name ?? 'Pilates';
             const branchName = slotDetails.branch?.name ?? 'Studio';
-            const timeStr = new Intl.DateTimeFormat('id-ID', {
+            const timeStr = tanggalServer(slotDetails.startAt, {
               dateStyle: 'medium',
               timeStyle: 'short',
               timeZone: slotDetails.branch?.timezone || 'Asia/Jakarta',
-            }).format(slotDetails.startAt);
+            });
 
             void this.notificationWriter
               .writeForUser(tx, {
@@ -685,8 +690,12 @@ export class ClassSlotService {
                 eventKey: `instructor.assigned:${id}:${input.instructorUserId}`,
                 category: 'SCHEDULE',
                 tone: 'INFO',
-                title: 'Penugasan Mengajar Baru',
-                message: `Anda dijadwalkan mengajar kelas "${className}" di ${branchName} pada ${timeStr}.`,
+                title: teks('Penugasan Mengajar Baru'),
+                message: teks('Anda dijadwalkan mengajar kelas "{kelas}" di {cabang} pada {waktu}.', {
+                  kelas: className,
+                  cabang: branchName,
+                  waktu: timeStr,
+                }),
                 href: '/workspace/classes',
               })
               .catch(() => {});
@@ -919,11 +928,11 @@ export class ClassSlotService {
           if (updatedSlot) {
             const className = updatedSlot.classType?.name ?? 'Pilates';
             const branchName = updatedSlot.branch?.name ?? 'Studio';
-            const timeStr = new Intl.DateTimeFormat('id-ID', {
+            const timeStr = tanggalServer(updatedSlot.startAt, {
               dateStyle: 'medium',
               timeStyle: 'short',
               timeZone: updatedSlot.branch?.timezone || 'Asia/Jakarta',
-            }).format(updatedSlot.startAt);
+            });
 
             void this.notificationWriter
               .writeForUser(tx, {
@@ -932,8 +941,12 @@ export class ClassSlotService {
                 eventKey: `instructor.assigned:${id}:${targetInstructorId}`,
                 category: 'SCHEDULE',
                 tone: 'INFO',
-                title: 'Penugasan Mengajar Baru',
-                message: `Anda dijadwalkan mengajar kelas "${className}" di ${branchName} pada ${timeStr}.`,
+                title: teks('Penugasan Mengajar Baru'),
+                message: teks('Anda dijadwalkan mengajar kelas "{kelas}" di {cabang} pada {waktu}.', {
+                  kelas: className,
+                  cabang: branchName,
+                  waktu: timeStr,
+                }),
                 href: '/workspace/classes',
               })
               .catch(() => {});
@@ -1013,7 +1026,8 @@ export class ClassSlotService {
       startAt?: Date;
       instructorPhone?: string | null;
       instructorName?: string | null;
-      attendees: Array<{ phone?: string | null; name: string; bookingId: string }>;
+      instructorUserId?: string | null;
+      attendees: Array<{ phone?: string | null; name: string; bookingId: string; userId?: string | null }>;
     } | null = null;
 
     const result = await this.execute(
@@ -1049,8 +1063,10 @@ export class ClassSlotService {
           startAt: slot.startAt,
           instructorPhone: (slot as any).instructor?.phone,
           instructorName: (slot as any).instructor?.displayName,
+          instructorUserId: slot.instructorId,
           attendees: ((slot as any).bookings || []).map((b: any) => ({
             bookingId: b.id,
+            userId: b.userId ?? b.user?.id ?? null,
             phone: b.user?.phone,
             name: b.user?.displayName || 'Member',
           })),
@@ -1119,7 +1135,8 @@ export class ClassSlotService {
       startAt?: Date;
       instructorPhone?: string | null;
       instructorName?: string | null;
-      attendees: Array<{ phone?: string | null; name: string; bookingId: string }>;
+      instructorUserId?: string | null;
+      attendees: Array<{ phone?: string | null; name: string; bookingId: string; userId?: string | null }>;
     },
     reasonCode: ClassSlotCancellationReason,
     note?: string,
@@ -1127,11 +1144,7 @@ export class ClassSlotService {
     if (!this.whatsapp) return;
 
     const classDateStr = payload.startAt
-      ? new Intl.DateTimeFormat('id-ID', {
-          dateStyle: 'full',
-          timeStyle: 'short',
-          timeZone: payload.timezone,
-        }).format(payload.startAt)
+      ? tanggalServer(payload.startAt, { dateStyle: 'full', timeStyle: 'short', timeZone: payload.timezone })
       : '';
 
     const reasonLabelMap: Record<ClassSlotCancellationReason, string> = {
@@ -1141,18 +1154,24 @@ export class ClassSlotService {
       OTHER_REVIEW_REQUIRED: 'Alasan operasional studio',
     };
 
-    const reasonText = reasonLabelMap[reasonCode]
-      ? (note ? `${reasonLabelMap[reasonCode]} (${note})` : reasonLabelMap[reasonCode])
-      : (note ? `${reasonCode}: ${note}` : reasonCode);
+    const label = reasonLabelMap[reasonCode];
+    const reasonText: TeksAtauString = label
+      ? note
+        ? teks('{alasan} ({catatan})', { alasan: teks(label), catatan: note })
+        : teks(label)
+      : note
+        ? `${reasonCode}: ${note}`
+        : reasonCode;
+    const bahasaDari = penyelesaiBahasa(this.db);
 
     for (const attendee of payload.attendees) {
       if (attendee.phone) {
-        const message =
-          `Halo ${attendee.name},\n\n` +
-          `Kami menginformasikan bahwa kelas Pilates *${payload.className}* di cabang *${payload.branchName}* ` +
-          `pada *${classDateStr}* dibatalkan oleh pihak studio (${reasonText}).\n\n` +
-          `Kuota sesi Anda tetap aman dan dapat langsung Anda gunakan kembali untuk memilih jadwal kelas lainnya.\n\n` +
-          `Mohon maaf atas ketidaknyamanan ini.\n_Daily Dose Pilates_`;
+        const message = terjemahkanServer(
+          await bahasaDari(attendee.userId),
+          'Halo {nama},\n\nKami menginformasikan bahwa kelas Pilates *{kelas}* di cabang *{cabang}* pada *{waktu}* dibatalkan oleh pihak studio ({alasan}).\n\n' +
+            'Kuota sesi Anda tetap aman dan dapat langsung Anda gunakan kembali untuk memilih jadwal kelas lainnya.\n\nMohon maaf atas ketidaknyamanan ini.\n_Daily Dose Pilates_',
+          { nama: attendee.name, kelas: payload.className, cabang: payload.branchName, waktu: classDateStr, alasan: reasonText },
+        );
 
         await this.whatsapp.sendMessage({
           to: attendee.phone,
@@ -1169,11 +1188,12 @@ export class ClassSlotService {
 
     if (payload.instructorPhone) {
       const coachName = payload.instructorName || 'Coach';
-      const instructorMsg =
-        `Halo Coach ${coachName},\n\n` +
-        `Kelas *${payload.className}* di cabang *${payload.branchName}* pada *${classDateStr}* ` +
-        `telah dibatalkan oleh pihak studio (${reasonText}).\n\n` +
-        `Jadwal mengajar Anda telah dibebaskan. Terima kasih.\n_Daily Dose Pilates_`;
+      const instructorMsg = terjemahkanServer(
+        await bahasaDari(payload.instructorUserId),
+        'Halo Coach {nama},\n\nKelas *{kelas}* di cabang *{cabang}* pada *{waktu}* telah dibatalkan oleh pihak studio ({alasan}).\n\n' +
+          'Jadwal mengajar Anda telah dibebaskan. Terima kasih.\n_Daily Dose Pilates_',
+        { nama: coachName, kelas: payload.className, cabang: payload.branchName, waktu: classDateStr, alasan: reasonText },
+      );
 
       await this.whatsapp.sendMessage({
         to: payload.instructorPhone,

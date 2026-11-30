@@ -34,6 +34,7 @@ import { accountClient, type PublicFaqPayload } from '@/api-clients/account-clie
 import { ClassFaqSection } from './class-faq-section';
 import { classLevelLabel } from '../../lib/class-level';
 import { formatTanggalSingkat } from '../../lib/formatters';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 export function ClassDetailView({
   slug,
@@ -44,6 +45,7 @@ export function ClassDetailView({
   initialData?: PublicClassDetail | null;
   initialFaq?: PublicFaqPayload | null;
 }) {
+  const { t, bahasa } = useBahasa();
   const [item, setItem] = useState<PublicClassDetail | null>(initialData);
   const [faq, setFaq] = useState<PublicFaqPayload | null>(initialFaq);
   const [failure, setFailure] = useState('');
@@ -75,26 +77,27 @@ export function ClassDetailView({
     };
   }, [attempt, slug, initialData]);
 
+  // Nama tipe kelas adalah nama produk, sama di semua bahasa. i18n-abaikan
   const classNameFormatted = item
     ? item.profile.code === 'GROUP_CLASS'
-      ? 'Group Class'
+      ? 'Group Class' // i18n-abaikan
       : item.profile.code === 'PRIVATE_CLASS'
-        ? 'Private Class'
+        ? 'Private Class' // i18n-abaikan
         : item.profile.code === 'SEMI_PRIVATE'
-          ? 'Semi Private Class'
+          ? 'Semi Private Class' // i18n-abaikan
           : item.profile.code === 'PRIVATE_GROUP'
-            ? 'Private Group'
+            ? 'Private Group' // i18n-abaikan
             : item.profile.slug
                 .split('-')
                 .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
                 .join(' ')
-    : 'Detail';
+    : t('Detail');
 
   return (
     <PublicDetailFrame
       breadcrumb={[{ label: 'Kelas', href: '/classes' }, { label: classNameFormatted }]}
     >
-      {!item && !failure && <DetailLoading label="kelas" />}
+      {!item && !failure && <DetailLoading label={t('kelas')} />}
       {failure && (
         <DetailFailure
           message={failure}
@@ -105,20 +108,20 @@ export function ClassDetailView({
       {item && (
         <>
           <DetailHero
-            eyebrow="Kelas Daily Dose"
+            eyebrow={t('Kelas Daily Dose')}
             title={classNameFormatted}
             summary={item.profile.summary}
             imageKey={item.profile.heroImageKey}
             facts={
               <div className="flex flex-wrap gap-2 text-sm">
                 <DetailFactTag icon={Gauge}>
-                  {classLevelLabel(item.profile.level)}
+                  {t(classLevelLabel(item.profile.level))}
                 </DetailFactTag>
                 <DetailFactTag icon={Timer} variant="accent">
-                  Durasi {item.profile.durationMinutes} Menit
+                  {t('Durasi {n} Menit', { n: item.profile.durationMinutes })}
                 </DetailFactTag>
                 <DetailFactTag icon={MapPin}>
-                  {item.studios.length} Studio Tersedia
+                  {t('{n} Studio Tersedia', { n: item.studios.length })}
                 </DetailFactTag>
               </div>
             }
@@ -126,10 +129,10 @@ export function ClassDetailView({
               <>
                 <AudienceAction kind="class" id={item.profile.slug} classType={item.profile.code} />
                 <Link className={publicSecondaryButton} href="/packages">
-                  Lihat paket kelas
+                  {t('Lihat paket kelas')}
                 </Link>
                 <Link className={publicSecondaryButton} href="/classes#schedule">
-                  Lihat jadwal lengkap
+                  {t('Lihat jadwal lengkap')}
                 </Link>
               </>
             }
@@ -140,10 +143,10 @@ export function ClassDetailView({
             <article className="space-y-8">
               <div>
                 <p className="ed-eyebrow text-ed-green">
-                  Tentang Kelas
+                  {t('Tentang Kelas')}
                 </p>
                 <h2 className="mt-2 text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">
-                  Bergerak dengan Presisi & Tujuan
+                  {t('Bergerak dengan Presisi & Tujuan')}
                 </h2>
                 <p className="mt-4 text-base leading-relaxed text-ed-muted">
                   {item.profile.description}
@@ -156,19 +159,18 @@ export function ClassDetailView({
                   <div className="flex size-9 items-center justify-center rounded-none bg-ed-tint text-ed-green">
                     <HeartPulse className="size-5" />
                   </div>
-                  <h3 className="mt-3 text-base font-bold text-ed-ink">Kekuatan Inti (Core)</h3>
+                  <h3 className="mt-3 text-base font-bold text-ed-ink">{t('Kekuatan Inti (Core)')}</h3>
                   <p className="mt-1 text-xs leading-relaxed text-ed-muted">
-                    Melatih otot penopang tubuh bagian dalam untuk stabilitas maksimal.
+                    {t('Melatih otot penopang tubuh bagian dalam untuk stabilitas maksimal.')}
                   </p>
                 </div>
                 <div className="rounded-none border border-ed-line bg-white p-5">
                   <div className="flex size-9 items-center justify-center rounded-none bg-ed-tint text-ed-green">
                     <Dumbbell className="size-5" />
                   </div>
-                  <h3 className="mt-3 text-base font-bold text-ed-ink">Postur & Keselarasan</h3>
+                  <h3 className="mt-3 text-base font-bold text-ed-ink">{t('Postur & Keselarasan')}</h3>
                   <p className="mt-1 text-xs leading-relaxed text-ed-muted">
-                    Memperbaiki pola gerak harian dan meredakan ketegangan otot leher serta
-                    punggung.
+                    {t('Memperbaiki pola gerak harian dan meredakan ketegangan otot leher serta punggung.')}
                   </p>
                 </div>
               </div>
@@ -178,7 +180,7 @@ export function ClassDetailView({
                 <div>
                   <h3 className="flex items-center gap-2 text-xl font-bold text-ed-ink">
                     <CheckCircle2 className="size-5 text-ed-green" />
-                    Manfaat Utama Latihan
+                    {t('Manfaat Utama Latihan')}
                   </h3>
                   <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                     {item.profile.benefits.map((benefit) => (
@@ -201,10 +203,10 @@ export function ClassDetailView({
               <div className="rounded-none border border-ed-line bg-white p-6">
                 <h3 className="flex items-center gap-2 text-lg font-bold text-ed-ink">
                   <Info className="size-5 text-ed-green" />
-                  Peralatan Kelas
+                  {t('Peralatan Kelas')}
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-ed-muted">
-                  Peralatan berikut disediakan oleh studio untuk kelas ini:
+                  {t('Peralatan berikut disediakan oleh studio untuk kelas ini:')}
                 </p>
                 <ul className="mt-4 space-y-2.5">
                   {item.profile.equipment.map((value) => (
@@ -215,8 +217,9 @@ export function ClassDetailView({
                   ))}
                 </ul>
                 <div className="mt-4 rounded-none border border-ed-line bg-ed-tint/60 p-4 text-xs leading-relaxed text-ed-muted">
-                  <strong className="block font-semibold text-ed-ink">Perlengkapan Peserta:</strong>
-                  Peralatan reformer dan perlengkapan latihan disediakan lengkap oleh studio. Anda cukup membawa kaus kaki antiselip (<em>grip socks</em>) dan pakaian olahraga yang nyaman.
+                  <strong className="block font-semibold text-ed-ink">{t('Perlengkapan Peserta:')}</strong>
+                  {t('Peralatan reformer dan perlengkapan latihan disediakan lengkap oleh studio. Anda cukup membawa kaus kaki antiselip')}{' '}
+                  (<em>grip socks</em>) {t('dan pakaian olahraga yang nyaman.')} {/* i18n-abaikan: istilah produk */}
                 </div>
               </div>
 
@@ -224,7 +227,7 @@ export function ClassDetailView({
               <div className="rounded-none border border-ed-line bg-ed-tint/60 p-6">
                 <h3 className="flex items-center gap-2 text-lg font-bold text-ed-ink">
                   <MapPin className="size-5 text-ed-green" />
-                  Studio yang Menyediakan Kelas Ini
+                  {t('Studio yang Menyediakan Kelas Ini')}
                 </h3>
                 <div className="mt-4 space-y-2.5">
                   {item.studios.map((studio) => (
@@ -253,14 +256,14 @@ export function ClassDetailView({
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <p className="ed-eyebrow text-ed-green">
-                      Pilihan Paket
+                      {t('Pilihan Paket')}
                     </p>
                     <h2 className="mt-1 text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">
-                      Paket Terkait Kelas Ini
+                      {t('Paket Terkait Kelas Ini')}
                     </h2>
                   </div>
                   <Link className={`${publicSecondaryButton} inline-flex items-center gap-1.5`} href="/packages">
-                    <span>Lihat semua paket</span>
+                    <span>{t('Lihat semua paket')}</span>
                     <ArrowRight className="size-3.5" />
                   </Link>
                 </div>
@@ -292,7 +295,7 @@ export function ClassDetailView({
                           className={`${publicSecondaryButton} w-full justify-center`}
                           href={`/packages/${pkg.id}`}
                         >
-                          Lihat detail paket
+                          {t('Lihat detail paket')}
                         </Link>
                       </div>
                     </article>
@@ -308,14 +311,14 @@ export function ClassDetailView({
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <p className="ed-eyebrow text-ed-green">
-                    Jadwal Terdekat
+                    {t('Jadwal Terdekat')}
                   </p>
                   <h2 className="mt-1 text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">
-                    Sesi {classNameFormatted} Mendatang
+                    {t('Sesi {kelas} Mendatang', { kelas: classNameFormatted })}
                   </h2>
                 </div>
                 <Link className={`${publicSecondaryButton} inline-flex items-center gap-1.5`} href="/classes#schedule">
-                  <span>Buka kalender jadwal</span>
+                  <span>{t('Buka kalender jadwal')}</span>
                   <ArrowRight className="size-3.5" />
                 </Link>
               </div>
@@ -346,19 +349,19 @@ export function ClassDetailView({
                                   : 'border-ed-green/30 bg-ed-tint text-ed-forest'
                             }`}
                           >
-                            {schedule.available < 1 ? 'Penuh' : `${schedule.available} tempat`}
+                            {schedule.available < 1 ? t('Penuh') : t('{n} tempat', { n: schedule.available })}
                           </span>
                         </div>
                         <div className="mt-3 flex items-center gap-2 text-sm font-semibold text-ed-ink">
                           <Clock3 className="size-4 text-ed-muted" />
                           <span>
-                            {new Intl.DateTimeFormat('id-ID', {
+                            {new Intl.DateTimeFormat(localeIntl(bahasa), {
                               hour: '2-digit',
                               minute: '2-digit',
                               timeZone: schedule.timezone,
                             }).format(sStart)}{' '}
                             –{' '}
-                            {new Intl.DateTimeFormat('id-ID', {
+                            {new Intl.DateTimeFormat(localeIntl(bahasa), {
                               hour: '2-digit',
                               minute: '2-digit',
                               timeZone: schedule.timezone,
@@ -376,7 +379,7 @@ export function ClassDetailView({
                       </div>
                       <div className="mt-4 border-t border-ed-line pt-3 text-right">
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-ed-green group-hover:underline">
-                          <span>Detail & Booking</span>
+                          <span>{t('Detail & Booking')}</span>
                           <ArrowRight className="size-3.5" />
                         </span>
                       </div>

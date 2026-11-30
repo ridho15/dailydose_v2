@@ -4,6 +4,17 @@ import { WhatsAppGatewayService } from './whatsapp-gateway.service';
 import { NotificationTemplateService } from './notification-template.service';
 import { KODE_PEMBATALAN_TERLAMBAT } from '../bookings/pembatalan-terlambat';
 import { tutupPembatalanUsang } from '../bookings/tutup-pembatalan-usang';
+import {
+  bahasaPengguna,
+  penyelesaiBahasa,
+  tanggalServer,
+  terjemahkanServer,
+  teks,
+  variabelUntuk,
+  type Bahasa,
+  type VariabelServer,
+} from '../bahasa/bahasa';
+import { teksTemplateBahasa } from './notification-template.registry';
 
 export interface ReminderBatchSummary {
   evaluatedAt: Date;
@@ -66,6 +77,13 @@ export class ReminderScheduleService {
     return summary;
   }
 
+  /** Bahasa Indonesia: template terbitan staf (atau bawaan); bahasa lain: terjemahan teks bawaan. */
+  private teksTemplate(bahasa: Bahasa, templateKey: string, nilai: VariabelServer): Promise<string> {
+    return bahasa === 'id'
+      ? this.templates.whatsappText(templateKey, variabelUntuk('id', nilai))
+      : Promise.resolve(teksTemplateBahasa(bahasa, templateKey, nilai));
+  }
+
   /**
    * Rule #12 & #13: Pengingat Customer Menjelang Expired (H-7, H-3, H-1) dan Follow-up Expired (Max 5x)
    */
@@ -102,18 +120,17 @@ export class ReminderScheduleService {
       const diffMs = cp.validUntil.getTime() - now.getTime();
       const diffDays = diffMs / (24 * 3_600_000);
 
-      const customerName = user.displayName || 'Member';
-      const packageName = cp.package?.name || 'Paket Pilates';
-      const validUntilStr = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(cp.validUntil);
+      const bahasa = await bahasaPengguna(this.db, user.id);
+      const nilai: VariabelServer = {
+        nama: user.displayName || teks('Member'),
+        paket: cp.package?.name || teks('Paket Pilates'),
+        berlaku_sampai: tanggalServer(cp.validUntil, { dateStyle: 'long' }),
+        sisa_sesi: cp.remainingSessions,
+      };
 
       // Evaluasi H-1 (0 s/d 1 hari lagi)
       if (diffDays <= 1) {
-        const text = await this.templates.whatsappText('WA_REMINDER_EXPIRY_H1', {
-          nama: customerName,
-          paket: packageName,
-          berlaku_sampai: validUntilStr,
-          sisa_sesi: cp.remainingSessions,
-        });
+        const text = await this.teksTemplate(bahasa, 'WA_REMINDER_EXPIRY_H1', nilai);
 
         const res = await this.whatsapp.sendMessage({
           to: user.phone,
@@ -129,12 +146,7 @@ export class ReminderScheduleService {
       }
       // Evaluasi H-3 (2 s/d 3 hari lagi)
       else if (diffDays <= 3 && diffDays > 2) {
-        const text = await this.templates.whatsappText('WA_REMINDER_EXPIRY_H3', {
-          nama: customerName,
-          paket: packageName,
-          berlaku_sampai: validUntilStr,
-          sisa_sesi: cp.remainingSessions,
-        });
+        const text = await this.teksTemplate(bahasa, 'WA_REMINDER_EXPIRY_H3', nilai);
 
         const res = await this.whatsapp.sendMessage({
           to: user.phone,
@@ -150,12 +162,7 @@ export class ReminderScheduleService {
       }
       // Evaluasi H-7 (6 s/d 7 hari lagi)
       else if (diffDays <= 7 && diffDays > 6) {
-        const text = await this.templates.whatsappText('WA_REMINDER_EXPIRY_H7', {
-          nama: customerName,
-          paket: packageName,
-          berlaku_sampai: validUntilStr,
-          sisa_sesi: cp.remainingSessions,
-        });
+        const text = await this.teksTemplate(bahasa, 'WA_REMINDER_EXPIRY_H7', nilai);
 
         const res = await this.whatsapp.sendMessage({
           to: user.phone,
@@ -240,10 +247,9 @@ export class ReminderScheduleService {
         }
       }
 
-      const customerName = user.displayName || 'Member';
       const currentCount = sentHistory.length + 1;
-      const text = await this.templates.whatsappText('WA_REMINDER_EXPIRED_RENEWAL', {
-        nama: customerName,
+      const text = await this.teksTemplate(await bahasaPengguna(this.db, user.id), 'WA_REMINDER_EXPIRED_RENEWAL', {
+        nama: user.displayName || teks('Member'),
         tautan_paket: 'https://dailydosepilates.com/packages',
       });
 
@@ -312,30 +318,32 @@ export class ReminderScheduleService {
         },
       });
 
-      const lines: string[] = [
-        `*[DIGEST ADMIN 3 JAM - ${branch.name.toUpperCase()}]*`,
-        `Waktu: ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'short', timeStyle: 'short', timeZone: branch.timezone || 'Asia/Jakarta' }).format(now)}`,
-        `Daftar Customer Paket Hampir Habis / Expired:`,
-      ];
-
-      expiringPackages.slice(0, 15).forEach((cp, idx) => {
-        const phone = cp.user?.phone || '-';
-        const name = cp.user?.displayName || 'Customer';
-        const expStr = new Intl.DateTimeFormat('id-ID', {
-          dateStyle: 'short',
-          timeZone: branch.timezone || 'Asia/Jakarta',
-        }).format(cp.validUntil);
-        lines.push(`${idx + 1}. *${name}* (${phone}) | Sisa: *${cp.remainingSessions} Sesi* | Exp: ${expStr}`);
-      });
-
-      const digestText = lines.join('\n');
+      const zona = branch.timezone || 'Asia/Jakarta';
+      const digestUntuk = (bahasa: Bahasa) =>
+        [
+          terjemahkanServer(bahasa, '*[DIGEST ADMIN 3 JAM - {cabang}]*', { cabang: branch.name.toUpperCase() }),
+          terjemahkanServer(bahasa, 'Waktu: {waktu}', {
+            waktu: tanggalServer(now, { dateStyle: 'short', timeStyle: 'short', timeZone: zona }),
+          }),
+          terjemahkanServer(bahasa, 'Daftar Customer Paket Hampir Habis / Expired:'),
+          ...expiringPackages.slice(0, 15).map((cp, idx) =>
+            terjemahkanServer(bahasa, '{no}. *{nama}* ({telepon}) | Sisa: *{sisa} Sesi* | Exp: {exp}', {
+              no: idx + 1,
+              nama: cp.user?.displayName || teks('Customer'),
+              telepon: cp.user?.phone || '-',
+              sisa: cp.remainingSessions,
+              exp: tanggalServer(cp.validUntil, { dateStyle: 'short', timeZone: zona }),
+            }),
+          ),
+        ].join('\n');
+      const bahasaDari = penyelesaiBahasa(this.db);
 
       for (const staff of staffList) {
         if (!staff.phone) continue;
         const res = await this.whatsapp.sendMessage({
           to: staff.phone,
           branchId: branch.id,
-          text: digestText,
+          text: digestUntuk(await bahasaDari(staff.id)),
           recipientType: staff.role as any,
           reminderType: `ADMIN_DIGEST_3H_${branch.id}`,
           dedupWindowMs: 2.5 * 3_600_000, // 2.5 jam window deduplikasi
@@ -381,19 +389,24 @@ export class ReminderScheduleService {
         (m) => orang.role !== 'MANAGER' || m.booking?.classSlot?.branchId === orang.preferredBranchId,
       );
       if (!miliknya.length || !orang.phone) continue;
-      const baris = miliknya.slice(0, 10).map((m, i) => {
-        const nama = m.customerPackage?.user?.displayName ?? 'Member';
-        return `${i + 1}. ${nama}, menunggu ${hari(m.createdAt)} hari`;
-      });
-      const lebih = miliknya.length > 10 ? [`dan ${miliknya.length - 10} lainnya`] : [];
+      const bahasa = await bahasaPengguna(this.db, orang.id);
+      const baris = miliknya.slice(0, 10).map((m, i) =>
+        terjemahkanServer(bahasa, '{no}. {nama}, menunggu {hari} hari', {
+          no: i + 1,
+          nama: m.customerPackage?.user?.displayName ?? teks('Member'),
+          hari: hari(m.createdAt),
+        }),
+      );
+      const lebih =
+        miliknya.length > 10 ? [terjemahkanServer(bahasa, 'dan {jumlah} lainnya', { jumlah: miliknya.length - 10 })] : [];
       const res = await this.whatsapp.sendMessage({
         to: orang.phone,
         branchId: miliknya[0]?.booking?.classSlot?.branchId ?? orang.preferredBranchId,
         text: [
-          `*Pengajuan batal < 12 jam menunggu keputusan: ${miliknya.length}*`,
+          terjemahkanServer(bahasa, '*Pengajuan batal < 12 jam menunggu keputusan: {jumlah}*', { jumlah: miliknya.length }),
           ...baris,
           ...lebih,
-          'Putuskan di menu Perlu tindakan. Sesi member tertahan sampai diputuskan.',
+          terjemahkanServer(bahasa, 'Putuskan di menu Perlu tindakan. Sesi member tertahan sampai diputuskan.'),
         ].join('\n'),
         recipientType: orang.role as any,
         reminderType: 'PENGINGAT_PEMBATALAN_TERLAMBAT',
@@ -439,19 +452,25 @@ export class ReminderScheduleService {
         },
       });
 
-      const recapText =
-        `*[REKAP 3 HARI OWNER - ${branch.name.toUpperCase()}]*\n` +
-        `Tanggal: ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: branch.timezone || 'Asia/Jakarta' }).format(now)}\n\n` +
-        `• Paket Member Aktif: *${activeCount} paket*\n` +
-        `• Paket Kedaluwarsa: *${expiredCount} paket*\n\n` +
-        `Laporan performa finansial cabang tersedia di dashboard Daily Dose.`;
+      const rekapUntuk = (bahasa: Bahasa) =>
+        terjemahkanServer(
+          bahasa,
+          '*[REKAP 3 HARI OWNER - {cabang}]*\nTanggal: {tanggal}\n\n• Paket Member Aktif: *{aktif} paket*\n• Paket Kedaluwarsa: *{kedaluwarsa} paket*\n\nLaporan performa finansial cabang tersedia di dashboard Daily Dose.',
+          {
+            cabang: branch.name.toUpperCase(),
+            tanggal: tanggalServer(now, { dateStyle: 'long', timeZone: branch.timezone || 'Asia/Jakarta' }),
+            aktif: activeCount,
+            kedaluwarsa: expiredCount,
+          },
+        );
+      const bahasaDari = penyelesaiBahasa(this.db);
 
       for (const owner of owners) {
         if (!owner.phone) continue;
         const res = await this.whatsapp.sendMessage({
           to: owner.phone,
           branchId: branch.id,
-          text: recapText,
+          text: rekapUntuk(await bahasaDari(owner.id)),
           recipientType: owner.role as any,
           reminderType: `OWNER_RECAP_3D_${branch.id}`,
           dedupWindowMs: 65 * 3_600_000, // 65 jam window deduplikasi

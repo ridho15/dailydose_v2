@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Prisma, SessionMutationType } from '@prisma/client';
 import { ApiProblem } from '../identity/security';
+import { penyelesaiBahasa, terjemahkanServer, teks } from '../bahasa/bahasa';
 
 /**
  * Pembatalan booking yang tidak lagi boleh dibatalkan langsung: kurang dari batas pembatalan (H-12), atau booking yang
@@ -185,7 +186,9 @@ export async function kirimNotifikasiPengajuanPembatalan(
       },
       select: { id: true },
     });
+    const bahasaDari = penyelesaiBahasa(db);
     for (const user of penerima) {
+      const bahasa = await bahasaDari(user.id);
       await writer
         .writeForUser(db, {
           userId: user.id,
@@ -193,8 +196,12 @@ export async function kirimNotifikasiPengajuanPembatalan(
           eventKey: `late_cancel.requested:${input.pengajuanId}`,
           category: 'APPROVAL',
           tone: 'WARNING',
-          title: 'Pengajuan pembatalan menunggu keputusan',
-          message: `${booking.user?.displayName || 'Member'} mengajukan pembatalan kurang dari 12 jam sebelum kelas (booking #${booking.bookingNumber}).`,
+          title: terjemahkanServer(bahasa, 'Pengajuan pembatalan menunggu keputusan'),
+          message: terjemahkanServer(
+            bahasa,
+            '{nama} mengajukan pembatalan kurang dari 12 jam sebelum kelas (booking #{nomor}).',
+            { nama: booking.user?.displayName || teks('Member'), nomor: booking.bookingNumber },
+          ),
           href: HREF_KOTAK_MASUK_PEMBATALAN,
         })
         .catch(() => {});

@@ -25,6 +25,7 @@ import { SharedPackageMembersDialog } from '../../components/shared-package-memb
 import { formatRupiah } from '../../lib/formatters';
 import { useSessionContext } from '../../session-context';
 import { Feedback, Skeleton, StatusBadge } from '../../ui';
+import { localeIntl, terjemahkan, useBahasa, type Terjemah } from '../../lib/bahasa';
 
 export function isExpiredPackage(item: LedgerBalance): boolean {
   const isPast = new Date(item.expiryAt).getTime() < Date.now();
@@ -40,17 +41,17 @@ const CEK_ULANG_MS = 60_000;
 
 type OrderClient = Pick<typeof browserOrderClient, 'list'>;
 
-const tanggal = (value: Date | string) =>
-  new Date(value).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' });
+const tanggal = (value: Date | string, locale = 'id-ID') =>
+  new Date(value).toLocaleDateString(locale, { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' });
 
 /** "baru saja", "25 menit lalu", "4 jam lalu", "2 hari lalu". */
-export function sejak(value: Date | string, now = Date.now()) {
+export function sejak(value: Date | string, now = Date.now(), t: Terjemah = (x, v) => terjemahkan('id', x, v)) {
   const menit = Math.max(0, Math.round((now - new Date(value).getTime()) / 60_000));
-  if (menit < 2) return 'baru saja';
-  if (menit < 60) return `${menit} menit lalu`;
+  if (menit < 2) return t('baru saja');
+  if (menit < 60) return t('{n} menit lalu', { n: menit });
   const jam = Math.round(menit / 60);
-  if (jam < 24) return `${jam} jam lalu`;
-  return `${Math.round(jam / 24)} hari lalu`;
+  if (jam < 24) return t('{n} jam lalu', { n: jam });
+  return t('{n} hari lalu', { n: Math.round(jam / 24) });
 }
 
 /** Nomor WhatsApp cabang dari daftar tombol WhatsApp publik (`https://wa.me/<nomor>?text=…`). */
@@ -62,6 +63,7 @@ const LANGKAH = ['Pesanan dibuat', 'Bukti transfer', 'Diperiksa studio', 'Paket 
 const langkahKe: Record<string, number> = { AWAITING_PAYMENT: 1, ACTION_REQUIRED: 1, PENDING: 2 };
 
 function KartuPesanan({ order, waHref }: { order: CustomerOrder; waHref: string | null }) {
+  const { t, bahasa } = useBahasa();
   const aktif = langkahKe[order.status] ?? 0;
   const detail = `/orders/${encodeURIComponent(order.id)}?returnTo=${encodeURIComponent('/account/packages')}`;
   return (
@@ -75,14 +77,14 @@ function KartuPesanan({ order, waHref }: { order: CustomerOrder; waHref: string 
         </div>
         <StatusBadge tone={order.status === 'PENDING' ? 'info' : 'warning'}>
           {order.status === 'PENDING'
-            ? 'Sedang diperiksa'
+            ? t('Sedang diperiksa')
             : order.status === 'ACTION_REQUIRED'
-              ? 'Bukti perlu diganti'
-              : 'Belum dibayar'}
+              ? t('Bukti perlu diganti')
+              : t('Belum dibayar')}
         </StatusBadge>
       </div>
 
-      <ol aria-label="Tahap pesanan" className="m-0 mt-4 grid list-none grid-cols-4 gap-1.5 p-0">
+      <ol aria-label={t('Tahap pesanan')} className="m-0 mt-4 grid list-none grid-cols-4 gap-1.5 p-0">
         {LANGKAH.map((nama, i) => (
           <li key={nama} aria-current={i === aktif ? 'step' : undefined}>
             <span
@@ -91,7 +93,7 @@ function KartuPesanan({ order, waHref }: { order: CustomerOrder; waHref: string 
             <span
               className={`mt-1.5 block text-xs leading-tight ${i === aktif ? 'font-semibold text-dd-ink' : 'text-dd-muted'}`}
             >
-              {nama}
+              {t(nama)}
             </span>
           </li>
         ))}
@@ -99,21 +101,22 @@ function KartuPesanan({ order, waHref }: { order: CustomerOrder; waHref: string 
 
       {order.status === 'PENDING' && (
         <p className="m-0 mt-4 text-[15px] leading-relaxed text-dd-ink">
-          Bukti transfer terkirim {sejak(order.submittedAt)}. Studio sedang mencocokkan dengan mutasi
-          rekening. Paket langsung muncul di halaman ini setelah disetujui; tidak perlu mengirim
-          ulang bukti.
+          {t('Bukti transfer terkirim {waktu}. Studio sedang mencocokkan dengan mutasi rekening. Paket langsung muncul di halaman ini setelah disetujui; tidak perlu mengirim ulang bukti.', { waktu: sejak(order.submittedAt, undefined, t) })}
         </p>
       )}
       {order.status === 'AWAITING_PAYMENT' && (
         <p className="m-0 mt-4 text-[15px] leading-relaxed text-dd-ink">
-          Transfer tepat {formatRupiah(order.payableAmountRp)}, lalu unggah bukti transfernya
-          {order.expiresAt ? ` sebelum ${tanggal(order.expiresAt)}` : ''}.
+          {order.expiresAt
+            ? t('Transfer tepat {jumlah}, lalu unggah bukti transfernya sebelum {tanggal}.', {
+                jumlah: formatRupiah(order.payableAmountRp),
+                tanggal: tanggal(order.expiresAt, localeIntl(bahasa)),
+              })
+            : t('Transfer tepat {jumlah}, lalu unggah bukti transfernya.', { jumlah: formatRupiah(order.payableAmountRp) })}
         </p>
       )}
       {order.status === 'ACTION_REQUIRED' && (
         <p className="m-0 mt-4 text-[15px] leading-relaxed text-dd-ink">
-          Bukti transfer belum bisa dicocokkan. Unggah ulang foto bukti yang jelas (nominal dan
-          tanggal terbaca).
+          {t('Bukti transfer belum bisa dicocokkan. Unggah ulang foto bukti yang jelas (nominal dan tanggal terbaca).')}
         </p>
       )}
 
@@ -126,16 +129,16 @@ function KartuPesanan({ order, waHref }: { order: CustomerOrder; waHref: string 
               rel="noreferrer"
               leadingIcon={<MessageCircle className="size-4" aria-hidden="true" />}
             >
-              Tanya studio via WhatsApp
+              {t('Tanya studio via WhatsApp')}
             </ButtonLink>
           )
         ) : (
           <ButtonLink href={detail}>
-            {order.status === 'ACTION_REQUIRED' ? 'Ganti bukti transfer' : 'Lanjutkan pembayaran'}
+            {order.status === 'ACTION_REQUIRED' ? t('Ganti bukti transfer') : t('Lanjutkan pembayaran')}
           </ButtonLink>
         )}
         <ButtonLink variant="secondary" href={detail}>
-          Detail pesanan
+          {t('Detail pesanan')}
         </ButtonLink>
       </div>
     </li>
@@ -172,18 +175,21 @@ function KartuPaket({
   onAnggota(): void;
   perpanjangHref?: string | null;
 }) {
+  const { t, bahasa } = useBahasa();
   const hampirHabis = item.available > 0 && item.available <= 2;
   return (
     <li className="rounded-dd-xl border border-dd-line bg-white p-5">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="m-0 text-base font-semibold text-dd-ink">{item.packageName ?? 'Paket kelas'}</p>
+          <p className="m-0 text-base font-semibold text-dd-ink">{item.packageName ?? t('Paket kelas')}</p>
           <p className="m-0 mt-0.5 text-sm text-dd-muted">
             {[item.classTypeName, item.branchName].filter(Boolean).join(' · ')}
           </p>
           {item.isShareable && (
             <p className="m-0 mt-1 text-xs font-semibold text-dd-forest">
-              {milikSendiri ? 'Paket Bersama (Family / Duet)' : `Paket bersama milik ${item.customer?.displayName ?? 'member lain'}`}
+              {milikSendiri
+                ? t('Paket Bersama (Family / Duet)')
+                : t('Paket bersama milik {nama}', { nama: item.customer?.displayName ?? t('member lain') })}
             </p>
           )}
         </div>
@@ -191,28 +197,28 @@ function KartuPaket({
           <p className="m-0 text-[32px] font-semibold leading-none tabular-nums text-dd-forest">
             {item.available}
           </p>
-          <p className="m-0 mt-1 text-xs text-dd-muted">sesi tersisa</p>
+          <p className="m-0 mt-1 text-xs text-dd-muted">{t('sesi tersisa')}</p>
         </div>
       </div>
       <p className={`m-0 mt-3 text-sm ${hampirHabis ? 'font-semibold text-dd-warning' : 'text-dd-muted'}`}>
-        Berlaku sampai {tanggal(item.expiryAt)}
-        {item.reserved > 0 ? ` · ${item.reserved} sesi sudah dibooking` : ''}
-        {hampirHabis ? ' · hampir habis' : ''}
+        {t('Berlaku sampai {tanggal}', { tanggal: tanggal(item.expiryAt, localeIntl(bahasa)) })}
+        {item.reserved > 0 ? ` · ${t('{n} sesi sudah dibooking', { n: item.reserved })}` : ''}
+        {hampirHabis ? ` · ${t('hampir habis')}` : ''}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <ButtonLink
           href={item.branchId ? `/classes?branch=${encodeURIComponent(item.branchId)}#schedule` : '/classes#schedule'}
         >
-          Booking kelas
+          {t('Booking kelas')}
         </ButtonLink>
         {milikSendiri && perpanjangHref && (
           <ButtonLink variant="secondary" href={perpanjangHref}>
-            Perpanjang masa aktif
+            {t('Perpanjang masa aktif')}
           </ButtonLink>
         )}
         {item.isShareable && (
           <Button variant="secondary" onClick={onAnggota}>
-            {milikSendiri ? `Kelola Anggota (${item.sharedMembers?.length ?? 0})` : 'Lihat Anggota Bersama'}
+            {milikSendiri ? t('Kelola Anggota ({n})', { n: item.sharedMembers?.length ?? 0 }) : t('Lihat Anggota Bersama')}
           </Button>
         )}
       </div>
@@ -238,6 +244,7 @@ export function CustomerPackagesView({
   katalog?: Pick<PublicPackageCatalogClient, 'list'>;
   now?: number;
 } = {}) {
+  const { t, bahasa } = useBahasa();
   const session = useSessionContext();
   const cabangUtama = session?.session?.preferredBranch?.id ?? session?.session?.branches?.[0]?.id ?? '';
   const currentUserId = session?.session?.id;
@@ -347,6 +354,7 @@ export function CustomerPackagesView({
     // Hanya nomor cabang pesanan itu sendiri; tanpa nomor cabang, tombol WhatsApp tidak ditampilkan.
     const nomor = nomorWa(daftar.find((s) => s.id === order.branchId)?.href);
     if (!nomor) return null;
+    // Pesan WhatsApp untuk staf studio: sengaja tetap bahasa Indonesia. i18n-abaikan
     const pesan = `Halo Daily Dose${order.branchName ? ` ${order.branchName}` : ''}, saya sudah transfer ${formatRupiah(order.payableAmountRp)} untuk paket ${order.packageName} (${tanggal(order.submittedAt)}). Mohon dibantu dicek. Terima kasih.`;
     return `https://wa.me/${nomor}?text=${encodeURIComponent(pesan)}`;
   };
@@ -356,27 +364,27 @@ export function CustomerPackagesView({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 id="paket-saya-title" className="m-0 text-[26px] font-semibold tracking-[-0.02em] text-dd-ink sm:text-[30px]">
-            Paket Saya
+            {t('Paket Saya')}
           </h1>
           <p className="m-0 mt-1 text-[15px] text-dd-muted">
             {paket === null
-              ? 'Memuat paket…'
+              ? t('Memuat paket…')
               : aktif.length
-                ? `${totalSesi} sesi tersisa dari ${aktif.length} paket aktif.`
-                : 'Belum ada paket aktif.'}
+                ? t('{sesi} sesi tersisa dari {paket} paket aktif.', { sesi: totalSesi, paket: aktif.length })
+                : t('Belum ada paket aktif.')}
           </p>
         </div>
         <ButtonLink variant="secondary" size="sm" href="/packages">
-          Tambah paket
+          {t('Tambah paket')}
         </ButtonLink>
       </header>
 
-      {gagal && <Feedback kind="error">{gagal}</Feedback>}
+      {gagal && <Feedback kind="error">{t(gagal)}</Feedback>}
 
       {berjalan.length > 0 && (
         <section aria-labelledby="pesanan-berjalan" className="space-y-3">
           <h2 id="pesanan-berjalan" className="m-0 text-lg font-semibold text-dd-ink">
-            Pesanan sedang diproses
+            {t('Pesanan sedang diproses')}
           </h2>
           <ul className="m-0 grid list-none gap-3 p-0">
             {berjalan.map((order) => (
@@ -388,21 +396,21 @@ export function CustomerPackagesView({
 
       <section aria-labelledby="paket-aktif" className="space-y-3">
         <h2 id="paket-aktif" className="m-0 text-lg font-semibold text-dd-ink">
-          Paket aktif
+          {t('Paket aktif')}
         </h2>
         {paket === null && !gagal ? (
-          <Skeleton label="Memuat paket" />
+          <Skeleton label={t('Memuat paket')} />
         ) : aktif.length === 0 ? (
           <div className="rounded-dd-xl border border-dd-line bg-white p-5">
-            <p className="m-0 text-base font-semibold text-dd-ink">Belum ada paket aktif</p>
+            <p className="m-0 text-base font-semibold text-dd-ink">{t('Belum ada paket aktif')}</p>
             <p className="m-0 mt-1 text-[15px] text-dd-muted">
               {berjalan.length
-                ? 'Paket muncul di sini setelah pesanan di atas disetujui.'
-                : 'Beli paket untuk mulai booking kelas.'}
+                ? t('Paket muncul di sini setelah pesanan di atas disetujui.')
+                : t('Beli paket untuk mulai booking kelas.')}
             </p>
             {!berjalan.length && (
               <div className="mt-4">
-                <ButtonLink href="/packages">Lihat paket</ButtonLink>
+                <ButtonLink href="/packages">{t('Lihat paket')}</ButtonLink>
               </div>
             )}
           </div>
@@ -424,14 +432,14 @@ export function CustomerPackagesView({
       <section aria-labelledby="booking-terdekat" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 id="booking-terdekat" className="m-0 text-lg font-semibold text-dd-ink">
-            Booking terdekat
+            {t('Booking terdekat')}
           </h2>
           <Link href="/bookings" className="text-sm font-semibold text-dd-forest">
-            Semua booking
+            {t('Semua booking')}
           </Link>
         </div>
         {booking.length === 0 ? (
-          <p className="m-0 text-[15px] text-dd-muted">Belum ada kelas yang dibooking.</p>
+          <p className="m-0 text-[15px] text-dd-muted">{t('Belum ada kelas yang dibooking.')}</p>
         ) : (
           <ul className="m-0 grid list-none gap-2 p-0">
             {booking.map((b) => (
@@ -443,11 +451,11 @@ export function CustomerPackagesView({
                   <CalendarDays className="size-5 shrink-0 text-dd-forest" aria-hidden="true" />
                   <span className="min-w-0">
                     <span className="block text-[15px] font-semibold">
-                      {b.classSlot?.classType?.name ?? 'Kelas'}
+                      {b.classSlot?.classType?.name ?? t('Kelas')}
                     </span>
                     <span className="block text-sm text-dd-muted">
                       {b.classSlot
-                        ? new Date(b.classSlot.startAt).toLocaleString('id-ID', {
+                        ? new Date(b.classSlot.startAt).toLocaleString(localeIntl(bahasa), {
                             weekday: 'short',
                             day: 'numeric',
                             month: 'short',
@@ -470,12 +478,13 @@ export function CustomerPackagesView({
         <section aria-labelledby="aktif-lagi" className="space-y-3">
           <div>
             <h2 id="aktif-lagi" className="m-0 text-lg font-semibold text-dd-ink">
-              Paket berakhir, sesi masih ada
+              {t('Paket berakhir, sesi masih ada')}
             </h2>
             <p className="m-0 mt-1 text-[15px] text-dd-muted">
-              Aktifkan lagi dengan perpanjangan {formatRupiahSingkat(paketPerpanjangan.priceRp)} untuk{' '}
-              {paketPerpanjangan.validityDays || paketPerpanjangan.durationDays || 30} hari, dihitung sejak pembayaran
-              disetujui. Maksimal 3 kali perpanjangan per paket.
+              {t('Aktifkan lagi dengan perpanjangan {harga} untuk {hari} hari, dihitung sejak pembayaran disetujui. Maksimal 3 kali perpanjangan per paket.', {
+                harga: formatRupiahSingkat(paketPerpanjangan.priceRp),
+                hari: paketPerpanjangan.validityDays || paketPerpanjangan.durationDays || 30,
+              })}
             </p>
           </div>
           <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
@@ -485,19 +494,21 @@ export function CustomerPackagesView({
                 <li key={item.id} className="rounded-dd-xl border border-dd-line bg-white p-5">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="m-0 text-base font-semibold text-dd-ink">{item.packageName ?? 'Paket kelas'}</p>
-                      <p className="m-0 mt-0.5 text-sm font-medium text-dd-danger">Berakhir {tanggal(item.expiryAt)}</p>
+                      <p className="m-0 text-base font-semibold text-dd-ink">{item.packageName ?? t('Paket kelas')}</p>
+                      <p className="m-0 mt-0.5 text-sm font-medium text-dd-danger">
+                        {t('Berakhir {tanggal}', { tanggal: tanggal(item.expiryAt, localeIntl(bahasa)) })}
+                      </p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="m-0 text-[32px] font-semibold leading-none tabular-nums text-dd-ink">
                         {item.ledgerBalance ?? item.available}
                       </p>
-                      <p className="m-0 mt-1 text-xs text-dd-muted">sesi tertahan</p>
+                      <p className="m-0 mt-1 text-xs text-dd-muted">{t('sesi tertahan')}</p>
                     </div>
                   </div>
                   {href && (
                     <div className="mt-4">
-                      <ButtonLink href={href}>Aktifkan lagi</ButtonLink>
+                      <ButtonLink href={href}>{t('Aktifkan lagi')}</ButtonLink>
                     </div>
                   )}
                 </li>
@@ -510,15 +521,20 @@ export function CustomerPackagesView({
       {(riwayat.length > 0 || pesanan.length > berjalan.length) && (
         <details className="rounded-dd-xl border border-dd-line bg-white p-5">
           <summary className="cursor-pointer text-[15px] font-semibold text-dd-ink">
-            Riwayat paket dan pesanan
+            {t('Riwayat paket dan pesanan')}
           </summary>
           {riwayat.length > 0 && (
             <ul className="m-0 mt-4 grid list-none gap-2 p-0">
               {riwayat.map((item) => (
                 <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-dd-line/70 pb-2 text-sm">
-                  <span className="text-dd-ink">{item.packageName ?? 'Paket kelas'}</span>
+                  <span className="text-dd-ink">{item.packageName ?? t('Paket kelas')}</span>
                   <span className={item.available > 0 && isExpiredPackage(item) ? 'font-semibold text-dd-danger' : 'text-dd-muted'}>
-                    {item.available > 0 && isExpiredPackage(item) ? `${item.available} sesi hangus` : item.available > 0 ? labelStatusPaket(item.status) : 'Habis'} · berakhir {tanggal(item.expiryAt)}
+                    {item.available > 0 && isExpiredPackage(item)
+                      ? t('{n} sesi hangus', { n: item.available })
+                      : item.available > 0
+                        ? t(labelStatusPaket(item.status))
+                        : t('Habis')}{' '}
+                    · {t('berakhir {tanggal}', { tanggal: tanggal(item.expiryAt, localeIntl(bahasa)) })}
                   </span>
                 </li>
               ))}
@@ -527,11 +543,11 @@ export function CustomerPackagesView({
           <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
             {riwayat.length > 0 && (
               <ButtonLink variant="secondary" size="sm" href="/packages">
-                Beli paket baru
+                {t('Beli paket baru')}
               </ButtonLink>
             )}
             <Link href="/orders" className="font-semibold text-dd-forest">
-              Lihat semua pesanan
+              {t('Lihat semua pesanan')}
             </Link>
           </div>
         </details>

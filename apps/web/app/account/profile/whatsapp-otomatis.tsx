@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/actions';
 import { useAppFeedback } from '@/components/app-feedback';
 import { Feedback, StatusBadge } from '@/ui';
+import { useBahasa } from '@/lib/bahasa';
 
 const JEDA_CEK_MS = 3_000;
 
@@ -20,6 +21,7 @@ const JEDA_CEK_MS = 3_000;
  * pembelian + Syarat & Ketentuan, dan pengingat kelas H-24.
  */
 export function WhatsAppOtomatis({ client = browserWaTertautClient }: { client?: WaTertautClient }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const [info, setInfo] = useState<InfoWaTertaut | null>(null);
   const [galat, setGalat] = useState('');
@@ -58,7 +60,7 @@ export function WhatsAppOtomatis({ client = browserWaTertautClient }: { client?:
       else await cek();
       if (berhasil) setPesan(berhasil);
     } catch (e) {
-      setGalat(pesanGalatWa(e));
+      setGalat(t(pesanGalatWa(e)));
     } finally {
       setSibuk(false);
     }
@@ -68,11 +70,11 @@ export function WhatsAppOtomatis({ client = browserWaTertautClient }: { client?:
     const ya =
       (await feedback?.confirm({
         tone: 'danger',
-        title: 'Putuskan WhatsApp otomatis?',
-        message: 'Pesan otomatis ke member cabang Anda berhenti dikirim dari nomor ini sampai Anda menyambungkannya lagi.',
-        confirmLabel: 'Putuskan',
+        title: t('Putuskan WhatsApp otomatis?'),
+        message: t('Pesan otomatis ke member cabang Anda berhenti dikirim dari nomor ini sampai Anda menyambungkannya lagi.'),
+        confirmLabel: t('Putuskan'),
       })) ?? true;
-    if (ya) await jalankan(() => client.putuskan(), 'WhatsApp diputus dari sistem.');
+    if (ya) await jalankan(() => client.putuskan(), t('WhatsApp diputus dari sistem.'));
   };
 
   if (!info && !galat) return null;
@@ -83,60 +85,58 @@ export function WhatsAppOtomatis({ client = browserWaTertautClient }: { client?:
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="wa-otomatis-title" className="m-0 flex items-center gap-2 text-lg font-semibold text-dd-ink">
           <MessageCircle className="size-5" aria-hidden="true" />
-          WhatsApp otomatis
+          {t('WhatsApp otomatis')}
         </h2>
         {status === 'TERSAMBUNG' ? (
-          <StatusBadge tone="success">Tersambung{info?.nomor ? ` · +${info.nomor}` : ''}</StatusBadge>
+          <StatusBadge tone="success">{t('Tersambung')}{info?.nomor ? ` · +${info.nomor}` : ''}</StatusBadge>
         ) : status === 'TERPUTUS' ? (
-          <StatusBadge tone="danger">Terputus</StatusBadge>
+          <StatusBadge tone="danger">{t('Terputus')}</StatusBadge>
         ) : status === 'MENUNGGU_SCAN' ? (
-          <StatusBadge tone="warning">Menunggu scan</StatusBadge>
+          <StatusBadge tone="warning">{t('Menunggu scan')}</StatusBadge>
         ) : (
-          <StatusBadge tone="neutral">Belum tersambung</StatusBadge>
+          <StatusBadge tone="neutral">{t('Belum tersambung')}</StatusBadge>
         )}
       </div>
       <p className="m-0 text-[15px] text-dd-muted">
-        Semua WhatsApp otomatis cabang Anda dikirim dari nomor ini: akun baru terdaftar, terima kasih setelah
-        membeli paket beserta Syarat &amp; Ketentuan, pengingat jadwal latihan H-24 jam, QR kehadiran, pengingat
-        masa berlaku paket, info kelas dibatalkan, dan ringkasan untuk staf.
+        {t('Semua WhatsApp otomatis cabang Anda dikirim dari nomor ini: akun baru terdaftar, terima kasih setelah membeli paket beserta Syarat & Ketentuan, pengingat jadwal latihan H-24 jam, QR kehadiran, pengingat masa berlaku paket, info kelas dibatalkan, dan ringkasan untuk staf.')}
       </p>
 
-      {galat && <Feedback kind="error" onDismiss={() => setGalat('')}>{galat}</Feedback>}
+      {galat && <Feedback kind="error" onDismiss={() => setGalat('')}>{t(galat)}</Feedback>}
       {pesan && <Feedback kind="status" onDismiss={() => setPesan('')}>{pesan}</Feedback>}
-      {status === 'TERPUTUS' && info?.galat && <Feedback kind="error">{info.galat}</Feedback>}
+      {status === 'TERPUTUS' && info?.galat && <Feedback kind="error">{t(info.galat)}</Feedback>}
 
       {info && !info.siap ? (
         <p className="m-0 text-sm text-dd-muted">
-          Fitur ini belum disiapkan di server (kunci WA_SESSION_KEY dan tabel wa_tertaut_sesi). Hubungi pengembang.
+          {t('Fitur ini belum disiapkan di server (kunci WA_SESSION_KEY dan tabel wa_tertaut_sesi). Hubungi pengembang.')}
         </p>
       ) : status === 'MENUNGGU_SCAN' ? (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           {info?.qr ? (
-            <img src={info.qr} alt="QR untuk menautkan WhatsApp" width={240} height={240} className="rounded-dd-md border border-dd-line" />
+            <img src={info.qr} alt={t('QR untuk menautkan WhatsApp')} width={240} height={240} className="rounded-dd-md border border-dd-line" />
           ) : (
-            <p className="m-0 text-sm text-dd-muted">Menyiapkan QR…</p>
+            <p className="m-0 text-sm text-dd-muted">{t('Menyiapkan QR…')}</p>
           )}
           <ol className="m-0 list-decimal space-y-1 pl-5 text-[15px] text-dd-ink">
-            <li>Buka WhatsApp di HP Anda.</li>
-            <li>Klik menu titik tiga (Android) atau Pengaturan (iPhone), lalu Perangkat tertaut.</li>
-            <li>Pilih Tautkan perangkat, lalu arahkan kamera ke QR ini.</li>
-            <li>Halaman ini berubah menjadi Tersambung dengan sendirinya.</li>
+            <li>{t('Buka WhatsApp di HP Anda.')}</li>
+            <li>{t('Klik menu titik tiga (Android) atau Pengaturan (iPhone), lalu Perangkat tertaut.')}</li>
+            <li>{t('Pilih Tautkan perangkat, lalu arahkan kamera ke QR ini.')}</li>
+            <li>{t('Halaman ini berubah menjadi Tersambung dengan sendirinya.')}</li>
           </ol>
         </div>
       ) : (
         <div className="flex flex-wrap gap-3">
           {status === 'TERSAMBUNG' ? (
             <>
-              <Button type="button" variant="secondary" loading={sibuk} onClick={() => void jalankan(() => client.uji(), 'Pesan uji terkirim ke chat WhatsApp Anda sendiri.')}>
-                Kirim pesan uji
+              <Button type="button" variant="secondary" loading={sibuk} onClick={() => void jalankan(() => client.uji(), t('Pesan uji terkirim ke chat WhatsApp Anda sendiri.'))}>
+                {t('Kirim pesan uji')}
               </Button>
               <Button type="button" variant="ghost" disabled={sibuk} onClick={() => void putuskan()}>
-                Putuskan
+                {t('Putuskan')}
               </Button>
             </>
           ) : (
             <Button type="button" variant="primary" loading={sibuk} onClick={() => void jalankan(() => client.mulai())}>
-              Sambungkan WhatsApp
+              {t('Sambungkan WhatsApp')}
             </Button>
           )}
         </div>
@@ -147,6 +147,7 @@ export function WhatsAppOtomatis({ client = browserWaTertautClient }: { client?:
 
 /** Di halaman Hari ini: mengingatkan Admin bila WhatsApp otomatisnya belum tersambung atau terputus. */
 export function PengingatWhatsAppAdmin({ client = browserWaTertautClient }: { client?: WaTertautClient }) {
+  const { t } = useBahasa();
   const [info, setInfo] = useState<InfoWaTertaut | null>(null);
   useEffect(() => {
     let batal = false;
@@ -163,11 +164,11 @@ export function PengingatWhatsAppAdmin({ client = browserWaTertautClient }: { cl
     <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-dd-lg border border-dd-warning-line/60 bg-dd-warning-soft px-4 py-3 text-[15px] text-dd-ink">
       <span>
         {info.status === 'TERPUTUS'
-          ? 'WhatsApp otomatis Anda terputus: pesan ke member (terima kasih, S&K, pengingat kelas) tidak terkirim.'
-          : 'WhatsApp otomatis belum tersambung: pesan ke member (terima kasih, S&K, pengingat kelas) belum terkirim.'}
+          ? t('WhatsApp otomatis Anda terputus: pesan ke member (terima kasih, S&K, pengingat kelas) tidak terkirim.')
+          : t('WhatsApp otomatis belum tersambung: pesan ke member (terima kasih, S&K, pengingat kelas) belum terkirim.')}
       </span>
       <a href="/account/profile#whatsapp" className="inline-flex min-h-11 items-center font-semibold text-dd-forest underline-offset-4 hover:underline">
-        Sambungkan WhatsApp
+        {t('Sambungkan WhatsApp')}
       </a>
     </div>
   );

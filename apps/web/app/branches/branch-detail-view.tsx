@@ -26,6 +26,7 @@ import { PaymentAccountsView } from '../master/payment-accounts-view';
 import { StudioVenueList } from '../master/studio-venue-list';
 import { BranchPublicProfileDrawer } from './branch-public-profile-drawer';
 import { useBranchLifecycle } from './use-branch-lifecycle';
+import { useBahasa, localeIntl } from '../lib/bahasa';
 
 const auditLabels: Record<string, string> = {
   'master.branch_created': 'Cabang dibuat',
@@ -39,6 +40,7 @@ const auditLabels: Record<string, string> = {
 };
 
 export function BranchDetailView({ id }: { id: string }) {
+  const { t, bahasa } = useBahasa();
   const session = useSessionContext();
   const router = useTrackedRouter();
   const feedback = useAppFeedback();
@@ -54,9 +56,9 @@ export function BranchDetailView({ id }: { id: string }) {
   const confirmDiscardEdit = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan perubahan cabang?',
-      message: 'Perubahan yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang perubahan',
+      title: t('Batalkan perubahan cabang?'),
+      message: t('Perubahan yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang perubahan'),
     });
   const closeEdit = async () => {
     if (!editDirty || (await confirmDiscardEdit())) {
@@ -68,7 +70,7 @@ export function BranchDetailView({ id }: { id: string }) {
     browserBranchClient
       .detail(id)
       .then(setBranch)
-      .catch(() => setFailure('Detail cabang tidak dapat dimuat atau berada di luar cakupan Anda.'));
+      .catch(() => setFailure(t('Detail cabang tidak dapat dimuat atau berada di luar cakupan Anda.')));
 
   const lifecycle = useBranchLifecycle((action) => {
     if (action === 'delete') router.push('/workspace/branches');
@@ -78,16 +80,16 @@ export function BranchDetailView({ id }: { id: string }) {
   useEffect(() => {
     if (canRead) void load();
   }, [canRead, id]);
-  if (!session || session.status === 'loading') return <Skeleton label="Memuat detail cabang" />;
+  if (!session || session.status === 'loading') return <Skeleton label={t('Memuat detail cabang')} />;
   if (!canRead)
     return (
       <div className="rounded-dd-lg border border-dd-danger/30 bg-dd-danger-soft p-4 text-dd-danger">
-        <strong className="block font-semibold">Akses cabang tidak tersedia</strong>
-        <p className="text-sm">Akun Anda tidak memiliki izin untuk membaca Branch Management.</p>
+        <strong className="block font-semibold">{t('Akses cabang tidak tersedia')}</strong>
+        <p className="text-sm">{t('Akun Anda tidak memiliki izin untuk membaca Branch Management.')}</p>
       </div>
     );
   if (failure) return <div className="rounded-dd-lg border border-dd-danger/30 bg-dd-danger-soft p-4 text-dd-danger">{failure}</div>;
-  if (!branch) return <Skeleton label="Memuat detail cabang" />;
+  if (!branch) return <Skeleton label={t('Memuat detail cabang')} />;
 
   const heroImageKey = branch.heroImageKey || branch.publicProfile?.heroImageKey;
   const heroImageUrl = heroImageKey ? resolvePublicImageUrl(heroImageKey) : null;
@@ -101,7 +103,7 @@ export function BranchDetailView({ id }: { id: string }) {
         leadingIcon={<ArrowLeft className="size-4" aria-hidden="true" />}
         className="w-fit"
       >
-        Kembali ke cabang
+        {t('Kembali ke cabang')}
       </ButtonLink>
 
       {/* Hero Visual Banner */}
@@ -109,7 +111,7 @@ export function BranchDetailView({ id }: { id: string }) {
         <div className="relative h-56 sm:h-72 w-full overflow-hidden rounded-dd-xl border border-dd-line/80 bg-dd-surface-muted group">
           <img
             src={heroImageUrl}
-            alt={`Foto Cabang ${branch.name}`}
+            alt={t('Foto Cabang {name}', { name: branch.name })}
             className="size-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
             onError={(e) => {
               const parent = (e.currentTarget as HTMLElement).parentElement;
@@ -132,7 +134,7 @@ export function BranchDetailView({ id }: { id: string }) {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={branch.active ? 'success' : 'neutral'}>
-                {branch.archivedAt ? 'Diarsipkan' : branch.active ? 'Cabang Aktif' : 'Tidak aktif'}
+                {branch.archivedAt ? t('Diarsipkan') : branch.active ? t('Cabang Aktif') : t('Tidak aktif')}
               </Badge>
               {canManage && (
                 <>
@@ -144,7 +146,7 @@ export function BranchDetailView({ id }: { id: string }) {
                     className="bg-white/90 text-dd-ink hover:bg-white backdrop-blur-md"
                     onClick={() => setPublicProfileOpen(true)}
                   >
-                    Ganti foto
+                    {t('Ganti foto')}
                   </Button>
                   <Button
                     variant="secondary"
@@ -153,11 +155,11 @@ export function BranchDetailView({ id }: { id: string }) {
                     className="bg-white/90 text-dd-ink hover:bg-white backdrop-blur-md"
                     onClick={() => setEditorOpen(true)}
                   >
-                    Edit cabang
+                    {t('Edit cabang')}
                   </Button>
                   <TableActionMenu
-                    ariaLabel={`Status cabang ${branch.name}`}
-                    label="Status & penghapusan"
+                    ariaLabel={t('Status cabang {name}', { name: branch.name })}
+                    label={t('Status & penghapusan')}
                     items={lifecycle.items(branch)}
                   />
                 </>
@@ -175,7 +177,7 @@ export function BranchDetailView({ id }: { id: string }) {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={branch.active ? 'success' : 'neutral'}>
-                {branch.archivedAt ? 'Diarsipkan' : branch.active ? 'Aktif' : 'Tidak aktif'}
+                {branch.archivedAt ? t('Diarsipkan') : branch.active ? t('Aktif') : t('Tidak aktif')}
               </Badge>
               {canManage && (
                 <>
@@ -184,18 +186,18 @@ export function BranchDetailView({ id }: { id: string }) {
                     leadingIcon={<Camera className="size-4" aria-hidden="true" />}
                     onClick={() => setPublicProfileOpen(true)}
                   >
-                    Tambah foto
+                    {t('Tambah foto')}
                   </Button>
                   <Button
                     variant="secondary"
                     leadingIcon={<Pencil className="size-4" aria-hidden="true" />}
                     onClick={() => setEditorOpen(true)}
                   >
-                    Edit cabang
+                    {t('Edit cabang')}
                   </Button>
                   <TableActionMenu
-                    ariaLabel={`Status cabang ${branch.name}`}
-                    label="Status & penghapusan"
+                    ariaLabel={t('Status cabang {name}', { name: branch.name })}
+                    label={t('Status & penghapusan')}
                     items={lifecycle.items(branch)}
                   />
                 </>
@@ -206,36 +208,36 @@ export function BranchDetailView({ id }: { id: string }) {
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Staf aktif" value={String(branch.dependencies.staff)} />
-        <StatCard label="Kelas mendatang" value={String(branch.dependencies.futureClasses)} />
-        <StatCard label="Paket aktif" value={String(branch.dependencies.packages)} />
-        <StatCard label="Rekening aktif" value={String(branch.dependencies.paymentAccounts)} />
+        <StatCard label={t('Staf aktif')} value={String(branch.dependencies.staff)} />
+        <StatCard label={t('Kelas mendatang')} value={String(branch.dependencies.futureClasses)} />
+        <StatCard label={t('Paket aktif')} value={String(branch.dependencies.packages)} />
+        <StatCard label={t('Rekening aktif')} value={String(branch.dependencies.paymentAccounts)} />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel className="p-5">
-          <h2 className="text-lg font-semibold text-dd-ink">Identitas &amp; Alamat Cabang</h2>
+          <h2 className="text-lg font-semibold text-dd-ink">{t('Identitas & Alamat Cabang')}</h2>
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Info label="Kode cabang" value={branch.code} />
-            <Info label="Zona waktu" value={branch.timezone} />
-            <Info label="WhatsApp support" value={branch.supportWhatsappE164 ?? 'Belum diatur'} />
-            <Info label="Status operasional" value={branch.active ? 'Aktif Beroperasi' : 'Nonaktif'} />
+            <Info label={t('Kode cabang')} value={branch.code} />
+            <Info label={t('Zona waktu')} value={branch.timezone} />
+            <Info label={t('WhatsApp support')} value={branch.supportWhatsappE164 ?? t('Belum diatur')} />
+            <Info label={t('Status operasional')} value={branch.active ? t('Aktif Beroperasi') : t('Nonaktif')} />
             <div className="sm:col-span-2 border-t border-dd-line/60 pt-3">
-              <dt className="text-xs font-semibold text-dd-muted">Alamat Fisik Cabang</dt>
+              <dt className="text-xs font-semibold text-dd-muted">{t('Alamat Fisik Cabang')}</dt>
               <dd className="mt-1 text-sm leading-relaxed text-dd-ink font-medium">
-                {branch.address || branch.publicProfile?.address || 'Alamat fisik belum dicatat.'}
+                {branch.address || branch.publicProfile?.address || t('Alamat fisik belum dicatat.')}
               </dd>
             </div>
             <div className="sm:col-span-2 border-t border-dd-line/60 pt-3">
               <div className="flex items-center justify-between">
-                <dt className="text-xs font-semibold text-dd-muted">Area Geofence Presensi</dt>
+                <dt className="text-xs font-semibold text-dd-muted">{t('Area Geofence Presensi')}</dt>
                 {canManage && (
                   <button
                     type="button"
                     onClick={() => setEditorOpen(true)}
                     className="text-xs font-medium text-dd-forest hover:underline"
                   >
-                    Ubah Titik &amp; Radius
+                    {t('Ubah Titik & Radius')}
                   </button>
                 )}
               </div>
@@ -247,7 +249,7 @@ export function BranchDetailView({ id }: { id: string }) {
                   <>
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
                       <ShieldCheck className="size-3.5" />
-                      Aktif ({branch.geofenceRadiusMeters ?? 100}m)
+                      {t('Aktif ({radius}m)', { radius: branch.geofenceRadiusMeters ?? 100 })}
                     </span>
                     <span className="font-mono text-xs text-dd-muted">
                       {Number(branch.latitude).toFixed(6)}, {Number(branch.longitude).toFixed(6)}
@@ -256,7 +258,7 @@ export function BranchDetailView({ id }: { id: string }) {
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-600/20">
                     <ShieldAlert className="size-3.5" />
-                    Bypass GPS (Belum dikonfigurasi)
+                    {t('Bypass GPS (Belum dikonfigurasi)')}
                   </span>
                 )}
               </dd>
@@ -266,7 +268,7 @@ export function BranchDetailView({ id }: { id: string }) {
 
         <Panel className="p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-dd-ink">Profil Publik Website</h2>
+            <h2 className="text-lg font-semibold text-dd-ink">{t('Profil Publik Website')}</h2>
             {canManage && (
               <Button
                 variant="secondary"
@@ -274,7 +276,7 @@ export function BranchDetailView({ id }: { id: string }) {
                 leadingIcon={<Pencil className="size-3.5" aria-hidden="true" />}
                 onClick={() => setPublicProfileOpen(true)}
               >
-                Ubah profil
+                {t('Ubah profil')}
               </Button>
             )}
           </div>
@@ -289,7 +291,7 @@ export function BranchDetailView({ id }: { id: string }) {
               
               {branch.publicProfile.openingHours?.length ? (
                 <div className="text-xs text-dd-muted">
-                  <span className="font-semibold text-dd-ink">Jam Buka: </span>
+                  <span className="font-semibold text-dd-ink">{t('Jam Buka:')}{' '}</span>
                   {branch.publicProfile.openingHours.join(' · ')}
                 </div>
               ) : null}
@@ -307,7 +309,7 @@ export function BranchDetailView({ id }: { id: string }) {
               <div className="grid gap-1.5 border-t border-dd-line/60 pt-2 text-xs text-dd-muted">
                 {branch.publicProfile.operationalEmail && (
                   <p>
-                    <span className="font-semibold text-dd-ink">Email: </span>
+                    <span className="font-semibold text-dd-ink">{t('Email:')}{' '}</span>
                     <a
                       href={`mailto:${branch.publicProfile.operationalEmail}`}
                       className="text-dd-forest hover:underline"
@@ -318,14 +320,14 @@ export function BranchDetailView({ id }: { id: string }) {
                 )}
                 {branch.publicProfile.mapUrl && (
                   <p>
-                    <span className="font-semibold text-dd-ink">Peta: </span>
+                    <span className="font-semibold text-dd-ink">{t('Peta:')}{' '}</span>
                     <a
                       href={branch.publicProfile.mapUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-dd-forest hover:underline"
                     >
-                      Buka di Google Maps
+                      {t('Buka di Google Maps')}
                       <ExternalLink className="size-3" aria-hidden="true" />
                     </a>
                   </p>
@@ -334,7 +336,7 @@ export function BranchDetailView({ id }: { id: string }) {
             </div>
           ) : (
             <div className="mt-4">
-              <p className="text-sm text-dd-muted">Profil publik cabang belum dilengkapi.</p>
+              <p className="text-sm text-dd-muted">{t('Profil publik cabang belum dilengkapi.')}</p>
               {canManage && (
                 <Button
                   variant="secondary"
@@ -343,7 +345,7 @@ export function BranchDetailView({ id }: { id: string }) {
                   className="mt-3 w-fit"
                   onClick={() => setPublicProfileOpen(true)}
                 >
-                  Lengkapi profil publik
+                  {t('Lengkapi profil publik')}
                 </Button>
               )}
             </div>
@@ -374,39 +376,39 @@ export function BranchDetailView({ id }: { id: string }) {
         />
       </Panel>
       <Panel className="p-5">
-        <h2 className="text-lg font-semibold">Dependency operasional</h2>
+        <h2 className="text-lg font-semibold">{t('Dependency operasional')}</h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Info label="Penugasan aktif" value={String(branch.dependencies.assignments)} />
-          <Info label="Tipe kelas aktif" value={String(branch.dependencies.classTypes)} />
-          <Info label="Kelas mendatang" value={String(branch.dependencies.futureClasses)} />
-          <Info label="Paket aktif" value={String(branch.dependencies.packages)} />
-          <Info label="Rekening aktif" value={String(branch.dependencies.paymentAccounts)} />
-          <Info label="Staf terhubung" value={String(branch.dependencies.staff)} />
+          <Info label={t('Penugasan aktif')} value={String(branch.dependencies.assignments)} />
+          <Info label={t('Tipe kelas aktif')} value={String(branch.dependencies.classTypes)} />
+          <Info label={t('Kelas mendatang')} value={String(branch.dependencies.futureClasses)} />
+          <Info label={t('Paket aktif')} value={String(branch.dependencies.packages)} />
+          <Info label={t('Rekening aktif')} value={String(branch.dependencies.paymentAccounts)} />
+          <Info label={t('Staf terhubung')} value={String(branch.dependencies.staff)} />
         </dl>
       </Panel>
       <Panel className="overflow-hidden p-0">
         <div className="border-b border-dd-line px-5 py-4">
-          <h2 className="text-lg font-semibold">Aktivitas audit</h2>
+          <h2 className="text-lg font-semibold">{t('Aktivitas audit')}</h2>
         </div>
         {branch.auditActivity.length ? (
           <ul className="divide-y divide-dd-line">
             {branch.auditActivity.map((item) => (
               <li key={item.id} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm">
-                <span>{auditLabels[item.action] ?? 'Konfigurasi cabang diperbarui'}</span>
+                <span>{t(auditLabels[item.action] ?? 'Konfigurasi cabang diperbarui')}</span>
                 <time className="text-dd-muted">
-                  {new Date(item.occurredAt).toLocaleString('id-ID')}
+                  {new Date(item.occurredAt).toLocaleString(localeIntl(bahasa))}
                 </time>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="p-5 text-sm text-dd-muted">Belum ada aktivitas cabang.</p>
+          <p className="p-5 text-sm text-dd-muted">{t('Belum ada aktivitas cabang.')}</p>
         )}
       </Panel>
       <Drawer
         open={editorOpen}
-        title="Edit cabang"
-        description="Kode cabang bersifat tetap agar seluruh histori dan relasi tetap konsisten."
+        title={t('Edit cabang')}
+        description={t('Kode cabang bersifat tetap agar seluruh histori dan relasi tetap konsisten.')}
         busy={busy}
         dirty={editDirty}
         onDirtyClose={confirmDiscardEdit}
@@ -417,10 +419,10 @@ export function BranchDetailView({ id }: { id: string }) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" disabled={busy} onClick={() => void closeEdit()}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button type="submit" form="branch-edit-form" loading={busy}>
-              Simpan perubahan
+              {t('Simpan perubahan')}
             </Button>
           </div>
         }
@@ -453,28 +455,28 @@ export function BranchDetailView({ id }: { id: string }) {
               await load();
               feedback.showToast({
                 tone: 'success',
-                title: 'Cabang diperbarui',
-                message: 'Informasi cabang dan area geofence berhasil disimpan.',
+                title: t('Cabang diperbarui'),
+                message: t('Informasi cabang dan area geofence berhasil disimpan.'),
               });
             } catch {
               feedback.showAlert({
                 tone: 'danger',
-                title: 'Perubahan belum disimpan',
-                message: 'Periksa koordinat geofence, timezone, nomor WhatsApp, atau muat ulang versi terbaru.',
+                title: t('Perubahan belum disimpan'),
+                message: t('Periksa koordinat geofence, timezone, nomor WhatsApp, atau muat ulang versi terbaru.'),
               });
             } finally {
               setBusy(false);
             }
           }}
         >
-          <TextInput label="Kode cabang" value={branch.code} disabled />
-          <TextInput name="name" label="Nama cabang" defaultValue={branch.name} required />
-          <TextInput name="timezone" label="Zona waktu" defaultValue={branch.timezone} required />
+          <TextInput label={t('Kode cabang')} value={branch.code} disabled />
+          <TextInput name="name" label={t('Nama cabang')} defaultValue={branch.name} required />
+          <TextInput name="timezone" label={t('Zona waktu')} defaultValue={branch.timezone} required />
           <TextInput
             name="supportWhatsappE164"
-            label="WhatsApp support"
+            label={t('WhatsApp support')}
             defaultValue={branch.supportWhatsappE164 ?? ''}
-            description="Gunakan format E.164."
+            description={t('Gunakan format E.164.')}
           />
           <LocationMapPicker
             key={`${branch.id}-${editorOpen}`}

@@ -1,4 +1,7 @@
+'use client';
+
 import { formatRupiah } from '../../lib/formatters';
+import { useBahasa } from '../../lib/bahasa';
 
 export type PublicPromotionPrice = {
   label: string;
@@ -22,6 +25,7 @@ export function PackagePrice({
   sessionCount?: number;
   compact?: boolean;
 }) {
+  const { t } = useBahasa();
   const promoted = Boolean(promotion && effectivePriceRp < priceRp);
   return (
     <div className={compact ? 'grid gap-0.5 text-right' : 'grid gap-1'}>
@@ -29,7 +33,7 @@ export function PackagePrice({
         <div className={`flex flex-wrap items-center gap-2 ${compact ? 'justify-end' : ''}`}>
           <del
             className="text-sm font-medium text-ed-muted"
-            aria-label={`Harga normal ${formatRupiah(priceRp)}`}
+            aria-label={t('Harga normal {harga}', { harga: formatRupiah(priceRp) })}
           >
             {formatRupiah(priceRp)}
           </del>
@@ -45,12 +49,12 @@ export function PackagePrice({
       </strong>
       {promoted && !compact && (
         <span className="text-xs font-semibold text-ed-green">
-          Hemat {formatRupiah(promotion?.discountRp ?? 0)}
+          {t('Hemat {harga}', { harga: formatRupiah(promotion?.discountRp ?? 0) })}
         </span>
       )}
       {sessionCount !== undefined && sessionCount > 0 && !compact && (
         <span className="text-sm text-ed-muted">
-          {formatRupiah(Math.round(effectivePriceRp / sessionCount))} per sesi
+          {t('{harga} per sesi', { harga: formatRupiah(Math.round(effectivePriceRp / sessionCount)) })}
         </span>
       )}
     </div>

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Info } from 'lucide-react';
 import { usePageMeta } from './page-meta';
 import { ScopeChip } from './scope-chip';
+import { useBahasa } from '../../lib/bahasa';
 
 /**
  * Header standar halaman panel staf: eyebrow = nama grup menu, judul, deskripsi, lalu aksi.
@@ -25,8 +26,9 @@ export function AdminPageHeader({
   actions?: ReactNode;
   badges?: ReactNode;
 }) {
+  const { t } = useBahasa();
   const page = usePageMeta();
-  const resolvedEyebrow = eyebrow ?? page?.group;
+  const resolvedEyebrow = eyebrow ?? (page?.group ? t(page.group) : undefined);
   const preview = page?.maturity === 'preview';
   return (
     <div className="space-y-4">
@@ -51,7 +53,7 @@ export function AdminPageHeader({
                 data-preview-badge
                 className="inline-flex items-center rounded-full border border-dd-brass/40 bg-dd-brass/10 px-2.5 py-1 text-xs font-semibold text-dd-ink"
               >
-                Pratinjau
+                {t('Pratinjau')}
               </span>
             )}
             {badges}
@@ -70,7 +72,7 @@ export function AdminPageHeader({
           className="flex items-start gap-2 rounded-dd-md border border-dd-brass/40 bg-dd-brass/10 px-4 py-3 text-sm text-dd-ink"
         >
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{page.previewNote}</span>
+          <span>{t(page.previewNote)}</span>
         </p>
       )}
     </div>

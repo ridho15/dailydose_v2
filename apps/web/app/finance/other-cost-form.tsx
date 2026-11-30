@@ -6,6 +6,7 @@ import { Panel } from '../components/admin/admin-ui';
 import { TextInput } from '../components/forms';
 import { Feedback } from '../ui';
 import { financeFailureMessage, type FinanceClient } from './finance-client';
+import { useBahasa } from '../lib/bahasa';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const CATEGORY = /^[A-Z][A-Z0-9_]{1,63}$/u;
@@ -20,6 +21,7 @@ export function OtherCostForm({
   branchId: string;
   onCreated(): void;
 }) {
+  const { t } = useBahasa();
   const [incurredOn, setIncurredOn] = useState(today);
   const [categoryCode, setCategoryCode] = useState('OPERATING_EXPENSE');
   const [description, setDescription] = useState('');
@@ -50,10 +52,10 @@ export function OtherCostForm({
       });
       setDescription('');
       setAmount('');
-      setMessage('Biaya lain tercatat.');
+      setMessage(t('Biaya lain tercatat.'));
       onCreated();
     } catch (error) {
-      setFailure(financeFailureMessage(error));
+      setFailure(t(financeFailureMessage(error)));
     } finally {
       setBusy(false);
     }
@@ -62,33 +64,33 @@ export function OtherCostForm({
   return (
     <Panel className="space-y-4 p-5">
       <div>
-        <h3 className="text-base font-semibold">Catat biaya lain</h3>
+        <h3 className="text-base font-semibold">{t('Catat biaya lain')}</h3>
         <p className="mt-1 text-sm text-dd-muted">
-          Biaya masuk ke laporan sesuai tanggal pengeluarannya. Salah catat? Ubah atau hapus dari daftar.
+          {t('Biaya masuk ke laporan sesuai tanggal pengeluarannya. Salah catat? Ubah atau hapus dari daftar.')}
         </p>
       </div>
       {message && <Feedback kind="status">{message}</Feedback>}
       {failure && <Feedback kind="error">{failure}</Feedback>}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <TextInput
-          label="Tanggal pengeluaran"
+          label={t('Tanggal pengeluaran')}
           type="date"
           value={incurredOn}
           onChange={(event) => setIncurredOn(event.target.value)}
         />
         <TextInput
-          label="Kode kategori"
+          label={t('Kode kategori')}
           value={categoryCode}
           maxLength={64}
           onChange={(event) => setCategoryCode(event.target.value.toUpperCase())}
         />
         <TextInput
-          label="Keterangan"
+          label={t('Keterangan')}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
         />
         <TextInput
-          label="Nominal (Rp)"
+          label={t('Nominal (Rp)')}
           type="number"
           min="1"
           value={amount}
@@ -96,7 +98,7 @@ export function OtherCostForm({
         />
       </div>
       <Button disabled={busy || !valid} loading={busy} onClick={() => void save()}>
-        Simpan biaya
+        {t('Simpan biaya')}
       </Button>
     </Panel>
   );

@@ -70,6 +70,7 @@ function accountPageLabelForPath(pathname: string) {
 }
 
 export function ApplicationShell({ children }: { children: React.ReactNode }) {
+  const { t } = useBahasa();
   const pathname = usePathname();
   const context = useSessionContext();
   const studioPreference = useStudioPreference();
@@ -87,7 +88,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
   const currentPageLabel = accountPageLabelForPath(pathname) ?? currentPage?.shortLabel;
   // Halaman lintas cabang: pemilih di topbar dinonaktifkan agar tidak menyesatkan.
   const branchLocked = currentPage?.branchScope === 'global';
-  const lockedBranchHint = 'Halaman ini mencakup semua cabang yang diizinkan';
+  const lockedBranchHint = t('Halaman ini mencakup semua cabang yang diizinkan');
   const isDetailPath = Boolean(
     currentPage && currentPage.href !== '/workspace' && pathname !== currentPage.href,
   );
@@ -104,17 +105,17 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
   const activeScopeLabel = context?.activeBranch
     ? context.activeBranch.name
     : canViewAllBranches
-      ? 'Semua cabang'
+      ? t('Semua cabang')
       : session?.branches.length
-        ? 'Cabang assignment'
-        : 'Scope belum tersedia';
+        ? t('Cabang assignment')
+        : t('Scope belum tersedia');
   const canViewAssignedBranches = Boolean(
     !instructorOnly && !canViewAllBranches && (session?.branches.length ?? 0) > 1,
   );
   const aggregateBranchLabel = canViewAllBranches
-    ? 'Semua cabang'
+    ? t('Semua cabang')
     : canViewAssignedBranches
-      ? 'Semua cabang assignment'
+      ? t('Semua cabang assignment')
       : null;
   const branchOptions = session
     ? [
@@ -123,14 +124,14 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               {
                 id: '__ALL_BRANCHES__',
                 label: aggregateBranchLabel,
-                description: 'Mode baca lintas cabang',
+                description: t('Mode baca lintas cabang'),
               },
             ]
           : []),
         ...session.branches.map((branch) => ({
           id: branch.id,
           label: branch.name,
-          description: `${formatStudioName(branch.code, 'short')} · ${primaryRole ? roleLabel(primaryRole, 'short') : 'Staf'} · ${activeScopeLabel}`,
+          description: `${formatStudioName(branch.code, 'short')} · ${primaryRole ? roleLabel(primaryRole, 'short') : t('Staf')} · ${activeScopeLabel}`,
         })),
       ]
     : [];
@@ -144,12 +145,12 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
         ? frontendPages
             .filter((page) => !page.isDormant && canReadPage(session.capabilities, page))
             .filter((page) =>
-              `${page.label} ${page.description}`
+              `${page.label} ${page.description} ${t(page.label)} ${t(page.description)}`
                 .toLowerCase()
                 .includes(commandQuery.toLowerCase()),
             )
         : [],
-    [commandQuery, session],
+    [commandQuery, session, t],
   );
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -181,7 +182,6 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
   }, [profileOpen]);
   const customerBadges = useCustomerBadges();
   const jumlahTeman = useJumlahTeman();
-  const { t } = useBahasa();
   const customerCatalog = customerOnly && isCustomerCatalogPath(pathname);
   // Instruktur tidak berhak atas ringkasan antrean (API menjawab 403), jadi tidak diminta.
   const queueCounts = useQueueCounts(
@@ -201,7 +201,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
         data-customer-shell
       >
         <a className="skip-link" href="#main-content">
-          Langsung ke konten utama
+          {t('Langsung ke konten utama')}
         </a>
         <CustomerNavigation
           open={mobileOpen}
@@ -235,7 +235,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                 href="/"
                 priority
                 className="w-[104px] min-w-0 shrink sm:w-40 xl:w-44"
-                ariaLabel="Daily Dose Pilates — Kembali ke situs utama"
+                ariaLabel={`Daily Dose Pilates — ${t('Kembali ke situs utama')}`}
               />
               <nav
                 aria-label={t('Navigasi customer')}
@@ -407,9 +407,9 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                 className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-none border-0 bg-transparent px-4 py-2 text-left text-xs text-dd-muted sm:px-6"
               >
                 <MapPin className="size-3.5 shrink-0 text-dd-forest" aria-hidden="true" />
-                {t('Studio utama:')}{' '}
-                <strong className="truncate text-dd-ink">{session.preferredBranch.name}</strong>
-                <span className="ml-auto font-semibold text-dd-forest">{t('Ganti')}</span>
+                <span className="shrink-0 whitespace-nowrap max-[374px]:sr-only">{t('Studio utama:')}</span>
+                <strong className="min-w-0 truncate text-dd-ink">{session.preferredBranch.name}</strong>
+                <span className="ml-auto shrink-0 whitespace-nowrap font-semibold text-dd-forest">{t('Ganti')}</span>
               </button>
             ) : (
               <span className="flex-1" />
@@ -439,7 +439,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
       data-admin-shell
     >
       <a className="skip-link" href="#main-content">
-        Langsung ke konten utama
+        {t('Langsung ke konten utama')}
       </a>
       <AppNavigation
         mobileOpen={mobileOpen}
@@ -459,7 +459,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               zona waktu disembunyikan seperti di mockup agar kontrol itu tidak terpotong. */}
           <div className="flex min-h-[72px] items-center justify-between gap-3 px-4 py-3.5 sm:px-7 [&:has([data-topbar-override])_[data-zona-waktu]]:!hidden">
             <IconButton
-              label="Buka navigasi"
+              label={t('Buka navigasi')}
               variant="secondary"
               onClick={() => {
                 setProfileOpen(false);
@@ -477,7 +477,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               id={TOP_BAR_START_ID}
               className="min-w-0 flex-1 [&:has(>[data-topbar-override])>nav]:hidden"
             >
-              <nav className="min-w-0 truncate text-[15px] text-dd-muted" aria-label="Breadcrumb">
+              <nav className="min-w-0 truncate text-[15px] text-dd-muted" aria-label={t('Breadcrumb')}>
                 <Link href="/workspace" className="text-dd-muted no-underline hover:text-dd-ink">
                   Daily Dose
                 </Link>{' '}
@@ -487,16 +487,16 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                       href={currentPage!.href}
                       className="font-bold text-dd-ink no-underline hover:text-dd-forest"
                     >
-                      {currentPageLabel}
+                      {currentPageLabel ? t(currentPageLabel) : null}
                     </Link>
                     <span className="text-dd-muted"> · </span>
                     <span className="font-bold text-dd-ink" aria-current="page">
-                      Detail
+                      {t('Detail')}
                     </span>
                   </>
                 ) : (
                   <span className="font-bold text-dd-ink" aria-current="page">
-                    {currentPageLabel ?? 'Beranda'}
+                    {t(currentPageLabel ?? 'Beranda')}
                   </span>
                 )}
               </nav>
@@ -508,16 +508,16 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                   title={branchLocked ? lockedBranchHint : undefined}
                 >
                   <SearchSelect
-                    label="Cabang aktif"
+                    label={t('Cabang aktif')}
                     compact
-                    prefix="Cabang:"
+                    prefix={t('Cabang:')}
                     disabled={branchLocked}
                     wrapperClassName="w-[clamp(200px,20vw,250px)] [&>label]:sr-only"
                     value={branchLocked ? '' : (context?.activeBranchId ?? '')}
                     placeholder={
                       branchLocked
-                        ? (aggregateBranchLabel ?? 'semua')
-                        : (aggregateBranchLabel ?? 'pilih')
+                        ? (aggregateBranchLabel ?? t('semua'))
+                        : (aggregateBranchLabel ?? t('pilih'))
                     }
                     clearable={false}
                     options={branchOptions}
@@ -532,10 +532,10 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => setMobileOpen(true)}
                   className="inline-flex md:hidden min-h-10 max-w-[130px] items-center gap-1.5 truncate rounded-full border border-dd-line/90 bg-white px-2.5 py-1 text-xs font-semibold text-dd-ink shadow-2xs hover:border-dd-forest active:bg-dd-surface-muted"
-                  title="Ganti cabang bertugas"
+                  title={t('Ganti cabang bertugas')}
                 >
                   <MapPin className="size-3.5 shrink-0 text-dd-forest" aria-hidden="true" />
-                  <span className="truncate">{context?.activeBranch?.name ?? 'Pilih cabang'}</span>
+                  <span className="truncate">{context?.activeBranch?.name ?? t('Pilih cabang')}</span>
                 </button>
               )}
               <span
@@ -546,7 +546,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               </span>
               <PilihBahasa />
               <IconButton
-                label="Cari halaman"
+                label={t('Cari halaman')}
                 variant="ghost"
                 onClick={() => {
                   setProfileOpen(false);
@@ -560,8 +560,8 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               {session && !isInstructorOnlySession(session) && !isCheckinStaffOnlySession(session) && (
                 <Link
                   href="/help?role=admin"
-                  aria-label="Panduan operasional (SOP)"
-                  title="Panduan operasional (SOP)"
+                  aria-label={t('Panduan operasional (SOP)')}
+                  title={t('Panduan operasional (SOP)')}
                   className="grid size-11 place-items-center rounded-dd-sm text-dd-muted hover:bg-black/5 hover:text-dd-ink"
                 >
                   <CircleHelp className="size-[18px]" aria-hidden="true" />
@@ -583,7 +583,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               <div className="relative" ref={profileRoot}>
                 <IconButton
                   ref={profileTrigger}
-                  label={`Menu profil ${session?.displayName ?? 'internal'}`}
+                  label={t('Menu profil {nama}', { nama: session?.displayName ?? t('internal') })}
                   variant="secondary"
                   aria-expanded={profileOpen}
                   aria-controls="workspace-profile-menu"
@@ -604,22 +604,22 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                   <div
                     id="workspace-profile-menu"
                     role="region"
-                    aria-label="Menu akun internal"
+                    aria-label={t('Menu akun internal')}
                     className="absolute right-0 z-[90] mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-dd-lg border border-dd-line bg-white p-2 shadow-dd-float"
                   >
                     <div className="border-b border-dd-line px-3 py-3">
                       <strong className="block truncate text-sm">
-                        {session?.displayName ?? 'Akun internal'}
+                        {session?.displayName ?? t('Akun internal')}
                       </strong>
                       <span className="mt-1 block text-xs text-dd-muted">
                         {session?.roles.map((role) => roleLabel(role, 'short')).join(' · ')}
                       </span>
                       <span className="mt-2 inline-flex rounded-full bg-dd-surface-muted px-2.5 py-1 text-[11px] font-semibold text-dd-forest">
                         {context?.activeBranch
-                          ? `Operasional cabang · ${context.activeBranch.name}`
+                          ? t('Operasional cabang · {cabang}', { cabang: context.activeBranch.name })
                           : canViewAllBranches
-                            ? 'Baca global · Semua cabang'
-                            : `Scope assignment · ${session?.branches.length ?? 0} cabang`}
+                            ? t('Baca global · Semua cabang')
+                            : t('Scope assignment · {jumlah} cabang', { jumlah: session?.branches.length ?? 0 })}
                       </span>
                     </div>
                     <Link
@@ -628,7 +628,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                       className="mt-2 flex items-center gap-2 rounded-dd-md px-3 py-2 text-sm font-semibold text-dd-ink no-underline hover:bg-dd-surface-muted"
                     >
                       <UserRound className="size-4" />
-                      Profil Saya
+                      {t('Profil Saya')}
                     </Link>
                     <Link
                       href={routes.security}
@@ -636,13 +636,13 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                       className="flex items-center gap-2 rounded-dd-md px-3 py-2 text-sm font-semibold text-dd-ink no-underline hover:bg-dd-surface-muted"
                     >
                       <ShieldCheck className="size-4" />
-                      Keamanan akun
+                      {t('Keamanan akun')}
                     </Link>
                     <button
                       className="mt-1 flex min-h-11 w-full items-center rounded-dd-md border-0 bg-transparent px-3 text-sm font-semibold text-dd-danger hover:bg-dd-danger-soft"
                       onClick={() => void context?.logout()}
                     >
-                      Keluar
+                      {t('Keluar')}
                     </button>
                   </div>
                 )}
@@ -655,15 +655,15 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               title={branchLocked ? lockedBranchHint : undefined}
             >
               <SearchSelect
-                label="Cabang aktif mobile"
+                label={t('Cabang aktif mobile')}
                 compact
                 disabled={branchLocked}
                 wrapperClassName="[&>label]:sr-only"
                 value={branchLocked ? '' : (context?.activeBranchId ?? '')}
                 placeholder={
                   branchLocked
-                    ? (aggregateBranchLabel ?? 'Semua cabang')
-                    : (aggregateBranchLabel ?? 'Pilih cabang aktif')
+                    ? (aggregateBranchLabel ?? t('Semua cabang'))
+                    : (aggregateBranchLabel ?? t('Pilih cabang aktif'))
                 }
                 clearable={false}
                 options={branchOptions.map((option) => ({
@@ -687,7 +687,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
           {(() => {
             const tab = tabUntuk(pathname, session.capabilities);
             return tab.length > 0 ? (
-              <nav aria-label="Halaman terkait" className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-1">
+              <nav aria-label={t('Halaman terkait')} className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-1">
                 {tab.map((item) => (
                   <Link
                     key={item.href}
@@ -699,7 +699,7 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                         : 'border-dd-border-interactive bg-white text-dd-ink hover:border-dd-forest'
                     }`}
                   >
-                    {item.label}
+                    {t(item.label)}
                   </Link>
                 ))}
               </nav>
@@ -715,11 +715,11 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
       </div>
       <Modal
         open={commandOpen}
-        title={bisaCariMember ? 'Cari member atau halaman' : 'Pencarian halaman'}
+        title={bisaCariMember ? t('Cari member atau halaman') : t('Pencarian halaman')}
         description={
           bisaCariMember
-            ? 'Ketik nama, nomor WhatsApp, atau email member, lalu tekan Enter untuk melihat paket dan booking-nya.'
-            : 'Buka halaman yang tersedia sesuai capability akun Anda.'
+            ? t('Ketik nama, nomor WhatsApp, atau email member, lalu tekan Enter untuk melihat paket dan booking-nya.')
+            : t('Buka halaman yang tersedia sesuai capability akun Anda.')
         }
         className="max-w-2xl"
         bodyClassName="p-0 sm:p-0"
@@ -737,12 +737,12 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
         >
           <label className="flex items-center gap-3 border-b border-dd-line px-4">
             <Search className="size-5 text-dd-muted" aria-hidden="true" />
-            <span className="sr-only">{bisaCariMember ? 'Cari member atau halaman' : 'Cari halaman'}</span>
+            <span className="sr-only">{bisaCariMember ? t('Cari member atau halaman') : t('Cari halaman')}</span>
             <input
               autoFocus
               value={commandQuery}
               onChange={(event) => setCommandQuery(event.target.value)}
-              placeholder={bisaCariMember ? 'Nama member, nomor WhatsApp, atau halaman…' : 'Cari halaman atau pekerjaan…'}
+              placeholder={bisaCariMember ? t('Nama member, nomor WhatsApp, atau halaman…') : t('Cari halaman atau pekerjaan…')}
               className="min-h-14 flex-1 border-0 bg-transparent px-0 text-base shadow-none outline-none sm:text-sm"
             />
           </label>
@@ -754,8 +754,10 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
               onClick={() => setCommandOpen(false)}
               className="mb-1 block rounded-dd-md border border-dd-line px-4 py-3 text-dd-ink no-underline hover:bg-dd-surface-muted"
             >
-              <strong className="block text-sm">Cari member &ldquo;{kataMember}&rdquo;</strong>
-              <span className="mt-1 block text-xs text-dd-muted">Paket, sisa sesi, booking mendatang, dan aksinya.</span>
+              <strong className="block text-sm">{t('Cari member “{kata}”', { kata: kataMember })}</strong>
+              <span className="mt-1 block text-xs text-dd-muted">
+                {t('Paket, sisa sesi, booking mendatang, dan aksinya.')}
+              </span>
             </Link>
           )}
           {commandPages.length ? (
@@ -767,15 +769,15 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
                 className="block rounded-dd-md px-4 py-3 text-dd-ink no-underline hover:bg-dd-surface-muted"
               >
                 <strong className="flex items-center gap-2 text-sm">
-                  {page.label}
+                  {t(page.label)}
                   {page.maturity === 'preview' && <PreviewTag />}
                 </strong>
-                <span className="mt-1 block text-xs text-dd-muted">{page.description}</span>
+                <span className="mt-1 block text-xs text-dd-muted">{t(page.description)}</span>
               </Link>
             ))
           ) : bisaCariMember && kataMember.length >= 2 ? null : (
             <p className="p-8 text-center text-sm text-dd-muted">
-              Tidak ada halaman yang cocok atau dapat Anda akses.
+              {t('Tidak ada halaman yang cocok atau dapat Anda akses.')}
             </p>
           )}
         </div>

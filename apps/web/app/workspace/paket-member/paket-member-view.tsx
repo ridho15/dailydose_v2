@@ -17,6 +17,7 @@ import { DateInput, TextInput } from '../../components/forms';
 import { Feedback, Skeleton } from '../../ui';
 import { useSessionContext } from '../../session-context';
 import { AssistedSaleDrawer } from '../../purchases/assisted-sale-drawer';
+import { bahasaAktif, localeIntl, tr, useBahasa } from '../../lib/bahasa';
 
 /** Satu paket member sebagaimana dikirim GET /customer-packages. */
 export interface PaketMember {
@@ -83,14 +84,14 @@ export const browserPaketMemberClient: PaketMemberClient = {
     if (q.trim()) p.set('search', q.trim());
     else if (!member && filter === 'segera') p.set('expiringWithinDays', '14');
     else if (!member && filter === 'berakhir') p.set('status', 'EXPIRED');
-    const r = await apiFetch<{ items: PaketMember[] }>(`/customer-packages?${p.toString()}`, { label: 'Mencari paket…' });
+    const r = await apiFetch<{ items: PaketMember[] }>(`/customer-packages?${p.toString()}`, { label: tr('Mencari paket…') });
     // "Sudah berakhir" hanya berguna untuk paket yang masih bersisa sesi (bisa diperpanjang).
     return !q.trim() && !member && filter === 'berakhir' ? r.items.filter((i) => i.ledgerBalance > 0) : r.items;
   },
   kelola: (id, action, input) => manageCustomerPackage(id, action, input),
   async bookingMendatang(memberId) {
     const p = new URLSearchParams({ customerId: memberId, timeline: 'UPCOMING', limit: '5' });
-    const r = await apiFetch<{ items: BookingRingkas[] }>(`/bookings?${p.toString()}`, { label: 'Memuat booking member…' });
+    const r = await apiFetch<{ items: BookingRingkas[] }>(`/bookings?${p.toString()}`, { label: tr('Memuat booking member…') });
     return r.items ?? [];
   },
   async kelasTersedia(branchId) {
@@ -101,7 +102,7 @@ export const browserPaketMemberClient: PaketMemberClient = {
       limit: '300',
     });
     if (branchId) p.set('branchId', branchId);
-    const r = await apiFetch<{ items: SlotRingkas[] }>(`/class-slots?${p.toString()}`, { label: 'Memuat jadwal kelas…' });
+    const r = await apiFetch<{ items: SlotRingkas[] }>(`/class-slots?${p.toString()}`, { label: tr('Memuat jadwal kelas…') });
     return r.items ?? [];
   },
   booking: (input) =>
@@ -111,7 +112,7 @@ export const browserPaketMemberClient: PaketMemberClient = {
 const HARI = 86_400_000;
 const tanggalWib = (ms: number) => new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
 const tampilTanggal = (iso: string) =>
-  new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+  new Date(iso).toLocaleDateString(localeIntl(bahasaAktif()), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
 
 /** Selisih hari kalender WIB antara hari ini dan tanggal berakhir (negatif = sudah lewat). */
 function sisaHari(expiryAt: string, now = Date.now()) {
@@ -121,12 +122,12 @@ function sisaHari(expiryAt: string, now = Date.now()) {
 }
 
 function keteranganBerakhir(p: PaketMember) {
-  if (p.status === 'FROZEN') return { teks: 'Dibekukan', nada: 'text-dd-muted' };
+  if (p.status === 'FROZEN') return { teks: tr('Dibekukan'), nada: 'text-dd-muted' };
   const h = sisaHari(p.expiryAt);
-  if (h < 0) return { teks: `Berakhir ${-h} hari lalu`, nada: 'text-dd-danger' };
-  if (h === 0) return { teks: 'Berakhir hari ini', nada: 'text-dd-danger' };
-  if (h <= 14) return { teks: `${h} hari lagi`, nada: 'text-dd-warning' };
-  return { teks: `${h} hari lagi`, nada: 'text-dd-muted' };
+  if (h < 0) return { teks: tr('Berakhir {n} hari lalu', { n: -h }), nada: 'text-dd-danger' };
+  if (h === 0) return { teks: tr('Berakhir hari ini'), nada: 'text-dd-danger' };
+  if (h <= 14) return { teks: tr('{n} hari lagi', { n: h }), nada: 'text-dd-warning' };
+  return { teks: tr('{n} hari lagi', { n: h }), nada: 'text-dd-muted' };
 }
 
 const ALASAN = ['Sakit atau izin medis', 'Kompensasi kelas batal', 'Persetujuan owner'] as const;
@@ -149,6 +150,7 @@ export function PaketMemberView({
   /** Mode tanam (profil member): paket satu member saja, tanpa kotak cari dan saringan. */
   memberTetap?: string;
 }) {
+  const { t } = useBahasa();
   const ctx = useSessionContext();
   const params = useSearchParams();
   const bolehKelola = Boolean(ctx?.hasCapability('customer-package:manage'));
@@ -190,15 +192,15 @@ export function PaketMemberView({
     } catch {
       if (nomor === permintaan.current) {
         setItems([]);
-        setGalat('Paket belum bisa dimuat. Periksa koneksi lalu coba lagi.');
+        setGalat(tr('Paket belum bisa dimuat. Periksa koneksi lalu coba lagi.'));
       }
     }
   }, [client, q, filter, member]);
 
   useEffect(() => {
     setItems(null);
-    const t = setTimeout(() => void muat(), q.trim() ? 300 : 0);
-    return () => clearTimeout(t);
+    const jeda = setTimeout(() => void muat(), q.trim() ? 300 : 0);
+    return () => clearTimeout(jeda);
   }, [muat, q]);
 
   // Kelompokkan per member supaya semua paket satu orang terlihat bersama.
@@ -219,15 +221,15 @@ export function PaketMemberView({
       {!memberTetap && (
       <>
       <header className="grid gap-1">
-        <h1 className="m-0 text-xl font-semibold text-dd-ink sm:text-2xl">Paket member</h1>
-        <p className="m-0 text-[15px] text-dd-muted">Cari member, lalu ubah masa berlaku atau bekukan paketnya langsung dari kartunya.</p>
+        <h1 className="m-0 text-xl font-semibold text-dd-ink sm:text-2xl">{t('Paket member')}</h1>
+        <p className="m-0 text-[15px] text-dd-muted">{t('Cari member, lalu ubah masa berlaku atau bekukan paketnya langsung dari kartunya.')}</p>
       </header>
 
       <TextInput
-        label="Cari member"
+        label={t('Cari member')}
         type="search"
         value={q}
-        placeholder="Nama, nomor WhatsApp, atau email"
+        placeholder={t('Nama, nomor WhatsApp, atau email')}
         autoFocus
         onChange={(e) => {
           setQ(e.target.value);
@@ -240,14 +242,14 @@ export function PaketMemberView({
 
       {memberTetap ? null : member && !q ? (
         <div className="flex flex-wrap items-center gap-2 text-[15px]">
-          <span className="text-dd-muted">Menampilkan paket {namaMember ?? 'member ini'}.</span>
+          <span className="text-dd-muted">{t('Menampilkan paket {nama}.', { nama: namaMember ?? t('member ini') })}</span>
           <Button variant="link" onClick={() => setMember('')}>
-            Lihat semua
+            {t('Lihat semua')}
           </Button>
         </div>
       ) : (
         !q.trim() && (
-          <div role="group" aria-label="Saring paket" className="grid grid-cols-3 gap-2 sm:flex">
+          <div role="group" aria-label={t('Saring paket')} className="grid grid-cols-3 gap-2 sm:flex">
             {FILTER.map((f) => (
               <button
                 key={f.id}
@@ -258,7 +260,7 @@ export function PaketMemberView({
                   filter === f.id ? 'border-dd-ink bg-dd-ink text-white' : 'border-dd-line bg-white text-dd-ink hover:bg-dd-surface'
                 }`}
               >
-                {f.label}
+                {t(f.label)}
               </button>
             ))}
           </div>
@@ -266,15 +268,15 @@ export function PaketMemberView({
       )}
 
       {!memberTetap && (
-        <nav aria-label="Halaman paket lainnya" className="flex flex-wrap gap-x-4 text-sm">
+        <nav aria-label={t('Halaman paket lainnya')} className="flex flex-wrap gap-x-4 text-sm">
           <a href="/ledger/adjustments" className="inline-flex min-h-11 items-center font-semibold text-dd-forest underline-offset-4 hover:underline">
-            Penyesuaian sesi
+            {t('Penyesuaian sesi')}
           </a>
           <a href="/workspace/renewal" className="inline-flex min-h-11 items-center font-semibold text-dd-forest underline-offset-4 hover:underline">
-            Paket habis &amp; renewal
+            {t('Paket habis & renewal')}
           </a>
           <a href="/ledger" className="inline-flex min-h-11 items-center font-semibold text-dd-forest underline-offset-4 hover:underline">
-            Tabel semua paket
+            {t('Tabel semua paket')}
           </a>
         </nav>
       )}
@@ -286,16 +288,16 @@ export function PaketMemberView({
       )}
       {galat && <Feedback kind="error">{galat}</Feedback>}
 
-      {items === null && <Skeleton label="Memuat paket member" />}
+      {items === null && <Skeleton label={t('Memuat paket member')} />}
       {items?.length === 0 && !galat && (
         <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-4 text-[15px] text-dd-muted">
           {q.trim()
-            ? `Tidak ada paket untuk "${q.trim()}". Coba nama lain atau nomor WhatsApp.`
+            ? t('Tidak ada paket untuk "{q}". Coba nama lain atau nomor WhatsApp.', { q: q.trim() })
             : filter === 'segera'
-              ? 'Tidak ada paket yang berakhir dalam 14 hari ke depan.'
+              ? t('Tidak ada paket yang berakhir dalam 14 hari ke depan.')
               : filter === 'berakhir'
-                ? 'Tidak ada paket yang sudah berakhir dan masih bersisa sesi.'
-                : 'Belum ada paket member.'}
+                ? t('Tidak ada paket yang sudah berakhir dan masih bersisa sesi.')
+                : t('Belum ada paket member.')}
         </p>
       )}
 
@@ -309,12 +311,12 @@ export function PaketMemberView({
             <div className="flex flex-wrap items-center gap-2">
               {bolehBooking && g.paket.some((p) => p.status === 'ACTIVE' && sisaHari(p.expiryAt) >= 0 && p.ledgerBalance > 0) && (
                 <Button variant="secondary" onClick={() => setBookingUntuk(g)}>
-                  Booking kelas
+                  {t('Booking kelas')}
                 </Button>
               )}
               {!memberTetap && (
                 <a href={`/customers/${encodeURIComponent(g.member.id)}`} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-dd-forest underline-offset-4 hover:underline">
-                  Profil member
+                  {t('Profil member')}
                 </a>
               )}
             </div>
@@ -372,8 +374,14 @@ export function PaketMemberView({
             setJual(null);
             setInfo(
               purchase?.extension?.targetPackageName
-                ? `Perpanjangan ${purchase.extension.targetPackageName} dicatat${purchase.paymentUniqueCode ? ` (kode unik ${String(purchase.paymentUniqueCode).padStart(3, '0')}, total Rp${Number(purchase.payableAmountRp ?? 0).toLocaleString('id-ID')})` : ''}. Menunggu persetujuan di antrean Pembayaran.`
-                : 'Perpanjangan berbayar dicatat. Paket aktif lagi setelah pembayaran disetujui di antrean Pembayaran.',
+                ? purchase.paymentUniqueCode
+                  ? t('Perpanjangan {paket} dicatat (kode unik {kode}, total {total}). Menunggu persetujuan di antrean Pembayaran.', {
+                      paket: purchase.extension.targetPackageName,
+                      kode: String(purchase.paymentUniqueCode).padStart(3, '0'),
+                      total: `Rp${Number(purchase.payableAmountRp ?? 0).toLocaleString('id-ID')}`,
+                    })
+                  : t('Perpanjangan {paket} dicatat. Menunggu persetujuan di antrean Pembayaran.', { paket: purchase.extension.targetPackageName })
+                : t('Perpanjangan berbayar dicatat. Paket aktif lagi setelah pembayaran disetujui di antrean Pembayaran.'),
             );
             void muat();
           }}
@@ -381,6 +389,12 @@ export function PaketMemberView({
       )}
     </main>
   );
+}
+
+/** Kerangka pemuatan untuk Suspense di page.tsx (komponen server tidak bisa memanggil useBahasa). */
+export function PaketMemberMemuat() {
+  const { t } = useBahasa();
+  return <Skeleton label={t('Memuat paket member')} />;
 }
 
 type Mode = null | 'tanggal' | 'bekukan' | 'buka';
@@ -400,6 +414,7 @@ function KartuPaket({
   onJual: () => void;
   onSelesai: (pesan: string) => void;
 }) {
+  const { t } = useBahasa();
   const [mode, setMode] = useState<Mode>(null);
   const ket = keteranganBerakhir(p);
   const lewat = sisaHari(p.expiryAt) < 0 && p.status !== 'FROZEN';
@@ -416,14 +431,14 @@ function KartuPaket({
         </div>
         <dl className="m-0 grid grid-cols-2 gap-3 sm:flex sm:gap-6 sm:text-right">
           <div>
-            <dt className="text-xs text-dd-muted">Sisa sesi</dt>
+            <dt className="text-xs text-dd-muted">{t('Sisa sesi')}</dt>
             <dd className="m-0 text-lg font-semibold tabular-nums text-dd-ink">
               {p.ledgerBalance}
               {total ? <span className="text-sm font-normal text-dd-muted"> / {total}</span> : null}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-dd-muted">Berakhir</dt>
+            <dt className="text-xs text-dd-muted">{t('Berakhir')}</dt>
             <dd className="m-0 grid">
               <span className="text-[15px] font-semibold text-dd-ink">{tampilTanggal(p.expiryAt)}</span>
               <span className={`text-sm font-medium ${ket.nada}`}>{ket.teks}</span>
@@ -436,26 +451,26 @@ function KartuPaket({
         <div className="grid grid-cols-2 gap-2 border-t border-dd-line p-3 sm:flex sm:flex-wrap">
           {bolehKelola && p.status !== 'FROZEN' && p.ledgerBalance > 0 && (
             <Button variant="secondary" onClick={() => setMode('tanggal')}>
-              Ubah tanggal berakhir
+              {t('Ubah tanggal berakhir')}
             </Button>
           )}
           {bolehJual && p.status !== 'FROZEN' && p.ledgerBalance > 0 && (
             <Button variant="secondary" onClick={onJual}>
-              Jual perpanjangan
+              {t('Jual perpanjangan')}
             </Button>
           )}
           {bolehKelola && p.status === 'ACTIVE' && !lewat && (
             <Button variant="secondary" onClick={() => setMode('bekukan')}>
-              Bekukan
+              {t('Bekukan')}
             </Button>
           )}
           {bolehKelola && p.status === 'FROZEN' && (
             <Button variant="secondary" onClick={() => setMode('buka')}>
-              Buka kembali
+              {t('Buka kembali')}
             </Button>
           )}
           <ButtonLink variant="ghost" href={`/ledger/${encodeURIComponent(p.id)}`}>
-            Riwayat sesi
+            {t('Riwayat sesi')}
           </ButtonLink>
         </div>
       )}
@@ -490,6 +505,7 @@ function FormAksi({
   onSelesai: (pesan: string) => void;
 }) {
   // Tambahan hari dihitung dari tanggal berakhir saat ini, atau dari hari ini bila sudah lewat.
+  const { t } = useBahasa();
   const dasar = Math.max(new Date(p.expiryAt).getTime(), Date.now());
   const [tanggal, setTanggal] = useState(mode === 'tanggal' ? tanggalWib(dasar + 30 * HARI) : '');
   const [alasan, setAlasan] = useState('');
@@ -504,8 +520,8 @@ function FormAksi({
   const tanggalSah = mode !== 'tanggal' || (Boolean(tanggal) && tanggal >= tanggalWib(Date.now()));
   const siap = alasanFinal.length >= 3 && tanggalSah;
 
-  const judul = mode === 'tanggal' ? 'Tanggal berakhir baru' : mode === 'bekukan' ? 'Bekukan paket ini?' : 'Buka kembali paket ini?';
-  const tombol = mode === 'tanggal' ? 'Simpan tanggal' : mode === 'bekukan' ? 'Bekukan' : 'Buka kembali';
+  const judul = mode === 'tanggal' ? t('Tanggal berakhir baru') : mode === 'bekukan' ? t('Bekukan paket ini?') : t('Buka kembali paket ini?');
+  const tombol = mode === 'tanggal' ? t('Simpan tanggal') : mode === 'bekukan' ? t('Bekukan') : t('Buka kembali');
 
   const kirim = async (e: FormEvent) => {
     e.preventDefault();
@@ -521,13 +537,17 @@ function FormAksi({
       });
       onSelesai(
         mode === 'tanggal'
-          ? `${p.customer.displayName}: ${p.packageName} sekarang berakhir ${tampilTanggal(`${tanggal}T12:00:00+07:00`)}.`
+          ? t('{nama}: {paket} sekarang berakhir {tanggal}.', {
+              nama: p.customer.displayName,
+              paket: p.packageName,
+              tanggal: tampilTanggal(`${tanggal}T12:00:00+07:00`),
+            })
           : mode === 'bekukan'
-            ? `${p.customer.displayName}: ${p.packageName} dibekukan. Member tidak bisa booking sampai dibuka kembali.`
-            : `${p.customer.displayName}: ${p.packageName} aktif lagi. Masa berlaku bertambah sepanjang paket dibekukan.`,
+            ? t('{nama}: {paket} dibekukan. Member tidak bisa booking sampai dibuka kembali.', { nama: p.customer.displayName, paket: p.packageName })
+            : t('{nama}: {paket} aktif lagi. Masa berlaku bertambah sepanjang paket dibekukan.', { nama: p.customer.displayName, paket: p.packageName }),
       );
     } catch (error) {
-      setGalat(packageActionFailure(error));
+      setGalat(t(packageActionFailure(error)));
       setSibuk(false);
     }
   };
@@ -538,7 +558,7 @@ function FormAksi({
 
       {mode === 'tanggal' && (
         <div className="grid gap-2">
-          <div role="group" aria-label="Tambah hari" className="grid grid-cols-4 gap-2">
+          <div role="group" aria-label={t('Tambah hari')} className="grid grid-cols-4 gap-2">
             {[7, 14, 30, 60].map((d) => {
               const nilai = tanggalWib(dasar + d * HARI);
               return (
@@ -551,28 +571,29 @@ function FormAksi({
                     tanggal === nilai ? 'border-dd-forest bg-dd-forest text-white' : 'border-dd-line bg-white text-dd-ink hover:border-dd-forest'
                   }`}
                 >
-                  +{d} hari
+                  {t('+{n} hari', { n: d })}
                 </button>
               );
             })}
           </div>
-          <DateInput label="Atau pilih tanggal" value={tanggal} min={tanggalWib(Date.now())} onChange={(e) => setTanggal(e.target.value)} className="text-base sm:text-sm" />
+          <DateInput label={t('Atau pilih tanggal')} value={tanggal} min={tanggalWib(Date.now())} onChange={(e) => setTanggal(e.target.value)} className="text-base sm:text-sm" />
           {tanggal && (
             <p className="m-0 text-sm text-dd-muted" aria-live="polite">
-              Dari {tampilTanggal(p.expiryAt)} menjadi <strong className="text-dd-ink">{tampilTanggal(`${tanggal}T12:00:00+07:00`)}</strong>
-              {selisih !== 0 ? ` (${selisih > 0 ? '+' : ''}${selisih} hari)` : ''}. Sisa sesi tidak berubah.
+              {t('Dari {tanggal} menjadi', { tanggal: tampilTanggal(p.expiryAt) })}{' '}
+              <strong className="text-dd-ink">{tampilTanggal(`${tanggal}T12:00:00+07:00`)}</strong>
+              {selisih !== 0 ? ` (${t('{n} hari', { n: `${selisih > 0 ? '+' : ''}${selisih}` })})` : ''}. {t('Sisa sesi tidak berubah.')}
             </p>
           )}
         </div>
       )}
       {mode === 'bekukan' && (
         <p className="m-0 text-sm text-dd-muted">
-          Selama dibekukan member tidak bisa booking. Masa berlaku bertambah sepanjang paket dibekukan saat dibuka kembali.
+          {t('Selama dibekukan member tidak bisa booking. Masa berlaku bertambah sepanjang paket dibekukan saat dibuka kembali.')}
         </p>
       )}
 
       <fieldset className="m-0 grid gap-2 border-0 p-0">
-        <legend className="mb-2 text-sm font-semibold text-dd-ink">Alasan</legend>
+        <legend className="mb-2 text-sm font-semibold text-dd-ink">{t('Alasan')}</legend>
         <div className="flex flex-wrap gap-2">
           {[...ALASAN, 'Lainnya'].map((a) => (
             <button
@@ -584,12 +605,12 @@ function FormAksi({
                 alasan === a ? 'border-dd-ink bg-dd-ink font-semibold text-white' : 'border-dd-line bg-white text-dd-ink hover:border-dd-ink'
               }`}
             >
-              {a}
+              {t(a)}
             </button>
           ))}
         </div>
         {alasan === 'Lainnya' && (
-          <TextInput label="Tulis alasannya" value={lainnya} maxLength={500} onChange={(e) => setLainnya(e.target.value)} className="text-base sm:text-sm" />
+          <TextInput label={t('Tulis alasannya')} value={lainnya} maxLength={500} onChange={(e) => setLainnya(e.target.value)} className="text-base sm:text-sm" />
         )}
       </fieldset>
 
@@ -604,7 +625,7 @@ function FormAksi({
           {tombol}
         </Button>
         <Button variant="secondary" disabled={sibuk} onClick={onBatal}>
-          Batal
+          {t('Batal')}
         </Button>
       </div>
     </form>
@@ -612,9 +633,10 @@ function FormAksi({
 }
 
 const tampilWaktu = (iso: string, timezone = 'Asia/Jakarta') =>
-  new Date(iso).toLocaleString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: timezone });
+  new Date(iso).toLocaleString(localeIntl(bahasaAktif()), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: timezone });
 
 function BookingMendatang({ client, memberId, kunci }: { client: PaketMemberClient; memberId: string; kunci: number }) {
+  const { t } = useBahasa();
   const [items, setItems] = useState<BookingRingkas[] | null>(null);
   const [galat, setGalat] = useState(false);
   useEffect(() => {
@@ -637,11 +659,11 @@ function BookingMendatang({ client, memberId, kunci }: { client: PaketMemberClie
   if (items === null) return null;
   return (
     <div className="rounded-dd-lg border border-dd-line bg-white p-4">
-      <h3 className="m-0 text-[15px] font-semibold text-dd-ink">Booking mendatang</h3>
+      <h3 className="m-0 text-[15px] font-semibold text-dd-ink">{t('Booking mendatang')}</h3>
       {galat ? (
-        <p className="m-0 mt-1 text-sm text-dd-muted">Booking belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>
+        <p className="m-0 mt-1 text-sm text-dd-muted">{t('Booking belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.')}</p>
       ) : items.length === 0 ? (
-        <p className="m-0 mt-1 text-sm text-dd-muted">Belum ada booking mendatang.</p>
+        <p className="m-0 mt-1 text-sm text-dd-muted">{t('Belum ada booking mendatang.')}</p>
       ) : (
         <ul className="m-0 mt-2 grid list-none gap-1 p-0">
           {items.map((b) => (
@@ -650,7 +672,7 @@ function BookingMendatang({ client, memberId, kunci }: { client: PaketMemberClie
                 href={`/workspace/bookings/${encodeURIComponent(b.id)}`}
                 className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-dd-md px-2 text-[15px] text-dd-ink no-underline hover:bg-dd-surface"
               >
-                <span className="font-semibold">{b.classSlot?.classType?.name ?? 'Kelas'}</span>
+                <span className="font-semibold">{b.classSlot?.classType?.name ?? t('Kelas')}</span>
                 <span className="text-sm text-dd-muted">
                   {b.classSlot ? tampilWaktu(b.classSlot.startAt, b.classSlot.timezone) : ''}
                   {b.classSlot?.branch?.name ? ` · ${b.classSlot.branch.name}` : ''}
@@ -703,6 +725,7 @@ function BookingKelasDialog({
   onTutup: () => void;
   onBerhasil: (pesan: string) => void;
 }) {
+  const { t } = useBahasa();
   const [slots, setSlots] = useState<SlotRingkas[] | null>(null);
   const [galat, setGalat] = useState('');
   const [sibuk, setSibuk] = useState<string | null>(null);
@@ -715,7 +738,7 @@ function BookingKelasDialog({
       .catch(() => {
         if (!batal) {
           setSlots([]);
-          setGalat('Jadwal kelas belum bisa dimuat. Periksa koneksi lalu coba lagi.');
+          setGalat(tr('Jadwal kelas belum bisa dimuat. Periksa koneksi lalu coba lagi.'));
         }
       });
     return () => {
@@ -735,39 +758,46 @@ function BookingKelasDialog({
     setGalat('');
     try {
       await client.booking({ classSlotId: slot.id, customerPackageId: p.id, customerUserId: member.id });
-      onBerhasil(`${member.displayName} dibooking ke ${slot.classType?.name ?? 'kelas'}, ${tampilWaktu(slot.startAt)} (paket ${p.packageName}).`);
+      onBerhasil(
+        t('{nama} dibooking ke {kelas}, {waktu} (paket {paket}).', {
+          nama: member.displayName,
+          kelas: slot.classType?.name ?? t('kelas'),
+          waktu: tampilWaktu(slot.startAt),
+          paket: p.packageName,
+        }),
+      );
     } catch (error) {
-      setGalat(await bookingFailure(error));
+      setGalat(t(await bookingFailure(error)));
       setSibuk(null);
     }
   };
 
   return (
-    <Modal open title={`Booking kelas untuk ${member.displayName}`} description="Kelas 7 hari ke depan yang masih ada kursi dan cocok dengan paket member." onClose={onTutup} busy={Boolean(sibuk)}>
+    <Modal open title={t('Booking kelas untuk {nama}', { nama: member.displayName })} description={t('Kelas 7 hari ke depan yang masih ada kursi dan cocok dengan paket member.')} onClose={onTutup} busy={Boolean(sibuk)}>
       {galat && (
         <p role="alert" className="m-0 mb-3 text-sm font-medium text-dd-danger">
           {galat}
         </p>
       )}
       {slots === null ? (
-        <Skeleton label="Memuat jadwal kelas" />
+        <Skeleton label={t('Memuat jadwal kelas')} />
       ) : pilihan.length === 0 ? (
         <p className="m-0 text-[15px] text-dd-muted">
-          Tidak ada kelas 7 hari ke depan yang cocok dengan paket member ini dan masih ada kursi. Coba pilih cabang lain di bilah atas.
+          {t('Tidak ada kelas 7 hari ke depan yang cocok dengan paket member ini dan masih ada kursi. Coba pilih cabang lain di bilah atas.')}
         </p>
       ) : (
         <ul className="m-0 grid max-h-[60vh] list-none gap-2 overflow-y-auto p-0">
           {pilihan.map(({ slot, paket: p }) => (
             <li key={slot.id} className="flex flex-wrap items-center justify-between gap-3 rounded-dd-lg border border-dd-line p-3">
               <span className="grid min-w-0 gap-0.5">
-                <span className="text-[15px] font-semibold text-dd-ink">{slot.classType?.name ?? 'Kelas'}</span>
+                <span className="text-[15px] font-semibold text-dd-ink">{slot.classType?.name ?? t('Kelas')}</span>
                 <span className="text-sm text-dd-muted">
                   {tampilWaktu(slot.startAt)}
-                  {slot.instructor?.displayName ? ` · ${slot.instructor.displayName}` : ''} · sisa {slot.capacity - slot.bookedCount} kursi
+                  {slot.instructor?.displayName ? ` · ${slot.instructor.displayName}` : ''} · {t('sisa {n} kursi', { n: slot.capacity - slot.bookedCount })}
                 </span>
               </span>
-              <Button loading={sibuk === slot.id} disabled={Boolean(sibuk)} onClick={() => void pesan(slot, p)} aria-label={`Booking ${slot.classType?.name ?? 'kelas'} ${tampilWaktu(slot.startAt)}`}>
-                Booking
+              <Button loading={sibuk === slot.id} disabled={Boolean(sibuk)} onClick={() => void pesan(slot, p)} aria-label={t('Booking {kelas} {waktu}', { kelas: slot.classType?.name ?? t('kelas'), waktu: tampilWaktu(slot.startAt) })}>
+                {t('Booking')}
               </Button>
             </li>
           ))}

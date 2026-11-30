@@ -15,6 +15,7 @@ import {
 import { formatBranchTime, zonedLocalDateTime } from '../../lib/class-time';
 import { useSessionContext } from '../../session-context';
 import { Feedback, Skeleton } from '../../ui';
+import { localeIntl, tr, useBahasa } from '../../lib/bahasa';
 
 const rp = (n: number) => `${n < 0 ? '−' : '+'}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
 const MIN_ALASAN = 20;
@@ -27,7 +28,7 @@ export function geserJam(jam: number, arah: 1 | -1): number {
 }
 
 const jamTeks = (jam: number) =>
-  `${jam > 0 ? '+' : '−'}${Math.abs(jam).toLocaleString('id-ID')} jam`;
+  tr('{n} jam', { n: `${jam > 0 ? '+' : '−'}${Math.abs(jam).toLocaleString('id-ID')}` });
 
 function hariIni(timezone: string, now: number) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(now));
@@ -46,6 +47,7 @@ export function KoreksiJamView({
   slotClient?: ClassSlotClient;
   now?: number;
 }) {
+  const { t, bahasa } = useBahasa();
   const context = useSessionContext();
   const branch = context?.activeBranch;
   const timezone = branch?.timezone ?? 'Asia/Jakarta';
@@ -92,14 +94,14 @@ export function KoreksiJamView({
 
   if (!branch) {
     return (
-      <Feedback kind="info">Pilih cabang di bagian atas untuk mengoreksi jam instruktur.</Feedback>
+      <Feedback kind="info">{t('Pilih cabang di bagian atas untuk mengoreksi jam instruktur.')}</Feedback>
     );
   }
 
   const namaKelas = (classTypeId: string) =>
-    workspace?.classTypes.find((t) => t.id === classTypeId)?.name ?? 'Kelas';
+    workspace?.classTypes.find((c) => c.id === classTypeId)?.name ?? t('Kelas');
   const namaInstruktur = (id: string | null | undefined) =>
-    workspace?.instructors.find((i) => i.id === id)?.displayName ?? 'Belum ada instruktur';
+    workspace?.instructors.find((i) => i.id === id)?.displayName ?? t('Belum ada instruktur');
   const slots = [...(workspace?.slots ?? [])].sort(
     (a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime(),
   );
@@ -124,7 +126,17 @@ export function KoreksiJamView({
       });
       setPesan({
         kind: 'status',
-        text: `Koreksi ${jamTeks(hasil.hours)} untuk ${hasil.instructorName ?? 'instruktur'} tercatat${hasil.amountRp === null ? '' : `: ${rp(hasil.amountRp)}`} pada payroll bulan kelasnya.`,
+        text:
+          hasil.amountRp === null
+            ? t('Koreksi {jam} untuk {nama} tercatat pada payroll bulan kelasnya.', {
+                jam: jamTeks(hasil.hours),
+                nama: hasil.instructorName ?? t('instruktur'),
+              })
+            : t('Koreksi {jam} untuk {nama} tercatat: {nominal} pada payroll bulan kelasnya.', {
+                jam: jamTeks(hasil.hours),
+                nama: hasil.instructorName ?? t('instruktur'),
+                nominal: rp(hasil.amountRp),
+              }),
       });
       setAlasan('');
       setBukti(null);
@@ -133,7 +145,7 @@ export function KoreksiJamView({
     } catch (error) {
       setPesan({
         kind: 'error',
-        text: keuanganFailure(error, 'Koreksi belum tersimpan. Coba lagi.'),
+        text: t(keuanganFailure(error, 'Koreksi belum tersimpan. Coba lagi.')),
       });
     } finally {
       setSibuk(false);
@@ -150,21 +162,20 @@ export function KoreksiJamView({
           id="koreksi-title"
           className="m-0 text-[28px] font-semibold tracking-[-0.02em] sm:text-[32px]"
         >
-          Koreksi jam instruktur
+          {t('Koreksi jam instruktur')}
         </h1>
         <p className="m-0 mt-1 text-[17px] text-dd-muted">
-          Untuk honor yang keliru: QR instruktur tidak terpindai, kelas salah ditandai batal, atau
-          instruktur pengganti. Wajib alasan dan bukti; nilainya mengikuti tarif kelas itu.
+          {t('Untuk honor yang keliru: QR instruktur tidak terpindai, kelas salah ditandai batal, atau instruktur pengganti. Wajib alasan dan bukti; nilainya mengikuti tarif kelas itu.')}
         </p>
       </header>
 
       <form
         onSubmit={kirim}
         className="space-y-5 rounded-dd-lg border border-dd-line bg-white p-5"
-        aria-label="Formulir koreksi jam"
+        aria-label={t('Formulir koreksi jam')}
       >
         <label className="block max-w-xs text-sm font-medium">
-          Tanggal kelas
+          {t('Tanggal kelas')}
           <input
             type="date"
             value={tanggal}
@@ -175,12 +186,12 @@ export function KoreksiJamView({
         </label>
 
         <fieldset className="m-0 border-0 p-0">
-          <legend className="text-sm font-medium">Kelas</legend>
+          <legend className="text-sm font-medium">{t('Kelas')}</legend>
           {!workspace ? (
-            <Skeleton label="Memuat kelas" />
+            <Skeleton label={t('Memuat kelas')} />
           ) : slots.length === 0 ? (
             <p className="m-0 mt-1 text-[15px] text-dd-muted">
-              Tidak ada kelas di {branch.name} pada tanggal ini.
+              {t('Tidak ada kelas di {cabang} pada tanggal ini.', { cabang: branch.name })}
             </p>
           ) : (
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -209,7 +220,7 @@ export function KoreksiJamView({
                     </span>
                     <span className="block text-sm text-dd-muted">
                       {namaInstruktur(s.instructorUserId)}
-                      {s.status === 'CANCELLED' ? ' · dibatalkan' : ''}
+                      {s.status === 'CANCELLED' ? ` · ${t('dibatalkan')}` : ''}
                     </span>
                   </span>
                 </label>
@@ -221,24 +232,24 @@ export function KoreksiJamView({
         {terpilih && (
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium">
-              Instruktur yang dikoreksi
+              {t('Instruktur yang dikoreksi')}
               <select
                 value={pengganti}
                 onChange={(e) => setPengganti(e.target.value)}
                 className={kontrol}
               >
-                <option value="">{namaInstruktur(terpilih.instructorUserId)} (tercatat)</option>
+                <option value="">{t('{nama} (tercatat)', { nama: namaInstruktur(terpilih.instructorUserId) })}</option>
                 {(workspace?.instructors ?? [])
                   .filter((i) => i.id !== terpilih.instructorUserId)
                   .map((i) => (
                     <option key={i.id} value={i.id}>
-                      {i.displayName} (pengganti)
+                      {t('{nama} (pengganti)', { nama: i.displayName })}
                     </option>
                   ))}
               </select>
             </label>
             <div className="text-sm font-medium">
-              <span id="jam-label">Jam</span>
+              <span id="jam-label">{t('Jam')}</span>
               <div
                 className="mt-1 flex items-center gap-2"
                 role="group"
@@ -247,7 +258,7 @@ export function KoreksiJamView({
                 <button
                   type="button"
                   onClick={() => setJam((j) => geserJam(j, -1))}
-                  aria-label="Kurangi setengah jam"
+                  aria-label={t('Kurangi setengah jam')}
                   className="grid size-11 place-items-center rounded-dd-lg border border-dd-border-interactive bg-white text-xl"
                 >
                   −
@@ -261,7 +272,7 @@ export function KoreksiJamView({
                 <button
                   type="button"
                   onClick={() => setJam((j) => geserJam(j, 1))}
-                  aria-label="Tambah setengah jam"
+                  aria-label={t('Tambah setengah jam')}
                   className="grid size-11 place-items-center rounded-dd-lg border border-dd-border-interactive bg-white text-xl"
                 >
                   +
@@ -272,24 +283,24 @@ export function KoreksiJamView({
         )}
 
         <label className="block text-sm font-medium">
-          Alasan, wajib diisi
+          {t('Alasan, wajib diisi')}
           <textarea
             value={alasan}
             maxLength={500}
             rows={3}
             onChange={(e) => setAlasan(e.target.value)}
-            placeholder="Contoh: QR instruktur tidak terpindai, kelas berjalan penuh dan dihadiri 6 peserta."
+            placeholder={t('Contoh: QR instruktur tidak terpindai, kelas berjalan penuh dan dihadiri 6 peserta.')}
             className={`${kontrol} py-2`}
           />
           <span className="mt-1 block text-xs font-normal text-dd-muted">
             {alasan.trim().length < MIN_ALASAN
-              ? `Minimal ${MIN_ALASAN} karakter (${alasan.trim().length}/${MIN_ALASAN}).`
-              : 'Cukup.'}
+              ? t('Minimal {min} karakter ({n}/{min}).', { min: MIN_ALASAN, n: alasan.trim().length })
+              : t('Cukup.')}
           </span>
         </label>
 
         <label className="block text-sm font-medium">
-          Bukti pendukung
+          {t('Bukti pendukung')}
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -297,7 +308,7 @@ export function KoreksiJamView({
             className="mt-1 block text-[15px]"
           />
           <span className="mt-1 block text-xs font-normal text-dd-muted">
-            Foto atau PDF, maksimal 8 MB: tangkapan layar jadwal, chat, atau catatan studio.
+            {t('Foto atau PDF, maksimal 8 MB: tangkapan layar jadwal, chat, atau catatan studio.')}
           </span>
         </label>
 
@@ -306,37 +317,37 @@ export function KoreksiJamView({
           disabled={!siap || sibuk}
           className="min-h-11 rounded-dd-lg bg-dd-forest px-6 text-[15px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {sibuk ? 'Menyimpan…' : 'Simpan koreksi'}
+          {sibuk ? t('Menyimpan…') : t('Simpan koreksi')}
         </button>
         {pesan && <Feedback kind={pesan.kind}>{pesan.text}</Feedback>}
       </form>
 
       <section aria-labelledby="terakhir-title" className="space-y-3">
         <h2 id="terakhir-title" className="m-0 text-xl font-semibold">
-          Koreksi terakhir
+          {t('Koreksi terakhir')}
         </h2>
         {terakhir === null ? (
-          <Skeleton label="Memuat koreksi" />
+          <Skeleton label={t('Memuat koreksi')} />
         ) : terakhir.length === 0 ? (
-          <p className="m-0 text-[15px] text-dd-muted">Belum ada koreksi jam di cabang ini.</p>
+          <p className="m-0 text-[15px] text-dd-muted">{t('Belum ada koreksi jam di cabang ini.')}</p>
         ) : (
           <ul className="m-0 list-none divide-y divide-dd-line/70 rounded-dd-lg border border-dd-line bg-white px-5 py-1">
             {terakhir.map((k) => (
               <li key={k.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">
-                    {jamTeks(k.hours)} · {k.instructorName ?? 'Instruktur'}
+                    {jamTeks(k.hours)} · {k.instructorName ?? t('Instruktur')}
                   </span>
                   <span className="block text-sm text-dd-muted">
-                    {k.className ?? 'Kelas'},{' '}
-                    {new Date(k.classStartAt).toLocaleString('id-ID', {
+                    {k.className ?? t('Kelas')},{' '}
+                    {new Date(k.classStartAt).toLocaleString(localeIntl(bahasa), {
                       day: 'numeric',
                       month: 'short',
                       hour: '2-digit',
                       minute: '2-digit',
                       timeZone: timezone,
                     })}
-                    {k.decidedByName ? ` · oleh ${k.decidedByName}` : ''}
+                    {k.decidedByName ? ` · ${t('oleh {nama}', { nama: k.decidedByName })}` : ''}
                   </span>
                   <span className="block text-sm text-dd-ink">{k.reason}</span>
                 </span>
@@ -358,7 +369,7 @@ export function KoreksiJamView({
                     rel="noreferrer"
                     className="text-sm font-semibold text-dd-forest"
                   >
-                    Lihat bukti
+                    {t('Lihat bukti')}
                   </a>
                 </span>
               </li>

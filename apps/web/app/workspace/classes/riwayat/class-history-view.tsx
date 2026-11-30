@@ -15,6 +15,7 @@ import { useAppFeedback } from '../../../components/app-feedback';
 import { CheckboxInput, SelectInput, TextInput } from '../../../components/forms';
 import { formatBranchDay, formatBranchTime, localDateKey, zonedLocalDateTime } from '../../../lib/class-time';
 import { useSessionContext } from '../../../session-context';
+import { useBahasa } from '../../../lib/bahasa';
 import { Feedback } from '../../../ui';
 import { statusLabels } from '../../../classes/class-slot-presenters';
 
@@ -41,6 +42,7 @@ export function ClassHistoryView({
   initialNow?: Date;
 }) {
   const feedback = useAppFeedback();
+  const { t } = useBahasa();
   const sessionContext = useSessionContext();
   const branch =
     sessionContext?.activeBranch ??
@@ -90,7 +92,7 @@ export function ClassHistoryView({
     try {
       if (await kerja()) await load();
     } catch (error) {
-      feedback.showToast({ tone: 'danger', title: 'Gagal memproses kelas', message: classSlotFailure(error) });
+      feedback.showToast({ tone: 'danger', title: t('Gagal memproses kelas'), message: classSlotFailure(error) });
     } finally {
       setBusyId(null);
     }
@@ -100,9 +102,9 @@ export function ClassHistoryView({
     aksi(item, async () => {
       const ok = await feedback.confirm({
         tone: 'warning',
-        title: 'Catat presensi instruktur?',
-        message: `${item.instructorName ?? 'Instruktur'} dicatat hadir pada kelas ini dan honornya dihitung terverifikasi. Tercatat atas nama Anda.`,
-        confirmLabel: 'Catat hadir',
+        title: t('Catat presensi instruktur?'),
+        message: t('{nama} dicatat hadir pada kelas ini dan honornya dihitung terverifikasi. Tercatat atas nama Anda.', { nama: item.instructorName ?? t('Instruktur') }),
+        confirmLabel: t('Catat hadir'),
       });
       if (!ok) return false;
       await client.verifyInstructorAttendance!(item.id, 'Dicatat dari riwayat kelas');
@@ -114,9 +116,13 @@ export function ClassHistoryView({
       const control = await client.completionControl(item.id);
       const ok = await feedback.confirm({
         tone: 'danger',
-        title: 'Selesaikan kelas?',
-        message: `${control.attendanceCount} hadir dan ${control.noShowCount} tidak hadir akan dicatat. ${control.activeReservationCount} reservasi aktif akan dipakai satu kali.`,
-        confirmLabel: 'Selesaikan kelas',
+        title: t('Selesaikan kelas?'),
+        message: t('{hadir} hadir dan {absen} tidak hadir akan dicatat. {reservasi} reservasi aktif akan dipakai satu kali.', {
+          hadir: control.attendanceCount,
+          absen: control.noShowCount,
+          reservasi: control.activeReservationCount,
+        }),
+        confirmLabel: t('Selesaikan kelas'),
       });
       if (!ok) return false;
       await client.complete(item.id, control.expectedVersion, control.controlHash, 'Diselesaikan dari riwayat kelas');
@@ -131,35 +137,35 @@ export function ClassHistoryView({
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        title="Riwayat kelas"
-        description="Kelas yang sudah lewat: kehadiran peserta, presensi instruktur, dan honor. Pakai filter untuk menemukan kelas yang belum beres."
+        title={t('Riwayat kelas')}
+        description={t('Kelas yang sudah lewat: kehadiran peserta, presensi instruktur, dan honor. Pakai filter untuk menemukan kelas yang belum beres.')}
         actions={
           <ButtonLink href="/workspace/classes" variant="secondary">
-            <ArrowLeft className="size-4" aria-hidden="true" /> Kembali ke timetable
+            <ArrowLeft className="size-4" aria-hidden="true" /> {t('Kembali ke timetable')}
           </ButtonLink>
         }
       />
 
       <FilterBar
-        label="Filter riwayat kelas"
+        label={t('Filter riwayat kelas')}
         onApply={() => void load()}
         applying={loading}
         showReset={false}
       >
-        <TextInput label="Dari tanggal" type="date" value={from} max={until} onChange={(e) => setFrom(e.target.value)} />
-        <TextInput label="Sampai tanggal" type="date" value={until} min={from} onChange={(e) => setUntil(e.target.value)} />
-        <SelectInput label="Status kelas" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Semua status</option>
+        <TextInput label={t('Dari tanggal')} type="date" value={from} max={until} onChange={(e) => setFrom(e.target.value)} />
+        <TextInput label={t('Sampai tanggal')} type="date" value={until} min={from} onChange={(e) => setUntil(e.target.value)} />
+        <SelectInput label={t('Status kelas')} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">{t('Semua status')}</option>
           {Object.entries(statusLabels)
             .filter(([value]) => value !== 'DRAFT')
             .map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {t(label)}
               </option>
             ))}
         </SelectInput>
         <CheckboxInput
-          label="Hanya tanpa presensi instruktur"
+          label={t('Hanya tanpa presensi instruktur')}
           checked={tanpaPresensi}
           onChange={(e) => setTanpaPresensi(e.target.checked)}
         />
@@ -168,13 +174,13 @@ export function ClassHistoryView({
       {failure && <Feedback kind="error">{failure}</Feedback>}
       {!loading && !failure && (belumSelesai > 0 || tanpaPresensiCount > 0) && (
         <Feedback kind="status">
-          {belumSelesai > 0 && `Dari kelas yang tampil: ${belumSelesai} belum diselesaikan. `}
+          {belumSelesai > 0 && `${t('Dari kelas yang tampil: {n} belum diselesaikan.', { n: belumSelesai })} `}
           {tanpaPresensiCount > 0 &&
-            `${tanpaPresensiCount} belum punya presensi instruktur, honornya belum terverifikasi.`}
+            t('{n} belum punya presensi instruktur, honornya belum terverifikasi.', { n: tanpaPresensiCount })}
         </Feedback>
       )}
       {truncated && (
-        <Feedback kind="status">Hanya 200 kelas terbaru yang tampil. Persempit rentang tanggal untuk melihat sisanya.</Feedback>
+        <Feedback kind="status">{t('Hanya 200 kelas terbaru yang tampil. Persempit rentang tanggal untuk melihat sisanya.')}</Feedback>
       )}
 
       <Panel className="p-0">
@@ -182,105 +188,107 @@ export function ClassHistoryView({
           items={items}
           loading={loading}
           rowKey={(item) => item.id}
-          emptyTitle="Tidak ada kelas pada rentang ini"
-          emptyDescription="Ubah rentang tanggal atau lepas filter untuk melihat kelas lain."
+          emptyTitle={t('Tidak ada kelas pada rentang ini')}
+          emptyDescription={t('Ubah rentang tanggal atau lepas filter untuk melihat kelas lain.')}
           columns={[
             {
               id: 'waktu',
-              header: 'Waktu',
+              header: t('Waktu'),
               cell: (item) => (
                 <div className="grid">
                   <span className="font-semibold text-dd-ink">
                     {formatBranchDay(localDateKey(new Date(item.startAt), item.timezone), item.timezone, now)}
                   </span>
                   <span className="text-dd-muted">
-                    {formatBranchTime(new Date(item.startAt), item.timezone)} sampai{' '}
-                    {formatBranchTime(new Date(item.endAt), item.timezone)}
+                    {t('{mulai} sampai {selesai}', {
+                      mulai: formatBranchTime(new Date(item.startAt), item.timezone),
+                      selesai: formatBranchTime(new Date(item.endAt), item.timezone),
+                    })}
                   </span>
                 </div>
               ),
             },
             {
               id: 'kelas',
-              header: 'Kelas',
+              header: t('Kelas'),
               cell: (item) => (
                 <div className="grid">
                   <span className="font-semibold text-dd-ink">{item.classTypeName}</span>
                   <span className="text-dd-muted">
-                    {[item.branchName, item.instructorName ?? 'Tanpa instruktur'].join(' · ')}
+                    {[item.branchName, item.instructorName ?? t('Tanpa instruktur')].join(' · ')}
                   </span>
                 </div>
               ),
             },
             {
               id: 'status',
-              header: 'Status',
+              header: t('Status'),
               cell: (item) => (
                 <Badge tone={STATUS_TONE[item.status] ?? 'neutral'}>
                   {item.status === 'COMPLETED'
-                    ? 'Selesai'
+                    ? t('Selesai')
                     : BISA_DISELESAIKAN.includes(item.status)
-                      ? 'Belum diselesaikan'
-                      : (statusLabels[item.status] ?? item.status)}
+                      ? t('Belum diselesaikan')
+                      : t(statusLabels[item.status] ?? item.status)}
                 </Badge>
               ),
             },
             {
               id: 'peserta',
-              header: 'Peserta',
+              header: t('Peserta'),
               cell: (item) => (
                 <span className="whitespace-nowrap">
-                  {item.attendedCount} hadir, {item.noShowCount} tidak hadir
-                  {item.bookedCount > 0 && `, ${item.bookedCount} belum dicatat`}
-                  {item.cancelledCount > 0 && `, ${item.cancelledCount} batal`}
-                  <span className="block text-dd-muted">Kapasitas {item.capacity}</span>
+                  {t('{hadir} hadir, {absen} tidak hadir', { hadir: item.attendedCount, absen: item.noShowCount })}
+                  {item.bookedCount > 0 && t(', {n} belum dicatat', { n: item.bookedCount })}
+                  {item.cancelledCount > 0 && t(', {n} batal', { n: item.cancelledCount })}
+                  <span className="block text-dd-muted">{t('Kapasitas {n}', { n: item.capacity })}</span>
                 </span>
               ),
             },
             {
               id: 'presensi',
-              header: 'Presensi instruktur',
+              header: t('Presensi instruktur'),
               cell: (item) => {
-                if (!item.instructorId) return <span className="text-dd-muted">Tanpa instruktur</span>;
+                if (!item.instructorId) return <span className="text-dd-muted">{t('Tanpa instruktur')}</span>;
                 if (item.instructorAttendance)
                   return (
                     <span>
-                      Hadir pk {formatBranchTime(new Date(item.instructorAttendance.checkedInAt), item.timezone)}
+                      {t('Hadir pk {jam}', { jam: formatBranchTime(new Date(item.instructorAttendance.checkedInAt), item.timezone) })}
                       <span className="block text-dd-muted">
-                        {item.instructorAttendance.method === 'QR_SCAN' ? 'Scan QR' : 'Verifikasi manual'}
+                        {item.instructorAttendance.method === 'QR_SCAN' ? t('Scan QR') : t('Verifikasi manual')}
                       </span>
                     </span>
                   );
                 if (item.status === 'CANCELLED' || item.status === 'AUTO_CANCELLED')
-                  return <span className="text-dd-muted">Kelas batal</span>;
-                return <Badge tone="warning">Belum tercatat</Badge>;
+                  return <span className="text-dd-muted">{t('Kelas batal')}</span>;
+                return <Badge tone="warning">{t('Belum tercatat')}</Badge>;
               },
             },
             {
               id: 'honor',
-              header: 'Honor',
+              header: t('Honor'),
               cell: (item) =>
                 item.status !== 'COMPLETED' ? (
-                  <span className="text-dd-muted">Menunggu kelas selesai</span>
+                  <span className="text-dd-muted">{t('Menunggu kelas selesai')}</span>
                 ) : !item.instructorAttendance ? (
-                  <span className="text-dd-muted">Belum terverifikasi</span>
+                  <span className="text-dd-muted">{t('Belum terverifikasi')}</span>
                 ) : (
-                  <Badge tone="success">Masuk payroll</Badge>
+                  <Badge tone="success">{t('Masuk payroll')}</Badge>
                 ),
             },
             {
               id: 'aksi',
-              header: 'Tindakan',
+              header: t('Tindakan'),
               cell: (item) => (
                 <div className="flex flex-wrap gap-2">
                   {canAttend && item.instructorId && !item.instructorAttendance && item.status !== 'CANCELLED' && item.status !== 'AUTO_CANCELLED' && (
                     <Button size="sm" variant="secondary" disabled={busyId === item.id} onClick={() => void catatPresensi(item)}>
-                      Catat presensi
+                      {t('Catat presensi')}
                     </Button>
                   )}
                   {canManage && BISA_DISELESAIKAN.includes(item.status) && (
                     <Button size="sm" disabled={busyId === item.id} onClick={() => void selesaikan(item)}>
-                      Selesaikan
+                      {t('Selesaikan')}
                     </Button>
                   )}
                 </div>

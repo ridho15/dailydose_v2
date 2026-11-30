@@ -14,6 +14,7 @@ import type { ClassSlotClient } from '@/api-clients/class-slot-client';
 import { EmptyWeeksNotice } from './empty-weeks-notice';
 import { labelKategori } from '../lib/kategori-pengeluaran';
 import { useSessionContext } from '../session-context';
+import { localeIntl, tr, useBahasa } from '../lib/bahasa';
 import { Feedback, Skeleton } from '../ui';
 import { ActionInbox } from './action-inbox';
 import { AwalBulanCards } from './awal-bulan-cards';
@@ -38,24 +39,24 @@ export function tigaBulan(now: number): string[] {
   });
 }
 
-function namaBulan(period: string) {
+function namaBulan(period: string, locale = 'id-ID') {
   const [y, m] = period.split('-').map(Number);
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(locale, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(y!, m! - 1, 1)));
 }
 
-function rentangLabel(from: string, until: string) {
+function rentangLabel(from: string, until: string, locale = 'id-ID') {
   const f = new Date(`${from}T00:00:00Z`);
   const u = new Date(`${until}T00:00:00Z`);
-  const bulan = new Intl.DateTimeFormat('id-ID', {
+  const bulan = new Intl.DateTimeFormat(locale, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
   });
-  return `${f.getUTCDate()} sampai ${u.getUTCDate()} ${bulan.format(u)}`;
+  return tr('{dari} sampai {sampai} {bulan}', { dari: f.getUTCDate(), sampai: u.getUTCDate(), bulan: bulan.format(u) });
 }
 
 /** Persentase target; null bila target belum dipasang. */
@@ -73,14 +74,16 @@ export function pakaiSesiTerpakai(r: Pick<RingkasanBulanan, 'metodeModal' | 'per
 }
 
 export function labelModal(r: Pick<RingkasanBulanan, 'metodeModal' | 'period'>): string {
-  return pakaiSesiTerpakai(r) ? 'Modal sesi' : 'Modal paket terjual';
+  return pakaiSesiTerpakai(r) ? tr('Modal sesi') : tr('Modal paket terjual');
 }
 
 export function catatanModal(r: RingkasanBulanan): string {
-  const t = r.total;
-  if (pakaiSesiTerpakai(r)) return `${t.sesiTerpakai ?? 0} sesi terpakai x modal per sesi`;
-  const dasar = `${t.sesiTerjual ?? 0} sesi terjual x modal per sesi`;
-  return t.modalBalikRp ? `${dasar} · dikurangi pembatalan/refund ${rp(t.modalBalikRp)}` : dasar;
+  const total = r.total;
+  if (pakaiSesiTerpakai(r)) return tr('{n} sesi terpakai x modal per sesi', { n: total.sesiTerpakai ?? 0 });
+  const dasar = tr('{n} sesi terjual x modal per sesi', { n: total.sesiTerjual ?? 0 });
+  return total.modalBalikRp
+    ? `${dasar} · ${tr('dikurangi pembatalan/refund {nominal}', { nominal: rp(total.modalBalikRp) })}`
+    : dasar;
 }
 
 function KartuAngka({ label, nilai, catatan }: { label: string; nilai: number; catatan?: string }) {
@@ -96,13 +99,14 @@ function KartuAngka({ label, nilai, catatan }: { label: string; nilai: number; c
 }
 
 function BarisCabang({ c, tebal = false }: { c: Omit<AngkaCabang, 'branchId'>; tebal?: boolean }) {
+  const { t } = useBahasa();
   const capaian = capaianTarget(c.omsetRp, c.targetRp);
   return (
     <tr className={tebal ? 'border-t-2 border-dd-line font-semibold' : ''}>
-      <th scope="row" className="py-3 pr-4 text-left font-semibold text-dd-ink">
+      <th scope="row" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-left font-semibold text-dd-ink">
         {c.branchName}
         {capaian !== null && (
-          <span className="block text-xs font-medium text-dd-muted">{capaian}% dari target</span>
+          <span className="block text-xs font-medium text-dd-muted">{t('{n}% dari target', { n: capaian })}</span>
         )}
       </th>
       <td className="py-3 pr-4 text-right tabular-nums">{rp(c.omsetRp)}</td>
@@ -118,7 +122,7 @@ function BarisCabang({ c, tebal = false }: { c: Omit<AngkaCabang, 'branchId'>; t
           {rp(c.danaAktualRp ?? 0)}
         </span>
         {(c.omsetTunaiRp ?? 0) > 0 && (
-          <span className="block text-xs font-medium text-dd-muted">tunai {rp(c.omsetTunaiRp ?? 0)}</span>
+          <span className="block text-xs font-medium text-dd-muted">{t('tunai {nominal}', { nominal: rp(c.omsetTunaiRp ?? 0) })}</span>
         )}
       </td>
     </tr>
@@ -145,6 +149,8 @@ export function OwnerHome({
   now?: number;
 }) {
   const context = useSessionContext();
+  const { t, bahasa } = useBahasa();
+  const locale = localeIntl(bahasa);
   const session = context?.session;
   const bulan = useMemo(() => tigaBulan(now), [now]);
   const [periode, setPeriode] = useState(bulan[0]!);
@@ -167,7 +173,7 @@ export function OwnerHome({
 
   if (!session) return null;
   const namaDepan = session.displayName.trim().split(/\s+/)[0] ?? session.displayName;
-  const tanggal = new Intl.DateTimeFormat('id-ID', {
+  const tanggal = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -186,7 +192,7 @@ export function OwnerHome({
       <header>
         <p className="m-0 text-sm font-semibold text-dd-forest">{tanggal}</p>
         <h1 className="m-0 mt-1 text-[28px] font-semibold tracking-[-0.02em] sm:text-[32px]">
-          Halo, {namaDepan}
+          {t('Halo, {nama}', { nama: namaDepan })}
         </h1>
       </header>
 
@@ -195,7 +201,7 @@ export function OwnerHome({
         queueClient={queueClient}
         now={now}
         tampilan="ringkas"
-        emptyMessage="Tidak ada keputusan yang menunggu."
+        emptyMessage={t('Tidak ada keputusan yang menunggu.')}
       />
 
       <AwalBulanCards client={client} now={now} />
@@ -213,10 +219,11 @@ export function OwnerHome({
       <section aria-labelledby="keuangan-title" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="keuangan-title" className="m-0 text-xl font-semibold">
-            Keuangan,{' '}
-            {ringkasan ? rentangLabel(ringkasan.from, ringkasan.until) : namaBulan(periode)}
+            {t('Keuangan, {periode}', {
+              periode: ringkasan ? rentangLabel(ringkasan.from, ringkasan.until, locale) : namaBulan(periode, locale),
+            })}
           </h2>
-          <div role="group" aria-label="Pilih bulan" className="flex flex-wrap gap-2">
+          <div role="group" aria-label={t('Pilih bulan')} className="flex flex-wrap gap-2">
             {bulan.map((p) => (
               <button
                 key={p}
@@ -229,7 +236,7 @@ export function OwnerHome({
                     : 'border border-dd-border-interactive bg-white text-dd-ink hover:border-dd-forest'
                 }`}
               >
-                {namaBulan(p)}
+                {namaBulan(p, locale)}
               </button>
             ))}
           </div>
@@ -237,37 +244,36 @@ export function OwnerHome({
 
         {gagal && (
           <Feedback kind="error">
-            Angka keuangan belum dapat dimuat. Coba muat ulang halaman.
+            {t('Angka keuangan belum dapat dimuat. Coba muat ulang halaman.')}
           </Feedback>
         )}
-        {!ringkasan && !gagal && <Skeleton label="Memuat angka keuangan" />}
+        {!ringkasan && !gagal && <Skeleton label={t('Memuat angka keuangan')} />}
 
         {ringkasan && (
           <>
             {(ringkasan.total.sesiTanpaModal ?? 0) > 0 && (
               <Feedback kind="warning">
-                {ringkasan.total.sesiTanpaModal}{' '}
-                {pakaiSesiTerpakai(ringkasan) ? 'sesi terpakai' : 'sesi terjual'} belum punya modal per sesi dan
-                dihitung Rp0, jadi laba terlihat lebih besar.{' '}
+                {pakaiSesiTerpakai(ringkasan)
+                  ? t('{n} sesi terpakai belum punya modal per sesi dan dihitung Rp0, jadi laba terlihat lebih besar.', { n: ringkasan.total.sesiTanpaModal ?? 0 })
+                  : t('{n} sesi terjual belum punya modal per sesi dan dihitung Rp0, jadi laba terlihat lebih besar.', { n: ringkasan.total.sesiTanpaModal ?? 0 })}{' '}
                 {bisaMaster ? (
                   <Link href="/master?tab=modal" className="font-semibold text-dd-ink underline">
-                    Atur modal per sesi
+                    {t('Atur modal per sesi')}
                   </Link>
                 ) : (
-                  'Minta Super Owner mengaturnya di Data Master, tab Modal per Sesi.'
+                  t('Minta Super Owner mengaturnya di Data Master, tab Modal per Sesi.')
                 )}
               </Feedback>
             )}
             {ringkasan.tarifBelumDipasang > 0 && (
               <Feedback kind="warning">
-                {ringkasan.tarifBelumDipasang} kelas selesai belum punya tarif honor instruktur dan
-                dihitung dengan tarif bawaan.{' '}
+                {t('{n} kelas selesai belum punya tarif honor instruktur dan dihitung dengan tarif bawaan.', { n: ringkasan.tarifBelumDipasang })}{' '}
                 {bisaMaster ? (
                   <Link href="/master?tab=fees" className="font-semibold text-dd-ink underline">
-                    Pasang tarif honor
+                    {t('Pasang tarif honor')}
                   </Link>
                 ) : (
-                  'Minta Super Owner memasangnya di Data Master supaya payroll tepat.'
+                  t('Minta Super Owner memasangnya di Data Master supaya payroll tepat.')
                 )}
               </Feedback>
             )}
@@ -278,7 +284,7 @@ export function OwnerHome({
               }`}
             >
               <div>
-                <p className="m-0 text-[15px] font-medium text-white/85">Laba sebelum pajak</p>
+                <p className="m-0 text-[15px] font-medium text-white/85">{t('Laba sebelum pajak')}</p>
                 <p className="m-0 mt-2 text-[40px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[48px]">
                   {rp(ringkasan.total.profitRp)}
                 </p>
@@ -287,19 +293,19 @@ export function OwnerHome({
                 {[
                   {
                     tanda: '',
-                    label: 'Omzet',
+                    label: t('Omzet'),
                     nilai: ringkasan.total.omsetRp,
                     catatan: (() => {
                       const capaian = capaianTarget(ringkasan.total.omsetRp, ringkasan.total.targetRp);
-                      const transaksi = `${ringkasan.total.transaksi} pembayaran lunas`;
-                      return capaian === null ? transaksi : `${transaksi} · ${capaian}% dari target`;
+                      const transaksi = t('{n} pembayaran lunas', { n: ringkasan.total.transaksi });
+                      return capaian === null ? transaksi : `${transaksi} · ${t('{n}% dari target', { n: capaian })}`;
                     })(),
                   },
                   ...((ringkasan.total.penjualanMinumanRp ?? 0) > 0
-                    ? [{ tanda: '+', label: 'Penjualan minuman', nilai: ringkasan.total.penjualanMinumanRp ?? 0, catatan: 'Stok minuman yang dijual' }]
+                    ? [{ tanda: '+', label: t('Penjualan minuman'), nilai: ringkasan.total.penjualanMinumanRp ?? 0, catatan: t('Stok minuman yang dijual') }]
                     : []),
                   { tanda: '−', label: labelModal(ringkasan), nilai: ringkasan.total.modalSesiRp ?? 0, catatan: catatanModal(ringkasan) },
-                  { tanda: '−', label: 'Pengeluaran', nilai: ringkasan.total.pengeluaranRp, catatan: 'Biaya cabang bulan ini' },
+                  { tanda: '−', label: t('Pengeluaran'), nilai: ringkasan.total.pengeluaranRp, catatan: t('Biaya cabang bulan ini') },
                 ].map((b) => (
                   <div key={b.label} className="rounded-dd-lg bg-white/10 p-3">
                     <p className="m-0 text-sm font-medium text-white/85">
@@ -314,21 +320,21 @@ export function OwnerHome({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <KartuAngka
-                label="Payroll instruktur bulan ini"
+                label={t('Payroll instruktur bulan ini')}
                 nilai={ringkasan.total.payrollRp}
                 catatan={`${
                   ringkasan.kasPayroll?.berlaku
-                    ? 'Honor kelas bulan ini · dibayar dari kas payroll simpanan saat dicatat ditransfer · tidak mengurangi laba'
-                    : 'Tidak mengurangi laba'
-                } · ${ringkasan.total.kelasSelesai} kelas selesai${
+                    ? t('Honor kelas bulan ini · dibayar dari kas payroll simpanan saat dicatat ditransfer · tidak mengurangi laba')
+                    : t('Tidak mengurangi laba')
+                } · ${t('{n} kelas selesai', { n: ringkasan.total.kelasSelesai })}${
                   ringkasan.total.koreksiPayrollRp
-                    ? ` · termasuk koreksi jam ${rp(ringkasan.total.koreksiPayrollRp)}`
+                    ? ` · ${t('termasuk koreksi jam {nominal}', { nominal: rp(ringkasan.total.koreksiPayrollRp) })}`
                     : ''
                 }`}
               />
               {ringkasan.kasPayroll?.berlaku && (
                 <KartuAngka
-                  label="Kas payroll simpanan"
+                  label={t('Kas payroll simpanan')}
                   nilai={ringkasan.kasPayroll.total.saldoAkhirRp}
                   catatan={catatanKasPayroll(ringkasan.kasPayroll)}
                 />
@@ -337,29 +343,29 @@ export function OwnerHome({
 
             <section aria-labelledby="per-cabang-title" className="space-y-2">
               <h3 id="per-cabang-title" className="m-0 text-lg font-semibold">
-                Per cabang
+                {t('Per cabang')}
               </h3>
               <div className="overflow-x-auto rounded-dd-lg border border-dd-line bg-white px-5">
                 <table className="w-full min-w-[760px] text-[15px]">
                   <thead className="text-sm text-dd-muted">
                     <tr className="border-b border-dd-line">
-                      <th scope="col" className="py-3 pr-4 text-left font-medium">
-                        Cabang
+                      <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-left font-medium">
+                        {t('Cabang')}
                       </th>
-                      <th scope="col" className="py-3 pr-4 text-right font-medium">
-                        Omzet
+                      <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
+                        {t('Omzet')}
                       </th>
-                      <th scope="col" className="py-3 pr-4 text-right font-medium">
+                      <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
                         {labelModal(ringkasan)}
                       </th>
-                      <th scope="col" className="py-3 pr-4 text-right font-medium">
-                        Pengeluaran
+                      <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
+                        {t('Pengeluaran')}
                       </th>
-                      <th scope="col" className="py-3 pr-4 text-right font-medium">
-                        Laba
+                      <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
+                        {t('Laba')}
                       </th>
-                      <th scope="col" className="border-l border-dd-line py-3 pl-4 text-right font-medium">
-                        Dana aktual
+                      <th scope="col" /* i18n-abaikan: atribut HTML */ className="border-l border-dd-line py-3 pl-4 text-right font-medium">
+                        {t('Dana aktual')}
                       </th>
                     </tr>
                   </thead>
@@ -368,14 +374,13 @@ export function OwnerHome({
                       <BarisCabang key={c.branchId} c={c} />
                     ))}
                     {ringkasan.cabang.length > 1 && (
-                      <BarisCabang c={{ ...ringkasan.total, branchName: 'Total' }} tebal />
+                      <BarisCabang c={{ ...ringkasan.total, branchName: t('Total') }} tebal />
                     )}
                   </tbody>
                 </table>
               </div>
               <p className="m-0 text-sm text-dd-muted">
-                Dana aktual = omzet + penjualan minuman − pengeluaran − honor instruktur yang ditransfer bulan ini
-                (modal tidak dikurangkan). Cocokkan dengan mutasi rekening cabang; bagian tunai tidak muncul di mutasi.
+                {t('Dana aktual = omzet + penjualan minuman − pengeluaran − honor instruktur yang ditransfer bulan ini (modal tidak dikurangkan). Cocokkan dengan mutasi rekening cabang; bagian tunai tidak muncul di mutasi.')}
               </p>
             </section>
 
@@ -384,7 +389,7 @@ export function OwnerHome({
             {ringkasan.total.pengeluaranPerKategori.length > 0 && (
               <section aria-labelledby="kategori-title" className="space-y-2">
                 <h3 id="kategori-title" className="m-0 text-lg font-semibold">
-                  Pengeluaran per kategori
+                  {t('Pengeluaran per kategori')}
                 </h3>
                 <ul className="m-0 list-none divide-y divide-dd-line/70 rounded-dd-lg border border-dd-line bg-white px-5 py-1">
                   {ringkasan.total.pengeluaranPerKategori.map((k) => (
@@ -400,12 +405,12 @@ export function OwnerHome({
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-semibold">
               {bisaJurnal && (
                 <Link href="/workspace/kas" className="text-dd-forest">
-                  Jurnal kas per cabang
+                  {t('Jurnal kas per cabang')}
                 </Link>
               )}
               {bisaLaporan && (
                 <Link href="/finance" className="text-dd-forest">
-                  Laporan keuangan lengkap
+                  {t('Laporan keuangan lengkap')}
                 </Link>
               )}
             </div>

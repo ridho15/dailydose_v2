@@ -33,6 +33,7 @@ import type { WaTertautClient } from '../api-clients/wa-tertaut-client';
 import { DURASI_HASIL_MS, PemindaiMeja } from './check-in/pemindai-meja';
 import { FormPengeluaran } from './kas/kas-view';
 import { useSessionContext } from '../session-context';
+import { localeIntl, tr, useBahasa } from '../lib/bahasa';
 import { EmptyWeeksNotice } from './empty-weeks-notice';
 import { TargetCabang, ambilTargetCabang, type PaceCabang } from '../components/target-cabang';
 import { Button, ButtonLink } from '../components/actions';
@@ -89,6 +90,7 @@ export function FrontDeskTodayView({
   muatTarget = ambilTargetCabang,
 }: FrontDeskTodayViewProps) {
   const feedback = useAppFeedback();
+  const { t, bahasa } = useBahasa();
   const sessionContext = useSessionContext();
   const session = sessionContext?.session;
   const branch =
@@ -144,7 +146,7 @@ export function FrontDeskTodayView({
         }),
       );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Jadwal hari ini belum dapat dimuat.');
+      setError(cause instanceof Error ? cause.message : tr('Jadwal hari ini belum dapat dimuat.'));
       setWorkspace(null);
     } finally {
       setLoading(false);
@@ -180,7 +182,7 @@ export function FrontDeskTodayView({
     } catch (cause) {
       setAttendees([]);
       setAttendeesError(
-        cause instanceof Error ? cause.message : 'Daftar peserta belum dapat dimuat.',
+        cause instanceof Error ? cause.message : tr('Daftar peserta belum dapat dimuat.'),
       );
     } finally {
       setAttendeesLoading(false);
@@ -219,16 +221,16 @@ export function FrontDeskTodayView({
   }, [bookingClient, branch?.id, timezone, todayKey]);
 
   const className = (slot: ClassSlot) =>
-    workspace?.classTypes.find((type) => type.id === slot.classTypeId)?.name ?? 'Kelas Pilates';
+    workspace?.classTypes.find((type) => type.id === slot.classTypeId)?.name ?? t('Kelas Pilates');
   const studioName = (slot: ClassSlot) =>
     workspace?.studios.find((studio) => studio.id === slot.studioId)?.name ??
     branch?.name ??
-    'Studio';
+    t('Studio');
   const instructorName = (slot: ClassSlot) =>
     (slot as { instructor?: { displayName?: string | null } | null }).instructor?.displayName ??
     workspace?.instructors.find((instructor) => instructor.id === slot.instructorUserId)
       ?.displayName ??
-    'Belum ada instruktur';
+    t('Belum ada instruktur');
   const time = (slot: ClassSlot) =>
     `${formatBranchTime(slot.startAt, timezone)} – ${formatBranchTime(slot.endAt, timezone)}`;
 
@@ -236,10 +238,11 @@ export function FrontDeskTodayView({
     if (!client.verifyInstructorAttendance) return;
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Verifikasi presensi instruktur?',
-      message:
+      title: t('Verifikasi presensi instruktur?'),
+      message: t(
         'Instruktur dicatat hadir pada kelas ini dan honornya dihitung sebagai terverifikasi. Tindakan ini tercatat atas nama Anda.',
-      confirmLabel: 'Verifikasi',
+      ),
+      confirmLabel: t('Verifikasi'),
     });
     if (!accepted) return;
     setVerifyingInstructor(true);
@@ -264,16 +267,16 @@ export function FrontDeskTodayView({
       });
       feedback.showToast({
         tone: 'success',
-        title: 'Presensi dicatat',
-        message: 'Presensi instruktur berhasil diverifikasi.',
+        title: t('Presensi dicatat'),
+        message: t('Presensi instruktur berhasil diverifikasi.'),
         // Sama dengan hasil pindai di meja, supaya konfirmasi tidak hilang sebelum terbaca.
         durationMs: DURASI_HASIL_MS,
       });
     } catch (err) {
       feedback.showToast({
         tone: 'danger',
-        title: 'Gagal mencatat presensi',
-        message: err instanceof Error ? err.message : 'Terjadi kendala saat memverifikasi.',
+        title: t('Gagal mencatat presensi'),
+        message: err instanceof Error ? err.message : t('Terjadi kendala saat memverifikasi.'),
       });
     } finally {
       setVerifyingInstructor(false);
@@ -295,15 +298,15 @@ export function FrontDeskTodayView({
       );
       feedback.showToast({
         tone: 'success',
-        title: 'Kehadiran dicatat',
-        message: `${markTarget.customer?.displayName ?? 'Pelanggan'} ditandai hadir.`,
+        title: t('Kehadiran dicatat'),
+        message: t('{nama} ditandai hadir.', { nama: markTarget.customer?.displayName ?? t('Pelanggan') }),
       });
       setMarkTarget(null);
       setReason('');
       await loadAttendees();
     } catch {
       setMarkError(
-        'Kehadiran belum bisa dicatat. Periksa batas waktu 2 jam setelah kelas selesai, lalu coba lagi.',
+        t('Kehadiran belum bisa dicatat. Periksa batas waktu 2 jam setelah kelas selesai, lalu coba lagi.'),
       );
     } finally {
       setMarking(false);
@@ -314,12 +317,12 @@ export function FrontDeskTodayView({
     return (
       <div className="space-y-4 font-sans text-dd-ink">
         <Feedback kind="info">
-          Pilih cabang aktif di bagian atas supaya jadwal dan daftar hadir cabang itu tampil.
+          {t('Pilih cabang aktif di bagian atas supaya jadwal dan daftar hadir cabang itu tampil.')}
         </Feedback>
         {session?.branches && session.branches.length > 0 && (
           <div className="rounded-dd-lg border border-dd-line bg-white p-5 space-y-3">
             <h2 className="text-base font-semibold text-dd-ink">
-              Atau pilih cabang bertugas Anda hari ini:
+              {t('Atau pilih cabang bertugas Anda hari ini:')}
             </h2>
             <div className="flex flex-wrap gap-2.5">
               {session.branches.map((b) => (
@@ -339,12 +342,17 @@ export function FrontDeskTodayView({
       </div>
     );
 
+  const labelBerikutnya = (slot: ClassSlot) => {
+    const label = nextClassLabel(slot, now);
+    const menit = /^Mulai (\d+) menit lagi$/.exec(label)?.[1];
+    return menit ? t('Mulai {n} menit lagi', { n: menit }) : t(label);
+  };
   const selectedLabel = selected
     ? selected.id === running?.id
-      ? 'Berjalan sekarang'
+      ? t('Berjalan sekarang')
       : slotPhase(selected, now) === 'Selesai'
-        ? 'Sudah selesai'
-        : nextClassLabel(selected, now)
+        ? t('Sudah selesai')
+        : labelBerikutnya(selected)
     : '';
   const upcoming = slots.filter(
     (slot) => slot.id !== selected?.id && slotPhase(slot, now) !== 'Selesai',
@@ -375,40 +383,39 @@ export function FrontDeskTodayView({
         <button
           type="button"
           aria-pressed={selected?.id === slot.id}
-          aria-label={`Lihat peserta ${className(slot)} ${time(slot)}`}
+          aria-label={t('Lihat peserta {kelas} {jam}', { kelas: className(slot), jam: time(slot) })}
           onClick={() => setSelectedSlotId(slot.id)}
           className="w-full rounded-dd-lg border border-dd-line bg-white px-5 py-4 text-left transition hover:border-dd-forest"
         >
           <span className="block text-lg font-semibold tabular-nums text-dd-ink">{time(slot)}</span>
           <span className="block font-semibold text-dd-ink">{className(slot)}</span>
           <span className="block text-sm text-dd-muted">
-            {studioName(slot)} · {slot.bookedCount} dari {slot.capacity} peserta
-            {ended ? ' · Selesai' : ''}
+            {studioName(slot)} · {t('{terisi} dari {kapasitas} peserta', { terisi: slot.bookedCount, kapasitas: slot.capacity })}
+            {ended ? t(' · Selesai') : ''}
           </span>
           <div className="mt-1 flex items-center justify-between gap-1 text-xs text-dd-muted">
             <span className="truncate">{instructorName(slot)}</span>
             {slot.instructorAttendance?.checkedInAt ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-dd-success-soft px-1.5 py-0.5 text-[11px] font-semibold text-dd-forest">
                 <Check className="size-3 stroke-[3]" aria-hidden="true" />
-                Hadir
+                {t('Hadir')}
               </span>
             ) : (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-dd-surface-sunken px-1.5 py-0.5 text-[11px] font-medium text-dd-muted">
                 <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                Belum check-in
+                {t('Belum check-in')}
               </span>
             )}
           </div>
           {belowQuota && !ended && (
             <span className="mt-1 block text-sm font-semibold text-dd-warning">
-              Di bawah kuota minimum ({slot.bookedCount} dari {slot.minimumQuota}). Diputuskan di
-              meja check-in saat kelas mulai bila peserta tidak bertambah.
+              {t('Di bawah kuota minimum ({terisi} dari {minimum}). Diputuskan di meja check-in saat kelas mulai bila peserta tidak bertambah.', { terisi: slot.bookedCount, minimum: slot.minimumQuota })}
             </span>
           )}
           {isOvercapacity && (
             <span className="mt-1 flex items-center gap-1 text-sm font-semibold text-dd-danger">
               <AlertTriangle className="size-4" aria-hidden="true" />
-              Kelebihan kapasitas ({slot.bookedCount}/{slot.capacity})
+              {t('Kelebihan kapasitas ({terisi}/{kapasitas})', { terisi: slot.bookedCount, kapasitas: slot.capacity })}
             </span>
           )}
         </button>
@@ -416,7 +423,7 @@ export function FrontDeskTodayView({
     );
   };
 
-  const formattedDate = new Intl.DateTimeFormat('id-ID', {
+  const formattedDate = new Intl.DateTimeFormat(localeIntl(bahasa), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -429,10 +436,10 @@ export function FrontDeskTodayView({
       <header className="space-y-3">
         <p className="m-0 text-sm font-semibold text-dd-forest">{formattedDate}</p>
         <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em] sm:text-[32px]">
-          Hari ini di meja depan
+          {t('Hari ini di meja depan')}
         </h1>
         <p className="m-0 text-[17px] text-dd-muted">
-          Kelas yang berjalan, presensi peserta, dan antrean yang perlu Anda putuskan.
+          {t('Kelas yang berjalan, presensi peserta, dan antrean yang perlu Anda putuskan.')}
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
           <Button
@@ -441,7 +448,7 @@ export function FrontDeskTodayView({
             leadingIcon={<UserPlus className="size-4" aria-hidden="true" />}
             onClick={() => setWalkInOpen(true)}
           >
-            Walk-in
+            {t('Walk-in')}
           </Button>
           {canSell && (
             <Button
@@ -450,7 +457,7 @@ export function FrontDeskTodayView({
               leadingIcon={<ShoppingCart className="size-4" aria-hidden="true" />}
               onClick={() => setSaleOpen(true)}
             >
-              Jual paket
+              {t('Jual paket')}
             </Button>
           )}
           {canExpense && (
@@ -460,7 +467,7 @@ export function FrontDeskTodayView({
               leadingIcon={<ReceiptText className="size-4" aria-hidden="true" />}
               onClick={() => setExpenseOpen(true)}
             >
-              Catat pengeluaran
+              {t('Catat pengeluaran')}
             </Button>
           )}
         </div>
@@ -476,7 +483,7 @@ export function FrontDeskTodayView({
             }}
           />
           <ButtonLink href="/workspace/check-in" variant="ghost" size="sm" leadingIcon={<ScanLine className="size-4" aria-hidden="true" />}>
-            Layar check-in dengan foto member
+            {t('Layar check-in dengan foto member')}
           </ButtonLink>
         </div>
       )}
@@ -505,23 +512,23 @@ export function FrontDeskTodayView({
             onClick={() => void loadClasses()}
             className="ml-1 font-semibold underline"
           >
-            Coba lagi
+            {t('Coba lagi')}
           </button>
         </Feedback>
       )}
 
       {loading ? (
-        <Skeleton label="Memuat jadwal hari ini" />
+        <Skeleton label={t('Memuat jadwal hari ini')} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-6">
             {slots.length === 0 && !error ? (
               <section className="space-y-3 rounded-dd-lg border border-dd-line bg-white p-6">
                 <p className="m-0 text-base font-medium">
-                  Tidak ada kelas hari ini di {branch.name}.
+                  {t('Tidak ada kelas hari ini di {cabang}.', { cabang: branch.name })}
                 </p>
                 <ButtonLink href="/workspace/classes" variant="secondary">
-                  Buka jadwal kelas
+                  {t('Buka jadwal kelas')}
                 </ButtonLink>
               </section>
             ) : (
@@ -542,32 +549,29 @@ export function FrontDeskTodayView({
                     {className(selected)}
                   </h2>
                   <p className="m-0 mt-1 text-[15px] text-dd-muted">
-                    {studioName(selected)} · bersama {instructorName(selected)} · Terisi{' '}
-                    {selected.bookedCount} dari {selected.capacity}
-                    {selected.bookedCount >= selected.capacity ? ' (penuh)' : ''}
+                    {t('{studio} · bersama {instruktur} · Terisi {terisi} dari {kapasitas}', { studio: studioName(selected), instruktur: instructorName(selected), terisi: selected.bookedCount, kapasitas: selected.capacity })}
+                    {selected.bookedCount >= selected.capacity ? t(' (penuh)') : ''}
                   </p>
                   <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-dd-muted">Status instruktur:</span>
+                    <span className="text-xs font-medium text-dd-muted">{t('Status instruktur:')}</span>
                     {selected.instructorAttendance?.checkedInAt ? (
                       <span
                         className="inline-flex items-center gap-1.5 rounded-full bg-dd-success-soft px-2.5 py-0.5 text-xs font-semibold text-dd-forest"
-                        title={`Metode: ${selected.instructorAttendance.method === 'QR_SCAN' ? 'Scan QR' : 'Verifikasi Manual'}`}
+                        title={t('Metode: {metode}', { metode: selected.instructorAttendance.method === 'QR_SCAN' ? t('Scan QR') : t('Verifikasi Manual') })}
                       >
                         <Check className="size-3.5 stroke-[2.5]" aria-hidden="true" />
                         <span>
-                          Hadir pk{' '}
-                          {formatBranchTime(
-                            new Date(selected.instructorAttendance.checkedInAt),
-                            timezone,
-                          )}{' '}
-                          ({selected.instructorAttendance.method === 'QR_SCAN' ? 'scan QR' : 'manual'})
+                          {t('Hadir pk {jam} ({metode})', {
+                            jam: formatBranchTime(new Date(selected.instructorAttendance.checkedInAt), timezone),
+                            metode: selected.instructorAttendance.method === 'QR_SCAN' ? t('scan QR') : t('manual'),
+                          })}
                         </span>
                       </span>
                     ) : (
                       <div className="inline-flex items-center gap-2">
                         <span className="inline-flex items-center gap-1 rounded-full bg-dd-surface-sunken px-2 py-0.5 text-xs font-medium text-dd-muted">
                           <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                          Belum check-in
+                          {t('Belum check-in')}
                         </span>
                         {canManageAttendance && Boolean(client.verifyInstructorAttendance) && (
                           <Button
@@ -578,7 +582,7 @@ export function FrontDeskTodayView({
                             disabled={verifyingInstructor}
                             onClick={() => void confirmVerifyInstructor(selected)}
                           >
-                            {verifyingInstructor ? 'Memverifikasi...' : 'Tandai hadir'}
+                            {verifyingInstructor ? t('Memverifikasi...') : t('Tandai hadir')}
                           </Button>
                         )}
                       </div>
@@ -587,7 +591,7 @@ export function FrontDeskTodayView({
 
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
                     <h3 id="attendance-heading" className="m-0 text-[15px] font-semibold">
-                      Presensi peserta
+                      {t('Presensi peserta')}
                     </h3>
                     {canAddMember &&
                       selected.status === 'PUBLISHED' &&
@@ -599,7 +603,7 @@ export function FrontDeskTodayView({
                           leadingIcon={<Plus className="size-4" aria-hidden="true" />}
                           onClick={() => setAddOpen((v) => !v)}
                         >
-                          {addOpen ? 'Tutup pencarian' : 'Tambah member'}
+                          {addOpen ? t('Tutup pencarian') : t('Tambah member')}
                         </Button>
                       )}
                   </div>
@@ -610,11 +614,11 @@ export function FrontDeskTodayView({
                         client={bookingClient}
                         kursiMember={kursiMember}
                         inputId="fd-tambah"
-                        label={`Tambah member ke ${className(selected)}`}
+                        label={t('Tambah member ke {kelas}', { kelas: className(selected) })}
                         autoFocus
                         disabled={selected.bookedCount >= selected.capacity}
                         onAdded={async () => {
-                          feedback.showToast({ tone: 'success', title: 'Member masuk kelas', durationMs: 8000 });
+                          feedback.showToast({ tone: 'success', title: t('Member masuk kelas'), durationMs: 8000 });
                           await loadAttendees();
                           await loadClasses();
                         }}
@@ -623,15 +627,15 @@ export function FrontDeskTodayView({
                   )}
                   {!window.open && 'reason' in window && window.reason && (
                     <p className="m-0 mt-1 text-sm text-dd-muted" role="note">
-                      {window.reason}
+                      {t(window.reason)}
                     </p>
                   )}
                   {attendeesError && <Feedback kind="error" onDismiss={() => setAttendeesError('')}>{attendeesError}</Feedback>}
                   {attendeesLoading ? (
-                    <Skeleton label="Memuat daftar peserta" />
+                    <Skeleton label={t('Memuat daftar peserta')} />
                   ) : attendees.length === 0 ? (
                     <p className="m-0 mt-2 text-sm text-dd-muted">
-                      Belum ada peserta terdaftar di kelas ini.
+                      {t('Belum ada peserta terdaftar di kelas ini.')}
                     </p>
                   ) : (
                     <div className="overflow-x-auto">
@@ -641,9 +645,9 @@ export function FrontDeskTodayView({
                       >
                         <thead className="text-sm text-dd-muted">
                           <tr className="border-b border-dd-line">
-                            <th className="py-2 pr-3 font-medium">Peserta</th>
-                            <th className="py-2 pr-3 font-medium">Status</th>
-                            <th className="py-2 text-right font-medium">Tindakan</th>
+                            <th className="py-2 pr-3 font-medium">{t('Peserta')}</th>
+                            <th className="py-2 pr-3 font-medium">{t('Status')}</th>
+                            <th className="py-2 text-right font-medium">{t('Tindakan')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-dd-line">
@@ -655,27 +659,27 @@ export function FrontDeskTodayView({
                               <tr key={booking.id}>
                                 <td className="py-3 pr-3">
                                   <span className="block font-medium text-dd-ink">
-                                    {booking.customer?.displayName ?? 'Pelanggan'}
+                                    {booking.customer?.displayName ?? t('Pelanggan')}
                                   </span>
                                   <span className="block text-sm text-dd-muted">
-                                    {booking.package?.name ?? 'Paket'}
+                                    {booking.package?.name ?? t('Paket')}
                                     {booking.sessionBalance
-                                      ? ` · sisa ${booking.sessionBalance.available} sesi`
+                                      ? t(' · sisa {n} sesi', { n: booking.sessionBalance.available })
                                       : ''}
                                   </span>
                                 </td>
                                 <td className="py-3 pr-3 text-sm font-semibold">
                                   {present ? (
                                     <span className="text-dd-forest">
-                                      Hadir
+                                      {t('Hadir')}
                                       {booking.attendance?.checkedInAt
                                         ? `, ${formatAttendanceTime(booking.attendance.checkedInAt, timezone)}`
                                         : ''}
                                     </span>
                                   ) : cancelled ? (
-                                    <span className="text-dd-muted">Dibatalkan</span>
+                                    <span className="text-dd-muted">{t('Dibatalkan')}</span>
                                   ) : (
-                                    <span className="text-dd-muted">Belum hadir</span>
+                                    <span className="text-dd-muted">{t('Belum hadir')}</span>
                                   )}
                                 </td>
                                 <td className="py-3 text-right">
@@ -684,8 +688,8 @@ export function FrontDeskTodayView({
                                       <Button
                                         size="sm"
                                         variant="secondary"
-                                        title="Kirim pesan pengingat WhatsApp"
-                                        aria-label={`Kirim WhatsApp ke ${booking.customer?.displayName ?? 'peserta'}`}
+                                        title={t('Kirim pesan pengingat WhatsApp')}
+                                        aria-label={t('Kirim WhatsApp ke {nama}', { nama: booking.customer?.displayName ?? t('peserta') })}
                                         onClick={() => {
                                           const cleanPhone =
                                             booking.customer?.phoneMasked?.replace(/\*/g, '') || '';
@@ -709,7 +713,7 @@ export function FrontDeskTodayView({
                                         className="inline-flex items-center gap-1 text-xs font-medium text-dd-forest hover:bg-dd-forest/10"
                                       >
                                         <MessageSquare className="size-3.5 text-dd-forest" aria-hidden="true" />
-                                        <span>Kirim WA</span>
+                                        <span>{t('Kirim WA')}</span>
                                       </Button>
                                     )}
                                     {canCancelBooking && !cancelled && (
@@ -724,7 +728,7 @@ export function FrontDeskTodayView({
                                       />
                                     )}
                                     {present ? (
-                                      <span className="text-sm text-dd-muted">Sudah tercatat</span>
+                                      <span className="text-sm text-dd-muted">{t('Sudah tercatat')}</span>
                                     ) : canMark && window.open && booking.status === 'BOOKED' ? (
                                       <Button
                                         size="sm"
@@ -735,7 +739,7 @@ export function FrontDeskTodayView({
                                           setMarkTarget(booking);
                                         }}
                                       >
-                                        Tandai hadir
+                                        {t('Tandai hadir')}
                                       </Button>
                                     ) : null}
                                   </div>
@@ -754,7 +758,7 @@ export function FrontDeskTodayView({
             {upcoming.length > 0 && (
               <section aria-labelledby="upcoming-heading" className="space-y-3">
                 <h2 id="upcoming-heading" className="m-0 text-xl font-semibold">
-                  Berikutnya hari ini
+                  {t('Berikutnya hari ini')}
                 </h2>
                 <ul className="m-0 grid list-none gap-3 p-0">{upcoming.map(slotRow)}</ul>
               </section>
@@ -763,10 +767,10 @@ export function FrontDeskTodayView({
             {finished.length > 0 && (
               <details className="rounded-dd-lg border border-dd-line bg-white px-5 py-3">
                 <summary className="cursor-pointer font-semibold text-dd-ink">
-                  Sudah selesai hari ini ({finished.length} kelas)
+                  {t('Sudah selesai hari ini ({n} kelas)', { n: finished.length })}
                 </summary>
                 <p className="m-0 mt-2 text-sm text-dd-muted">
-                  Kehadiran masih bisa dicatat sampai 2 jam setelah kelas selesai.
+                  {t('Kehadiran masih bisa dicatat sampai 2 jam setelah kelas selesai.')}
                 </p>
                 <ul className="m-0 mt-3 grid list-none gap-2 p-0">{finished.map(slotRow)}</ul>
               </details>
@@ -775,14 +779,14 @@ export function FrontDeskTodayView({
 
           <aside aria-labelledby="expiring-heading" className="space-y-4">
             <h2 id="expiring-heading" className="m-0 text-xl font-semibold">
-              Paketnya akan habis
+              {t('Paketnya akan habis')}
             </h2>
             {expiring === null ? (
-              <Skeleton label="Memuat paket member hari ini" />
+              <Skeleton label={t('Memuat paket member hari ini')} />
             ) : expiring.length > 0 ? (
               <section className="rounded-dd-lg border-2 border-dd-forest bg-white p-5">
                 <p className="m-0 text-sm font-semibold text-dd-forest">
-                  Datang hari ini, jangan sampai terlewat
+                  {t('Datang hari ini, jangan sampai terlewat')}
                 </p>
                 <ul className="m-0 mt-3 list-none divide-y divide-dd-line p-0">
                   {expiring.map((item) => (
@@ -790,24 +794,24 @@ export function FrontDeskTodayView({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <span className="block font-semibold text-dd-ink">
-                            {item.customer?.displayName ?? 'Member'}
+                            {item.customer?.displayName ?? t('Member')}
                           </span>
                           <span className="block text-sm text-dd-muted">
-                            Kelas{' '}
+                            {t('Kelas')}{' '}
                             {item.classSlot ? formatBranchTime(item.classSlot.startAt, timezone) : ''}
                             {item.package ? ` · ${item.package.name}` : ''}
                           </span>
                           <span className="block text-sm font-semibold text-dd-warning">
                             {item.sessionBalance && item.sessionBalance.available > 0
-                              ? `Sisa ${item.sessionBalance.available} sesi`
-                              : 'Ini sesi terakhirnya'}
+                              ? t('Sisa {n} sesi', { n: item.sessionBalance.available })
+                              : t('Ini sesi terakhirnya')}
                           </span>
                         </div>
                         <Button
                           size="sm"
                           variant="secondary"
-                          title="Kirim pengingat perpanjangan via WhatsApp"
-                          aria-label={`Ingatkan perpanjangan ke ${item.customer?.displayName ?? 'member'}`}
+                          title={t('Kirim pengingat perpanjangan via WhatsApp')}
+                          aria-label={t('Ingatkan perpanjangan ke {nama}', { nama: item.customer?.displayName ?? t('member') })}
                           onClick={() => {
                             const cleanPhone = item.customer?.phoneMasked?.replace(/\*/g, '') || '';
                             setWhatsAppModal({
@@ -817,7 +821,7 @@ export function FrontDeskTodayView({
                                 className:
                                   item.classSlot?.classType?.name ??
                                   (item.classSlot && workspace?.classTypes
-                                    ? workspace.classTypes.find((t) => t.id === (item.classSlot as any)?.classTypeId)?.name
+                                    ? workspace.classTypes.find((ct) => ct.id === (item.classSlot as any)?.classTypeId)?.name
                                     : 'Pilates'),
                                 branchName: branch?.name,
                                 remainingSessions: item.sessionBalance?.available ?? 0,
@@ -828,7 +832,7 @@ export function FrontDeskTodayView({
                           className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-dd-forest hover:bg-dd-forest/10"
                         >
                           <MessageSquare className="size-3.5 text-dd-forest" aria-hidden="true" />
-                          <span>Ingatkan WA</span>
+                          <span>{t('Ingatkan WA')}</span>
                         </Button>
                       </div>
                     </li>
@@ -837,14 +841,13 @@ export function FrontDeskTodayView({
               </section>
             ) : (
               <p className="m-0 text-sm text-dd-muted">
-                Tidak ada member yang datang hari ini dengan paket hampir habis.
+                {t('Tidak ada member yang datang hari ini dengan paket hampir habis.')}
               </p>
             )}
             {canReadRenewal && (
               <section className="rounded-dd-lg border border-dd-line bg-white p-5">
                 <p className="m-0 text-[15px] text-dd-ink">
-                  Member yang paketnya sudah habis dan belum memperpanjang ada di daftar renewal,
-                  lengkap dengan tombol WhatsApp.
+                  {t('Member yang paketnya sudah habis dan belum memperpanjang ada di daftar renewal, lengkap dengan tombol WhatsApp.')}
                 </p>
                 <ButtonLink
                   href="/workspace/renewal"
@@ -852,7 +855,7 @@ export function FrontDeskTodayView({
                   size="sm"
                   className="mt-3"
                 >
-                  Lihat daftarnya
+                  {t('Lihat daftarnya')}
                 </ButtonLink>
               </section>
             )}
@@ -863,10 +866,10 @@ export function FrontDeskTodayView({
       {/* Modal Catat Kehadiran Manual */}
       <Modal
         open={markTarget !== null}
-        title="Tandai hadir"
+        title={t('Tandai hadir')}
         description={
           markTarget
-            ? `${markTarget.customer?.displayName ?? 'Pelanggan'} · alasan dicatat di audit`
+            ? t('{nama} · alasan dicatat di audit', { nama: markTarget.customer?.displayName ?? t('Pelanggan') })
             : undefined
         }
         busy={marking}
@@ -874,20 +877,20 @@ export function FrontDeskTodayView({
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" disabled={marking} onClick={() => setMarkTarget(null)}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               loading={marking}
               disabled={reason.trim().length < 3}
               onClick={() => void confirmMark()}
             >
-              Catat kehadiran
+              {t('Catat kehadiran')}
             </Button>
           </div>
         }
       >
         <div className="grid gap-3">
-          <p className="text-sm text-dd-muted">Pilih alasan, atau tulis sendiri di bawah.</p>
+          <p className="text-sm text-dd-muted">{t('Pilih alasan, atau tulis sendiri di bawah.')}</p>
           <div className="flex flex-wrap gap-2">
             {ATTENDANCE_REASON_PRESETS.map((preset) => (
               <button
@@ -901,12 +904,12 @@ export function FrontDeskTodayView({
                     : 'border-dd-border-interactive bg-white'
                 }`}
               >
-                {preset}
+                {t(preset)}
               </button>
             ))}
           </div>
           <Textarea
-            label="Alasan"
+            label={t('Alasan')}
             value={reason}
             maxLength={500}
             onChange={(event) => setReason(event.target.value)}
@@ -932,8 +935,8 @@ export function FrontDeskTodayView({
             setSaleOpen(false);
             feedback.showToast({
               tone: 'success',
-              title: 'Penjualan tercatat',
-              message: 'Paket aktif setelah Manager atau Super Owner menyetujuinya.',
+              title: t('Penjualan tercatat'),
+              message: t('Paket aktif setelah Manager atau Super Owner menyetujuinya.'),
               durationMs: 8000,
             });
           }}
@@ -942,8 +945,8 @@ export function FrontDeskTodayView({
 
       <Modal
         open={expenseOpen}
-        title="Catat pengeluaran"
-        description={`Untuk ${branch.name}`}
+        title={t('Catat pengeluaran')}
+        description={t('Untuk {cabang}', { cabang: branch.name })}
         onClose={() => setExpenseOpen(false)}
       >
         <FormPengeluaran
@@ -953,7 +956,7 @@ export function FrontDeskTodayView({
           now={now.getTime()}
           onSaved={() => {
             setExpenseOpen(false);
-            feedback.showToast({ tone: 'success', title: 'Pengeluaran tercatat', durationMs: 8000 });
+            feedback.showToast({ tone: 'success', title: t('Pengeluaran tercatat'), durationMs: 8000 });
           }}
         />
       </Modal>

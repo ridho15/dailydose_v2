@@ -8,6 +8,7 @@ import { Modal, useAppFeedback } from '../components/app-feedback';
 import { Textarea } from '../components/forms';
 import { masalahBukti, PilihBukti } from '../components/pilih-bukti';
 import { Feedback, Skeleton } from '../ui';
+import { localeIntl, tr, useBahasa, type Bahasa } from '../lib/bahasa';
 
 export interface SlotHariSama {
   id: string;
@@ -28,7 +29,7 @@ export interface PindahJamClient {
 
 export const browserPindahJamClient: PindahJamClient = {
   pilihan: (bookingId) =>
-    apiFetch(`/bookings/${encodeURIComponent(bookingId)}/same-day-slots`, { label: 'Memuat jadwal hari ini…' }),
+    apiFetch(`/bookings/${encodeURIComponent(bookingId)}/same-day-slots`, { label: tr('Memuat jadwal hari ini…') }),
   pindah: (bookingId, input) => {
     const form = new FormData();
     form.set('targetClassSlotId', input.targetClassSlotId);
@@ -37,14 +38,14 @@ export const browserPindahJamClient: PindahJamClient = {
     return apiFetch(`/bookings/${encodeURIComponent(bookingId)}/move-same-day`, {
       method: 'POST',
       body: form,
-      label: 'Memindahkan jadwal…',
+      label: tr('Memindahkan jadwal…'),
     });
   },
 };
 
 const MIN_ALASAN = 10;
-const jam = (iso: string) =>
-  new Intl.DateTimeFormat('id-ID', { timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+const jam = (iso: string, bahasa: Bahasa = 'id') =>
+  new Intl.DateTimeFormat(localeIntl(bahasa), { timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
 
 /**
  * Tombol "Pindah jam" untuk staf: member pindah ke kelas lain di hari yang sama tanpa sesi lama
@@ -62,6 +63,7 @@ export function PindahJam({
   client?: PindahJamClient;
   onBerubah(): void;
 }) {
+  const { t, bahasa } = useBahasa();
   const feedback = useAppFeedback();
   const [buka, setBuka] = useState(false);
   const [slots, setSlots] = useState<SlotHariSama[] | null>(null);
@@ -98,11 +100,11 @@ export function PindahJam({
       setBuka(false);
       feedback.showToast({
         tone: 'success',
-        title: 'Jadwal dipindah',
+        title: t('Jadwal dipindah'),
         message:
           hasil.cara === 'BATAL_SLOT_LAMA'
-            ? `${nama} sudah terdaftar di jam ${jam(dipilih.startAt)}. Booking lama dibatalkan, sesinya utuh.`
-            : `${nama} pindah ke jam ${jam(dipilih.startAt)}. Sesi tidak dipotong untuk jam lama.`,
+            ? t('{nama} sudah terdaftar di jam {jam}. Booking lama dibatalkan, sesinya utuh.', { nama, jam: jam(dipilih.startAt, bahasa) })
+            : t('{nama} pindah ke jam {jam}. Sesi tidak dipotong untuk jam lama.', { nama, jam: jam(dipilih.startAt, bahasa) }),
       });
       onBerubah();
     } catch (error) {
@@ -115,33 +117,33 @@ export function PindahJam({
   return (
     <>
       <Button variant="secondary" onClick={() => void mulai()}>
-        Pindah jam
+        {t('Pindah jam')}
       </Button>
       <Modal
         open={buka}
-        title={`Pindah jam ${nama}`}
-        description="Pilih kelas lain di hari yang sama. Sesi untuk jam lama tidak hangus."
+        title={t('Pindah jam {nama}', { nama })}
+        description={t('Pilih kelas lain di hari yang sama. Sesi untuk jam lama tidak hangus.')}
         busy={sibuk}
         onClose={() => setBuka(false)}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" disabled={sibuk} onClick={() => setBuka(false)}>
-              Kembali
+              {t('Kembali')}
             </Button>
             <Button disabled={!siap} loading={sibuk} onClick={() => void kirim()}>
-              Pindahkan
+              {t('Pindahkan')}
             </Button>
           </div>
         }
       >
         <div className="grid gap-3">
-          {slots === null && <Skeleton label="Memuat jadwal hari ini" />}
+          {slots === null && <Skeleton label={t('Memuat jadwal hari ini')} />}
           {slots?.length === 0 && !galat && (
-            <p className="m-0 text-[15px] text-dd-muted">Tidak ada kelas lain hari ini yang bisa dipakai paket member ini.</p>
+            <p className="m-0 text-[15px] text-dd-muted">{t('Tidak ada kelas lain hari ini yang bisa dipakai paket member ini.')}</p>
           )}
           {slots && slots.length > 0 && (
             <fieldset className="m-0 grid gap-2 border-0 p-0">
-              <legend className="mb-1 text-[15px] font-semibold text-dd-ink">Kelas tujuan</legend>
+              <legend className="mb-1 text-[15px] font-semibold text-dd-ink">{t('Kelas tujuan')}</legend>
               {slots.map((s) => (
                 <label
                   key={s.id}
@@ -158,28 +160,28 @@ export function PindahJam({
                     onChange={() => setTujuan(s.id)}
                   />
                   <span className="flex-1">
-                    {jam(s.startAt)} · {s.className}
+                    {jam(s.startAt, bahasa)} · {s.className}
                     {s.branchName ? ` · ${s.branchName}` : ''}
                   </span>
                   <span className="text-sm text-dd-muted">
-                    {s.memberSudahBooking ? 'sudah dibooking member' : s.bisaDipilih ? `${s.terisi}/${s.capacity}` : 'penuh'}
+                    {s.memberSudahBooking ? t('sudah dibooking member') : s.bisaDipilih ? `${s.terisi}/${s.capacity}` : t('penuh')}
                   </span>
                 </label>
               ))}
             </fieldset>
           )}
           <Textarea
-            label="Alasan"
+            label={t('Alasan')}
             required
             maxLength={200}
             value={alasan}
             onChange={(e) => setAlasan(e.target.value)}
-            placeholder="Contoh: member minta pindah ke jam 12 lewat WhatsApp"
-            description={`Minimal ${MIN_ALASAN} huruf; tercatat di riwayat ganti jadwal.`}
+            placeholder={t('Contoh: member minta pindah ke jam 12 lewat WhatsApp')}
+            description={t('Minimal {n} huruf; tercatat di riwayat ganti jadwal.', { n: MIN_ALASAN })}
             className="min-h-20"
           />
           <PilihBukti wajib berkas={bukti} onChange={setBukti} petunjuk="Tangkapan layar chat member yang meminta pindah" />
-          {galat && <Feedback kind="error">{galat}</Feedback>}
+          {galat && <Feedback kind="error">{t(galat)}</Feedback>}
         </div>
       </Modal>
     </>

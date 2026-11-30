@@ -6,6 +6,7 @@ import { Button } from '../../components/actions';
 import { DateInput, SelectInput, TextInput } from '../../components/forms';
 import { Feedback, Skeleton } from '../../ui';
 import { useSessionContext } from '../../session-context';
+import { tr, useBahasa } from '../../lib/bahasa';
 
 export type JenisMutasi = 'MASUK' | 'DIJUAL' | 'DIPAKAI_OWNER';
 
@@ -52,10 +53,10 @@ export interface StokMinumanClient {
 
 const q = (v: string) => encodeURIComponent(v);
 export const browserStokMinumanClient: StokMinumanClient = {
-  barang: (semua) => apiFetch(`/drinks${semua ? '?semua=1' : ''}`, { label: 'Memuat barang minuman…' }),
-  stok: (branchId) => apiFetch(`/drinks/stock?branchId=${q(branchId)}`, { label: 'Memuat stok…' }),
+  barang: (semua) => apiFetch(`/drinks${semua ? '?semua=1' : ''}`, { label: tr('Memuat barang minuman…') }),
+  stok: (branchId) => apiFetch(`/drinks/stock?branchId=${q(branchId)}`, { label: tr('Memuat stok…') }),
   riwayat: (branchId, cursor) =>
-    apiFetch(`/drinks/movements?branchId=${q(branchId)}${cursor ? `&cursor=${q(cursor)}` : ''}`, { label: 'Memuat riwayat…' }),
+    apiFetch(`/drinks/movements?branchId=${q(branchId)}${cursor ? `&cursor=${q(cursor)}` : ''}`, { label: tr('Memuat riwayat…') }),
   catat: (input) => {
     // Multipart supaya nota pembelian ikut terkirim; angka dikirim sebagai teks dan dibaca server.
     const form = new FormData();
@@ -64,10 +65,10 @@ export const browserStokMinumanClient: StokMinumanClient = {
       form.set(k, String(v));
     }
     if (input.nota) form.set('nota', input.nota);
-    return apiFetch('/drinks/movements', { method: 'POST', body: form, label: 'Mencatat stok…' });
+    return apiFetch('/drinks/movements', { method: 'POST', body: form, label: tr('Mencatat stok…') });
   },
-  buatBarang: (input) => apiFetch('/drinks', { method: 'POST', body: JSON.stringify(input), label: 'Menambah barang…' }),
-  ubahBarang: (id, input) => apiFetch(`/drinks/${q(id)}`, { method: 'PATCH', body: JSON.stringify(input), label: 'Menyimpan barang…' }),
+  buatBarang: (input) => apiFetch('/drinks', { method: 'POST', body: JSON.stringify(input), label: tr('Menambah barang…') }),
+  ubahBarang: (id, input) => apiFetch(`/drinks/${q(id)}`, { method: 'PATCH', body: JSON.stringify(input), label: tr('Menyimpan barang…') }),
 };
 
 /** Nama aksi di formulir. Admin hanya melihat Beli barang dan Jual. */
@@ -96,23 +97,25 @@ export function pesanGalatStok(error: unknown): string {
   const detail = e?.data?.error?.details?.[0];
   if (code === 'DRINK_STOCK_INSUFFICIENT') {
     const sisa = detail?.issue?.startsWith('STOK_') ? detail.issue.slice(5) : null;
-    return `Stok tidak cukup${sisa !== null ? ` (sisa ${sisa})` : ''}. Catat barang masuk dulu atau kurangi jumlahnya.`;
+    return sisa !== null
+      ? tr('Stok tidak cukup (sisa {sisa}). Catat barang masuk dulu atau kurangi jumlahnya.', { sisa })
+      : tr('Stok tidak cukup. Catat barang masuk dulu atau kurangi jumlahnya.');
   }
   if (code === 'DRINK_STOCK_UNAVAILABLE')
-    return 'Fitur stok minuman belum aktif di server (tabel barang_minuman dan mutasi_stok_minuman belum dibuat). Hubungi pengembang.';
-  if (code === 'DRINK_NAME_TAKEN') return 'Nama barang itu sudah ada. Pakai nama lain atau ubah barang yang sudah ada.';
-  if (code === 'RECEIPT_REQUIRED') return 'Foto nota pembelian wajib dilampirkan.';
-  if (detail?.field === 'nota') return 'Nota harus berupa foto (JPG, PNG, WEBP) atau PDF, maksimal 8 MB.';
-  if (code === 'DRINK_PRICE_NOT_SET') return 'Harga jual barang ini belum diisi. Minta Super Owner mengisinya di Master barang.';
-  if (code === 'DRINK_INACTIVE') return 'Barang ini nonaktif. Aktifkan dulu di Master barang sebelum mencatat barang masuk.';
-  if (code === 'FORBIDDEN') return 'Anda tidak punya akses ke stok cabang ini.';
+    return tr('Fitur stok minuman belum aktif di server (tabel barang_minuman dan mutasi_stok_minuman belum dibuat). Hubungi pengembang.');
+  if (code === 'DRINK_NAME_TAKEN') return tr('Nama barang itu sudah ada. Pakai nama lain atau ubah barang yang sudah ada.');
+  if (code === 'RECEIPT_REQUIRED') return tr('Foto nota pembelian wajib dilampirkan.');
+  if (detail?.field === 'nota') return tr('Nota harus berupa foto (JPG, PNG, WEBP) atau PDF, maksimal 8 MB.');
+  if (code === 'DRINK_PRICE_NOT_SET') return tr('Harga jual barang ini belum diisi. Minta Super Owner mengisinya di Master barang.');
+  if (code === 'DRINK_INACTIVE') return tr('Barang ini nonaktif. Aktifkan dulu di Master barang sebelum mencatat barang masuk.');
+  if (code === 'FORBIDDEN') return tr('Anda tidak punya akses ke stok cabang ini.');
   if (detail?.field === 'hargaSatuanRp')
-    return 'Isi harga per satuan. Untuk penjualan, harga harus lebih dari Rp0 (atau isi harga jual di Master barang).';
-  if (detail?.field === 'jumlah') return 'Jumlah harus angka bulat 1 sampai 10.000.';
-  if (detail?.field === 'tanggal') return 'Tanggal tidak boleh melewati hari ini.';
-  if (detail?.field === 'nama') return 'Nama barang 2 sampai 80 karakter.';
-  if (detail?.field === 'satuan') return 'Isi satuan, misalnya botol, kaleng, atau gelas.';
-  return 'Permintaan belum berhasil. Periksa koneksi lalu coba lagi.';
+    return tr('Isi harga per satuan. Untuk penjualan, harga harus lebih dari Rp0 (atau isi harga jual di Master barang).');
+  if (detail?.field === 'jumlah') return tr('Jumlah harus angka bulat 1 sampai 10.000.');
+  if (detail?.field === 'tanggal') return tr('Tanggal tidak boleh melewati hari ini.');
+  if (detail?.field === 'nama') return tr('Nama barang 2 sampai 80 karakter.');
+  if (detail?.field === 'satuan') return tr('Isi satuan, misalnya botol, kaleng, atau gelas.');
+  return tr('Permintaan belum berhasil. Periksa koneksi lalu coba lagi.');
 }
 
 type Tab = 'stok' | 'catat' | 'riwayat' | 'master';
@@ -122,6 +125,7 @@ type Tab = 'stok' | 'catat' | 'riwayat' | 'master';
  * kategori "Beli stok minuman"); barang keluar hanya dijual (menambah laba) atau dipakai owner.
  */
 export function StokMinumanView({ client = browserStokMinumanClient }: { client?: StokMinumanClient }) {
+  const { t } = useBahasa();
   const ctx = useSessionContext();
   const session = ctx?.session;
   const bolehCatat = Boolean(ctx?.hasCapability('inventory:record'));
@@ -168,15 +172,14 @@ export function StokMinumanView({ client = browserStokMinumanClient }: { client?
   return (
     <main className="mx-auto grid max-w-4xl gap-4 p-4 sm:gap-5">
       <header className="grid gap-1">
-        <h1 className="m-0 text-xl font-semibold text-dd-ink sm:text-2xl">Stok Minuman</h1>
+        <h1 className="m-0 text-xl font-semibold text-dd-ink sm:text-2xl">{t('Stok Minuman')}</h1>
         <p className="m-0 text-[15px] text-dd-muted">
-          Catat pembelian dan penjualan minuman. Pembelian otomatis jadi pengeluaran cabang; penjualan masuk ke Penjualan
-          minuman dengan harga jual yang ditetapkan Super Owner.
+          {t('Catat pembelian dan penjualan minuman. Pembelian otomatis jadi pengeluaran cabang; penjualan masuk ke Penjualan minuman dengan harga jual yang ditetapkan Super Owner.')}
         </p>
       </header>
 
       {cabangList.length > 1 && (
-        <SelectInput label="Cabang" value={branchId} onChange={(e) => setBranchId(e.target.value)} wrapperClassName="sm:max-w-xs" className={INPUT}>
+        <SelectInput label={t('Cabang')} value={branchId} onChange={(e) => setBranchId(e.target.value)} wrapperClassName="sm:max-w-xs" className={INPUT}>
           {cabangList.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
@@ -185,23 +188,23 @@ export function StokMinumanView({ client = browserStokMinumanClient }: { client?
         </SelectInput>
       )}
 
-      <div role="tablist" aria-label="Bagian stok minuman" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        {tabs.map((t) => (
+      <div role="tablist" aria-label={t('Bagian stok minuman')} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {tabs.map((tb) => (
           <button
-            key={t.id}
+            key={tb.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
+            aria-selected={tab === tb.id}
             onClick={() => {
-              setTab(t.id);
+              setTab(tb.id);
               setGalat('');
               setInfo('');
             }}
             className={`min-h-11 rounded-dd-md border px-3 text-[15px] font-semibold motion-safe:transition-colors sm:px-4 ${
-              tab === t.id ? 'border-dd-ink bg-dd-ink text-white' : 'border-dd-line bg-white text-dd-ink hover:bg-dd-surface'
+              tab === tb.id ? 'border-dd-ink bg-dd-ink text-white' : 'border-dd-line bg-white text-dd-ink hover:bg-dd-surface'
             }`}
           >
-            {t.label}
+            {t(tb.label)}
           </button>
         ))}
       </div>
@@ -271,11 +274,12 @@ function TabelStok({
   stok: Array<{ barang: BarangMinuman; stok: number }> | null;
   onCepat?: (jenis: JenisMutasi, barangId: string) => void;
 }) {
-  if (stok === null) return <Skeleton label="Memuat stok minuman" />;
+  const { t } = useBahasa();
+  if (stok === null) return <Skeleton label={t('Memuat stok minuman')} />;
   if (stok.length === 0)
     return (
       <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-4 text-[15px] text-dd-muted">
-        Belum ada barang minuman. Super Owner menambahkannya di tab Master barang, lengkap dengan harga jualnya.
+        {t('Belum ada barang minuman. Super Owner menambahkannya di tab Master barang, lengkap dengan harga jualnya.')}
       </p>
     );
   return (
@@ -286,8 +290,10 @@ function TabelStok({
             <div className="grid min-w-0 gap-0.5">
               <span className="text-[15px] font-semibold text-dd-ink">{barang.nama}</span>
               <span className="text-sm text-dd-muted">
-                {barang.hargaJualRp !== null ? `Harga jual ${rupiah(barang.hargaJualRp)} / ${barang.satuan}` : 'Harga jual belum diisi'}
-                {!barang.aktif ? ' · nonaktif' : ''}
+                {barang.hargaJualRp !== null
+                  ? t('Harga jual {harga} / {satuan}', { harga: rupiah(barang.hargaJualRp), satuan: barang.satuan })
+                  : t('Harga jual belum diisi')}
+                {!barang.aktif ? ` · ${t('nonaktif')}` : ''}
               </span>
             </div>
             <span
@@ -298,11 +304,11 @@ function TabelStok({
           </div>
           {onCepat && (
             <div className="grid grid-cols-2 gap-2 sm:flex">
-              <Button variant="secondary" disabled={!barang.aktif} onClick={() => onCepat('MASUK', barang.id)} aria-label={`Catat pembelian ${barang.nama}`}>
-                + Beli
+              <Button variant="secondary" disabled={!barang.aktif} onClick={() => onCepat('MASUK', barang.id)} aria-label={t('Catat pembelian {nama}', { nama: barang.nama })}>
+                + {t('Beli')}
               </Button>
-              <Button variant="secondary" disabled={n <= 0 || !barang.hargaJualRp} onClick={() => onCepat('DIJUAL', barang.id)} aria-label={`Catat jual ${barang.nama}`}>
-                Jual
+              <Button variant="secondary" disabled={n <= 0 || !barang.hargaJualRp} onClick={() => onCepat('DIJUAL', barang.id)} aria-label={t('Catat jual {nama}', { nama: barang.nama })}>
+                {t('Jual')}
               </Button>
             </div>
           )}
@@ -329,6 +335,7 @@ function FormCatat({
   onBerhasil: (pesan: string) => void;
   onGalat: (pesan: string) => void;
 }) {
+  const { t } = useBahasa();
   const pilihanJenis: JenisMutasi[] = bolehDipakaiOwner ? ['MASUK', 'DIJUAL', 'DIPAKAI_OWNER'] : ['MASUK', 'DIJUAL'];
   const [jenis, setJenis] = useState<JenisMutasi>(awal.jenis);
   const [barangId, setBarangId] = useState(awal.barangId);
@@ -372,11 +379,13 @@ function FormCatat({
       });
       const nilai =
         jenis === 'MASUK'
-          ? ` senilai ${rupiah(hasil.totalRp)}, tercatat sebagai pengeluaran cabang`
+          ? ` ${t('senilai {total}, tercatat sebagai pengeluaran cabang', { total: rupiah(hasil.totalRp) })}`
           : jenis === 'DIJUAL'
-            ? ` senilai ${rupiah(hasil.totalRp)}, masuk Penjualan minuman`
+            ? ` ${t('senilai {total}, masuk Penjualan minuman', { total: rupiah(hasil.totalRp) })}`
             : '';
-      onBerhasil(`${LABEL_RIWAYAT[jenis]}: ${hasil.namaBarang} ${n} ${hasil.satuan}${nilai}. Stok sekarang ${hasil.stokSesudah}.`);
+      onBerhasil(
+        `${t(LABEL_RIWAYAT[jenis])}: ${hasil.namaBarang} ${n} ${hasil.satuan}${nilai}. ${t('Stok sekarang {stok}.', { stok: hasil.stokSesudah })}`,
+      );
       setJumlah('');
       setHarga('');
       setCatatan('');
@@ -392,7 +401,7 @@ function FormCatat({
   return (
     <form onSubmit={(e) => void kirim(e)} className="grid gap-4 rounded-dd-lg border border-dd-line bg-white p-4 sm:grid-cols-2 sm:gap-3">
       <fieldset className="m-0 grid gap-2 border-0 p-0 sm:col-span-2">
-        <legend className="mb-2 text-[15px] font-semibold text-dd-ink">Jenis</legend>
+        <legend className="mb-2 text-[15px] font-semibold text-dd-ink">{t('Jenis')}</legend>
         <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
           {pilihanJenis.map((j) => (
             <label
@@ -402,16 +411,16 @@ function FormCatat({
               }`}
             >
               <input type="radio" name="jenis" value={j} checked={jenis === j} onChange={() => setJenis(j)} className="sr-only sm:not-sr-only" />
-              {LABEL_JENIS[j]}
+              {t(LABEL_JENIS[j])}
             </label>
           ))}
         </div>
       </fieldset>
-      <SelectInput label="Barang" value={barangId} onChange={(e) => setBarangId(e.target.value)} className={INPUT}>
-        <option value="">Pilih barang</option>
+      <SelectInput label={t('Barang')} value={barangId} onChange={(e) => setBarangId(e.target.value)} className={INPUT}>
+        <option value="">{t('Pilih barang')}</option>
         {barang.map(({ barang: b, stok }) => (
           <option key={b.id} value={b.id}>
-            {b.nama} (stok {stok} {b.satuan})
+            {t('{nama} (stok {stok} {satuan})', { nama: b.nama, stok, satuan: b.satuan })}
           </option>
         ))}
       </SelectInput>
@@ -420,14 +429,14 @@ function FormCatat({
           <Button
             variant="secondary"
             className="w-12 shrink-0 px-0 text-lg"
-            aria-label="Kurangi jumlah"
+            aria-label={t('Kurangi jumlah')}
             disabled={!jumlah || n <= 1}
             onClick={() => setJumlah(String(Math.max(1, n - 1)))}
           >
             −
           </Button>
           <TextInput
-            label={`Jumlah${pilihan ? ` (${pilihan.barang.satuan})` : ''}`}
+            label={`${t('Jumlah')}${pilihan ? ` (${pilihan.barang.satuan})` : ''}`}
             inputMode="numeric"
             value={jumlah}
             onChange={(e) => setJumlah(e.target.value.replace(/\D/g, ''))}
@@ -437,7 +446,7 @@ function FormCatat({
           <Button
             variant="secondary"
             className="w-12 shrink-0 px-0 text-lg"
-            aria-label="Tambah jumlah"
+            aria-label={t('Tambah jumlah')}
             disabled={n >= 10_000}
             onClick={() => setJumlah(String((Number.isInteger(n) ? n : 0) + 1))}
           >
@@ -446,24 +455,24 @@ function FormCatat({
         </div>
         {jumlah && !stokCukup && (
           <p role="alert" className="m-0 text-sm font-medium text-dd-danger">
-            Stok hanya {pilihan?.stok ?? 0}.
+            {t('Stok hanya {n}.', { n: pilihan?.stok ?? 0 })}
           </p>
         )}
       </div>
       {jenis === 'MASUK' && (
         <TextInput
-          label="Harga beli per satuan (Rp)"
+          label={t('Harga beli per satuan (Rp)')}
           inputMode="numeric"
           value={harga}
           onChange={(e) => setHarga(e.target.value.replace(/\D/g, ''))}
           className={INPUT}
-          description="Sesuai nota pembelian. Harga jual tetap mengikuti master barang."
+          description={t('Sesuai nota pembelian. Harga jual tetap mengikuti master barang.')}
         />
       )}
       {jenis === 'MASUK' && (
         <div className="grid content-start gap-1 sm:col-span-2">
           <label htmlFor="nota-minuman" className="text-sm font-semibold text-dd-ink">
-            Foto nota <span className="text-dd-danger">(wajib)</span>
+            {t('Foto nota')} <span className="text-dd-danger">{t('(wajib)')}</span>
           </label>
           <input
             key={kunciNota}
@@ -477,28 +486,30 @@ function FormCatat({
             className="block min-h-11 w-full rounded-dd-md border border-dd-border-interactive bg-white px-3 py-2 text-base text-dd-ink sm:text-sm file:mr-3 file:min-h-9 file:rounded-dd-md file:border-0 file:bg-dd-forest/10 file:px-3 file:font-semibold file:text-dd-forest"
           />
           <span id="nota-minuman-hint" className={`text-sm ${notaTerlaluBesar ? 'font-semibold text-dd-danger' : 'text-dd-muted'}`}>
-            {notaTerlaluBesar ? 'Ukuran nota lebih dari 8 MB. Foto ulang dengan resolusi lebih kecil.' : 'Foto nota atau struk pembelian, JPG/PNG/WEBP atau PDF, maksimal 8 MB.'}
+            {notaTerlaluBesar
+              ? t('Ukuran nota lebih dari 8 MB. Foto ulang dengan resolusi lebih kecil.')
+              : t('Foto nota atau struk pembelian, JPG/PNG/WEBP atau PDF, maksimal 8 MB.')}
           </span>
         </div>
       )}
       {jenis === 'DIJUAL' && pilihan && (
         <div className="grid content-start gap-1">
-          <span className="text-sm font-semibold text-dd-ink">Harga jual</span>
+          <span className="text-sm font-semibold text-dd-ink">{t('Harga jual')}</span>
           {hargaJual ? (
             <p className="m-0 text-[15px] text-dd-ink">
               <strong className="tabular-nums">{rupiah(hargaJual)}</strong> / {pilihan.barang.satuan}
-              <span className="block text-sm text-dd-muted">Ditetapkan Super Owner</span>
+              <span className="block text-sm text-dd-muted">{t('Ditetapkan Super Owner')}</span>
             </p>
           ) : (
             <p role="alert" className="m-0 text-sm font-medium text-dd-danger">
-              Harga jual barang ini belum diisi. Minta Super Owner mengisinya di Master barang.
+              {t('Harga jual barang ini belum diisi. Minta Super Owner mengisinya di Master barang.')}
             </p>
           )}
         </div>
       )}
-      <DateInput label="Tanggal" value={tanggal} max={hariIniWib()} onChange={(e) => setTanggal(e.target.value)} className={INPUT} />
+      <DateInput label={t('Tanggal')} value={tanggal} max={hariIniWib()} onChange={(e) => setTanggal(e.target.value)} className={INPUT} />
       <TextInput
-        label="Catatan (opsional)"
+        label={t('Catatan (opsional)')}
         value={catatan}
         maxLength={200}
         onChange={(e) => setCatatan(e.target.value)}
@@ -508,21 +519,22 @@ function FormCatat({
       <div className="grid gap-2 sm:col-span-2 sm:flex sm:flex-row-reverse sm:items-center sm:justify-end sm:gap-3">
         {siap && butuhHarga && (
           <span className="text-[15px] text-dd-muted" aria-live="polite">
-            Total <strong className="text-dd-ink tabular-nums">{rupiah(n * h)}</strong>
+            {t('Total')} <strong className="text-dd-ink tabular-nums">{rupiah(n * h)}</strong>
           </span>
         )}
         <Button type="submit" disabled={!siap} loading={sibuk} className="w-full sm:w-auto">
-          {jenis === 'MASUK' ? 'Catat pembelian' : jenis === 'DIJUAL' ? 'Catat penjualan' : 'Catat dipakai owner'}
+          {jenis === 'MASUK' ? t('Catat pembelian') : jenis === 'DIJUAL' ? t('Catat penjualan') : t('Catat dipakai owner')}
         </Button>
       </div>
       <p className="m-0 text-sm text-dd-muted sm:col-span-2">
-        Catatan stok tidak bisa diubah atau dihapus. Bila salah, catat kebalikannya dengan keterangan di kolom catatan.
+        {t('Catatan stok tidak bisa diubah atau dihapus. Bila salah, catat kebalikannya dengan keterangan di kolom catatan.')}
       </p>
     </form>
   );
 }
 
 function Riwayat({ client, branchId }: { client: StokMinumanClient; branchId: string }) {
+  const { t } = useBahasa();
   const [items, setItems] = useState<Mutasi[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [galat, setGalat] = useState('');
@@ -551,12 +563,12 @@ function Riwayat({ client, branchId }: { client: StokMinumanClient; branchId: st
     void muat();
   }, [muat]);
 
-  if (items === null) return <Skeleton label="Memuat riwayat stok" />;
+  if (items === null) return <Skeleton label={t('Memuat riwayat stok')} />;
   return (
     <section className="grid gap-3">
       {galat && <Feedback kind="error">{galat}</Feedback>}
       {items.length === 0 && !galat && (
-        <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-4 text-[15px] text-dd-muted">Belum ada catatan stok di cabang ini.</p>
+        <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-4 text-[15px] text-dd-muted">{t('Belum ada catatan stok di cabang ini.')}</p>
       )}
       {items.length > 0 && (
         <ul className="m-0 grid list-none rounded-dd-lg border border-dd-line bg-white p-0">
@@ -570,9 +582,9 @@ function Riwayat({ client, branchId }: { client: StokMinumanClient; branchId: st
                 <span className="text-sm text-dd-muted">{m.tanggal}</span>
               </div>
               <span className="text-sm text-dd-muted">
-                {LABEL_RIWAYAT[m.jenis]}
+                {t(LABEL_RIWAYAT[m.jenis])}
                 {m.totalRp > 0 ? ` · ${rupiah(m.totalRp)}` : ''}
-                {m.oleh ? ` · oleh ${m.oleh}` : ''}
+                {m.oleh ? ` · ${t('oleh {nama}', { nama: m.oleh })}` : ''}
                 {m.catatan ? ` · ${m.catatan}` : ''}
               </span>
             </li>
@@ -582,7 +594,7 @@ function Riwayat({ client, branchId }: { client: StokMinumanClient; branchId: st
       {cursor && (
         <div>
           <Button variant="secondary" loading={sibuk} onClick={() => void muat(cursor)} className="w-full sm:w-auto">
-            Muat lebih banyak
+            {t('Muat lebih banyak')}
           </Button>
         </div>
       )}
@@ -601,6 +613,7 @@ function MasterBarang({
   onGalat: (pesan: string) => void;
   onInfo: (pesan: string) => void;
 }) {
+  const { t } = useBahasa();
   const [items, setItems] = useState<BarangMinuman[] | null>(null);
   const [form, setForm] = useState({ nama: '', satuan: 'botol', harga: '' });
   const [edit, setEdit] = useState<{ id: string; nama: string; satuan: string; harga: string } | null>(null);
@@ -640,7 +653,7 @@ function MasterBarang({
     if (!siap || sibuk) return;
     const ok = await jalankan(
       () => client.buatBarang({ nama: form.nama.trim(), satuan: form.satuan.trim(), hargaJualRp: harga(form.harga) }),
-      `${form.nama.trim()} ditambahkan.`,
+      t('{nama} ditambahkan.', { nama: form.nama.trim() }),
     );
     if (ok) setForm({ nama: '', satuan: form.satuan, harga: '' });
   };
@@ -648,11 +661,11 @@ function MasterBarang({
   return (
     <section className="grid gap-4">
       <form onSubmit={(e) => void tambah(e)} className="grid gap-3 rounded-dd-lg border border-dd-line bg-white p-4 sm:grid-cols-3">
-        <h2 className="m-0 text-lg font-semibold text-dd-ink sm:col-span-3">Tambah barang</h2>
-        <TextInput label="Nama barang" value={form.nama} maxLength={80} onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} className={INPUT} />
-        <TextInput label="Satuan" value={form.satuan} maxLength={20} onChange={(e) => setForm((f) => ({ ...f, satuan: e.target.value }))} className={INPUT} />
+        <h2 className="m-0 text-lg font-semibold text-dd-ink sm:col-span-3">{t('Tambah barang')}</h2>
+        <TextInput label={t('Nama barang')} value={form.nama} maxLength={80} onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} className={INPUT} />
+        <TextInput label={t('Satuan')} value={form.satuan} maxLength={20} onChange={(e) => setForm((f) => ({ ...f, satuan: e.target.value }))} className={INPUT} />
         <TextInput
-          label="Harga jual (Rp)"
+          label={t('Harga jual (Rp)')}
           inputMode="numeric"
           value={form.harga}
           onChange={(e) => setForm((f) => ({ ...f, harga: e.target.value.replace(/\D/g, '') }))}
@@ -660,21 +673,21 @@ function MasterBarang({
         />
         <div className="sm:col-span-3">
           <Button type="submit" disabled={!siap} loading={sibuk} className="w-full sm:w-auto">
-            Tambah barang
+            {t('Tambah barang')}
           </Button>
         </div>
       </form>
 
-      {items === null && <Skeleton label="Memuat master barang" />}
+      {items === null && <Skeleton label={t('Memuat master barang')} />}
       {items && items.length > 0 && (
         <ul className="m-0 grid list-none rounded-dd-lg border border-dd-line bg-white p-0">
           {items.map((b) =>
             edit?.id === b.id ? (
               <li key={b.id} className="grid gap-3 border-b border-dd-line px-4 py-3 last:border-b-0 sm:grid-cols-3">
-                <TextInput label="Nama barang" value={edit.nama} maxLength={80} onChange={(e) => setEdit({ ...edit, nama: e.target.value })} className={INPUT} />
-                <TextInput label="Satuan" value={edit.satuan} maxLength={20} onChange={(e) => setEdit({ ...edit, satuan: e.target.value })} className={INPUT} />
+                <TextInput label={t('Nama barang')} value={edit.nama} maxLength={80} onChange={(e) => setEdit({ ...edit, nama: e.target.value })} className={INPUT} />
+                <TextInput label={t('Satuan')} value={edit.satuan} maxLength={20} onChange={(e) => setEdit({ ...edit, satuan: e.target.value })} className={INPUT} />
                 <TextInput
-                  label="Harga jual (Rp)"
+                  label={t('Harga jual (Rp)')}
                   inputMode="numeric"
                   value={edit.harga}
                   onChange={(e) => setEdit({ ...edit, harga: e.target.value.replace(/\D/g, '') })}
@@ -687,14 +700,14 @@ function MasterBarang({
                     onClick={() =>
                       void jalankan(
                         () => client.ubahBarang(b.id, { nama: edit.nama.trim(), satuan: edit.satuan.trim(), hargaJualRp: harga(edit.harga) }),
-                        `${edit.nama.trim()} disimpan.`,
+                        t('{nama} disimpan.', { nama: edit.nama.trim() }),
                       ).then((ok) => ok && setEdit(null))
                     }
                   >
-                    Simpan
+                    {t('Simpan')}
                   </Button>
                   <Button variant="secondary" disabled={sibuk} onClick={() => setEdit(null)}>
-                    Batal
+                    {t('Batal')}
                   </Button>
                 </div>
               </li>
@@ -703,8 +716,8 @@ function MasterBarang({
                 <div className="grid gap-0.5">
                   <span className="text-[15px] font-semibold text-dd-ink">{b.nama}</span>
                   <span className="text-sm text-dd-muted">
-                    {b.satuan} · {b.hargaJualRp !== null ? `jual ${rupiah(b.hargaJualRp)}` : 'harga jual belum diisi'} ·{' '}
-                    {b.aktif ? 'Aktif' : 'Nonaktif'}
+                    {b.satuan} · {b.hargaJualRp !== null ? t('jual {harga}', { harga: rupiah(b.hargaJualRp) }) : t('harga jual belum diisi')} ·{' '}
+                    {b.aktif ? t('Aktif') : t('Nonaktif')}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:flex">
@@ -712,16 +725,19 @@ function MasterBarang({
                     variant="secondary"
                     onClick={() => setEdit({ id: b.id, nama: b.nama, satuan: b.satuan, harga: b.hargaJualRp === null ? '' : String(b.hargaJualRp) })}
                   >
-                    Ubah
+                    {t('Ubah')}
                   </Button>
                   <Button
                     variant="secondary"
                     disabled={sibuk}
                     onClick={() =>
-                      void jalankan(() => client.ubahBarang(b.id, { aktif: !b.aktif }), b.aktif ? `${b.nama} dinonaktifkan.` : `${b.nama} aktif lagi.`)
+                      void jalankan(
+                        () => client.ubahBarang(b.id, { aktif: !b.aktif }),
+                        b.aktif ? t('{nama} dinonaktifkan.', { nama: b.nama }) : t('{nama} aktif lagi.', { nama: b.nama }),
+                      )
                     }
                   >
-                    {b.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                    {b.aktif ? t('Nonaktifkan') : t('Aktifkan')}
                   </Button>
                 </div>
               </li>

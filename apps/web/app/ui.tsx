@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, Inbox, X } from 'lucide-react';
+import { useBahasa } from './lib/bahasa';
 
 export function PageHeader({
   eyebrow,
@@ -23,13 +24,14 @@ export function PageHeader({
   onBack?: () => void;
   backLabel?: string;
 }) {
+  const { t } = useBahasa();
   return (
     <header className="flex flex-col gap-4 border-b border-dd-line pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex min-w-0 items-start gap-3.5">
         {backHref ? (
           <Link
             href={backHref}
-            aria-label={backLabel}
+            aria-label={t(backLabel)}
             className="inline-flex size-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-dd-md border border-dd-border-interactive bg-white text-dd-forest transition hover:bg-dd-surface-muted focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
           >
             <ChevronLeft className="size-5" aria-hidden="true" />
@@ -38,22 +40,22 @@ export function PageHeader({
           <button
             type="button"
             onClick={onBack}
-            aria-label={backLabel}
+            aria-label={t(backLabel)}
             className="inline-flex size-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-dd-md border border-dd-border-interactive bg-white text-dd-forest transition hover:bg-dd-surface-muted focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
           >
             <ChevronLeft className="size-5" aria-hidden="true" />
           </button>
         ) : null}
         <div className="min-w-0">
-          {eyebrow && <p className="text-[13px] font-bold text-dd-forest">{eyebrow}</p>}
+          {eyebrow && <p className="text-[13px] font-bold text-dd-forest">{t(eyebrow)}</p>}
           <h1
             id={titleId}
             className="mt-1 text-[28px] font-semibold tracking-[-0.02em] text-dd-ink sm:text-[32px]"
           >
-            {title}
+            {t(title)}
           </h1>
           {description && (
-            <p className="mt-2 max-w-3xl text-[17px] leading-7 text-dd-muted">{description}</p>
+            <p className="mt-2 max-w-3xl text-[17px] leading-7 text-dd-muted">{t(description)}</p>
           )}
         </div>
       </div>
@@ -101,6 +103,7 @@ export function Feedback({
   autoDismiss?: boolean;
   durationMs?: number;
 }) {
+  const { t } = useBahasa();
   const [visible, setVisible] = useState(true);
   const dismissedContentRef = useRef<unknown>(null);
 
@@ -147,7 +150,9 @@ export function Feedback({
     >
       <div className="flex items-start gap-3 min-w-0">
         <span className="mt-2 size-2 shrink-0 rounded-full bg-current" aria-hidden="true" />
-        <div className="min-w-0 break-words font-medium">{children}</div>
+        <div className="min-w-0 break-words font-medium">
+          {typeof children === 'string' ? t(children) : children}
+        </div>
       </div>
       <button
         type="button"
@@ -158,7 +163,7 @@ export function Feedback({
           onDismiss?.();
         }}
         className="ml-2 -mr-1 -mt-1 inline-flex size-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-dd-sm text-current opacity-70 hover:opacity-100 hover:bg-black/5 transition cursor-pointer focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
-        aria-label="Tutup pemberitahuan"
+        aria-label={t('Tutup pemberitahuan')}
       >
         <X className="size-4" />
       </button>
@@ -175,6 +180,7 @@ export function EmptyState({
   description: string;
   action?: ReactNode;
 }) {
+  const { t } = useBahasa();
   return (
     <div className="grid min-h-52 place-items-center rounded-dd-lg border border-dashed border-dd-line bg-dd-surface-muted p-8 text-center">
       <div className="max-w-md">
@@ -184,8 +190,8 @@ export function EmptyState({
         >
           <Inbox className="size-6" />
         </span>
-        <strong className="text-base text-dd-ink">{title}</strong>
-        <p className="mt-2 text-sm leading-6 text-dd-muted">{description}</p>
+        <strong className="text-base text-dd-ink">{t(title)}</strong>
+        <p className="mt-2 text-sm leading-6 text-dd-muted">{t(description)}</p>
         {action && <div className="mt-5">{action}</div>}
       </div>
     </div>
@@ -193,11 +199,12 @@ export function EmptyState({
 }
 
 export function Skeleton({ label = 'Memuat konten' }: { label?: string }) {
+  const { t } = useBahasa();
   return (
     <div
       className="grid gap-3 rounded-dd-lg border border-dd-line bg-white p-5"
       role="status"
-      aria-label={label}
+      aria-label={t(label)}
     >
       <span className="h-5 w-4/5 rounded bg-dd-surface-muted" />
       <span className="h-5 rounded bg-dd-surface-muted" />
@@ -207,11 +214,12 @@ export function Skeleton({ label = 'Memuat konten' }: { label?: string }) {
 }
 
 export function DataRegion({ label, children }: { label: string; children: ReactNode }) {
+  const { t } = useBahasa();
   return (
     <div
       className="overflow-x-auto rounded-dd-lg border border-dd-line bg-white"
       role="region"
-      aria-label={label}
+      aria-label={t(label)}
       tabIndex={0}
     >
       {children}

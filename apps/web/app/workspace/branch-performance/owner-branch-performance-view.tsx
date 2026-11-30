@@ -10,6 +10,7 @@ import { SearchSelect } from '../../components/forms';
 import { useSessionContext } from '../../session-context';
 import { formatRupiah } from '../../lib/formatters';
 import { presetRange, RANGE_PRESETS, rangeProblem } from '../../finance/report-range';
+import { useBahasa } from '../../lib/bahasa';
 
 interface InstructorBreakdown {
   instructorId: string;
@@ -55,6 +56,7 @@ interface PerformanceData {
 }
 
 export function OwnerBranchPerformanceView() {
+  const { t } = useBahasa();
   const searchParams = useSearchParams();
   const urlBranch = searchParams?.get('branch') || searchParams?.get('branchId') || '';
   const context = useSessionContext();
@@ -105,10 +107,11 @@ export function OwnerBranchPerformanceView() {
       const json = await res.json();
       setData(json);
     } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
+      setError(t(err.message || 'Terjadi kesalahan sistem.'));
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t hanya menerjemahkan pesan, tidak perlu memuat ulang
   }, [selectedBranchId, range]);
 
   useEffect(() => {
@@ -120,8 +123,8 @@ export function OwnerBranchPerformanceView() {
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Performa Cabang Privat"
-        description="Laporan Omset, Estimasi Profit, dan Rincian Biaya Mengajar Instruktur untuk Owner Cabang"
+        title={t('Performa Cabang Privat')}
+        description={t('Laporan Omset, Estimasi Profit, dan Rincian Biaya Mengajar Instruktur untuk Owner Cabang')}
         actions={
           <Button
             variant="secondary"
@@ -129,7 +132,7 @@ export function OwnerBranchPerformanceView() {
             onClick={loadData}
             disabled={loading}
           >
-            Perbarui
+            {t('Perbarui')}
           </Button>
         }
       />
@@ -139,7 +142,7 @@ export function OwnerBranchPerformanceView() {
         {branches.length > 0 && (
           <div className="w-72">
             <SearchSelect
-              label="Cabang Studio"
+              label={t('Cabang Studio')}
               value={selectedBranchId}
               onChange={(val) => {
                 if (val) setSelectedBranchId(val);
@@ -148,7 +151,7 @@ export function OwnerBranchPerformanceView() {
                 id: b.id,
                 label: `${b.name} (${b.code})`,
               }))}
-              placeholder="Pilih Cabang..."
+              placeholder={t('Pilih Cabang...')}
               clearable={false}
               compact
             />
@@ -157,7 +160,7 @@ export function OwnerBranchPerformanceView() {
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="range-from" className="text-xs font-semibold text-dd-muted flex items-center gap-1.5">
-            <Calendar className="size-3.5 text-dd-muted" /> Dari tanggal:
+            <Calendar className="size-3.5 text-dd-muted" /> {t('Dari tanggal:')}
           </label>
           <input
             id="range-from"
@@ -170,7 +173,7 @@ export function OwnerBranchPerformanceView() {
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="range-until" className="text-xs font-semibold text-dd-muted">
-            Sampai tanggal:
+            {t('Sampai tanggal:')}
           </label>
           <input
             id="range-until"
@@ -181,10 +184,10 @@ export function OwnerBranchPerformanceView() {
             className="rounded-dd-sm border border-dd-line bg-dd-surface px-3 py-1.5 text-sm font-medium text-dd-ink focus:outline-none focus:ring-2 focus:ring-dd-forest"
           />
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Rentang cepat">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('Rentang cepat')}>
           {RANGE_PRESETS.map((preset) => (
             <Button key={preset.id} variant="secondary" onClick={() => setRange(presetRange(preset.id))}>
-              {preset.label}
+              {t(preset.label)}
             </Button>
           ))}
         </div>
@@ -199,11 +202,11 @@ export function OwnerBranchPerformanceView() {
       {data?.instructorFeeMissing && (
         <div className="rounded-dd-lg border border-dd-brass/40 bg-dd-warning-soft/80 p-4 text-sm font-medium text-dd-ink">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-dd-forest">Perhatian Operasional:</span>
-            <span className="text-dd-ink">Sebagian atau seluruh tarif honor instruktur belum dikonfigurasi di Master Data ({data.unconfiguredClassCount ?? 0} kelas).</span>
+            <span className="font-bold text-dd-forest">{t('Perhatian Operasional:')}</span>
+            <span className="text-dd-ink">{t('Sebagian atau seluruh tarif honor instruktur belum dikonfigurasi di Master Data ({n} kelas).', { n: data.unconfiguredClassCount ?? 0 })}</span>
           </div>
           <p className="mt-1 text-xs text-dd-muted">
-            Biaya instruktur menggunakan estimasi tarif standar. Mohon lengkapi data tarif pada menu Master Data agar angka pengeluaran dan estimasi profit akurat.
+            {t('Biaya instruktur menggunakan estimasi tarif standar. Mohon lengkapi data tarif pada menu Master Data agar angka pengeluaran dan estimasi profit akurat.')}
           </p>
         </div>
       )}
@@ -211,43 +214,43 @@ export function OwnerBranchPerformanceView() {
       {/* Ringkasan Finansial */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
-          label="Omset Cabang"
+          label={t('Omset Cabang')}
           value={formatRupiah(data?.omsetRp ?? 0)}
           tone="success"
         />
         <StatCard
-          label={data?.metodeModal === 'PEMAKAIAN' ? 'Modal Sesi Terpakai' : 'Modal Paket Terjual'}
+          label={data?.metodeModal === 'PEMAKAIAN' ? t('Modal Sesi Terpakai') : t('Modal Paket Terjual')}
           value={formatRupiah(data?.modalSesiRp ?? 0)}
           helper={
             data && (data.sesiTanpaModal ?? 0) > 0
-              ? `${data.sesiTanpaModal} sesi belum punya modal per sesi (dihitung Rp0)`
+              ? t('{n} sesi belum punya modal per sesi (dihitung Rp0)', { n: data.sesiTanpaModal ?? 0 })
               : data?.metodeModal === 'PEMAKAIAN'
-                ? `${data?.sesiTerpakai ?? 0} sesi terpakai x modal per sesi`
-                : `${data?.sesiTerjual ?? 0} sesi terjual x modal per sesi`
+                ? t('{n} sesi terpakai x modal per sesi', { n: data?.sesiTerpakai ?? 0 })
+                : t('{n} sesi terjual x modal per sesi', { n: data?.sesiTerjual ?? 0 })
           }
           tone={data && (data.sesiTanpaModal ?? 0) > 0 ? 'warning' : 'neutral'}
         />
         <StatCard
-          label="Honor Instruktur (dibayar)"
+          label={t('Honor Instruktur (dibayar)')}
           value={formatRupiah(data?.totalInstructorFeeRp ?? 0)}
           helper={
             data?.instructorFeeMissing
-              ? `Tarif belum diset (${data.unconfiguredClassCount ?? 0} kelas butuh konfigurasi)`
+              ? t('Tarif belum diset ({n} kelas butuh konfigurasi)', { n: data.unconfiguredClassCount ?? 0 })
               : data && data.unverifiedClassCount > 0
-                ? `${data.unverifiedClassCount} kelas (${formatRupiah(data.totalUnverifiedFeeRp)}) belum terverifikasi presensi`
+                ? t('{n} kelas ({nominal}) belum terverifikasi presensi', { n: data.unverifiedClassCount, nominal: formatRupiah(data.totalUnverifiedFeeRp) })
                 : undefined
           }
           tone={data?.instructorFeeMissing ? 'warning' : data && data.unverifiedClassCount > 0 ? 'warning' : 'neutral'}
         />
         <StatCard
-          label="Biaya Operasional Lain"
+          label={t('Biaya Operasional Lain')}
           value={formatRupiah(data?.otherCostRp ?? 0)}
           tone="warning"
         />
         <StatCard
-          label="Estimasi Profit"
+          label={t('Estimasi Profit')}
           value={formatRupiah(data?.estimatedProfitRp ?? 0)}
-          helper="Omset − modal sesi − biaya operasional"
+          helper={t('Omset − modal sesi − biaya operasional')}
           tone={(data?.estimatedProfitRp ?? 0) >= 0 ? 'success' : 'danger'}
         />
       </div>
@@ -258,14 +261,14 @@ export function OwnerBranchPerformanceView() {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold text-dd-ink">
-                Detail Biaya Mengajar Instruktur
+                {t('Detail Biaya Mengajar Instruktur')}
               </h3>
               <p className="text-xs text-dd-muted">
-                Daftar jam mengajar dan akumulasi honor instruktur per tipe kelas di cabang ini.
+                {t('Daftar jam mengajar dan akumulasi honor instruktur per tipe kelas di cabang ini.')}
               </p>
             </div>
             <Badge tone="info">
-              {data?.instructorCount ?? 0} Instruktur • {data?.totalClassHours ?? 0} Jam
+              {t('{n} Instruktur', { n: data?.instructorCount ?? 0 })} • {t('{n} Jam', { n: data?.totalClassHours ?? 0 })}
             </Badge>
           </div>
         </div>
@@ -274,62 +277,62 @@ export function OwnerBranchPerformanceView() {
           columns={[
             {
               id: 'instructorName',
-              header: 'Nama Instruktur',
+              header: t('Nama Instruktur'),
               cell: (item: InstructorBreakdown) => (
                 <div className="font-semibold text-dd-ink">{item.instructorName}</div>
               ),
             },
             {
               id: 'groupClass',
-              header: 'Group Class',
+              header: t('Group Class'),
               cell: (item: InstructorBreakdown) => (
                 <div>
-                  <span className="font-medium">{item.groupHours} jam</span>
+                  <span className="font-medium">{t('{n} jam', { n: item.groupHours })}</span>
                   <div className="text-xs text-dd-muted">{formatRupiah(item.groupFeeRp)}</div>
                 </div>
               ),
             },
             {
               id: 'semiPrivate',
-              header: 'Semi Private',
+              header: t('Semi Private'),
               cell: (item: InstructorBreakdown) => (
                 <div>
-                  <span className="font-medium">{item.semiPrivateHours} jam</span>
+                  <span className="font-medium">{t('{n} jam', { n: item.semiPrivateHours })}</span>
                   <div className="text-xs text-dd-muted">{formatRupiah(item.semiPrivateFeeRp)}</div>
                 </div>
               ),
             },
             {
               id: 'private',
-              header: 'Private',
+              header: t('Private'),
               cell: (item: InstructorBreakdown) => (
                 <div>
-                  <span className="font-medium">{item.privateHours} jam</span>
+                  <span className="font-medium">{t('{n} jam', { n: item.privateHours })}</span>
                   <div className="text-xs text-dd-muted">{formatRupiah(item.privateFeeRp)}</div>
                 </div>
               ),
             },
             {
               id: 'totalHours',
-              header: 'Total Jam',
+              header: t('Total Jam'),
               cell: (item: InstructorBreakdown) => (
-                <div className="font-bold text-dd-ink">{item.totalHours} jam</div>
+                <div className="font-bold text-dd-ink">{t('{n} jam', { n: item.totalHours })}</div>
               ),
             },
             {
               id: 'totalFee',
-              header: 'Total Honor (Rp)',
+              header: t('Total Honor (Rp)'),
               cell: (item: InstructorBreakdown) => (
                 <div>
                   <div className="font-bold text-dd-forest">{formatRupiah(item.totalFeeRp)}</div>
                   {item.unconfiguredFeeClassCount && item.unconfiguredFeeClassCount > 0 ? (
                     <div className="text-xs font-semibold text-dd-brass">
-                      {item.unconfiguredFeeClassCount} kelas tarif belum diset
+                      {t('{n} kelas tarif belum diset', { n: item.unconfiguredFeeClassCount })}
                     </div>
                   ) : null}
                   {item.unverifiedClassCount > 0 && (
                     <div className="text-xs font-semibold text-dd-warning">
-                      {item.unverifiedClassCount} kelas belum terverifikasi
+                      {t('{n} kelas belum terverifikasi', { n: item.unverifiedClassCount })}
                     </div>
                   )}
                 </div>
@@ -338,8 +341,8 @@ export function OwnerBranchPerformanceView() {
           ]}
           items={data?.instructors ?? []}
           rowKey={(item) => item.instructorId}
-          emptyTitle="Belum ada catatan mengajar"
-          emptyDescription="Belum ada catatan kelas mengajar instruktur pada rentang tanggal ini."
+          emptyTitle={t('Belum ada catatan mengajar')}
+          emptyDescription={t('Belum ada catatan kelas mengajar instruktur pada rentang tanggal ini.')}
           mobileCard={(item: InstructorBreakdown) => (
             <div className="space-y-1.5 text-xs">
               <div className="flex items-center justify-between">
@@ -347,19 +350,19 @@ export function OwnerBranchPerformanceView() {
                 <strong className="text-sm font-bold text-dd-forest">{formatRupiah(item.totalFeeRp)}</strong>
               </div>
               <div className="grid grid-cols-3 gap-1 py-1 text-[11px] text-dd-muted border-y border-dd-line/40">
-                <div>Group: {item.groupHours}j ({formatRupiah(item.groupFeeRp)})</div>
-                <div>Semi: {item.semiPrivateHours}j ({formatRupiah(item.semiPrivateFeeRp)})</div>
-                <div>Priv: {item.privateHours}j ({formatRupiah(item.privateFeeRp)})</div>
+                <div>{t('Group: {jam}j ({nominal})', { jam: item.groupHours, nominal: formatRupiah(item.groupFeeRp) })}</div>
+                <div>{t('Semi: {jam}j ({nominal})', { jam: item.semiPrivateHours, nominal: formatRupiah(item.semiPrivateFeeRp) })}</div>
+                <div>{t('Priv: {jam}j ({nominal})', { jam: item.privateHours, nominal: formatRupiah(item.privateFeeRp) })}</div>
               </div>
               <div className="flex items-center justify-between text-dd-muted">
-                <span>Total: <strong>{item.totalHours} jam</strong></span>
+                <span>{t('Total:')} <strong>{t('{n} jam', { n: item.totalHours })}</strong></span>
                 {item.unconfiguredFeeClassCount && item.unconfiguredFeeClassCount > 0 ? (
                   <span className="text-xs font-semibold text-dd-brass">
-                    {item.unconfiguredFeeClassCount} kelas pakai estimasi
+                    {t('{n} kelas pakai estimasi', { n: item.unconfiguredFeeClassCount })}
                   </span>
                 ) : item.unverifiedClassCount > 0 ? (
                   <span className="text-xs font-semibold text-dd-warning">
-                    {item.unverifiedClassCount} kelas belum verifikasi
+                    {t('{n} kelas belum verifikasi', { n: item.unverifiedClassCount })}
                   </span>
                 ) : null}
               </div>

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useSessionContext } from '../../session-context';
 import { isCustomerOnlySession } from '../../lib/session-audience';
+import { useBahasa } from '../../lib/bahasa';
 
 type StaffRoleKey = 'frontdesk' | 'finance' | 'owner';
 
@@ -141,13 +142,13 @@ const staffGuides: Record<
             { label: 'Status Evaluasi H-24', value: 'CONFIRMED (Ready)', tone: 'success' },
             { label: 'Daftar Hadir', value: '4 Member Terdaftar' },
           ],
-          statusBadge: { text: 'Slot Ready', tone: 'info' },
+          statusBadge: { text: 'Slot Siap', tone: 'info' },
         },
       },
     ],
   },
   finance: {
-    roleName: 'Finance & Accounting',
+    roleName: 'Keuangan & Akuntansi',
     tagline: 'Panduan verifikasi pembayaran, buku besar saldo (Ledger), dan rekonsiliasi arus kas',
     icon: Receipt,
     sections: [
@@ -242,7 +243,7 @@ const staffGuides: Record<
     sections: [
       {
         id: 'own-dashboard',
-        title: '1. Executive Multi-Branch Command Center',
+        title: '1. Pusat Kendali Eksekutif Multi-Cabang',
         badge: 'Pengawasan Bisnis',
         description:
           'Melihat metrik performa seluruh cabang studio (Jakarta, Tangerang & Surabaya) dalam satu tampilan komprehensif.',
@@ -282,7 +283,7 @@ const staffGuides: Record<
       },
       {
         id: 'own-rbac',
-        title: '2. Dynamic RBAC & Audit Trail Keamanan',
+        title: '2. RBAC Dinamis & Jejak Audit Keamanan',
         badge: 'Tata Kelola & Keamanan',
         description:
           'Mengelola hak akses karyawan dan menelusuri seluruh riwayat aktivitas sensitif sistem.',
@@ -315,12 +316,12 @@ const staffGuides: Record<
             { label: 'Total User Staf', value: '8 Pengguna Terotorisasi' },
             { label: 'Evaluasi H-24 Auto-Job', value: 'RUNNING (Sehat)', tone: 'success' },
             {
-              label: 'Audit Log Integrity',
+              label: 'Integritas Log Audit',
               value: '100% Immutable (Tervalidasi)',
               tone: 'success',
             },
           ],
-          statusBadge: { text: 'Secure & Compliant', tone: 'success' },
+          statusBadge: { text: 'Aman & Patuh', tone: 'success' },
         },
       },
     ],
@@ -328,6 +329,7 @@ const staffGuides: Record<
 };
 
 export function WorkspaceGuideView() {
+  const { t } = useBahasa();
   const session = useSessionContext()?.session;
   const isStaff = Boolean(session && !isCustomerOnlySession(session));
   const [activeRole, setActiveRole] = useState<StaffRoleKey>('frontdesk');
@@ -335,11 +337,12 @@ export function WorkspaceGuideView() {
 
   const currentGuide = staffGuides[activeRole] ?? staffGuides.frontdesk;
 
+  // Dicocokkan dengan teks yang tampil (bahasa aktif).
   const filteredSections = currentGuide.sections.filter(
     (sec) =>
-      sec.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      sec.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      sec.steps.some((st) => st.title.toLowerCase().includes(searchQuery.toLowerCase())),
+      t(sec.title).toLowerCase().includes(searchQuery.toLowerCase()) ||
+      t(sec.description).toLowerCase().includes(searchQuery.toLowerCase()) ||
+      sec.steps.some((st) => t(st.title).toLowerCase().includes(searchQuery.toLowerCase())),
   );
 
   const tabs: { key: StaffRoleKey; label: string; icon: typeof ClipboardList }[] = [
@@ -354,22 +357,22 @@ export function WorkspaceGuideView() {
       <div className="rounded-dd-lg border border-dd-line/80 bg-white p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <span className="inline-flex items-center gap-2 rounded-full bg-dd-forest-dark/10 px-3.5 py-1 text-[13px] font-bold text-dd-forest">
-            <BookOpen className="size-3.5" /> Panduan Operasional Internal
+            <BookOpen className="size-3.5" /> {t('Panduan Operasional Internal')}
           </span>
           <Link
             href="/guide"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-dd-forest no-underline hover:underline"
           >
-            <span>Lihat Panduan Pelanggan Publik</span>
+            <span>{t('Lihat Panduan Pelanggan Publik')}</span>
             <ArrowRight className="size-3.5" />
           </Link>
         </div>
 
         <h1 className="mt-4 font-sans text-2xl font-bold tracking-tight text-dd-ink sm:text-3xl">
-          Standar Operasional Prosedur (SOP) Studio
+          {t('Standar Operasional Prosedur (SOP) Studio')}
         </h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-dd-muted">
-          Tata cara operasional lengkap langkah-demi-langkah beserta pratinjau antarmuka untuk Front Desk, Tim Finance, dan Super Owner dalam mengelola Daily Dose Pilates.
+          {t('Tata cara operasional lengkap langkah-demi-langkah beserta pratinjau antarmuka untuk Front Desk, Tim Finance, dan Super Owner dalam mengelola Daily Dose Pilates.')}
         </p>
 
         {/* Search Box */}
@@ -378,7 +381,7 @@ export function WorkspaceGuideView() {
             <Search className="absolute top-3.5 left-4 size-4 text-dd-muted" />
             <input
               type="text"
-              placeholder="Cari SOP (misal: scanner qr, approve payment, ledger)..."
+              placeholder={t('Cari SOP (misal: scanner qr, approve payment, ledger)...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full rounded-dd-md border border-dd-line bg-dd-cream/50 py-2.5 pr-4 pl-11 text-sm text-dd-ink outline-none transition focus:border-dd-forest focus:bg-white"
@@ -407,7 +410,7 @@ export function WorkspaceGuideView() {
               }`}
             >
               <Icon className="size-4" />
-              {tab.label}
+              {t(tab.label)}
             </button>
           );
         })}
@@ -420,8 +423,8 @@ export function WorkspaceGuideView() {
             <currentGuide.icon className="size-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-dd-ink">{currentGuide.roleName}</h2>
-            <p className="mt-1 text-sm text-dd-muted">{currentGuide.tagline}</p>
+            <h2 className="text-xl font-bold text-dd-ink">{t(currentGuide.roleName)}</h2>
+            <p className="mt-1 text-sm text-dd-muted">{t(currentGuide.tagline)}</p>
           </div>
         </div>
       </div>
@@ -430,13 +433,13 @@ export function WorkspaceGuideView() {
       {filteredSections.length === 0 ? (
         <div className="rounded-dd-lg border border-dashed border-dd-line bg-white p-12 text-center text-dd-muted">
           <HelpCircle className="mx-auto size-8 text-dd-muted" />
-          <p className="mt-3 font-semibold">Tidak ada panduan yang cocok dengan pencarian Anda.</p>
+          <p className="mt-3 font-semibold">{t('Tidak ada panduan yang cocok dengan pencarian Anda.')}</p>
           <button
             type="button"
             onClick={() => setSearchQuery('')}
             className="mt-2 text-xs font-bold text-dd-forest underline"
           >
-            Reset Pencarian
+            {t('Reset Pencarian')}
           </button>
         </div>
       ) : (
@@ -451,20 +454,20 @@ export function WorkspaceGuideView() {
               <div className="border-b border-dd-line bg-dd-surface-muted/50 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="rounded-full bg-dd-forest-dark/10 px-3 py-0.5 text-[13px] font-bold text-dd-forest">
-                    {section.badge}
+                    {t(section.badge)}
                   </span>
                   {section.actionHref && (
                     <Link
                       href={section.actionHref}
                       className="inline-flex items-center gap-1 rounded bg-dd-forest px-3 py-1 text-xs font-bold text-white no-underline transition hover:bg-dd-forest-dark"
                     >
-                      <span>{section.actionLabel ?? 'Buka Fitur'}</span>
+                      <span>{t(section.actionLabel ?? 'Buka Fitur')}</span>
                       <ArrowRight className="size-3" />
                     </Link>
                   )}
                 </div>
-                <h3 className="mt-2 text-lg font-bold text-dd-ink">{section.title}</h3>
-                <p className="mt-1 text-sm text-dd-muted">{section.description}</p>
+                <h3 className="mt-2 text-lg font-bold text-dd-ink">{t(section.title)}</h3>
+                <p className="mt-1 text-sm text-dd-muted">{t(section.description)}</p>
               </div>
 
               {/* Grid: Steps & Visual Mockup */}
@@ -472,7 +475,7 @@ export function WorkspaceGuideView() {
                 {/* Left: Steps List */}
                 <div className="space-y-4 lg:col-span-7">
                   <h4 className="text-[13px] font-bold text-dd-muted">
-                    Langkah Kerja:
+                    {t('Langkah Kerja:')}
                   </h4>
                   <ol className="space-y-3 m-0 p-0 list-none">
                     {section.steps.map((st) => (
@@ -485,15 +488,15 @@ export function WorkspaceGuideView() {
                         </span>
                         <div className="flex-1">
                           <strong className="block text-sm font-semibold text-dd-ink">
-                            {st.title}
+                            {t(st.title)}
                           </strong>
                           <p className="mt-1 text-xs leading-relaxed text-dd-muted">
-                            {st.description}
+                            {t(st.description)}
                           </p>
                           {st.tips && (
                             <div className="mt-2 flex items-center gap-1.5 rounded-dd-sm bg-dd-brass-soft/50 px-2.5 py-1 text-[11px] font-medium text-dd-brass-dark">
                               <Sparkles className="size-3 shrink-0" />
-                              <span>Tip: {st.tips}</span>
+                              <span>{t('Tip:')} {t(st.tips)}</span>
                             </div>
                           )}
                         </div>
@@ -505,11 +508,11 @@ export function WorkspaceGuideView() {
                 {/* Right: Interactive Visual Mockup */}
                 <div className="lg:col-span-5">
                   <h4 className="mb-3 text-[13px] font-bold text-dd-muted">
-                    Pratinjau Antarmuka:
+                    {t('Pratinjau Antarmuka:')}
                   </h4>
                   <div className="rounded-dd-lg border border-dd-line bg-dd-surface p-4">
                     <div className="flex items-center justify-between border-b border-dd-line pb-2.5">
-                      <span className="text-xs font-bold text-dd-ink">{section.mockup.title}</span>
+                      <span className="text-xs font-bold text-dd-ink">{t(section.mockup.title)}</span>
                       {section.mockup.statusBadge && (
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
@@ -520,7 +523,7 @@ export function WorkspaceGuideView() {
                                 : 'bg-dd-info-soft text-dd-info'
                           }`}
                         >
-                          {section.mockup.statusBadge.text}
+                          {t(section.mockup.statusBadge.text)}
                         </span>
                       )}
                     </div>
@@ -530,7 +533,7 @@ export function WorkspaceGuideView() {
                           key={item.label}
                           className="flex items-center justify-between gap-2 text-xs"
                         >
-                          <dt className="text-dd-muted">{item.label}</dt>
+                          <dt className="text-dd-muted">{t(item.label)}</dt>
                           <dd
                             className={`font-semibold ${
                               item.tone === 'success'
@@ -542,14 +545,14 @@ export function WorkspaceGuideView() {
                                     : 'text-dd-ink'
                             }`}
                           >
-                            {item.value}
+                            {t(item.value)}
                           </dd>
                         </div>
                       ))}
                     </dl>
                     <div className="mt-4 flex items-center justify-center gap-1.5 rounded-dd-sm border border-dashed border-dd-line bg-white p-2.5 text-center text-[11px] text-dd-muted">
                       <CheckCircle2 className="size-3.5 text-dd-success shrink-0" />
-                      <span>Terhubung langsung ke database pusat Daily Dose</span>
+                      <span>{t('Terhubung langsung ke database pusat Daily Dose')}</span>
                     </div>
                   </div>
                 </div>

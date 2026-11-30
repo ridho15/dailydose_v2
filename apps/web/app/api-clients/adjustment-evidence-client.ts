@@ -1,6 +1,7 @@
 import { apiFetch, ApiError } from '../lib/api-client';
 import { normalizePackageBalance, type CustomerPackageBalance } from './booking-client';
 import { browserLedgerClient, type Adjustment } from './ledger-client';
+import { tr } from '../lib/bahasa';
 
 export interface MemberPilihan {
   id: string;
@@ -80,17 +81,17 @@ export function adjustmentEvidenceFailure(error: unknown): string {
   } | null;
   const code = data?.error?.code ?? data?.code;
   const issue = data?.issues?.[0];
-  if (issue?.field === 'reason') return 'Alasan minimal 20 karakter dan paling banyak 500.';
+  if (issue?.field === 'reason') return tr('Alasan minimal 20 karakter dan paling banyak 500.');
   if (issue?.field === 'evidence' && issue.issue === 'TOO_LARGE')
-    return 'Berkas bukti paling besar 8 MB.';
-  if (issue?.field === 'evidence') return 'Bukti harus berupa foto (JPG, PNG, WEBP) atau PDF.';
+    return tr('Berkas bukti paling besar 8 MB.');
+  if (issue?.field === 'evidence') return tr('Bukti harus berupa foto (JPG, PNG, WEBP) atau PDF.');
   if (issue?.field === 'quantity')
-    return 'Jumlah sesi tidak valid. Pilih antara -50 dan 50, bukan 0.';
+    return tr('Jumlah sesi tidak valid. Pilih antara -50 dan 50, bukan 0.');
   if (code === 'ADJUSTMENT_ALREADY_PENDING')
-    return 'Paket ini masih punya permintaan penyesuaian yang menunggu. Putuskan dulu di daftar di bawah.';
+    return tr('Paket ini masih punya permintaan penyesuaian yang menunggu. Putuskan dulu di daftar di bawah.');
   if (code === 'INSUFFICIENT_SESSION_BALANCE')
-    return 'Sisa sesi tidak cukup untuk dikurangi sebanyak itu.';
+    return tr('Sisa sesi tidak cukup untuk dikurangi sebanyak itu.');
   if (error instanceof ApiError && error.status === 403)
-    return 'Hanya Super Owner dan Studio Manager yang dapat membuat penyesuaian.';
-  return 'Penyesuaian belum tersimpan. Periksa koneksi lalu coba lagi.';
+    return tr('Hanya Super Owner dan Studio Manager yang dapat membuat penyesuaian.');
+  return tr('Penyesuaian belum tersimpan. Periksa koneksi lalu coba lagi.');
 }

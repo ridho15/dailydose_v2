@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronRight, Heart, Mail, MapPin, MessageCircle } from 'lucide-react';
-import { useBahasa } from '../../lib/bahasa';
+import { terjemahkan, useBahasa } from '../../lib/bahasa';
 
 import { BrandMark } from './brand-mark';
 import type { PublicChromeLang, PublicChromeVariant } from './public-header';
@@ -124,6 +124,7 @@ const footerLinks = [
 function DefaultPublicFooter({ lang }: { lang: PublicChromeLang }) {
   const grupTautan = lang === 'en' ? footerLinksEn : lang === 'zh' ? footerLinksZh : footerLinks;
   const year = new Date().getFullYear();
+  const t = (teks: string) => terjemahkan(lang, teks);
 
   return (
     <footer className="mt-16 bg-dd-forest text-white">
@@ -139,10 +140,10 @@ function DefaultPublicFooter({ lang }: { lang: PublicChromeLang }) {
             </span>
             <div>
               <p className="m-0 text-sm font-semibold text-white">
-                Dapatkan kabar terbaru tentang kelas, promo &amp; wellness tips
+                {t('Dapatkan kabar terbaru tentang kelas, promo & wellness tips')}
               </p>
               <p className="m-0 text-xs text-white/60 mt-0.5">
-                Bergabung dengan komunitas mindful movement Daily Dose Pilates.
+                {t('Bergabung dengan komunitas mindful movement Daily Dose Pilates.')}
               </p>
             </div>
           </div>
@@ -150,7 +151,7 @@ function DefaultPublicFooter({ lang }: { lang: PublicChromeLang }) {
             className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 text-sm font-bold text-white no-underline backdrop-blur-sm transition hover:bg-white hover:text-dd-forest"
             href="/contact"
           >
-            <span>Hubungi Kami</span>
+            <span>{t('Hubungi Kami')}</span>
             <ChevronRight className="size-4" />
           </Link>
         </div>
@@ -165,34 +166,33 @@ function DefaultPublicFooter({ lang }: { lang: PublicChromeLang }) {
               Daily Dose Pilates
             </p>
             <p className="mt-2 max-w-[26ch] text-sm leading-6 text-white/65">
-              Studio Pilates modern di Jakarta, Tangerang &amp; Surabaya. Bergerak lebih baik, hidup
-              lebih seimbang.
+              {t('Studio Pilates modern di Jakarta, Tangerang & Surabaya. Bergerak lebih baik, hidup lebih seimbang.')}
             </p>
             <div className="mt-5 space-y-2 text-sm text-white/65">
               <p className="flex items-center gap-1.5">
                 <MapPin className="size-3.5 text-white/70 shrink-0" />
-                <span>Jakarta, Tangerang &amp; Surabaya</span>
+                <span>{t('Jakarta, Tangerang & Surabaya')}</span>
               </p>
               <a
                 href={`https://wa.me/${process.env.NEXT_PUBLIC_OFFICIAL_WHATSAPP || '62895329736127'}`}
                 className="flex items-center gap-1.5 text-white/65 no-underline transition hover:text-white"
                 target="_blank"
                 rel="noreferrer"
-                aria-label="Hubungi via WhatsApp"
+                aria-label={t('Hubungi via WhatsApp')}
               >
                 <MessageCircle className="size-3.5 text-white/70 shrink-0" />
-                <span>WhatsApp Admin</span>
+                <span>{t('WhatsApp Admin')}</span>
               </a>
             </div>
             {/* Social Media */}
             <div
               className="mt-5 flex items-center gap-2"
-              aria-label="Tautan sosial Daily Dose Pilates"
+              aria-label={t('Tautan sosial Daily Dose Pilates')}
             >
               <a
                 className="grid size-10 place-items-center rounded-full border border-white/40 text-white no-underline transition hover:border-white hover:bg-white/10"
                 href="https://www.instagram.com/dailydosepilates/"
-                aria-label="Instagram Daily Dose Pilates"
+                aria-label={t('Instagram Daily Dose Pilates')}
                 rel="noreferrer"
                 target="_blank"
               >
@@ -212,7 +212,7 @@ function DefaultPublicFooter({ lang }: { lang: PublicChromeLang }) {
               <a
                 className="grid size-10 place-items-center rounded-full border border-white/40 text-white no-underline transition hover:border-white hover:bg-white/10"
                 href="https://www.tiktok.com/@dailydosepilates"
-                aria-label="TikTok Daily Dose Pilates"
+                aria-label={t('TikTok Daily Dose Pilates')}
                 rel="noreferrer"
                 target="_blank"
               >
@@ -247,10 +247,11 @@ function DefaultPublicFooter({ lang }: { lang: PublicChromeLang }) {
       {/* Bottom Bar */}
       <div className="border-t border-white/10">
         <div className="mx-auto flex w-full max-w-[1180px] flex-col items-center justify-between gap-3 px-4 py-5 text-xs text-white/40 sm:flex-row sm:px-6 lg:px-8">
-          <p className="m-0">© {year} Daily Dose Pilates. All rights reserved.</p>
+          {/* i18n-abaikan: nama merek */}
+          <p className="m-0">© {year} Daily Dose Pilates. {t('Hak cipta dilindungi.')}</p>
           <p className="m-0 flex items-center gap-1">
-            Dibuat dengan <Heart className="size-3.5 fill-dd-brass text-dd-brass inline" /> untuk
-            komunitas Pilates Indonesia
+            {t('Dibuat dengan')} <Heart className="size-3.5 fill-dd-brass text-dd-brass inline" aria-label={t('cinta')} />{' '}
+            {t('untuk komunitas Pilates Indonesia')}
           </p>
         </div>
       </div>
@@ -282,6 +283,7 @@ function EditorialPublicFooter({ lang }: { lang: PublicChromeLang }) {
   const k = kamusFooter[lang];
   const grupTautan = lang === 'en' ? footerLinksEn : lang === 'zh' ? footerLinksZh : footerLinks;
   const year = new Date().getFullYear();
+  const t = (teks: string) => terjemahkan(lang, teks);
   const whatsapp = process.env.NEXT_PUBLIC_OFFICIAL_WHATSAPP || '62895329736127';
 
   return (
@@ -310,7 +312,7 @@ function EditorialPublicFooter({ lang }: { lang: PublicChromeLang }) {
               rel="noreferrer"
               aria-label={k.viaWa}
             >
-              WhatsApp Admin
+              {t('WhatsApp Admin')}
             </a>
             {socialLinks.map((link) => (
               <a
@@ -344,7 +346,8 @@ function EditorialPublicFooter({ lang }: { lang: PublicChromeLang }) {
       </div>
 
       <div className="ed-wrap flex flex-col justify-between gap-2 border-t border-white/35 pb-6 pt-5 text-xs text-ed-mist sm:flex-row sm:gap-6">
-        <span>© {year} Daily Dose Pilates. All rights reserved.</span>
+        {/* i18n-abaikan: nama merek */}
+        <span>© {year} Daily Dose Pilates. {t('Hak cipta dilindungi.')}</span>
         <span>{k.dibuat}</span>
       </div>
     </footer>

@@ -1,3 +1,5 @@
+import { tr } from './bahasa';
+import { trLabel } from './label-terjemahan';
 /**
  * Label peran untuk UI. Backend hanya mengirim kode kanonik (SUPER_OWNER, OWNER, MANAGER, ADMIN,
  * FINANCE, INSTRUCTOR, CUSTOMER). Pencarian label tetap tidak boleh mengasumsikan kode selalu dikenal.
@@ -21,10 +23,10 @@ function humanizeRoleCode(role: string): string {
     .split(/[\s_:-]+/u)
     .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
-  return words.length ? words.join(' ') : 'Role tidak dikenal';
+  return words.length ? words.join(' ') : tr('Role tidak dikenal');
 }
 
 export function roleLabel(role: string | null | undefined, variant: RoleLabelVariant = 'scoped') {
-  if (!role) return 'Role tidak dikenal';
-  return labels[role]?.[variant] ?? humanizeRoleCode(role);
+  if (!role) return tr('Role tidak dikenal');
+  return trLabel(labels[role]?.[variant] ?? humanizeRoleCode(role));
 }

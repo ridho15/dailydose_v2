@@ -20,6 +20,7 @@ import { tigaBulan } from '../owner-home';
 import { SettlementOwnerSection } from './settlement-owner';
 import { TransferHonorSection } from './transfer-honor';
 import { PembayaranHonorSection } from './pembayaran-honor';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 const rp = (n: number) => `${n < 0 ? '−' : ''}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
 
@@ -27,8 +28,8 @@ function hariIniJakarta(now: number) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date(now));
 }
 
-function tanggalPendek(iso: string) {
-  return new Intl.DateTimeFormat('id-ID', {
+function tanggalPendek(iso: string, locale = 'id-ID') {
+  return new Intl.DateTimeFormat(locale, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -36,9 +37,9 @@ function tanggalPendek(iso: string) {
   }).format(new Date(`${iso}T00:00:00Z`));
 }
 
-function namaBulan(period: string) {
+function namaBulan(period: string, locale = 'id-ID') {
   const [y, m] = period.split('-').map(Number);
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(locale, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
@@ -66,6 +67,7 @@ export function FormPengeluaran({
   now: number;
   onSaved(): void;
 }) {
+  const { t } = useBahasa();
   const hariIni = hariIniJakarta(now);
   const [tanggal, setTanggal] = useState(hariIni);
   const [kategori, setKategori] = useState<string>(KATEGORI_PENGELUARAN[0].code);
@@ -121,8 +123,18 @@ export function FormPengeluaran({
       const pembayar = owners.find((o) => o.id === dibayarOleh)?.nama;
       setPesan({
         kind: 'status',
-        text: `${labelKategori(kategori)} ${rp(amountRp)} tercatat untuk ${branchName}${pembayar ? `, dibayar ${pembayar} (diganti saat settlement)` : ''
-          }.`,
+        text: pembayar
+          ? t('{kategori} {nominal} tercatat untuk {cabang}, dibayar {pembayar} (diganti saat settlement).', {
+              kategori: t(labelKategori(kategori)),
+              nominal: rp(amountRp),
+              cabang: branchName,
+              pembayar,
+            })
+          : t('{kategori} {nominal} tercatat untuk {cabang}.', {
+              kategori: t(labelKategori(kategori)),
+              nominal: rp(amountRp),
+              cabang: branchName,
+            }),
       });
       setKeterangan('');
       setNominal('');
@@ -133,7 +145,7 @@ export function FormPengeluaran({
     } catch (error) {
       setPesan({
         kind: 'error',
-        text: keuanganFailure(error, 'Pengeluaran belum tersimpan. Coba lagi.'),
+        text: t(keuanganFailure(error, 'Pengeluaran belum tersimpan. Coba lagi.')),
       });
     } finally {
       setSibuk(false);
@@ -151,15 +163,15 @@ export function FormPengeluaran({
     >
       <div>
         <h2 id="form-pengeluaran-title" className="m-0 text-lg font-semibold">
-          Catat pengeluaran
+          {t('Catat pengeluaran')}
         </h2>
         <p className="m-0 mt-0.5 text-sm text-dd-muted">
-          Untuk {branchName}. Salah ketik nominal? Anda memiliki jendela toleransi 15 menit untuk mengoreksi atau membatalkan langsung pengeluaran yang baru dicatat.
+          {t('Untuk {cabang}. Salah ketik nominal? Anda memiliki jendela toleransi 15 menit untuk mengoreksi atau membatalkan langsung pengeluaran yang baru dicatat.', { cabang: branchName })}
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium text-dd-ink">
-          Tanggal
+          {t('Tanggal')}
           <input
             type="date"
             value={tanggal}
@@ -170,7 +182,7 @@ export function FormPengeluaran({
           />
         </label>
         <label className="text-sm font-medium text-dd-ink">
-          Kategori
+          {t('Kategori')}
           <select
             value={kategori}
             onChange={(e) => setKategori(e.target.value)}
@@ -178,25 +190,25 @@ export function FormPengeluaran({
           >
             {pilihanKategori.map((k) => (
               <option key={k.code} value={k.code}>
-                {k.label}
+                {t(k.label)}
               </option>
             ))}
           </select>
         </label>
         <label className="text-sm font-medium text-dd-ink sm:col-span-2">
-          Keterangan
+          {t('Keterangan')}
           <input
             type="text"
             value={keterangan}
             maxLength={500}
-            placeholder="Contoh: handuk 10 pcs, toko Sumber Rejeki"
+            placeholder={t('Contoh: handuk 10 pcs, toko Sumber Rejeki')}
             onChange={(e) => setKeterangan(e.target.value)}
             className={kontrol}
             required
           />
         </label>
         <label className="text-sm font-medium text-dd-ink">
-          Nominal (Rp)
+          {t('Nominal (Rp)')}
           <input
             type="text"
             inputMode="numeric"
@@ -209,7 +221,7 @@ export function FormPengeluaran({
         </label>
         <div className="text-sm font-medium text-dd-ink sm:col-span-2">
           <label htmlFor="nota-pengeluaran">
-            Foto nota <span className="text-dd-danger">(wajib)</span>
+            {t('Foto nota')} <span className="text-dd-danger">{t('(wajib)')}</span>
           </label>
           <input
             key={kunciNota}
@@ -227,22 +239,22 @@ export function FormPengeluaran({
             className={`mt-1 block text-xs ${notaTerlaluBesar ? 'font-semibold text-dd-danger' : 'text-dd-muted'}`}
           >
             {notaTerlaluBesar
-              ? 'Ukuran nota lebih dari 8 MB. Foto ulang dengan resolusi lebih kecil.'
-              : 'Foto nota atau struk (JPG, PNG, WEBP) atau PDF, maksimal 8 MB. Bisa langsung dari kamera HP.'}
+              ? t('Ukuran nota lebih dari 8 MB. Foto ulang dengan resolusi lebih kecil.')
+              : t('Foto nota atau struk (JPG, PNG, WEBP) atau PDF, maksimal 8 MB. Bisa langsung dari kamera HP.')}
           </span>
         </div>
         {owners.length > 0 && (
           <label className="text-sm font-medium text-dd-ink">
-            Dibayar oleh
+            {t('Dibayar oleh')}
             <select
               value={dibayarOleh}
               onChange={(e) => setDibayarOleh(e.target.value)}
               className={kontrol}
             >
-              <option value="">Kas cabang</option>
+              <option value="">{t('Kas cabang')}</option>
               {owners.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.nama} (uang pribadi, diganti)
+                  {t('{nama} (uang pribadi, diganti)', { nama: o.nama })}
                 </option>
               ))}
             </select>
@@ -254,7 +266,7 @@ export function FormPengeluaran({
             disabled={!siap || sibuk}
             className="min-h-11 w-full rounded-dd-lg bg-dd-forest px-5 text-[15px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {sibuk ? 'Menyimpan…' : 'Simpan pengeluaran'}
+            {sibuk ? t('Menyimpan…') : t('Simpan pengeluaran')}
           </button>
         </div>
       </div>
@@ -274,6 +286,8 @@ export function KasView({
   client?: KeuanganClient;
   now?: number;
 }) {
+  const { t, bahasa } = useBahasa();
+  const locale = localeIntl(bahasa);
   const context = useSessionContext();
   const branch = context?.activeBranch;
   const branchId = context?.activeBranchId || undefined;
@@ -311,13 +325,13 @@ export function KasView({
       });
       feedback?.showToast({
         tone: 'success',
-        title: 'Pengeluaran Dikoreksi',
-        message: `Nominal berhasil diperbarui menjadi ${rp(amountRp)}.`,
+        title: t('Pengeluaran Dikoreksi'),
+        message: t('Nominal berhasil diperbarui menjadi {nominal}.', { nominal: rp(amountRp) }),
       });
       setKoreksi(null);
       muat();
     } catch (error) {
-      setKoreksiGalat(keuanganFailure(error, 'Gagal mengoreksi pengeluaran.'));
+      setKoreksiGalat(t(keuanganFailure(error, 'Gagal mengoreksi pengeluaran.')));
     } finally {
       setKoreksiSibuk(false);
     }
@@ -328,9 +342,9 @@ export function KasView({
     const yakin = feedback
       ? await feedback.confirm({
         tone: 'danger',
-        title: 'Batalkan Pengeluaran Ini?',
-        message: 'Pengeluaran ini akan dihapus dari jurnal kas cabang.',
-        confirmLabel: 'Ya, batalkan pengeluaran',
+        title: t('Batalkan Pengeluaran Ini?'),
+        message: t('Pengeluaran ini akan dihapus dari jurnal kas cabang.'),
+        confirmLabel: t('Ya, batalkan pengeluaran'),
       })
       : true;
     if (!yakin) return;
@@ -340,13 +354,13 @@ export function KasView({
       await client.hapusPengeluaran(koreksi.costId, 'Koreksi salah ketik dalam batas toleransi 15 menit');
       feedback?.showToast({
         tone: 'success',
-        title: 'Pengeluaran Dibatalkan',
-        message: 'Catatan pengeluaran telah dihapus dari kas studio.',
+        title: t('Pengeluaran Dibatalkan'),
+        message: t('Catatan pengeluaran telah dihapus dari kas studio.'),
       });
       setKoreksi(null);
       muat();
     } catch (error) {
-      setKoreksiGalat(keuanganFailure(error, 'Gagal membatalkan pengeluaran.'));
+      setKoreksiGalat(t(keuanganFailure(error, 'Gagal membatalkan pengeluaran.')));
     } finally {
       setKoreksiSibuk(false);
     }
@@ -361,11 +375,12 @@ export function KasView({
       .catch((error) => {
         if (batal) return;
         setJurnal(null);
-        setGagal(keuanganFailure(error, 'Jurnal kas belum dapat dimuat. Coba muat ulang halaman.'));
+        setGagal(t(keuanganFailure(error, 'Jurnal kas belum dapat dimuat. Coba muat ulang halaman.')));
       });
     return () => {
       batal = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t hanya menerjemahkan pesan, tidak perlu memuat ulang
   }, [branchId, client, periode]);
 
   useEffect(() => {
@@ -408,11 +423,12 @@ export function KasView({
           id="kas-title"
           className="m-0 text-[28px] font-semibold tracking-[-0.02em] sm:text-[32px]"
         >
-          Jurnal kas
+          {t('Jurnal kas')}
         </h1>
         <p className="m-0 mt-1 text-[17px] text-dd-muted">
-          Uang masuk dari paket yang lunas dan uang keluar yang dicatat staf
-          {branch ? ` di ${branch.name}` : ' di semua cabang'}.
+          {branch
+            ? t('Uang masuk dari paket yang lunas dan uang keluar yang dicatat staf di {cabang}.', { cabang: branch.name })
+            : t('Uang masuk dari paket yang lunas dan uang keluar yang dicatat staf di semua cabang.')}
         </p>
       </header>
 
@@ -426,10 +442,10 @@ export function KasView({
         />
       )}
       {bisaCatat && !branchId && (
-        <Feedback kind="info">Pilih cabang di bagian atas untuk mencatat pengeluaran.</Feedback>
+        <Feedback kind="info">{t('Pilih cabang di bagian atas untuk mencatat pengeluaran.')}</Feedback>
       )}
 
-      <div role="group" aria-label="Pilih bulan" className="flex flex-wrap gap-2">
+      <div role="group" aria-label={t('Pilih bulan')} className="flex flex-wrap gap-2">
         {bulan.map((p) => (
           <button
             key={p}
@@ -441,27 +457,27 @@ export function KasView({
               : 'border border-dd-border-interactive bg-white text-dd-ink hover:border-dd-forest'
               }`}
           >
-            {namaBulan(p)}
+            {namaBulan(p, locale)}
           </button>
         ))}
       </div>
 
       {gagal && <Feedback kind="error" onDismiss={() => setGagal('')}>{gagal}</Feedback>}
-      {!jurnal && !gagal && <Skeleton label="Memuat jurnal kas" />}
+      {!jurnal && !gagal && <Skeleton label={t('Memuat jurnal kas')} />}
 
       {jurnal && (
         <>
           {/* Admin/Manager hanya melihat uang masuk; total pengeluaran dan selisih khusus keuangan. */}
           <div className={`grid gap-3 ${jurnal.keluarRp === null ? 'sm:grid-cols-1' : 'sm:grid-cols-3'}`}>
             <div className="rounded-dd-lg border border-dd-line bg-white p-5">
-              <p className="m-0 text-sm font-medium text-dd-muted">Uang masuk</p>
+              <p className="m-0 text-sm font-medium text-dd-muted">{t('Uang masuk')}</p>
               <p className="m-0 mt-1 text-[26px] font-semibold tabular-nums text-dd-forest">
                 {rp(jurnal.masukRp)}
               </p>
             </div>
             {jurnal.keluarRp !== null && (
               <div className="rounded-dd-lg border border-dd-line bg-white p-5">
-                <p className="m-0 text-sm font-medium text-dd-muted">Uang keluar</p>
+                <p className="m-0 text-sm font-medium text-dd-muted">{t('Uang keluar')}</p>
                 <p className="m-0 mt-1 text-[26px] font-semibold tabular-nums text-dd-ink">
                   {rp(jurnal.keluarRp)}
                 </p>
@@ -469,7 +485,7 @@ export function KasView({
             )}
             {jurnal.selisihRp !== null && (
               <div className="rounded-dd-lg border border-dd-line bg-white p-5">
-                <p className="m-0 text-sm font-medium text-dd-muted">Selisih</p>
+                <p className="m-0 text-sm font-medium text-dd-muted">{t('Selisih')}</p>
                 <p
                   className={`m-0 mt-1 text-[26px] font-semibold tabular-nums ${jurnal.selisihRp < 0 ? 'text-dd-danger' : 'text-dd-ink'}`}
                 >
@@ -480,34 +496,34 @@ export function KasView({
           </div>
           {jurnal.terpotong && (
             <p className="m-0 text-sm text-dd-muted">
-              Daftar di bawah dipotong; total di atas tetap dihitung dari semua transaksi.
+              {t('Daftar di bawah dipotong; total di atas tetap dihitung dari semua transaksi.')}
             </p>
           )}
           <p className="m-0 text-sm text-dd-muted">
-            Honor instruktur tidak masuk jurnal ini; payroll tampil di beranda Owner.
+            {t('Honor instruktur tidak masuk jurnal ini; payroll tampil di beranda Owner.')}
           </p>
 
           {jurnal.rows.length === 0 ? (
             <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-5 text-[15px] text-dd-muted">
-              Belum ada uang masuk atau keluar pada {namaBulan(periode)}.
+              {t('Belum ada uang masuk atau keluar pada {bulan}.', { bulan: namaBulan(periode, locale) })}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-dd-lg border border-dd-line bg-white px-5">
               <table className="w-full min-w-[640px] text-[15px]">
-                <caption className="sr-only">Jurnal kas {namaBulan(periode)}</caption>
+                <caption className="sr-only">{t('Jurnal kas {bulan}', { bulan: namaBulan(periode, locale) })}</caption>
                 <thead className="text-sm text-dd-muted">
                   <tr className="border-b border-dd-line">
-                    <th scope="col" className="py-3 pr-4 text-left font-medium">
-                      Tanggal
+                    <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-left font-medium">
+                      {t('Tanggal')}
                     </th>
-                    <th scope="col" className="py-3 pr-4 text-left font-medium">
-                      Keterangan
+                    <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-left font-medium">
+                      {t('Keterangan')}
                     </th>
-                    <th scope="col" className="py-3 pr-4 text-right font-medium">
-                      Masuk
+                    <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 pr-4 text-right font-medium">
+                      {t('Masuk||uang')}
                     </th>
-                    <th scope="col" className="py-3 text-right font-medium">
-                      Keluar
+                    <th scope="col" /* i18n-abaikan: atribut HTML */ className="py-3 text-right font-medium">
+                      {t('Keluar||uang')}
                     </th>
                   </tr>
                 </thead>
@@ -515,12 +531,12 @@ export function KasView({
                   {pagedRows.map((r) => (
                     <tr key={r.id} className="align-top">
                       <td className="whitespace-nowrap py-3 pr-4 text-dd-muted">
-                        {tanggalPendek(r.tanggal)}
+                        {tanggalPendek(r.tanggal, locale)}
                       </td>
                       <td className="py-3 pr-4">
                         <span className="block text-dd-ink">{r.keterangan}</span>
                         <span className="block text-sm text-dd-muted">
-                          {labelKategori(r.kategori)}
+                          {t(labelKategori(r.kategori))}
                           {lintasCabang && namaCabang(r.branchId)
                             ? ` · ${namaCabang(r.branchId)}`
                             : ''}
@@ -528,7 +544,7 @@ export function KasView({
                         </span>
                         {r.dibayarOleh && (
                           <span className="block text-sm font-medium text-dd-warning">
-                            Dibayar {r.dibayarOleh}, diganti saat settlement
+                            {t('Dibayar {nama}, diganti saat settlement', { nama: r.dibayarOleh })}
                           </span>
                         )}
                         {r.arah === 'KELUAR' && r.costId &&
@@ -539,10 +555,10 @@ export function KasView({
                               rel="noreferrer"
                               className="inline-flex min-h-9 items-center text-sm font-semibold text-dd-forest underline-offset-4 hover:underline"
                             >
-                              Lihat nota
+                              {t('Lihat nota')}
                             </a>
                           ) : (
-                            <span className="block text-sm text-dd-muted">Tanpa nota</span>
+                            <span className="block text-sm text-dd-muted">{t('Tanpa nota')}</span>
                           ))}
                         {(() => {
                           const dibuatMs = r.createdAt ? new Date(r.createdAt).getTime() : 0;
@@ -573,7 +589,7 @@ export function KasView({
                               }}
                               className="mt-1.5 inline-flex items-center gap-1.5 rounded-dd-sm border border-dd-forest/30 bg-dd-forest/5 px-2.5 py-1 text-xs font-semibold text-dd-forest transition hover:bg-dd-forest/15"
                             >
-                              <span>✏️ Koreksi / Batalkan</span>
+                              <span>✏️ {t('Koreksi / Batalkan')}</span>
                               {dibuatMs > 0 && waktuTersisaMs > 0 && !context?.hasCapability?.('finance:manage') && (
                                 <span className="font-mono text-[11px] text-dd-forest/80">
                                   ({Math.ceil(waktuTersisaMs / 60000)}m)
@@ -621,7 +637,7 @@ export function KasView({
             >
           }
           periode={periode}
-          namaBulan={namaBulan(periode)}
+          namaBulan={namaBulan(periode, locale)}
         />
       )}
 
@@ -645,8 +661,8 @@ export function KasView({
       )}
       <Modal
         open={koreksi !== null}
-        title="Koreksi Pengeluaran (Toleransi 15 Menit)"
-        description="Ubah salah ketik nominal atau batalkan pengeluaran ini tanpa perlu eskalasi ke Finance/Owner."
+        title={t('Koreksi Pengeluaran (Toleransi 15 Menit)')}
+        description={t('Ubah salah ketik nominal atau batalkan pengeluaran ini tanpa perlu eskalasi ke Finance/Owner.')}
         busy={koreksiSibuk}
         onClose={() => setKoreksi(null)}
         footer={
@@ -656,11 +672,11 @@ export function KasView({
               disabled={koreksiSibuk}
               onClick={() => void batalkanPengeluaran()}
             >
-              Hapus / Batalkan
+              {t('Hapus / Batalkan')}
             </Button>
             <div className="flex items-center gap-2">
               <Button variant="secondary" disabled={koreksiSibuk} onClick={() => setKoreksi(null)}>
-                Kembali
+                {t('Kembali')}
               </Button>
               <Button
                 variant="primary"
@@ -668,7 +684,7 @@ export function KasView({
                 disabled={!bacaNominal(koreksi?.nominal ?? '') || !koreksi?.keterangan.trim()}
                 onClick={(e) => void simpanKoreksi(e as never)}
               >
-                Simpan Perubahan
+                {t('Simpan Perubahan')}
               </Button>
             </div>
           </div>
@@ -677,7 +693,7 @@ export function KasView({
         {koreksi && (
           <form onSubmit={simpanKoreksi} className="space-y-4">
             <label className="block text-sm font-medium text-dd-ink">
-              Nominal (Rp)
+              {t('Nominal (Rp)')}
               <input
                 type="text"
                 inputMode="numeric"
@@ -688,7 +704,7 @@ export function KasView({
               />
             </label>
             <label className="block text-sm font-medium text-dd-ink">
-              Keterangan
+              {t('Keterangan')}
               <input
                 type="text"
                 value={koreksi.keterangan}
@@ -699,7 +715,7 @@ export function KasView({
               />
             </label>
             <label className="block text-sm font-medium text-dd-ink">
-              Kategori
+              {t('Kategori')}
               <select
                 value={koreksi.kategori}
                 onChange={(e) => setKoreksi({ ...koreksi, kategori: e.target.value })}
@@ -707,7 +723,7 @@ export function KasView({
               >
                 {kategoriPengeluaranUntuk(Boolean(context?.hasCapability?.('finance:read'))).map((k) => (
                   <option key={k.code} value={k.code}>
-                    {k.label}
+                    {t(k.label)}
                   </option>
                 ))}
               </select>

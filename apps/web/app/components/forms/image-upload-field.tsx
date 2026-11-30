@@ -5,6 +5,7 @@ import { Upload, X, RefreshCw, Loader2, Check } from 'lucide-react';
 import { resolvePublicImageUrl } from '../../lib/public-image-url';
 import { uploadImage, ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE_BYTES } from '../../lib/media';
 import { controlClassName } from '../forms';
+import { useBahasa } from '../../lib/bahasa';
 
 export interface ImageUploadFieldProps {
   name: string;
@@ -28,6 +29,7 @@ export function ImageUploadField({
   presetOptions,
   onChange,
 }: ImageUploadFieldProps) {
+  const { t } = useBahasa();
   const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -60,7 +62,7 @@ export function ImageUploadField({
       setUploadError(
         err instanceof Error
           ? err.message
-          : 'Gagal mengunggah foto. Pastikan koneksi dan format berkas sesuai.',
+          : t('Gagal mengunggah foto. Pastikan koneksi dan format berkas sesuai.'),
       );
     } finally {
       setUploading(false);
@@ -113,18 +115,18 @@ export function ImageUploadField({
 
       <div className="flex items-center justify-between">
         <label htmlFor={inputId} className="text-sm font-semibold text-dd-ink">
-          {label} {required && <span className="text-dd-danger">*</span>}
+          {t(label)} {required && <span className="text-dd-danger">*</span>}
         </label>
         <button
           type="button"
           onClick={() => setShowManualInput(!showManualInput)}
           className="text-xs font-medium text-dd-forest hover:underline"
         >
-          {showManualInput ? 'Sembunyikan Key Manual' : 'Input Key Manual'}
+          {showManualInput ? t('Sembunyikan Key Manual') : t('Input Key Manual')}
         </button>
       </div>
 
-      {description && <p className="text-xs text-dd-muted">{description}</p>}
+      {description && <p className="text-xs text-dd-muted">{t(description)}</p>}
 
       {/* Image Preview & Dropzone */}
       {hasImage && !previewError ? (
@@ -132,14 +134,14 @@ export function ImageUploadField({
           <div className="relative h-44 w-full bg-dd-ink/5">
             <img
               src={resolvedUrl}
-              alt={label}
+              alt={t(label)}
               className="size-full object-cover object-center"
               onError={() => setPreviewError(true)}
             />
             {uploading && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 text-white backdrop-blur-xs">
                 <Loader2 className="size-8 animate-spin text-white" />
-                <span className="mt-2 text-xs font-medium">Mengunggah foto…</span>
+                <span className="mt-2 text-xs font-medium">{t('Mengunggah foto…')}</span>
               </div>
             )}
           </div>
@@ -157,14 +159,14 @@ export function ImageUploadField({
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex items-center gap-1.5 rounded-dd-md border border-dd-line px-2.5 py-1 text-xs font-medium text-dd-ink hover:bg-dd-surface-muted transition"
               >
-                <RefreshCw className="size-3" /> Ganti
+                <RefreshCw className="size-3" /> {t('Ganti')}
               </button>
               <button
                 type="button"
                 disabled={uploading}
                 onClick={() => updateValue('')}
                 className="inline-flex items-center gap-1 rounded-dd-md border border-dd-danger/30 px-2 py-1 text-xs font-medium text-dd-danger hover:bg-dd-danger-soft transition"
-                title="Hapus gambar"
+                title={t('Hapus gambar')}
               >
                 <X className="size-3.5" />
               </button>
@@ -187,7 +189,7 @@ export function ImageUploadField({
           {uploading ? (
             <div className="flex flex-col items-center gap-2 text-dd-forest">
               <Loader2 className="size-8 animate-spin" />
-              <p className="text-xs font-medium text-dd-ink">Mengunggah foto…</p>
+              <p className="text-xs font-medium text-dd-ink">{t('Mengunggah foto…')}</p>
             </div>
           ) : (
             <>
@@ -195,9 +197,9 @@ export function ImageUploadField({
                 <Upload className="size-5 text-dd-forest" />
               </div>
               <p className="mt-2 text-xs font-semibold text-dd-ink">
-                Klik untuk unggah atau seret file ke sini
+                {t('Klik untuk unggah atau seret file ke sini')}
               </p>
-              <p className="mt-0.5 text-[11px] text-dd-muted">JPG, PNG, atau WEBP (maks. 5 MB)</p>
+              <p className="mt-0.5 text-[11px] text-dd-muted">{t('JPG, PNG, atau WEBP (maks. 5 MB)')}</p>
             </>
           )}
         </div>
@@ -206,38 +208,38 @@ export function ImageUploadField({
       {/* Success alert */}
       {uploadSuccess && (
         <p className="flex items-center gap-1 text-xs font-medium text-dd-success">
-          <Check className="size-3.5" /> Foto berhasil diunggah!
+          <Check className="size-3.5" /> {t('Foto berhasil diunggah!')}
         </p>
       )}
 
       {/* Error alert */}
       {uploadError && (
-        <p className="text-xs font-medium text-dd-danger">{uploadError}</p>
+        <p className="text-xs font-medium text-dd-danger">{t(uploadError)}</p>
       )}
 
       {/* Optional Manual Key & Preset Options */}
       {showManualInput && (
         <div className="mt-1 rounded-dd-md border border-dd-line bg-dd-surface-muted/70 p-3 space-y-2">
           <div>
-            <label className="text-xs font-semibold text-dd-ink">Key atau URL Aset</label>
+            <label className="text-xs font-semibold text-dd-ink">{t('Key atau URL Aset')}</label>
             <input
               type="text"
               value={value}
               onChange={(e) => updateValue(e.target.value)}
-              placeholder="Contoh: branches/muara-karang.png atau https://…"
+              placeholder={t('Contoh: branches/muara-karang.png atau https://…')}
               className={`${controlClassName} mt-1 text-xs`}
             />
           </div>
 
           {presetOptions && presetOptions.length > 0 && (
             <div>
-              <label className="text-xs font-semibold text-dd-ink">Atau pilih aset katalog:</label>
+              <label className="text-xs font-semibold text-dd-ink">{t('Atau pilih aset katalog:')}</label>
               <select
                 className={`${controlClassName} mt-1 text-xs`}
                 value={presetOptions.some((p) => p.id === value) ? value : ''}
                 onChange={(e) => updateValue(e.target.value)}
               >
-                <option value="">-- Pilih dari Katalog Aset --</option>
+                <option value="">{t('-- Pilih dari Katalog Aset --')}</option>
                 {presetOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.label}

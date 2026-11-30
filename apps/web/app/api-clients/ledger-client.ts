@@ -1,6 +1,7 @@
 import { apiFetch } from '../lib/api-client';
 import { appLoading } from '../components/app-loading';
 import { notifySessionFailure } from './session-client';
+import { tr } from '../lib/bahasa';
 
 export type LedgerBalance = {
   id: string;
@@ -527,30 +528,30 @@ export async function ledgerFailure(error: unknown): Promise<string> {
   };
 
   if (responseCode && messages[responseCode]) {
-    return messages[responseCode]!;
+    return tr(messages[responseCode]!);
   }
 
   if (typed?.message) {
     const matchedKey = Object.keys(messages).find((code) => typed.message?.includes(code));
     if (matchedKey && messages[matchedKey]) {
-      return messages[matchedKey]!;
+      return tr(messages[matchedKey]!);
     }
   }
 
-  if (status === 409) return messages.CONFLICT!;
-  if (status === 404) return 'Data tidak ditemukan atau berada di luar cakupan cabang Anda.';
-  if (status === 403) return 'Anda tidak memiliki hak akses atau cakupan cabang yang diperlukan.';
-  if (status === 401) return 'Sesi Anda telah berakhir. Silakan masuk kembali.';
+  if (status === 409) return tr(messages.CONFLICT!);
+  if (status === 404) return tr('Data tidak ditemukan atau berada di luar cakupan cabang Anda.');
+  if (status === 403) return tr('Anda tidak memiliki hak akses atau cakupan cabang yang diperlukan.');
+  if (status === 401) return tr('Sesi Anda telah berakhir. Silakan masuk kembali.');
   if (status === 422 || status === 400) {
     const customMsg =
       typeof typed?.data?.message === 'string' &&
       !Object.keys(messages).includes(typed.data.message)
         ? typed.data.message
         : undefined;
-    return customMsg || 'Data belum valid. Periksa pilihan paket, jumlah sesi, dan alasan.';
+    return tr(customMsg || tr('Data belum valid. Periksa pilihan paket, jumlah sesi, dan alasan.'));
   }
 
-  return 'Layanan belum dapat dijangkau. Coba kembali dengan permintaan yang sama.';
+  return tr('Layanan belum dapat dijangkau. Coba kembali dengan permintaan yang sama.');
 }
 
 export type CustomerPackageAction = 'extend' | 'freeze' | 'unfreeze';
@@ -713,22 +714,22 @@ export function packageActionFailure(error: unknown): string {
     const details = typed?.data?.error?.details ?? typed?.data?.details;
     if (code === 'VALIDATION_ERROR' && details && details.length > 0) {
       if (details.some((d) => d.field === 'userId' || d.field === 'identifier')) {
-        return 'Data anggota belum valid. Masukkan nomor WhatsApp atau email yang terdaftar.';
+        return tr('Data anggota belum valid. Masukkan nomor WhatsApp atau email yang terdaftar.');
       }
       if (details.some((d) => d.field === 'days' || d.field === 'reason')) {
-        return 'Data belum valid. Periksa jumlah hari dan alasan perpanjangan/pembekuan.';
+        return tr('Data belum valid. Periksa jumlah hari dan alasan perpanjangan/pembekuan.');
       }
     }
-    return packageActionMessages[code]!;
+    return tr(packageActionMessages[code]!);
   }
-  if (typed?.status === 403) return packageActionMessages.FORBIDDEN!;
-  if (typed?.status === 404) return packageActionMessages.RESOURCE_NOT_FOUND!;
-  if (typed?.status === 409) return packageActionMessages.PACKAGE_CHANGED!;
+  if (typed?.status === 403) return tr(packageActionMessages.FORBIDDEN!);
+  if (typed?.status === 404) return tr(packageActionMessages.RESOURCE_NOT_FOUND!);
+  if (typed?.status === 409) return tr(packageActionMessages.PACKAGE_CHANGED!);
   if (typed?.status === 400 || typed?.status === 422) {
     const serverMsg = typed?.data?.error?.message;
-    if (serverMsg && serverMsg !== 'Permintaan tidak dapat diproses.') return serverMsg;
-    return packageActionMessages.VALIDATION_ERROR!;
+    if (serverMsg && serverMsg !== 'Permintaan tidak dapat diproses.') return tr(serverMsg);
+    return tr(packageActionMessages.VALIDATION_ERROR!);
   }
-  if (typed?.status === 401) return 'Sesi Anda telah berakhir. Silakan masuk kembali.';
-  return 'Layanan belum dapat dijangkau. Coba kembali beberapa saat lagi.';
+  if (typed?.status === 401) return tr('Sesi Anda telah berakhir. Silakan masuk kembali.');
+  return tr('Layanan belum dapat dijangkau. Coba kembali beberapa saat lagi.');
 }

@@ -7,12 +7,25 @@ Tombol bahasa selalu terlihat dan bisa diganti kapan saja.
 
 - Teks sumber di kode tetap bahasa Indonesia. Bungkus teks tampilan dengan `t('Teks Indonesia')` dari
   `useBahasa()` (`apps/web/app/lib/bahasa.tsx`).
-- Tambahkan terjemahan EN dan 中文 di `apps/web/app/lib/kamus.ts`. Kuncinya adalah teks Indonesia yang persis sama.
+- Di luar komponen React (mis. pesan galat di `api-clients`), pakai `tr('Teks Indonesia')`.
+- Tambahkan terjemahan EN dan 中文 di berkas area yang sesuai di `apps/web/app/lib/kamus/` (digabung oleh
+  `lib/kamus.ts`). Kuncinya adalah teks Indonesia yang persis sama.
+- Kata yang artinya bergantung konteks diberi penanda di kuncinya: `t('Masuk||uang')` (Money in) berbeda
+  dari `t('Masuk')` (Sign in). Bagian `||...` tidak pernah tampil. Yang sudah ada: `Masuk||uang`,
+  `Keluar||uang`, `Aktif||sakelar`, `Selesai||jam`.
+- Pemindai `node apps/web/scripts/cek-terjemahan.mjs [--detail] [--ketat]` mencari teks JSX yang belum
+  dibungkus. Tandai baris yang sengaja tidak diterjemahkan dengan komentar `i18n-abaikan`.
 - Teks yang belum ada di kamus otomatis tampil dalam bahasa Indonesia, jadi tidak pernah kosong.
 - Variabel ditulis `{nama}`: `t('Lihat detail {nama}', { nama })`.
 - Format tanggal dan angka memakai `localeIntl(bahasa)`.
 - Pilihan bahasa disimpan di cookie `dd_bahasa` selama 1 tahun dan berlaku untuk tamu maupun akun yang sudah login.
-- Tes `app/lib/bahasa.test.tsx` menolak entri kamus yang kosong, yang variabelnya berbeda, atau yang Mandarinnya tanpa aksara Han.
+- Akun yang login: pilihan juga disimpan di tabel `preferensi_bahasa` (`PUT /me/language`). Di perangkat
+  lain tanpa cookie, bahasa akun dipakai setelah login. Cookie di perangkat itu tetap menang.
+- Pesan server (notifikasi aplikasi, WhatsApp, email) memakai bahasa akun penerima: `teks('...')` di API,
+  kamus di `apps/api/src/bahasa/kamus-server.ts`. Tanpa bahasa akun atau tanpa tabel: bahasa Indonesia.
+- Tes `app/lib/bahasa.test.tsx` menolak entri kamus yang kosong, yang variabelnya berbeda, yang Mandarinnya
+  tanpa aksara Han, kunci `t()`/`tr()` yang tidak ada di kamus, dan kunci sama yang terjemahannya beda antar
+  berkas area. `apps/api/src/bahasa/kamus-server.spec.ts` memeriksa hal yang sama untuk kamus server.
 
 ## Tahap 1 (selesai, 30 November 2026)
 
@@ -24,93 +37,46 @@ Tombol bahasa selalu terlihat dan bisa diganti kapan saja.
 | Member | Navigasi atas, bawah, dan laci; menu profil; halaman Teman dan chat; editor foto profil |
 | Login | Halaman login lengkap (sebelumnya berbahasa Inggris, kini bawaan bahasa Indonesia) |
 
-## Belum diterjemahkan (inventaris tertutup, dihitung dari kode pada tahap 1)
+## Tahap 2 sampai 5 (selesai, 30 November 2026)
 
-Total 287 berkas `.tsx` belum memakai `t()`: 90 untuk member/publik dan 197 untuk staf/internal.
+Inventaris tertutup tahap 1 berisi 287 berkas yang belum memakai `t()`. Semuanya sudah dikerjakan.
 
-| Kelompok | Folder | Berkas |
-| :--- | :--- | ---: |
-| member/publik | `account` | 16 |
-| member/publik | `activate-account` | 2 |
-| member/publik | `bookings` | 8 |
-| member/publik | `check-in-pass` | 2 |
-| member/publik | `checkout` | 2 |
-| member/publik | `classes` | 15 |
-| member/publik | `components/customer` | 3 |
-| member/publik | `components/public` | 7 |
-| member/publik | `contact` | 2 |
-| member/publik | `error.tsx` | 1 |
-| member/publik | `forgot-password` | 2 |
-| member/publik | `help` | 3 |
-| member/publik | `locations` | 4 |
-| member/publik | `not-found.tsx` | 1 |
-| member/publik | `orders` | 4 |
-| member/publik | `packages` | 4 |
-| member/publik | `page.tsx` | 1 |
-| member/publik | `privacy` | 1 |
-| member/publik | `purchases` | 5 |
-| member/publik | `register` | 2 |
-| member/publik | `reset-password` | 2 |
-| member/publik | `schedule` | 2 |
-| member/publik | `terms` | 1 |
-| staf/internal | `app-navigation.tsx` | 1 |
-| staf/internal | `assignments` | 2 |
-| staf/internal | `audit` | 2 |
-| staf/internal | `branches` | 4 |
-| staf/internal | `check-in` | 2 |
-| staf/internal | `check-in-scanner` | 1 |
-| staf/internal | `components/actions.tsx` | 1 |
-| staf/internal | `components/admin` | 9 |
-| staf/internal | `components/ambil-selfie.tsx` | 1 |
-| staf/internal | `components/app-feedback.tsx` | 1 |
-| staf/internal | `components/app-loading.tsx` | 1 |
-| staf/internal | `components/auth` | 2 |
-| staf/internal | `components/booking` | 1 |
-| staf/internal | `components/forms` | 3 |
-| staf/internal | `components/forms.tsx` | 1 |
-| staf/internal | `components/foto-profil.tsx` | 1 |
-| staf/internal | `components/kirim-qr-whatsapp.tsx` | 1 |
-| staf/internal | `components/notification-center.tsx` | 1 |
-| staf/internal | `components/pilih-bukti.tsx` | 1 |
-| staf/internal | `components/qr-kehadiran.tsx` | 1 |
-| staf/internal | `components/shared-package-members-dialog.tsx` | 1 |
-| staf/internal | `components/target-cabang.tsx` | 1 |
-| staf/internal | `components/top-bar-slot.tsx` | 1 |
-| staf/internal | `components/verification-status-banner.tsx` | 1 |
-| staf/internal | `customers` | 5 |
-| staf/internal | `dashboard.tsx` | 1 |
-| staf/internal | `finance` | 4 |
-| staf/internal | `guide` | 2 |
-| staf/internal | `health` | 2 |
-| staf/internal | `identity-verifications` | 5 |
-| staf/internal | `instructors` | 6 |
-| staf/internal | `kiosk` | 2 |
-| staf/internal | `layout.tsx` | 1 |
-| staf/internal | `ledger` | 11 |
-| staf/internal | `loading.tsx` | 1 |
-| staf/internal | `master` | 8 |
-| staf/internal | `notification-management` | 2 |
-| staf/internal | `notifications` | 2 |
-| staf/internal | `operations` | 2 |
-| staf/internal | `package-promotions` | 3 |
-| staf/internal | `public-content-management` | 3 |
-| staf/internal | `session-context.tsx` | 1 |
-| staf/internal | `sign-in` | 1 |
-| staf/internal | `ui.tsx` | 1 |
-| staf/internal | `users` | 8 |
-| staf/internal | `vouchers` | 3 |
-| staf/internal | `workspace` | 82 |
-
-## Usulan tahap berikutnya (menunggu persetujuan pemilik)
-
-| Tahap | Isi | Alasan urutan |
+| Tahap | Isi | Status |
 | :--- | :--- | :--- |
-| 2 | Beranda member (`account`), Jadwal (`classes`, `schedule`), Paket (`packages`), Booking (`bookings`), Pesanan dan pembayaran (`orders`, `checkout`, `purchases`, `components/customer`) | Alur harian member |
-| 3 | Daftar akun, lupa/reset password, aktivasi, pass check-in, lokasi, kontak, bantuan, syarat, privasi, halaman galat | Sisa halaman publik dan member |
-| 4 | Pesan galat dari API (saat ini bahasa Indonesia dari server), notifikasi aplikasi, email, dan WhatsApp | Butuh bahasa tersimpan di akun (kolom baru) |
-| 5 | Workspace staf (197 berkas) | Staf Indonesia; prioritas terendah |
+| 2 | Beranda member, jadwal, paket, booking, pesanan dan pembayaran | Selesai |
+| 3 | Daftar akun, lupa/reset password, aktivasi, pass check-in, lokasi, kontak, bantuan, syarat, privasi, halaman galat | Selesai |
+| 4 | Bahasa tersimpan di akun (tabel baru `preferensi_bahasa`); notifikasi aplikasi, WhatsApp, dan email per penerima | Selesai |
+| 5 | Workspace staf dan komponen bersama | Selesai |
 
-**Batasan tahap 1:**
+Bukti saat penutupan:
+- Pemindai: `0 teks belum diterjemahkan di 0 dari 310 berkas.`
+- Kamus web per area: `dasar`, `publik`, `member-akun`, `member-kelas`, `member-transaksi`, `staf-umum`,
+  `staf-beranda`, `staf-keuangan`, `staf-keuangan-lain`, `staf-master`.
+- Web: tsc bersih; vitest 215 berkas, 1475 tes lulus.
+- API: tsc bersih; jest unit 1528 lulus. Satu-satunya yang gagal adalah smoke test AppModule, yang memang
+  butuh `.env`.
+- Stack nyata (MySQL 8.4 + API + web):
+  - `bahasa-dan-login` lulus 3/3, termasuk bahasa akun tersimpan di database dan ikut ke perangkat kedua.
+    Saat tabel `preferensi_bahasa` belum dibuat, login dan ganti bahasa tetap berjalan; API hanya mencatat
+    satu peringatan.
+  - `teman-chat`: notifikasi ajakan ke akun berbahasa Mandarin tertulis `好友邀请` di tabel `notification`.
+    Kontrol negatif: tanpa bahasa akun, yang tertulis `Ajakan berteman`.
+  - `ingat-saya-foto-profil` lulus.
+  - SQL di `docs/DEPLOY.md` dijalankan apa adanya, lalu `prisma db push` melaporkan skema sudah sinkron.
+
+## Sengaja tidak diterjemahkan
+
+- Isi yang ditulis staf atau member: konten CMS (slide, halaman publik), catatan, alasan, isi chat, nama
+  paket, kelas, dan cabang. Juga template WhatsApp/email yang sudah diubah staf: penerima EN/中文 mendapat
+  teks bawaan yang diterjemahkan, sedangkan penerima bahasa Indonesia mendapat versi staf.
+- Teks pasal hukum di halaman lengkapi data, dan pesan WhatsApp siap kirim ke studio (dibaca staf).
+- Alasan dan log audit yang tersimpan, kode alasan seperti `DUPLICATE_PURCHASE`, judul metadata halaman,
+  dan nama merek.
+- Format uang tetap `Rp1.200.000` di semua bahasa. Jam di pengingat kelas tetap format 07.00.
+- 14 template email yang tidak pernah dikirim sistem tetap bahasa Indonesia.
+
+## Batasan
+
 - Bahasa diterapkan di browser setelah halaman dimuat. Pengguna EN/中文 bisa melihat teks Indonesia sekejap
   saat membuka halaman pertama kali. Membaca cookie di server akan membuat semua halaman dinamis (tidak bisa di-cache).
-- Konten CMS yang ditulis staf (mis. slide hero) tampil apa adanya. Pengecualiannya teks bawaan yang ada di kamus.
+- Terjemahan Mandarin dibuat tanpa penutur asli dan perlu diperiksa sebelum dipromosikan ke member.

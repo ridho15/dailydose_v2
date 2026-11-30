@@ -1,3 +1,4 @@
+import { tr } from './bahasa';
 import { resolvePublicImageUrl } from './public-image-url';
 
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -17,17 +18,17 @@ export interface UploadImageResult {
  */
 export async function uploadImage(file: File, _folder?: string): Promise<UploadImageResult> {
   if (!ALLOWED_IMAGE_TYPES.includes(file.type as typeof ALLOWED_IMAGE_TYPES[number])) {
-    throw new Error('Format gambar tidak didukung. Harap pilih berkas JPG, PNG, atau WEBP.');
+    throw new Error(tr('Format gambar tidak didukung. Harap pilih berkas JPG, PNG, atau WEBP.'));
   }
 
   if (file.size > MAX_IMAGE_SIZE_BYTES) {
-    throw new Error('Ukuran gambar melebihi batas maksimal 5 MB.');
+    throw new Error(tr('Ukuran gambar melebihi batas maksimal 5 MB.'));
   }
 
   const base64Data = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error('Gagal membaca berkas gambar.'));
+    reader.onerror = () => reject(new Error(tr('Gagal membaca berkas gambar.')));
     reader.readAsDataURL(file);
   });
 
@@ -53,7 +54,11 @@ export async function uploadImage(file: File, _folder?: string): Promise<UploadI
     } catch {
       // Ignore json parse error
     }
-    throw new Error(errorDetail ? `Upload gagal: ${errorDetail}` : `Gagal mengunggah gambar (${res.status})`);
+    throw new Error(
+      errorDetail
+        ? tr('Upload gagal: {errorDetail}', { errorDetail })
+        : tr('Gagal mengunggah gambar ({status})', { status: res.status }),
+    );
   }
 
   const data = (await res.json()) as { key?: string; url?: string; filename?: string; sizeBytes?: number; mimeType?: string };

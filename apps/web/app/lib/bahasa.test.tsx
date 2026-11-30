@@ -78,6 +78,17 @@ describe('Bahasa tampilan', () => {
     expect(terjemahkan('id', 'Lihat semua {n} kelas', { n: 9 })).toBe('Lihat semua 9 kelas');
   });
 
+  it('kata dengan penanda konteks: bahasa Indonesia tanpa penanda, terjemahan sesuai konteks', () => {
+    expect(terjemahkan('id', 'Masuk||uang')).toBe('Masuk');
+    expect(terjemahkan('en', 'Masuk||uang')).toBe('Money in');
+    expect(terjemahkan('en', 'Masuk')).toBe('Sign in');
+    expect(terjemahkan('en', 'Selesai||jam')).toBe('End');
+    expect(terjemahkan('zh', 'Aktif||sakelar')).toBe('已开启');
+    expect(terjemahkan('en', 'Aktif')).toBe('Active');
+    // Penanda yang belum ada di kamus tetap tidak bocor ke layar.
+    expect(terjemahkan('zh', 'Kata baru||konteks')).toBe('Kata baru');
+  });
+
   it('setiap entri kamus punya terjemahan Inggris dan Mandarin dengan variabel yang sama', () => {
     const variabel = (x: string) => [...x.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
     const masalah = Object.entries(KAMUS).flatMap(([id, { en, zh }]) => [

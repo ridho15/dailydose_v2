@@ -24,6 +24,7 @@ import {
 import { useOptionalAppFeedback } from './components/app-feedback';
 import { useTrackedRouter } from './components/app-loading';
 import { ActionGroup, Button, ButtonLink } from './components/actions';
+import { tr } from './lib/bahasa';
 
 const ACTIVE_BRANCH_KEY = 'dd_active_branch';
 const anonymousEntryPaths = new Set([
@@ -404,22 +405,27 @@ export function SessionProvider({
   }, [allowed, fallback, publicRoute, router, session, status]);
 
   const isProtected = isRecognizedProtectedPath(pathname);
+  // Provider ini membungkus BahasaProvider, jadi teksnya memakai `tr()` (bahasa yang terakhir tampil).
 
   return (
     <SessionContext.Provider value={value}>
       {isProtected && status === 'loading' ? (
         <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-          <Skeleton label="Memuat sesi" />
+          <Skeleton label={tr('Memuat sesi')} />
         </main>
       ) : isProtected && status === 'dependency-error' ? (
         <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-10 sm:px-6">
           <Feedback kind="error">
-            Konteks sesi tidak dapat dimuat. Layanan sedang mengalami gangguan sementara atau pembaruan sistem.
+            {tr(
+              'Konteks sesi tidak dapat dimuat. Layanan sedang mengalami gangguan sementara atau pembaruan sistem.',
+            )}
           </Feedback>
           <ActionGroup>
-            <Button id="retry-session-load-btn" onClick={() => void refresh()}>Coba lagi</Button>
+            <Button id="retry-session-load-btn" onClick={() => void refresh()}>
+              {tr('Coba lagi')}
+            </Button>
             <ButtonLink variant="secondary" href="/">
-              Kunjungi situs utama
+              {tr('Kunjungi situs utama')}
             </ButtonLink>
           </ActionGroup>
         </main>
@@ -427,18 +433,18 @@ export function SessionProvider({
         <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-10 sm:px-6">
           <Feedback kind={staffVerificationRedirect ? 'info' : 'error'}>
             {staffVerificationRedirect
-              ? 'Halaman verifikasi akun hanya untuk customer. Anda sedang diarahkan ke antrean reviewer.'
-              : 'Anda tidak memiliki akses ke area ini.'}
+              ? tr('Halaman verifikasi akun hanya untuk customer. Anda sedang diarahkan ke antrean reviewer.')
+              : tr('Anda tidak memiliki akses ke area ini.')}
           </Feedback>
           <ActionGroup>
             <ButtonLink href={fallback}>
-              {staffVerificationRedirect ? 'Buka antrean verifikasi' : 'Kembali ke ringkasan'}
+              {staffVerificationRedirect ? tr('Buka antrean verifikasi') : tr('Kembali ke ringkasan')}
             </ButtonLink>
           </ActionGroup>
         </main>
       ) : isProtected && status !== 'authenticated' ? (
         <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-          <Skeleton label="Mengarahkan ke halaman masuk" />
+          <Skeleton label={tr('Mengarahkan ke halaman masuk')} />
         </main>
       ) : (
         children

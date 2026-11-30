@@ -7,6 +7,7 @@ import type { SessionPrincipal } from '../identity/identity.service';
 import { PolicyService } from '../identity/policy.service';
 import { ApiProblem } from '../identity/security';
 import { WhatsAppGatewayService } from './whatsapp-gateway.service';
+import { bahasaPengguna, teks, teksUntuk, type Bahasa, type TeksServer } from '../bahasa/bahasa';
 
 /**
  * Mengirim QR kehadiran tetap (dd-pass) lewat WhatsApp sebagai gambar.
@@ -45,11 +46,19 @@ export interface HasilKirimQr {
   error?: string;
 }
 
-export function keteranganQr(nama: string, peran: 'CUSTOMER' | 'INSTRUCTOR'): string {
+const QR_INSTRUKTUR =
+  'Halo {nama}, ini QR kehadiran mengajar Daily Dose Anda. Simpan gambar ini dan tunjukkan ke staf di meja check-in setiap tiba di studio; presensi dan honor tercatat dari sini. Jangan bagikan ke orang lain.';
+const QR_MEMBER =
+  'Halo {nama}, ini QR kehadiran Daily Dose Anda. Simpan gambar ini dan tunjukkan ke staf di meja check-in setiap datang ke kelas. QR ini sama untuk semua kelas Anda; jangan bagikan ke orang lain.';
+
+/** Keterangan gambar QR; diterjemahkan ke bahasa akun penerima saat dikirim. */
+export function keteranganQrTeks(nama: string, peran: 'CUSTOMER' | 'INSTRUCTOR'): TeksServer {
   const depan = nama.trim().split(/\s+/)[0] || nama;
-  return peran === 'INSTRUCTOR'
-    ? `Halo ${depan}, ini QR kehadiran mengajar Daily Dose Anda. Simpan gambar ini dan tunjukkan ke staf di meja check-in setiap tiba di studio; presensi dan honor tercatat dari sini. Jangan bagikan ke orang lain.`
-    : `Halo ${depan}, ini QR kehadiran Daily Dose Anda. Simpan gambar ini dan tunjukkan ke staf di meja check-in setiap datang ke kelas. QR ini sama untuk semua kelas Anda; jangan bagikan ke orang lain.`;
+  return teks(peran === 'INSTRUCTOR' ? QR_INSTRUKTUR : QR_MEMBER, { nama: depan });
+}
+
+export function keteranganQr(nama: string, peran: 'CUSTOMER' | 'INSTRUCTOR', bahasa: Bahasa = 'id'): string {
+  return teksUntuk(bahasa, keteranganQrTeks(nama, peran));
 }
 
 @Injectable()
@@ -79,7 +88,7 @@ export class KirimQrService {
     const hasil = await this.whatsapp.sendMessage({
       to: orang.phone ?? '',
       branchId: orang.preferredBranchId ?? orang.instructorAssignments?.[0]?.branchId ?? null,
-      text: keteranganQr(orang.displayName, peran),
+      text: keteranganQr(orang.displayName, peran, await bahasaPengguna(this.db, orang.id)),
       imagePng: await this.gambar(orang.id),
       recipientType: peran,
       reminderType: JENIS_PESAN_QR,

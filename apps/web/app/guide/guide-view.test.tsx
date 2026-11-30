@@ -72,7 +72,7 @@ describe('GuideView', () => {
 
     // Click Finance Tab
     fireEvent.click(screen.getByText('3. Finance & Kasir'));
-    expect(screen.getByRole('heading', { name: 'Finance & Accounting' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Keuangan & Akuntansi' })).toBeVisible();
     expect(screen.getByText('1. Verifikasi & Approval Pembayaran')).toBeVisible();
 
     // Click Super Owner Tab
@@ -80,7 +80,7 @@ describe('GuideView', () => {
     expect(
       screen.getByRole('heading', { name: 'Super Owner & Manajemen Eksekutif' }),
     ).toBeVisible();
-    expect(screen.getByText('1. Executive Multi-Branch Command Center')).toBeVisible();
+    expect(screen.getByText('1. Pusat Kendali Eksekutif Multi-Cabang')).toBeVisible();
   });
 
   it('filters sections dynamically via search input', () => {

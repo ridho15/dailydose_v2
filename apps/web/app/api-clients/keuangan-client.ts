@@ -1,4 +1,5 @@
 import { apiFetch, ApiError } from '../lib/api-client';
+import { tr } from '../lib/bahasa';
 
 export interface AngkaCabang {
   branchId: string;
@@ -441,28 +442,28 @@ const BATAS_WAKTU_CATAT_HONOR_MS = 60_000;
  */
 export function pembayaranHonorFailure(error: unknown, fallback: string): string {
   if (error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError'))
-    return 'Server tidak menjawab dalam 60 detik. Muat ulang daftar untuk melihat apakah transfer sudah tercatat sebelum mencoba lagi.';
+    return tr('Server tidak menjawab dalam 60 detik. Muat ulang daftar untuk melihat apakah transfer sudah tercatat sebelum mencoba lagi.');
   if (!(error instanceof ApiError))
-    return 'Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.';
+    return tr('Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.');
   const data = error.data as { error?: { code?: string }; code?: string; issues?: Array<{ field?: string; issue?: string }> } | null;
   const code = data?.error?.code ?? data?.code ?? error.code;
   const issues = data?.issues ?? [];
   const tanggal = issues.find((i) => i.field === 'tanggalTransfer')?.issue;
-  if (tanggal === 'FUTURE') return 'Tanggal transfer tidak boleh setelah hari ini. Pilih tanggal transfer yang sebenarnya.';
-  if (tanggal === 'BEFORE_PERIOD') return 'Tanggal transfer tidak boleh sebelum tanggal 1 bulan honor. Periksa bulan honor atau tanggal transfernya.';
-  if (tanggal) return 'Tanggal transfer tidak valid. Pilih tanggal dari kalender.';
+  if (tanggal === 'FUTURE') return tr('Tanggal transfer tidak boleh setelah hari ini. Pilih tanggal transfer yang sebenarnya.');
+  if (tanggal === 'BEFORE_PERIOD') return tr('Tanggal transfer tidak boleh sebelum tanggal 1 bulan honor. Periksa bulan honor atau tanggal transfernya.');
+  if (tanggal) return tr('Tanggal transfer tidak valid. Pilih tanggal dari kalender.');
   if (code === 'PAYOUT_REJECTED') {
     if (issues.some((i) => i.issue === 'NO_BRANCH'))
-      return 'Honor sebagian instruktur tidak punya cabang (hanya koreksi jam tanpa kelas), jadi tidak bisa dibebankan ke kas cabang. Hapus centangnya atau minta manager mencatat koreksi pada kelas cabangnya.';
-    return 'Sebagian instruktur sudah tercatat dibayar atau honornya Rp0. Muat ulang lalu pilih lagi.';
+      return tr('Honor sebagian instruktur tidak punya cabang (hanya koreksi jam tanpa kelas), jadi tidak bisa dibebankan ke kas cabang. Hapus centangnya atau minta manager mencatat koreksi pada kelas cabangnya.');
+    return tr('Sebagian instruktur sudah tercatat dibayar atau honornya Rp0. Muat ulang lalu pilih lagi.');
   }
   if (code === 'PAYOUT_UNAVAILABLE')
-    return 'Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor atau pembayaran_honor_cabang belum dibuat). Hubungi pengembang untuk menjalankan SQL di docs/DEPLOY.md.';
-  if (error.status === 401) return 'Sesi Anda berakhir. Masuk lagi, lalu ulangi pencatatan.';
-  if (error.status === 403) return 'Akun Anda tidak berwenang mencatat transfer honor. Minta Super Owner atau Finance melakukannya.';
-  if (error.status === 404) return 'Fitur status pembayaran honor belum ada di server ini. Minta pengembang memasang versi terbaru.';
-  if (error.status >= 500) return 'Server sedang bermasalah dan transfer belum tercatat. Coba lagi beberapa menit lagi; bila berulang, hubungi pengembang.';
-  return keuanganFailure(error, fallback);
+    return tr('Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor atau pembayaran_honor_cabang belum dibuat). Hubungi pengembang untuk menjalankan SQL di docs/DEPLOY.md.');
+  if (error.status === 401) return tr('Sesi Anda berakhir. Masuk lagi, lalu ulangi pencatatan.');
+  if (error.status === 403) return tr('Akun Anda tidak berwenang mencatat transfer honor. Minta Super Owner atau Finance melakukannya.');
+  if (error.status === 404) return tr('Fitur status pembayaran honor belum ada di server ini. Minta pengembang memasang versi terbaru.');
+  if (error.status >= 500) return tr('Server sedang bermasalah dan transfer belum tercatat. Coba lagi beberapa menit lagi; bila berulang, hubungi pengembang.');
+  return tr(keuanganFailure(error, fallback));
 }
 
 /** Pesan galat yang bisa dipahami staf. */
@@ -477,31 +478,31 @@ export function keuanganFailure(error: unknown, fallback: string): string {
   } | null;
   const code = data?.error?.code ?? data?.code;
   const issue = data?.issues?.[0];
-  if (code === 'RECEIPT_REQUIRED') return 'Foto nota wajib dilampirkan.';
-  if (code === 'PAYOUT_REJECTED') return 'Sebagian instruktur sudah tercatat dibayar atau honornya Rp0. Muat ulang lalu pilih lagi.';
-  if (code === 'PAYOUT_UNAVAILABLE') return 'Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor belum dibuat). Hubungi pengembang.';
-  if (code === 'EXPENSE_CATEGORY_FORBIDDEN') return 'Kategori Gaji karyawan hanya bisa dicatat Owner atau Super Owner.';
-  if (issue?.field === 'nota' && issue.issue === 'TOO_LARGE') return 'Foto nota maksimal 8 MB.';
+  if (code === 'RECEIPT_REQUIRED') return tr('Foto nota wajib dilampirkan.');
+  if (code === 'PAYOUT_REJECTED') return tr('Sebagian instruktur sudah tercatat dibayar atau honornya Rp0. Muat ulang lalu pilih lagi.');
+  if (code === 'PAYOUT_UNAVAILABLE') return tr('Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor belum dibuat). Hubungi pengembang.');
+  if (code === 'EXPENSE_CATEGORY_FORBIDDEN') return tr('Kategori Gaji karyawan hanya bisa dicatat Owner atau Super Owner.');
+  if (issue?.field === 'nota' && issue.issue === 'TOO_LARGE') return tr('Foto nota maksimal 8 MB.');
   if (issue?.field === 'nota' || (code === 'UPLOAD_REJECTED' && !issue))
-    return 'Nota harus berupa foto (JPG, PNG, WEBP) atau PDF.';
-  if (issue?.field === 'reason') return 'Alasan minimal 20 karakter dan paling banyak 500.';
+    return tr('Nota harus berupa foto (JPG, PNG, WEBP) atau PDF.');
+  if (issue?.field === 'reason') return tr('Alasan minimal 20 karakter dan paling banyak 500.');
   if (issue?.field === 'evidence' && issue.issue === 'TOO_LARGE')
-    return 'Berkas bukti maksimal 8 MB.';
-  if (issue?.field === 'evidence') return 'Bukti harus berupa foto (JPG, PNG, WEBP) atau PDF.';
+    return tr('Berkas bukti maksimal 8 MB.');
+  if (issue?.field === 'evidence') return tr('Bukti harus berupa foto (JPG, PNG, WEBP) atau PDF.');
   if (issue?.field === 'hours')
-    return 'Jam koreksi harus kelipatan setengah jam, paling banyak 8 jam.';
+    return tr('Jam koreksi harus kelipatan setengah jam, paling banyak 8 jam.');
   if (issue?.field === 'amountRp' || code === 'INVALID_AMOUNT')
-    return 'Nominal harus angka bulat lebih dari 0.';
-  if (issue?.field === 'incurredOn') return 'Tanggal pengeluaran tidak valid.';
+    return tr('Nominal harus angka bulat lebih dari 0.');
+  if (issue?.field === 'incurredOn') return tr('Tanggal pengeluaran tidak valid.');
   if (issue?.field === 'accountNumber' && issue.issue === 'BCA_10_DIGIT')
-    return 'Nomor rekening BCA harus 10 digit.';
-  if (issue?.field === 'accountNumber') return 'Nomor rekening hanya angka, 5 sampai 34 digit.';
-  if (issue?.field === 'swiftCode') return 'Kode SWIFT harus 8 atau 11 huruf/angka.';
-  if (issue?.field === 'accountName') return 'Isi nama pemilik rekening (paling banyak 70 huruf).';
-  if (issue?.field === 'bankName') return 'Pilih bank tujuan.';
-  if (issue?.field === 'email') return 'Alamat email tidak valid.';
+    return tr('Nomor rekening BCA harus 10 digit.');
+  if (issue?.field === 'accountNumber') return tr('Nomor rekening hanya angka, 5 sampai 34 digit.');
+  if (issue?.field === 'swiftCode') return tr('Kode SWIFT harus 8 atau 11 huruf/angka.');
+  if (issue?.field === 'accountName') return tr('Isi nama pemilik rekening (paling banyak 70 huruf).');
+  if (issue?.field === 'bankName') return tr('Pilih bank tujuan.');
+  if (issue?.field === 'email') return tr('Alamat email tidak valid.');
   if (code === 'NOTHING_TO_TRANSFER')
-    return 'Belum ada honor yang bisa ditransfer: isi rekening instruktur dulu.';
-  if (code === 'FORBIDDEN') return 'Akun Anda tidak berwenang untuk cabang ini.';
-  return fallback;
+    return tr('Belum ada honor yang bisa ditransfer: isi rekening instruktur dulu.');
+  if (code === 'FORBIDDEN') return tr('Akun Anda tidak berwenang untuk cabang ini.');
+  return tr(fallback);
 }

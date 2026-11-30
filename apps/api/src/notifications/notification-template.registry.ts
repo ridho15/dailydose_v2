@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { defaultEmailCopy, type EmailTemplateKey } from '@dailydose/notification-core';
 import { ApiProblem } from '../identity/security';
+import { terjemahkanServer, variabelUntuk, type Bahasa, type VariabelServer } from '../bahasa/bahasa';
 
 export const WHATSAPP_CHANNEL = 'WHATSAPP';
 export const EMAIL_CHANNEL = 'EMAIL';
@@ -185,4 +186,16 @@ export function renderTemplate(body: string, values: Record<string, string | num
 
 export function defaultText(templateKey: string, values: Record<string, string | number | undefined>) {
   return renderTemplate(TEMPLATE_REGISTRY[templateKey]!.defaultBody, values);
+}
+
+/** Kunci kamus server untuk teks bawaan template WhatsApp: `{{variabel}}` ditulis `{variabel}`. */
+export const kunciKamusTemplate = (templateKey: string) =>
+  TEMPLATE_REGISTRY[templateKey]!.defaultBody.replace(/\{\{\s*([a-z_]+)\s*\}\}/gu, '{$1}');
+
+/**
+ * Teks template WhatsApp untuk penerima berbahasa selain Indonesia: terjemahan teks bawaan (template
+ * terbitan staf ditulis dalam bahasa Indonesia, jadi tidak dipakai untuk bahasa lain).
+ */
+export function teksTemplateBahasa(bahasa: Exclude<Bahasa, 'id'>, templateKey: string, values: VariabelServer) {
+  return terjemahkanServer(bahasa, kunciKamusTemplate(templateKey), variabelUntuk(bahasa, values));
 }

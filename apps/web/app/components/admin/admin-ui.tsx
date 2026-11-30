@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../actions';
 import { EmptyState } from '../../ui';
+import { useBahasa } from '../../lib/bahasa';
 
 type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -61,12 +62,13 @@ export function StatCard({
   tone?: Tone;
   loading?: boolean;
 }) {
+  const { t } = useBahasa();
   const ChangeIcon =
     change == null || change === 0 ? Minus : change > 0 ? ArrowUpRight : ArrowDownRight;
   return (
     <Panel className="relative overflow-hidden p-5" aria-busy={loading}>
       <p className="flex items-center gap-1.5 text-[15px] font-bold text-dd-muted">
-        {label}
+        {t(label)}
         {/* Nada dipakai pemanggil untuk angka yang perlu ditindaklanjuti. Ditandai ikon dan kata,
             bukan sekadar warna, supaya tetap terbaca di cetakan hitam putih dan oleh pembaca
             yang sulit membedakan warna. */}
@@ -77,13 +79,13 @@ export function StatCard({
             }`}
           >
             <AlertTriangle className="size-3.5" aria-hidden="true" />
-            {tone === 'danger' ? 'perlu tindakan' : 'perlu dicek'}
+            {tone === 'danger' ? t('perlu tindakan') : t('perlu dicek')}
           </span>
         )}
       </p>
       <div className="mt-3 flex items-end justify-between gap-3">
         {loading ? (
-          <div className="h-8 w-24 rounded bg-dd-line/60" aria-label="Memuat nilai..." />
+          <div className="h-8 w-24 rounded bg-dd-line/60" aria-label={t('Memuat nilai...')} />
         ) : (
           <strong className="text-3xl font-semibold tracking-tight text-dd-ink">{value}</strong>
         )}
@@ -102,13 +104,14 @@ export function StatCard({
       {loading ? (
         helper ? <div className="mt-2 h-4 w-32 rounded bg-dd-line/30" /> : null
       ) : (
-        helper && <p className="mt-2 text-sm text-dd-muted">{helper}</p>
+        helper && <p className="mt-2 text-sm text-dd-muted">{t(helper)}</p>
       )}
     </Panel>
   );
 }
 
 export function FilterChip({ children, onRemove }: { children: ReactNode; onRemove?(): void }) {
+  const { t } = useBahasa();
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-dd-line bg-white px-3 py-1.5 text-xs font-semibold text-dd-ink">
       {children}
@@ -116,7 +119,7 @@ export function FilterChip({ children, onRemove }: { children: ReactNode; onRemo
         <button
           type="button"
           onClick={onRemove}
-          aria-label="Hapus filter"
+          aria-label={t('Hapus filter')}
           className="grid size-5 min-h-0 place-items-center border-0 bg-transparent p-0 text-dd-muted hover:text-dd-ink"
         >
           <X className="size-3.5" />
@@ -130,6 +133,7 @@ export const AdminEmptyState = EmptyState;
 export { EmptyState };
 
 export function Tooltip({ label, children }: { label: string; children: ReactNode }) {
+  const { t } = useBahasa();
   return (
     <span className="group relative inline-flex">
       {children}
@@ -137,7 +141,7 @@ export function Tooltip({ label, children }: { label: string; children: ReactNod
         role="tooltip"
         className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-dd-ink px-2 py-1 text-[13px] text-white shadow-lg group-hover:block group-focus-within:block"
       >
-        {label}
+        {t(label)}
       </span>
     </span>
   );
@@ -155,6 +159,7 @@ export function Tabs({
   /** Bungkus ke baris berikutnya (untuk banyak tab) alih-alih menggulir mendatar. */
   wrap?: boolean;
 }) {
+  const { t } = useBahasa();
   return (
     <div
       role="tablist"
@@ -169,7 +174,7 @@ export function Tabs({
           onClick={() => onChange(item.value)}
           className={`min-h-11 whitespace-nowrap rounded-dd-sm border-0 px-3 text-sm font-bold ${item.value === value ? 'bg-white text-dd-forest' : 'bg-transparent text-dd-muted hover:text-dd-ink'}`}
         >
-          {item.label}
+          {t(item.label)}
           {item.count != null && (
             <span className="ml-2 rounded-full bg-dd-surface-muted px-1.5 py-0.5 text-[10px]">
               {item.count}
@@ -205,6 +210,7 @@ export function FilterBar({
   /** Sembunyikan "Reset" saat tidak ada filter aktif. */
   showReset?: boolean;
 }) {
+  const { t } = useBahasa();
   const className = 'rounded-dd-lg border border-dd-line bg-dd-surface p-4';
   const content = (
     <>
@@ -214,12 +220,12 @@ export function FilterBar({
           <div className="ml-auto flex items-end gap-2">
             {onReset && showReset && (
               <Button type="button" variant="ghost" onClick={onReset}>
-                Reset
+                {t('Reset')}
               </Button>
             )}
             {onApply && (
               <Button type="submit" variant="secondary" loading={applying}>
-                Terapkan
+                {t('Terapkan')}
               </Button>
             )}
           </div>
@@ -236,7 +242,7 @@ export function FilterBar({
   return (
     <form
       className={className}
-      aria-label={label}
+      aria-label={label ? t(label) : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         onApply();
@@ -256,10 +262,11 @@ export function FormSection({
   description?: string;
   children: ReactNode;
 }) {
+  const { t } = useBahasa();
   return (
     <fieldset className="rounded-dd-lg border border-dd-line bg-dd-surface-muted p-4 sm:p-5">
-      <legend className="px-2 text-sm font-bold text-dd-ink">{title}</legend>
-      {description && <p className="mb-4 text-sm text-dd-muted">{description}</p>}
+      <legend className="px-2 text-sm font-bold text-dd-ink">{t(title)}</legend>
+      {description && <p className="mb-4 text-sm text-dd-muted">{t(description)}</p>}
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
@@ -305,8 +312,10 @@ export function DataTable<T>({
   rowNumberOffset?: number;
   rowNumberHeader?: string;
 }) {
+  const { t } = useBahasa();
   if (loading) return <AdminSkeleton rows={5} />;
-  if (!items.length) return <AdminEmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />;
+  if (!items.length)
+    return <AdminEmptyState title={t(emptyTitle)} description={t(emptyDescription)} action={emptyAction} />;
   return (
     <div className="overflow-hidden rounded-dd-lg border border-dd-line bg-dd-surface">
       <div className={mobileCard ? 'hidden overflow-x-auto md:block' : 'overflow-x-auto'}>
@@ -315,16 +324,16 @@ export function DataTable<T>({
             <tr>
               {showRowNumbers && (
                 <th
-                  scope="col"
+                  scope="col" // i18n-abaikan: atribut HTML
                   className="w-14 min-w-[3.5rem] border-b border-dd-line px-3 py-3 text-center text-[13px] font-bold text-dd-muted select-none"
                 >
-                  {rowNumberHeader}
+                  {t(rowNumberHeader)}
                 </th>
               )}
               {columns.map((column) => (
                 <th
                   key={column.id}
-                  scope="col"
+                  scope="col" // i18n-abaikan: atribut HTML
                   className={`border-b border-dd-line px-4 py-3 font-bold ${column.className ?? ''}`}
                 >
                   {column.header}
@@ -429,6 +438,7 @@ export function Pagination({
   onPageChange?(page: number): void;
   showPageNumbers?: boolean;
 }) {
+  const { t } = useBahasa();
   const computedTotalPages =
     totalItems != null && pageSize != null ? Math.max(1, Math.ceil(totalItems / pageSize)) : undefined;
   const effectiveTotalPages = totalPages ?? computedTotalPages;
@@ -442,27 +452,39 @@ export function Pagination({
     if (currentPage != null && totalItems != null && pageSize != null) {
       const startItem = totalItems === 0 ? 0 : Math.min((currentPage - 1) * pageSize + 1, totalItems);
       const endItem = Math.min(currentPage * pageSize, totalItems);
-      displayLabel = `Menampilkan ${startItem.toLocaleString('id-ID')}–${endItem.toLocaleString('id-ID')} dari ${totalItems.toLocaleString('id-ID')} data`;
+      displayLabel = t('Menampilkan {awal}–{akhir} dari {total} data', {
+        awal: startItem.toLocaleString('id-ID'),
+        akhir: endItem.toLocaleString('id-ID'),
+        total: totalItems.toLocaleString('id-ID'),
+      });
     } else if (currentPage != null && effectiveTotalPages != null) {
-      displayLabel = `Halaman ${currentPage.toLocaleString('id-ID')} dari ${effectiveTotalPages.toLocaleString('id-ID')}`;
+      displayLabel = t('Halaman {halaman} dari {total}', {
+        halaman: currentPage.toLocaleString('id-ID'),
+        total: effectiveTotalPages.toLocaleString('id-ID'),
+      });
     } else if (currentPage != null) {
-      displayLabel = `Halaman ${currentPage.toLocaleString('id-ID')}`;
+      displayLabel = t('Halaman {halaman}', { halaman: currentPage.toLocaleString('id-ID') });
     } else {
-      displayLabel = 'Navigasi halaman';
+      displayLabel = t('Navigasi halaman');
     }
   } else if (currentPage != null && totalItems != null && pageSize != null && !displayLabel.startsWith('Menampilkan')) {
     if (/\bdari\b/.test(displayLabel)) {
       // Label sudah berbentuk "X dari Y paket": jangan dirangkai ulang agar tidak menjadi "dari 20 dari 20".
-      if (!/ditampilkan/.test(displayLabel)) displayLabel = `Menampilkan ${displayLabel}`;
+      if (!/ditampilkan/.test(displayLabel)) displayLabel = t('Menampilkan {label}', { label: displayLabel });
     } else {
       const suffix = displayLabel.replace(/^\d+[\s.,]?\d*\s*/, '').trim();
       const entity = suffix || 'data';
       if (totalItems <= pageSize) {
-        displayLabel = `Menampilkan ${totalItems.toLocaleString('id-ID')} ${entity}`;
+        displayLabel = t('Menampilkan {jumlah} {entitas}', { jumlah: totalItems.toLocaleString('id-ID'), entitas: entity });
       } else {
         const startItem = totalItems === 0 ? 0 : Math.min((currentPage - 1) * pageSize + 1, totalItems);
         const endItem = Math.min(currentPage * pageSize, totalItems);
-        displayLabel = `Menampilkan ${startItem.toLocaleString('id-ID')}–${endItem.toLocaleString('id-ID')} dari ${totalItems.toLocaleString('id-ID')} ${entity}`;
+        displayLabel = t('Menampilkan {awal}–{akhir} dari {total} {entitas}', {
+          awal: startItem.toLocaleString('id-ID'),
+          akhir: endItem.toLocaleString('id-ID'),
+          total: totalItems.toLocaleString('id-ID'),
+          entitas: entity,
+        });
       }
     }
   }
@@ -475,20 +497,23 @@ export function Pagination({
   const showPagePrefix =
     Boolean(totalLabel) &&
     currentPage != null &&
-    !displayLabel.toLowerCase().includes('halaman');
+    !displayLabel.toLowerCase().includes('halaman') &&
+    !displayLabel.toLowerCase().includes(t('Halaman').toLowerCase());
 
   return (
     <nav
-      aria-label="Paginasi data"
+      aria-label={t('Paginasi data')}
       className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-dd-lg border border-dd-line/80 bg-white/95 px-4 py-3 backdrop-blur-sm"
     >
       <div className="text-xs sm:text-sm font-medium text-dd-muted">
         {showPagePrefix && (
           <span>
-            Halaman {currentPage.toLocaleString('id-ID')}
             {effectiveTotalPages && effectiveTotalPages > 1
-              ? ` dari ${effectiveTotalPages.toLocaleString('id-ID')}`
-              : ''}{' '}
+              ? t('Halaman {halaman} dari {total}', {
+                  halaman: currentPage.toLocaleString('id-ID'),
+                  total: effectiveTotalPages.toLocaleString('id-ID'),
+                })
+              : t('Halaman {halaman}', { halaman: currentPage.toLocaleString('id-ID') })}{' '}
             ·{' '}
           </span>
         )}
@@ -503,7 +528,7 @@ export function Pagination({
           disabled={!hasPrevious}
           onClick={onPrevious}
         >
-          <span className="hidden sm:inline">Sebelumnya</span>
+          <span className="hidden sm:inline">{t('Sebelumnya')}</span>
         </Button>
 
         {pageItems.length > 0 && (
@@ -522,7 +547,7 @@ export function Pagination({
                   key={`page-${item}`}
                   type="button"
                   aria-current={item === currentPage ? 'page' : undefined}
-                  aria-label={`Halaman ${item}`}
+                  aria-label={t('Halaman {halaman}', { halaman: item })}
                   disabled={item === currentPage || !onPageChange}
                   onClick={() => onPageChange?.(item)}
                   className={`size-11 flex items-center justify-center rounded-lg text-xs sm:text-sm font-semibold transition ${
@@ -546,7 +571,7 @@ export function Pagination({
           disabled={!hasNext}
           onClick={onNext}
         >
-          <span className="hidden sm:inline">Berikutnya</span>
+          <span className="hidden sm:inline">{t('Berikutnya')}</span>
         </Button>
       </div>
     </nav>
@@ -562,14 +587,15 @@ export function BulkActionBar({
   children: ReactNode;
   onClear(): void;
 }) {
+  const { t } = useBahasa();
   if (!count) return null;
   return (
     <div className="sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 rounded-dd-lg border border-dd-brass/40 bg-dd-ink px-4 py-3 text-white shadow-dd-float">
-      <strong className="text-sm">{count.toLocaleString('id-ID')} dipilih</strong>
+      <strong className="text-sm">{t('{jumlah} dipilih', { jumlah: count.toLocaleString('id-ID') })}</strong>
       <div className="flex flex-wrap items-center gap-2">
         {children}
         <Button variant="ghost" className="text-white hover:bg-white/10" onClick={onClear}>
-          Batalkan
+          {t('Batalkan')}
         </Button>
       </div>
     </div>
@@ -577,16 +603,17 @@ export function BulkActionBar({
 }
 
 export function AdminSkeleton({ rows = 3 }: { rows?: number }) {
+  const { t } = useBahasa();
   return (
     <div
       role="status"
-      aria-label="Memuat data"
+      aria-label={t('Memuat data')}
       className="grid gap-3 rounded-dd-lg border border-dd-line bg-white p-5"
     >
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="h-12 rounded-dd-md bg-dd-surface-muted" />
       ))}
-      <span className="sr-only">Memuat data</span>
+      <span className="sr-only">{t('Memuat data')}</span>
     </div>
   );
 }
@@ -602,12 +629,13 @@ export function AdminPageState({
   description?: string;
   action?: ReactNode;
 }) {
+  const { t } = useBahasa();
   const copy =
     kind === 'forbidden'
-      ? ['Akses tidak tersedia', 'Akun ini tidak memiliki izin untuk membuka data tersebut.']
+      ? [t('Akses tidak tersedia'), t('Akun ini tidak memiliki izin untuk membuka data tersebut.')]
       : kind === 'stale'
-        ? ['Data telah berubah', 'Muat ulang data terbaru sebelum melanjutkan tindakan.']
-        : ['Terjadi kendala', 'Data belum dapat dimuat. Silakan coba kembali.'];
+        ? [t('Data telah berubah'), t('Muat ulang data terbaru sebelum melanjutkan tindakan.')]
+        : [t('Terjadi kendala'), t('Data belum dapat dimuat. Silakan coba kembali.')];
   return (
     <div
       role={kind === 'error' ? 'alert' : 'status'}

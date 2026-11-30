@@ -17,6 +17,7 @@ import { EmailModule } from './email/email.module';
 import { LifecycleModule } from './lifecycle/lifecycle.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { SosialModule } from './sosial/sosial.module';
+import { BahasaModule } from './bahasa/bahasa.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { SosialModule } from './sosial/sosial.module';
     NotificationsModule,
     PublicContentModule,
     SosialModule,
+    BahasaModule,
   ],
 })
 export class AppModule {}

@@ -20,6 +20,7 @@ import { Badge, Panel, StatCard } from '../../../components/admin/admin-ui';
 import { Skeleton } from '../../../ui';
 import { AdminPageHeader } from '../../../components/admin/admin-page-header';
 import { useSessionContext } from '../../../session-context';
+import { localeIntl, useBahasa } from '../../../lib/bahasa';
 
 const statusLabels: Record<string, string> = {
   BOOKED: 'Aktif',
@@ -47,8 +48,8 @@ function safeReturnTo(value: string | null) {
   }
 }
 
-function formatDate(value: Date, timezone = 'Asia/Jakarta') {
-  return new Intl.DateTimeFormat('id-ID', {
+function formatDate(value: Date, timezone = 'Asia/Jakarta', locale = 'id-ID') {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: 'full',
     timeStyle: 'short',
     timeZone: timezone,
@@ -64,6 +65,8 @@ export function StaffBookingDetailView({
 }) {
   const params = useSearchParams();
   const context = useSessionContext();
+  const { t, bahasa } = useBahasa();
+  const tanggal = (value: Date, timezone?: string) => formatDate(value, timezone, localeIntl(bahasa));
   const [booking, setBooking] = useState<CustomerBookingRecord | null>(null);
   const [issue, setIssue] = useState<CheckInIssue | null>(null);
   const [loading, setLoading] = useState(true);
@@ -124,17 +127,17 @@ export function StaffBookingDetailView({
   if (loading)
     return (
       <Panel className="p-6">
-        <Skeleton label="Memuat detail booking staf" />
+        <Skeleton label={t('Memuat detail booking staf')} />
       </Panel>
     );
 
   if (!booking)
     return (
       <Panel className="space-y-4 p-6">
-        <h1 className="text-2xl font-semibold">Booking tidak tersedia</h1>
-        {error && <AlertBanner tone="danger" title="Detail gagal dimuat" message={error} />}
+        <h1 className="text-2xl font-semibold">{t('Booking tidak tersedia')}</h1>
+        {error && <AlertBanner tone="danger" title={t('Detail gagal dimuat')} message={error} />}
         <Link className="font-semibold text-dd-forest" href={returnTo}>
-          Kembali ke daftar booking
+          {t('Kembali ke daftar booking')}
         </Link>
       </Panel>
     );
@@ -147,12 +150,12 @@ export function StaffBookingDetailView({
         className="inline-flex items-center gap-2 text-sm font-semibold text-dd-forest no-underline"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
-        Kembali ke antrean
+        {t('Kembali ke antrean')}
       </Link>
       <AdminPageHeader
-        title={booking.classSlot?.classType.name ?? 'Booking pelanggan'}
+        title={booking.classSlot?.classType.name ?? t('Booking pelanggan')}
         titleId="staff-booking-title"
-        description={`${booking.customer?.displayName ?? 'Pelanggan'} · ${booking.branch?.name ?? 'Cabang'} · ${statusLabels[booking.status] ?? 'Status booking'}`}
+        description={`${booking.customer?.displayName ?? t('Pelanggan')} · ${booking.branch?.name ?? t('Cabang')} · ${t(statusLabels[booking.status] ?? 'Status booking')}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge
@@ -166,7 +169,7 @@ export function StaffBookingDetailView({
                       : 'info'
               }
             >
-              {statusLabels[booking.status] ?? 'Status booking'}
+              {t(statusLabels[booking.status] ?? 'Status booking')}
             </Badge>
             <Button
               variant="secondary"
@@ -174,7 +177,7 @@ export function StaffBookingDetailView({
               leadingIcon={<RefreshCw className="size-4" aria-hidden="true" />}
               onClick={() => void load()}
             >
-              Segarkan
+              {t('Segarkan')}
             </Button>
             {booking.classSlot &&
               (context?.hasCapability('booking:cancel:assisted') ||
@@ -192,7 +195,7 @@ export function StaffBookingDetailView({
             {booking.status === 'BOOKED' && !pengajuan && context?.hasCapability('booking:cancel:assisted') && (
               <PindahJam
                 bookingId={booking.id}
-                nama={booking.customer?.displayName ?? 'member'}
+                nama={booking.customer?.displayName ?? t('member')}
                 onBerubah={() => void load()}
               />
             )}
@@ -200,30 +203,30 @@ export function StaffBookingDetailView({
         }
       />
 
-      {error && <AlertBanner tone="danger" title="Tindakan belum berhasil" message={error} onDismiss={() => setError('')} />}
+      {error && <AlertBanner tone="danger" title={t('Tindakan belum berhasil')} message={error} onDismiss={() => setError('')} />}
       {!context?.activeBranchId && context?.hasCapability('attendance:manage') && (
         <AlertBanner
           tone="info"
-          title="Mode baca global"
+          title={t('Mode baca global')}
           dismissible={false}
-          message="Pilih cabang dari topbar untuk menerbitkan QR atau mencatat kehadiran."
+          message={t('Pilih cabang dari topbar untuk menerbitkan QR atau mencatat kehadiran.')}
         />
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard
-          label="Saldo ledger"
+          label={t('Saldo ledger')}
           value={(booking.sessionBalance?.ledgerBalance ?? 0).toLocaleString('id-ID')}
         />
         <StatCard
-          label="Sesi direservasi"
+          label={t('Sesi direservasi')}
           value={(booking.sessionBalance?.reserved ?? booking.reservedQuantity ?? 1).toLocaleString(
             'id-ID',
           )}
           tone="warning"
         />
         <StatCard
-          label="Sesi tersedia"
+          label={t('Sesi tersedia')}
           value={(booking.sessionBalance?.available ?? 0).toLocaleString('id-ID')}
           tone="success"
         />
@@ -232,71 +235,70 @@ export function StaffBookingDetailView({
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel className="p-5">
           <UserRound className="size-6 text-dd-forest" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-semibold">Pelanggan dan paket</h2>
+          <h2 className="mt-3 text-lg font-semibold">{t('Pelanggan dan paket')}</h2>
           <dl className="mt-4 grid gap-3 text-sm">
             <div>
-              <dt className="text-dd-muted">Pelanggan</dt>
-              <dd className="font-semibold">{booking.customer?.displayName ?? 'Pelanggan'}</dd>
+              <dt className="text-dd-muted">{t('Pelanggan')}</dt>
+              <dd className="font-semibold">{booking.customer?.displayName ?? t('Pelanggan')}</dd>
             </div>
             <div>
-              <dt className="text-dd-muted">Kontak</dt>
-              <dd className="font-semibold">{booking.customer?.phoneMasked ?? 'Termasking'}</dd>
+              <dt className="text-dd-muted">{t('Kontak')}</dt>
+              <dd className="font-semibold">{booking.customer?.phoneMasked ?? t('Termasking')}</dd>
             </div>
             <div>
-              <dt className="text-dd-muted">Paket</dt>
-              <dd className="font-semibold">{booking.package?.name ?? 'Paket pelanggan'}</dd>
+              <dt className="text-dd-muted">{t('Paket')}</dt>
+              <dd className="font-semibold">{booking.package?.name ?? t('Paket pelanggan')}</dd>
             </div>
             <div>
-              <dt className="text-dd-muted">Sumber booking</dt>
-              <dd className="font-semibold">{sourceLabels[booking.source] ?? 'Sumber tercatat'}</dd>
+              <dt className="text-dd-muted">{t('Sumber booking')}</dt>
+              <dd className="font-semibold">{t(sourceLabels[booking.source] ?? 'Sumber tercatat')}</dd>
             </div>
             <div>
-              <dt className="text-dd-muted">Dibuat</dt>
-              <dd className="font-semibold">{formatDate(booking.createdAt, timezone)}</dd>
+              <dt className="text-dd-muted">{t('Dibuat')}</dt>
+              <dd className="font-semibold">{tanggal(booking.createdAt, timezone)}</dd>
             </div>
           </dl>
         </Panel>
         <Panel className="p-5">
           <CalendarDays className="size-6 text-dd-forest" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-semibold">Kelas dan kehadiran</h2>
+          <h2 className="mt-3 text-lg font-semibold">{t('Kelas dan kehadiran')}</h2>
           <dl className="mt-4 grid gap-3 text-sm">
             <div>
-              <dt className="text-dd-muted">Jadwal</dt>
+              <dt className="text-dd-muted">{t('Jadwal')}</dt>
               <dd className="font-semibold">
                 {booking.classSlot
-                  ? formatDate(booking.classSlot.startAt, timezone)
-                  : 'Jadwal tidak tersedia'}
+                  ? tanggal(booking.classSlot.startAt, timezone)
+                  : t('Jadwal tidak tersedia')}
               </dd>
             </div>
             <div>
-              <dt className="text-dd-muted">Status kelas</dt>
-              <dd className="font-semibold">{booking.classSlot?.status ?? 'Tidak tersedia'}</dd>
+              <dt className="text-dd-muted">{t('Status kelas')}</dt>
+              <dd className="font-semibold">{booking.classSlot?.status ?? t('Tidak tersedia')}</dd>
             </div>
             <div>
-              <dt className="text-dd-muted">Kehadiran</dt>
+              <dt className="text-dd-muted">{t('Kehadiran')}</dt>
               <dd className="font-semibold">
                 {booking.attendance
-                  ? `Tercatat ${formatDate(booking.attendance.checkedInAt, timezone)}`
-                  : 'Belum tercatat'}
+                  ? t('Tercatat {waktu}', { waktu: tanggal(booking.attendance.checkedInAt, timezone) })
+                  : t('Belum tercatat')}
               </dd>
             </div>
             <div>
-              <dt className="text-dd-muted">QR check-in</dt>
+              <dt className="text-dd-muted">{t('QR check-in')}</dt>
               <dd className="font-semibold">
                 {booking.checkInToken?.status === 'ACTIVE'
-                  ? `Aktif sampai ${formatDate(booking.checkInToken.expiresAt, timezone)}`
+                  ? t('Aktif sampai {waktu}', { waktu: tanggal(booking.checkInToken.expiresAt, timezone) })
                   : booking.checkInToken?.status === 'USED'
-                    ? 'Sudah digunakan'
+                    ? t('Sudah digunakan')
                     : booking.checkInToken?.status === 'REVOKED'
-                      ? 'Dicabut'
-                      : 'Belum diterbitkan'}
+                      ? t('Dicabut')
+                      : t('Belum diterbitkan')}
               </dd>
             </div>
           </dl>
           {booking.status === 'BOOKED' && context?.hasCapability('attendance:manage') && !qrPossible && (
             <p className="mt-5 text-sm text-dd-muted" role="note">
-              Kelas ini sudah selesai atau tidak lagi berjalan, jadi QR check-in tidak bisa dibuat. Kehadiran susulan
-              dicatat dari halaman Hari ini, paling lambat 2 jam setelah kelas selesai.
+              {t('Kelas ini sudah selesai atau tidak lagi berjalan, jadi QR check-in tidak bisa dibuat. Kehadiran susulan dicatat dari halaman Hari ini, paling lambat 2 jam setelah kelas selesai.')}
             </p>
           )}
           {booking.status === 'BOOKED' && context?.hasCapability('attendance:manage') && qrPossible && (
@@ -308,15 +310,16 @@ export function StaffBookingDetailView({
                 onClick={issueQr}
               >
                 {issue || booking.checkInToken?.status === 'ACTIVE'
-                  ? 'Terbitkan Ulang QR Pass'
-                  : 'Buat Token QR Check-in'}
+                  ? t('Terbitkan Ulang QR Pass')
+                  : t('Buat Token QR Check-in')}
               </Button>
               {issue?.whatsappUrl && (
                 <div className="rounded-dd-lg border border-dd-success/30 bg-dd-success-soft/70 p-3 text-xs space-y-2">
                   <p className="font-semibold text-dd-forest-dark">
-                    Kirim QR & Pengingat ke Pelanggan:
+                    {t('Kirim QR & Pengingat ke Pelanggan:')}
                   </p>
                   <p className="text-dd-muted italic line-clamp-2">
+                    {/* i18n-abaikan: tanda kutip; isi pesan dari server */}
                     &ldquo;{issue.message}&rdquo;
                   </p>
                   <a
@@ -326,7 +329,7 @@ export function StaffBookingDetailView({
                     rel="noreferrer"
                   >
                     <Send className="size-4" aria-hidden="true" />
-                    Kirim via WhatsApp ({issue.maskedCustomerPhone ?? booking.customer?.phoneMasked ?? 'Pelanggan'})
+                    {t('Kirim via WhatsApp ({kontak})', { kontak: issue.maskedCustomerPhone ?? booking.customer?.phoneMasked ?? t('Pelanggan') })}
                   </a>
                 </div>
               )}
@@ -336,7 +339,7 @@ export function StaffBookingDetailView({
       </div>
 
       <Panel className="p-5">
-        <h2 className="text-lg font-semibold">Riwayat reschedule</h2>
+        <h2 className="text-lg font-semibold">{t('Riwayat reschedule')}</h2>
         {booking.reschedules?.length ? (
           <ol className="mt-4 grid gap-3">
             {booking.reschedules.map((item) => (
@@ -345,20 +348,20 @@ export function StaffBookingDetailView({
                 className="rounded-dd-md border border-dd-line bg-dd-surface-muted p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong>{item.status === 'PENDING' ? 'Menunggu keputusan' : item.status}</strong>
+                  <strong>{item.status === 'PENDING' ? t('Menunggu keputusan') : item.status}</strong>
                   <span className="text-xs text-dd-muted">
-                    {formatDate(item.requestedAt, timezone)}
+                    {tanggal(item.requestedAt, timezone)}
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-dd-muted">
-                  {formatDate(item.sourceClassSlot.startAt, timezone)} →{' '}
-                  {formatDate(item.targetClassSlot.startAt, timezone)}
+                  {tanggal(item.sourceClassSlot.startAt, timezone)} →{' '}
+                  {tanggal(item.targetClassSlot.startAt, timezone)}
                 </p>
               </li>
             ))}
           </ol>
         ) : (
-          <p className="mt-2 text-sm text-dd-muted">Belum ada pengajuan reschedule.</p>
+          <p className="mt-2 text-sm text-dd-muted">{t('Belum ada pengajuan reschedule.')}</p>
         )}
       </Panel>
     </section>

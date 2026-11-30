@@ -1,3 +1,5 @@
+import { tr } from './bahasa';
+import { trLabel } from './label-terjemahan';
 /**
  * Kategori pengeluaran cabang. Kode disimpan di `OtherCost.category` (huruf besar, garis bawah);
  * label dipakai di formulir dan laporan. Kode lama yang tidak ada di daftar tetap ditampilkan
@@ -33,12 +35,12 @@ const LABEL: Record<string, string> = Object.fromEntries(
 
 /** Label kategori; metode pembayaran untuk uang masuk juga dibuat terbaca. */
 export function labelKategori(code: string): string {
-  if (LABEL[code]) return LABEL[code];
-  if (code === 'BANK_TRANSFER') return 'Transfer bank';
-  if (code === 'CASH') return 'Tunai';
+  if (LABEL[code]) return trLabel(LABEL[code]);
+  if (code === 'BANK_TRANSFER') return tr('Transfer bank');
+  if (code === 'CASH') return tr('Tunai');
   if (code === 'QRIS') return 'QRIS';
-  if (code === 'OTHER') return 'Lain-lain';
+  if (code === 'OTHER') return tr('Lain-lain');
   // Dibuat otomatis dari Stok Minuman saat barang masuk (tidak dipilih manual di formulir).
-  if (code === 'MINUMAN') return 'Beli stok minuman';
-  return code.charAt(0) + code.slice(1).toLowerCase().replaceAll('_', ' ');
+  if (code === 'MINUMAN') return tr('Beli stok minuman');
+  return trLabel(code.charAt(0) + code.slice(1).toLowerCase().replaceAll('_', ' '));
 }

@@ -1,5 +1,6 @@
 import { CheckCircle2 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useBahasa } from '../lib/bahasa';
 
 export function DetailSection({
   id,
@@ -64,6 +65,7 @@ export function CapacityMeter({
   capacity: number;
   minimum: number;
 }) {
+  const { t } = useBahasa();
   const isOvercapacity = booked > capacity;
   const isFull = booked >= capacity;
   const percent = capacity > 0 ? Math.min(100, Math.round((booked / capacity) * 100)) : 0;
@@ -72,15 +74,15 @@ export function CapacityMeter({
       <span className={isOvercapacity ? 'font-semibold text-red-600 flex items-center gap-1.5' : ''}>
         {isOvercapacity && (
           <span className="rounded bg-red-100 text-red-700 text-xs px-1.5 py-0.5 font-bold">
-            LEWAT KAPASITAS
+            {t('LEWAT KAPASITAS')}
           </span>
         )}
-        {booked} dari {capacity} terisi
-        <span className="font-normal text-dd-muted"> · minimum {minimum}</span>
+        {t('{booked} dari {capacity} terisi', { booked, capacity })}
+        <span className="font-normal text-dd-muted"> · {t('minimum {minimum}', { minimum })}</span>
       </span>
       <div
         role="progressbar"
-        aria-label="Keterisian kelas"
+        aria-label={t('Keterisian kelas')}
         aria-valuemin={0}
         aria-valuemax={capacity}
         aria-valuenow={Math.min(booked, capacity)}

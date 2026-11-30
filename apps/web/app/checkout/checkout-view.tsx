@@ -22,8 +22,26 @@ import {
 import { Skeleton } from '../ui';
 import { formatRupiah } from '../lib/formatters';
 import { useSessionContext } from '../session-context';
+import { localeIntl, useBahasa, type Bahasa, type Terjemah } from '../lib/bahasa';
+
+/** Fallback Suspense halaman checkout (dirender dari server component). */
+export function CheckoutFallback() {
+  const { t } = useBahasa();
+  return (
+    <div className="mx-auto w-full max-w-xl space-y-3 rounded-dd-lg border border-dd-line bg-dd-surface p-6">
+      {t('Menyiapkan checkout…')}
+    </div>
+  );
+}
+
+/** Poin ringkasan pembelian dari `ringkasanPembelian`; jumlah hari dijadikan variabel supaya bisa diterjemahkan. */
+function terjemahPoin(t: Terjemah, poin: string) {
+  const hari = /(\d+) hari/.exec(poin);
+  return hari ? t(poin.replace(hari[0], '{n} hari'), { n: hari[1]! }) : t(poin);
+}
 
 export function CheckoutView() {
+  const { t, bahasa } = useBahasa();
   const params = useSearchParams();
   const router = useTrackedRouter();
   const feedback = useAppFeedback();
@@ -100,7 +118,7 @@ export function CheckoutView() {
   if (loading)
     return (
       <section className="rounded-none border border-ed-line bg-white p-6 shadow-none">
-        <Skeleton label="Menyiapkan checkout" />
+        <Skeleton label={t('Menyiapkan checkout')} />
       </section>
     );
 
@@ -109,14 +127,13 @@ export function CheckoutView() {
       <main className="space-y-6 pt-2" aria-labelledby="checkout-title">
         <header>
           <p className="text-[13px] font-bold text-ed-green">
-            Checkout aman
+            {t('Checkout aman')}
           </p>
           <h1 id="checkout-title" className="font-serif mt-2 text-2xl font-normal tracking-tight text-ed-ink sm:text-3xl">
-            Selesaikan pembayaran
+            {t('Selesaikan pembayaran')}
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ed-muted">
-            Gunakan nominal yang ditampilkan agar transfer dapat dicocokkan, lalu unggah bukti pada
-            halaman ini.
+            {t('Gunakan nominal yang ditampilkan agar transfer dapat dicocokkan, lalu unggah bukti pada halaman ini.')}
           </p>
         </header>
         <CustomerPaymentFlow order={order} onUpdated={setOrder} />
@@ -145,21 +162,20 @@ export function CheckoutView() {
             <ShieldCheck className="size-6" />
           </div>
           <p className="text-[13px] font-bold text-ed-green">
-            Pembelian Paket Sesi
+            {t('Pembelian Paket Sesi')}
           </p>
           <h1 className="font-serif text-2xl font-normal tracking-tight text-ed-ink sm:text-3xl">
-            Masuk untuk Melanjutkan Pembelian
+            {t('Masuk untuk Melanjutkan Pembelian')}
           </h1>
           <p className="text-[17px] leading-relaxed text-ed-muted">
-            Untuk mengaitkan paket sesi Pilates dengan akun Anda dan memproses pembayaran secara aman,
-            silakan masuk atau buat akun baru terlebih dahulu.
+            {t('Untuk mengaitkan paket sesi Pilates dengan akun Anda dan memproses pembayaran secara aman, silakan masuk atau buat akun baru terlebih dahulu.')}
           </p>
           <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
             <ButtonLink href={`/sign-in?returnTo=${returnTo}`} className="w-full sm:w-auto min-h-[44px]">
-              Masuk ke Akun
+              {t('Masuk ke Akun')}
             </ButtonLink>
             <ButtonLink variant="secondary" href={`/register?returnTo=${returnTo}`} className="w-full sm:w-auto min-h-[44px] border-ui">
-              Daftar Akun Baru
+              {t('Daftar Akun Baru')}
             </ButtonLink>
           </div>
         </section>
@@ -185,22 +201,22 @@ export function CheckoutView() {
             <ShieldCheck className="size-6" />
           </div>
           <p className="text-[13px] font-bold text-amber-900">
-            Verifikasi Identitas
+            {t('Verifikasi Identitas')}
           </p>
           <h1 className="font-serif text-2xl font-normal tracking-tight text-ed-ink sm:text-3xl">
-            {isPending ? 'Verifikasi identitas sedang diproses' : 'Pembelian paket belum bisa diproses'}
+            {isPending ? t('Verifikasi identitas sedang diproses') : t('Pembelian paket belum bisa diproses')}
           </h1>
           <p className="text-[17px] leading-relaxed text-ed-muted">
             {isPending
-              ? 'Data kamu sedang diperiksa tim studio. Kami kabari lewat WhatsApp kalau sudah selesai.'
-              : 'Identitas kamu belum diverifikasi. Isi data verifikasi dulu, sekitar 2 menit.'}
+              ? t('Data kamu sedang diperiksa tim studio. Kami kabari lewat WhatsApp kalau sudah selesai.')
+              : t('Identitas kamu belum diverifikasi. Isi data verifikasi dulu, sekitar 2 menit.')}
           </p>
           <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
             <ButtonLink href={`/account/verification?returnTo=${returnTo}`} className="w-full sm:w-auto min-h-[44px]">
-              {isPending ? 'Lihat status verifikasi' : 'Isi data verifikasi'}
+              {isPending ? t('Lihat status verifikasi') : t('Isi data verifikasi')}
             </ButtonLink>
             <ButtonLink variant="secondary" href="/packages" className="w-full sm:w-auto min-h-[44px] border-ui">
-              Kembali ke paket
+              {t('Kembali ke paket')}
             </ButtonLink>
           </div>
         </section>
@@ -209,17 +225,17 @@ export function CheckoutView() {
 
     return (
       <section className="rounded-none border border-ui bg-white p-6 shadow-none">
-        <p className="text-[13px] font-bold text-ed-green">Checkout</p>
-        <h1 className="font-serif mt-2 text-2xl font-normal tracking-tight text-ed-ink">Paket belum tersedia</h1>
+        <p className="text-[13px] font-bold text-ed-green">{t('Checkout')}</p>
+        <h1 className="font-serif mt-2 text-2xl font-normal tracking-tight text-ed-ink">{t('Paket belum tersedia')}</h1>
         <p className="mt-2 text-[17px] leading-relaxed text-ed-muted">
-          Checkout harus dimulai dari paket dan studio yang sesuai.
+          {t('Checkout harus dimulai dari paket dan studio yang sesuai.')}
         </p>
         {error && (
           <div className="mt-5">
             <AlertBanner
               tone="danger"
-              title="Checkout belum dapat dimuat"
-              message={error}
+              title={t('Checkout belum dapat dimuat')}
+              message={t(error)}
               onDismiss={() => {
                 setError('');
                 setErrorCode('');
@@ -228,7 +244,7 @@ export function CheckoutView() {
           </div>
         )}
         <ButtonLink className="mt-5 min-h-[44px]" href="/packages">
-          Lihat paket
+          {t('Lihat paket')}
         </ButtonLink>
       </section>
     );
@@ -245,17 +261,16 @@ export function CheckoutView() {
           className="inline-flex items-center gap-2 text-sm font-semibold text-ed-forest hover:text-ed-green no-underline min-h-[44px]"
         >
           <ArrowLeft className="size-4" />
-          Kembali ke paket
+          {t('Kembali ke paket')}
         </Link>
         <p className="mt-5 text-[13px] font-bold text-ed-green">
-          Checkout aman
+          {t('Checkout aman')}
         </p>
         <h1 id="checkout-title" className="font-serif mt-2 text-2xl font-normal tracking-tight text-ed-ink sm:text-3xl">
-          Ringkasan pembelian
+          {t('Ringkasan pembelian')}
         </h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ed-muted">
-          Periksa paket dan studio sebelum membuat pesanan. Nominal transfer terverifikasi akan
-          ditampilkan setelah pesanan berhasil dibuat.
+          {t('Periksa paket dan studio sebelum membuat pesanan. Nominal transfer terverifikasi akan ditampilkan setelah pesanan berhasil dibuat.')}
         </p>
       </header>
 
@@ -265,14 +280,14 @@ export function CheckoutView() {
           title={
             errorCode === 'CUSTOMER_VERIFICATION_REQUIRED' ||
             errorCode === 'IDENTITY_VERIFICATION_REQUIRED'
-              ? 'Pembelian paket belum bisa diproses'
-              : 'Pesanan belum berhasil dibuat'
+              ? t('Pembelian paket belum bisa diproses')
+              : t('Pesanan belum berhasil dibuat')
           }
           message={
             errorCode === 'CUSTOMER_VERIFICATION_REQUIRED' ||
             errorCode === 'IDENTITY_VERIFICATION_REQUIRED'
-              ? 'Identitas kamu belum diverifikasi. Isi data verifikasi dulu, sekitar 2 menit.'
-              : error
+              ? t('Identitas kamu belum diverifikasi. Isi data verifikasi dulu, sekitar 2 menit.')
+              : t(error)
           }
           onDismiss={() => {
             setError('');
@@ -282,7 +297,7 @@ export function CheckoutView() {
             errorCode === 'CUSTOMER_VERIFICATION_REQUIRED' ||
             errorCode === 'IDENTITY_VERIFICATION_REQUIRED'
               ? {
-                  label: 'Isi data verifikasi',
+                  label: t('Isi data verifikasi'),
                   onSelect: () => {
                     const checkoutDestination = `/checkout?package=${packageId}${branchId ? `&branch=${branchId}` : ''}${selectedClassTypeId ? `&classType=${selectedClassTypeId}` : ''}${slot ? `&slot=${encodeURIComponent(slot)}` : ''}`;
                     window.location.assign(
@@ -299,22 +314,22 @@ export function CheckoutView() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
         <section className="rounded-none border border-ed-line bg-white p-5 shadow-none sm:p-6">
           <p className="text-[13px] font-bold text-ed-green">
-            Paket dipilih
+            {t('Paket dipilih')}
           </p>
           <h2 className="font-serif mt-3 text-2xl font-normal tracking-tight text-ed-ink">{options.package.name}</h2>
           <p className="mt-1 text-sm text-ed-muted">
             {options.package.classTypes.find((item) => item.id === selectedClassTypeId)?.name ??
-              'Pilih jenis kelas'}{' '}
-            · {options.package.isMultiBranch ? 'Semua Cabang (Multi-Branch)' : options.package.branchName}
+              t('Pilih jenis kelas')}{' '}
+            · {options.package.isMultiBranch ? t('Semua Cabang (Multi-Branch)') : options.package.branchName}
           </p>
 
           {options.package.classTypes.length > 1 && (
             <div className="mt-5 max-w-md">
               <SearchSelect
-                label="Jenis kelas"
-                description="Pilih satu jenis kelas yang akan digunakan untuk paket ini."
+                label={t('Jenis kelas')}
+                description={t('Pilih satu jenis kelas yang akan digunakan untuk paket ini.')}
                 value={selectedClassTypeId}
-                placeholder="Pilih jenis kelas"
+                placeholder={t('Pilih jenis kelas')}
                 options={options.package.classTypes.map((item) => ({
                   id: item.id,
                   label: item.name,
@@ -331,28 +346,28 @@ export function CheckoutView() {
             {extension ? (
               <>
                 <div className="rounded-none border border-ed-line/70 bg-ed-tint/40 p-4">
-                  <dt className="text-[13px] font-medium text-ed-muted">Jenis paket</dt>
-                  <dd className="mt-1 font-serif text-lg text-ed-ink">Perpanjangan masa aktif</dd>
+                  <dt className="text-[13px] font-medium text-ed-muted">{t('Jenis paket')}</dt>
+                  <dd className="mt-1 font-serif text-lg text-ed-ink">{t('Perpanjangan masa aktif')}</dd>
                 </div>
                 <div className="rounded-none border border-ed-line/70 bg-ed-tint/40 p-4">
-                  <dt className="text-[13px] font-medium text-ed-muted">Tambahan masa aktif</dt>
-                  <dd className="mt-1 font-serif text-lg text-ed-ink">{extension.days} hari</dd>
+                  <dt className="text-[13px] font-medium text-ed-muted">{t('Tambahan masa aktif')}</dt>
+                  <dd className="mt-1 font-serif text-lg text-ed-ink">{t('{n} hari', { n: extension.days })}</dd>
                 </div>
               </>
             ) : (
               <>
                 <div className="rounded-none border border-ed-line/70 bg-ed-tint/40 p-4">
-                  <dt className="text-[13px] font-medium text-ed-muted">Jumlah sesi</dt>
-                  <dd className="mt-1 font-serif text-lg text-ed-ink">{options.package.sessionCount} sesi</dd>
+                  <dt className="text-[13px] font-medium text-ed-muted">{t('Jumlah sesi')}</dt>
+                  <dd className="mt-1 font-serif text-lg text-ed-ink">{t('{n} sesi', { n: options.package.sessionCount })}</dd>
                 </div>
                 <div className="rounded-none border border-ed-line/70 bg-ed-tint/40 p-4">
-                  <dt className="text-[13px] font-medium text-ed-muted">Masa berlaku</dt>
-                  <dd className="mt-1 font-serif text-lg text-ed-ink">{options.package.durationDays} hari</dd>
+                  <dt className="text-[13px] font-medium text-ed-muted">{t('Masa berlaku')}</dt>
+                  <dd className="mt-1 font-serif text-lg text-ed-ink">{t('{n} hari', { n: options.package.durationDays })}</dd>
                 </div>
               </>
             )}
             <div className="rounded-none border border-ed-line/70 bg-ed-tint/40 p-4">
-              <dt className="text-[13px] font-medium text-ed-muted">Harga paket</dt>
+              <dt className="text-[13px] font-medium text-ed-muted">{t('Harga paket')}</dt>
               <dd className="mt-2">
                 <PackagePrice
                   priceRp={options.package.priceRp}
@@ -367,23 +382,23 @@ export function CheckoutView() {
 
         <aside className="rounded-none border border-ed-line bg-ed-tint/60 p-5 sm:p-6">
           <ShieldCheck className="size-7 text-ed-forest" />
-          <h2 className="font-serif mt-3 text-lg font-normal tracking-tight text-ed-ink">Transfer manual terverifikasi</h2>
+          <h2 className="font-serif mt-3 text-lg font-normal tracking-tight text-ed-ink">{t('Transfer manual terverifikasi')}</h2>
           <ul className="mt-4 space-y-3 text-sm leading-relaxed text-ed-muted">
             <li className="flex gap-2">
               <Check className="mt-1 size-4 shrink-0 text-ed-green" />
-              Rekening tujuan disimpan sebagai snapshot pesanan.
+              {t('Rekening tujuan disimpan sebagai snapshot pesanan.')}
             </li>
             <li className="flex gap-2">
               <Check className="mt-1 size-4 shrink-0 text-ed-green" />
-              Tiga digit terakhir pada nominal digunakan sebagai identifikasi transfer.
+              {t('Tiga digit terakhir pada nominal digunakan sebagai identifikasi transfer.')}
             </li>
             <li className="flex gap-2">
               <Check className="mt-1 size-4 shrink-0 text-ed-green" />
-              Bukti pembayaran diperiksa privat oleh Finance.
+              {t('Bukti pembayaran diperiksa privat oleh Finance.')}
             </li>
           </ul>
           <p className="mt-4 text-xs leading-relaxed text-ed-muted">
-            Jangan transfer sebelum pesanan berhasil dibuat dan nominal pembayaran sudah muncul.
+            {t('Jangan transfer sebelum pesanan berhasil dibuat dan nominal pembayaran sudah muncul.')}
           </p>
         </aside>
       </div>
@@ -399,20 +414,20 @@ export function CheckoutView() {
       )}
 
       <section className="rounded-none border border-ed-line bg-white p-5 shadow-none sm:p-6">
-        <h2 className="font-serif text-lg font-normal tracking-tight text-ed-ink">Punya voucher?</h2>
+        <h2 className="font-serif text-lg font-normal tracking-tight text-ed-ink">{t('Punya voucher?')}</h2>
         <p className="mt-1 text-sm text-ed-muted">
-          Masukkan kode voucher sebelum membuat pesanan. Diskon dihitung otomatis oleh sistem.
+          {t('Masukkan kode voucher sebelum membuat pesanan. Diskon dihitung otomatis oleh sistem.')}
         </p>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <TextInput
-            label="Kode voucher"
+            label={t('Kode voucher')}
             value={voucherCode}
             onChange={(event) => {
               setVoucherCode(event.target.value.toUpperCase());
               setVoucherPreview(null);
               setVoucherError('');
             }}
-            placeholder="Contoh: WELCOME10"
+            placeholder={t('Contoh: WELCOME10')}
             wrapperClassName="sm:flex-1"
           />
           <Button
@@ -431,7 +446,7 @@ export function CheckoutView() {
               try {
                 if (!effectiveBranchId) {
                   setVoucherPreview(null);
-                  setVoucherError('Cabang checkout tidak valid.');
+                  setVoucherError(t('Cabang checkout tidak valid.'));
                   return;
                 }
 
@@ -444,16 +459,16 @@ export function CheckoutView() {
                 setVoucherPreview(result);
                 feedback.showToast({
                   tone: 'success',
-                  title: 'Voucher berhasil diterapkan',
-                  message: `Hemat ${formatRupiah(result.discountRp)} untuk pesanan Anda.`,
+                  title: t('Voucher berhasil diterapkan'),
+                  message: t('Hemat {nominal} untuk pesanan Anda.', { nominal: formatRupiah(result.discountRp) }),
                 });
               } catch (cause) {
                 setVoucherPreview(null);
-                const message = orderError(cause);
+                const message = t(orderError(cause));
                 setVoucherError(message);
                 feedback.showToast({
                   tone: 'danger',
-                  title: 'Voucher tidak dapat digunakan',
+                  title: t('Voucher tidak dapat digunakan'),
                   message,
                 });
               } finally {
@@ -461,14 +476,14 @@ export function CheckoutView() {
               }
             }}
           >
-            Terapkan voucher
+            {t('Terapkan voucher')}
           </Button>
         </div>
         {voucherError && (
           <div className="mt-3">
             <AlertBanner
               tone="danger"
-              title="Voucher tidak dapat digunakan"
+              title={t('Voucher tidak dapat digunakan')}
               message={voucherError}
               onDismiss={() => setVoucherError('')}
             />
@@ -478,18 +493,18 @@ export function CheckoutView() {
           <dl className="mt-4 grid gap-2 rounded-none border border-ed-line bg-ed-tint/40 p-4 text-sm sm:grid-cols-4">
             {voucherPreview.packagePromotionDiscountRp > 0 && (
               <div>
-                <dt className="text-xs text-ed-muted">Promo paket</dt>
+                <dt className="text-xs text-ed-muted">{t('Promo paket')}</dt>
                 <dd className="font-semibold text-ed-forest">
                   -{formatRupiah(voucherPreview.packagePromotionDiscountRp)}
                 </dd>
               </div>
             )}
             <div>
-              <dt className="text-xs text-ed-muted">Voucher</dt>
+              <dt className="text-xs text-ed-muted">{t('Voucher')}</dt>
               <dd className="font-semibold text-ed-ink">{voucherPreview.code}</dd>
             </div>
             <div>
-              <dt className="text-xs text-ed-muted">Diskon</dt>
+              <dt className="text-xs text-ed-muted">{t('Diskon')}</dt>
               <dd className="font-semibold text-ed-forest">
                 -{formatRupiah(voucherPreview.discountRp)}
                 {voucherPreview.discountType === 'PERCENTAGE' && voucherPreview.discountValue ? (
@@ -500,7 +515,7 @@ export function CheckoutView() {
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-ed-muted">Total setelah diskon</dt>
+              <dt className="text-xs text-ed-muted">{t('Total setelah diskon')}</dt>
               <dd className="font-semibold text-ed-ink">
                 {formatRupiah(voucherPreview.priceAfterDiscountRp)}
               </dd>
@@ -511,7 +526,7 @@ export function CheckoutView() {
 
       <section aria-labelledby="syarat-pembelian" className="space-y-3 border border-ed-line bg-white p-4 sm:p-5">
         <h2 id="syarat-pembelian" className="m-0 text-base font-semibold text-ed-ink">
-          Sebelum membayar
+          {t('Sebelum membayar')}
         </h2>
         <ul className="m-0 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ed-muted">
           {ringkasanPembelian({
@@ -519,17 +534,17 @@ export function CheckoutView() {
             perpanjangan: Boolean(extension),
             hariPerpanjangan: extension?.days,
           }).map((poin) => (
-            <li key={poin}>{poin}</li>
+            <li key={poin}>{terjemahPoin(t, poin)}</li>
           ))}
         </ul>
         <CheckboxInput
           label={
             <>
-              Saya telah membaca dan menyetujui{' '}
+              {t('Saya telah membaca dan menyetujui')}{' '}
               <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-ed-green underline">
-                Syarat &amp; Ketentuan
+                {t('Syarat & Ketentuan')}
               </a>
-              , termasuk paket hangus saat masa berlaku habis dan perpanjangan maksimal 3 kali.
+              {t(', termasuk paket hangus saat masa berlaku habis dan perpanjangan maksimal 3 kali.')}
             </>
           }
           checked={setujuSyarat}
@@ -540,7 +555,7 @@ export function CheckoutView() {
 
       <StickyActionBar
         description={
-          <p>Pesanan memiliki batas pembayaran {options.paymentAccount.paymentWindowHours} jam.</p>
+          <p>{t('Pesanan memiliki batas pembayaran {jam} jam.', { jam: options.paymentAccount.paymentWindowHours })}</p>
         }
         className="border-ed-line/70"
       >
@@ -550,7 +565,7 @@ export function CheckoutView() {
           fullWidth
           disabled={!readyToSubmit}
           loading={submitting}
-          loadingLabel="Membuat pesanan…"
+          loadingLabel={t('Membuat pesanan…')}
           trailingIcon={<ArrowRight className="size-4" aria-hidden="true" />}
           className="sm:min-w-80"
           onClick={async () => {
@@ -574,8 +589,8 @@ export function CheckoutView() {
               router.replace(`/checkout?order=${encodeURIComponent(created.id)}`);
               feedback.showToast({
                 tone: 'success',
-                title: 'Pesanan berhasil dibuat',
-                message: 'Silakan transfer sesuai nominal yang ditampilkan.',
+                title: t('Pesanan berhasil dibuat'),
+                message: t('Silakan transfer sesuai nominal yang ditampilkan.'),
               });
             } catch (cause) {
               const details = orderErrorDetails(cause);
@@ -583,23 +598,23 @@ export function CheckoutView() {
               setErrorCode(details.code);
               feedback.showToast({
                 tone: 'danger',
-                title: 'Pesanan belum berhasil dibuat',
-                message: details.message,
+                title: t('Pesanan belum berhasil dibuat'),
+                message: t(details.message),
               });
             } finally {
               setSubmitting(false);
             }
           }}
         >
-          Buat pesanan
+          {t('Buat pesanan')}
         </Button>
       </StickyActionBar>
     </main>
   );
 }
 
-function tanggalWib(value: string) {
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(
+function tanggalWib(value: string, bahasa: Bahasa) {
+  return new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(
     new Date(value),
   );
 }
@@ -618,22 +633,23 @@ function ExtensionTargetPicker({
   value: string;
   onChange(value: string): void;
 }) {
+  const { t, bahasa } = useBahasa();
+  const tanggal = (value: string) => tanggalWib(value, bahasa);
   return (
     <section className="rounded-none border border-ed-line bg-white p-5 shadow-none sm:p-6">
       <fieldset>
         <legend className="font-serif text-lg font-normal tracking-tight text-ed-ink">
-          Paket yang diperpanjang
+          {t('Paket yang diperpanjang')}
         </legend>
         <p className="mt-1 text-sm text-ed-muted">
-          Masa aktif bertambah {days} hari dari tanggal berakhir saat ini, setelah pembayaran disetujui.
-          Satu paket bisa diperpanjang paling banyak {maxPerPackage} kali.
+          {t('Masa aktif bertambah {hari} hari dari tanggal berakhir saat ini, setelah pembayaran disetujui. Satu paket bisa diperpanjang paling banyak {maks} kali.', { hari: days, maks: maxPerPackage })}
         </p>
         {targets.length === 0 ? (
           <div className="mt-4">
             <AlertBanner
               tone="warning"
-              title="Belum ada paket yang bisa diperpanjang"
-              message="Perpanjangan tersedia untuk paket aktif maupun paket kedaluwarsa yang masih memiliki sisa sesi (maksimal 3 kali per paket). Jika semua sesi habis atau paket dibekukan, silakan beli paket baru."
+              title={t('Belum ada paket yang bisa diperpanjang')}
+              message={t('Perpanjangan tersedia untuk paket aktif maupun paket kedaluwarsa yang masih memiliki sisa sesi (maksimal 3 kali per paket). Jika semua sesi habis atau paket dibekukan, silakan beli paket baru.')}
             />
           </div>
         ) : (
@@ -660,19 +676,19 @@ function ExtensionTargetPicker({
                     <span className="font-semibold text-ed-ink">{item.packageName}</span>
                     <span className="text-ed-muted">
                       {item.kedaluwarsa
-                        ? `Sisa ${item.remainingSessions} sesi · sudah berakhir ${tanggalWib(item.validUntil)}${
-                            full ? '' : `. Aktif lagi sampai ${tanggalWib(item.validUntilAfterExtension)} bila dibayar hari ini (dihitung dari hari pembayaran disetujui)`
-                          }`
-                        : `Sisa ${item.remainingSessions} sesi · berlaku sampai ${tanggalWib(item.validUntil)}${
-                            full ? '' : `, menjadi ${tanggalWib(item.validUntilAfterExtension)}`
-                          }`}
+                        ? full
+                          ? t('Sisa {n} sesi · sudah berakhir {tanggal}', { n: item.remainingSessions, tanggal: tanggal(item.validUntil) })
+                          : t('Sisa {n} sesi · sudah berakhir {tanggal}. Aktif lagi sampai {baru} bila dibayar hari ini (dihitung dari hari pembayaran disetujui)', { n: item.remainingSessions, tanggal: tanggal(item.validUntil), baru: tanggal(item.validUntilAfterExtension) })
+                        : full
+                          ? t('Sisa {n} sesi · berlaku sampai {tanggal}', { n: item.remainingSessions, tanggal: tanggal(item.validUntil) })
+                          : t('Sisa {n} sesi · berlaku sampai {tanggal}, menjadi {baru}', { n: item.remainingSessions, tanggal: tanggal(item.validUntil), baru: tanggal(item.validUntilAfterExtension) })}
                     </span>
                     <span className="text-xs text-ed-muted">
                       {full
                         ? item.extensionsPending > 0
-                          ? `Sudah ${item.extensionsUsed} kali diperpanjang dan ada pesanan perpanjangan yang menunggu pembayaran.`
-                          : `Sudah diperpanjang ${maxPerPackage} kali, batas maksimal.`
-                        : `Sudah diperpanjang ${item.extensionsUsed} dari ${maxPerPackage} kali.`}
+                          ? t('Sudah {n} kali diperpanjang dan ada pesanan perpanjangan yang menunggu pembayaran.', { n: item.extensionsUsed })
+                          : t('Sudah diperpanjang {maks} kali, batas maksimal.', { maks: maxPerPackage })
+                        : t('Sudah diperpanjang {n} dari {maks} kali.', { n: item.extensionsUsed, maks: maxPerPackage })}
                     </span>
                   </span>
                 </label>

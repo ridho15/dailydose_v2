@@ -21,6 +21,7 @@ import { browserMasterClient } from '@/api-clients/master-client';
 import { formatRupiah } from '../lib/formatters';
 import { ADMIN_PAGE_SIZE, pageOffset } from '../lib/pagination';
 import { BarAksiMassal, DialogMaksTemanMassal, type PaketTerpilih } from './maks-teman-massal';
+import { useBahasa, localeIntl, tr } from '../lib/bahasa';
 
 const stateLabels = {
   ACTIVE: 'Aktif',
@@ -31,7 +32,7 @@ const stateLabels = {
 
 const isLiveOrActiveState = (state?: string) => state === 'ACTIVE' || state === 'LIVE';
 const packageStateLabel = (state?: string) =>
-  state === 'LIVE' ? stateLabels.ACTIVE : (stateLabels[state as keyof typeof stateLabels] ?? stateLabels.INACTIVE);
+  tr(state === 'LIVE' ? stateLabels.ACTIVE : (stateLabels[state as keyof typeof stateLabels] ?? stateLabels.INACTIVE));
 
 export type PackageFormValues = {
   name?: string;
@@ -52,6 +53,7 @@ export type PackageFormValues = {
 };
 
 export function PackagesManagementView() {
+  const { t, bahasa } = useBahasa();
   const session = useSessionContext();
   const router = useTrackedRouter();
   const pathname = usePathname() ?? '/workspace/packages';
@@ -85,9 +87,9 @@ export function PackagesManagementView() {
   const confirmDiscardCreate = () =>
     feedback.confirm({
       tone: 'warning',
-      title: duplicateTemplate ? 'Batalkan duplikasi paket?' : 'Batalkan pembuatan paket?',
-      message: 'Input paket yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang input',
+      title: duplicateTemplate ? t('Batalkan duplikasi paket?') : t('Batalkan pembuatan paket?'),
+      message: t('Input paket yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang input'),
     });
   const closeCreate = async () => {
     if (!createDirty || (await confirmDiscardCreate())) {
@@ -164,7 +166,7 @@ export function PackagesManagementView() {
         page: result.page ?? { hasMore: false, nextCursor: null },
       });
     } catch {
-      setError('Daftar paket belum dapat dimuat. Periksa cakupan atau coba lagi.');
+      setError(tr('Daftar paket belum dapat dimuat. Periksa cakupan atau coba lagi.'));
     } finally {
       setBusy(false);
     }
@@ -220,8 +222,8 @@ export function PackagesManagementView() {
     } catch (error) {
       feedback.showAlert({
         tone: 'danger',
-        title: 'Belum bisa memilih semua paket',
-        message: await promotionFailure(error, 'Daftar paket hasil filter belum dapat dimuat. Coba lagi.'),
+        title: t('Belum bisa memilih semua paket'),
+        message: await promotionFailure(error, t('Daftar paket hasil filter belum dapat dimuat. Coba lagi.')),
       });
     } finally {
       setMemilihSemua(false);
@@ -267,7 +269,7 @@ export function PackagesManagementView() {
       isShareable: Boolean(source.isShareable),
       selectedBranches: branchIds,
       selectedClassTypes: classTypeIds,
-      reason: `Duplikasi dari paket ${source.name}`,
+      reason: t('Duplikasi dari paket {name}', { name: source.name }),
     });
     setCreateOpen(true);
   };
@@ -280,9 +282,9 @@ export function PackagesManagementView() {
     }
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Aktifkan kembali paket?',
-      message: `Paket "${item.name}" akan kembali tersedia untuk dibeli pelanggan.`,
-      confirmLabel: 'Aktifkan kembali',
+      title: t('Aktifkan kembali paket?'),
+      message: t('Paket "{name}" akan kembali tersedia untuk dibeli pelanggan.', { name: item.name }),
+      confirmLabel: t('Aktifkan kembali'),
     });
     if (!accepted) return;
     setBusy(true);
@@ -290,15 +292,15 @@ export function PackagesManagementView() {
       await browserPackagePromotionClient.transitionPackage(item.id, 'reactivate', item.version);
       feedback.showToast({
         tone: 'success',
-        title: 'Paket diaktifkan kembali',
-        message: `Paket "${item.name}" berhasil diaktifkan kembali.`,
+        title: t('Paket diaktifkan kembali'),
+        message: t('Paket "{name}" berhasil diaktifkan kembali.', { name: item.name }),
       });
       await load();
     } catch (error) {
       feedback.showAlert({
         tone: 'danger',
-        title: 'Gagal mengubah status paket',
-        message: await promotionFailure(error, 'Periksa koneksi atau versi paket, lalu coba kembali.'),
+        title: t('Gagal mengubah status paket'),
+        message: await promotionFailure(error, t('Periksa koneksi atau versi paket, lalu coba kembali.')),
       });
     } finally {
       setBusy(false);
@@ -306,13 +308,13 @@ export function PackagesManagementView() {
   };
 
   const deletePackage = (item: InternalPackageRecord) => setLifecycle({ item, action: 'delete' });
-  if (!session || session.status === 'loading') return <Skeleton label="Memuat paket" />;
+  if (!session || session.status === 'loading') return <Skeleton label={t('Memuat paket')} />;
   if (!canRead)
     return (
       <AlertBanner
         tone="danger"
-        title="Akses terbatas"
-        message="Anda tidak memiliki akses membaca paket dan promo."
+        title={t('Akses terbatas')}
+        message={t('Anda tidak memiliki akses membaca paket dan promo.')}
       />
     );
   return (
@@ -320,13 +322,13 @@ export function PackagesManagementView() {
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-dd-line pb-5">
         <div>
           <p className="text-[13px] font-bold text-dd-forest">
-            Master data
+            {t('Master data')}
           </p>
           <h1 id="packages-management-title" className="mt-1 text-3xl font-semibold">
-            Paket & promo harga
+            {t('Paket & promo harga')}
           </h1>
           <p className="mt-2 text-sm text-dd-muted">
-            Kelola paket aktif, revisi harga, histori periode, dan promo tanpa mengubah order lama.
+            {t('Kelola paket aktif, revisi harga, histori periode, dan promo tanpa mengubah order lama.')}
           </p>
         </div>
         {canManage && (
@@ -337,7 +339,7 @@ export function PackagesManagementView() {
               setCreateOpen(true);
             }}
           >
-            Buat paket
+            {t('Buat paket')}
           </Button>
         )}
       </header>
@@ -350,7 +352,7 @@ export function PackagesManagementView() {
             onClick={() => replaceFilter('state', filters.effectiveState === state ? '' : state)}
           >
             <StatCard
-              label={stateLabels[state]}
+              label={t(stateLabels[state])}
               value={String((page.summary ?? {})[state] ?? 0)}
               tone={state === 'ACTIVE' ? 'success' : 'neutral'}
             />
@@ -359,38 +361,38 @@ export function PackagesManagementView() {
       </div>
       <Panel className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[1fr_200px_200px_200px]">
         <SearchInput
-          label="Cari paket"
+          label={t('Cari paket')}
           value={filters.q}
           onChange={(event) => replaceFilter('q', event.target.value)}
-          placeholder="Nama atau business key"
+          placeholder={t('Nama atau business key')}
         />
         <SelectInput
-          label="Status efektif"
+          label={t('Status efektif')}
           value={filters.effectiveState}
           onChange={(event) => replaceFilter('state', event.target.value)}
         >
-          <option value="">Semua status</option>
+          <option value="">{t('Semua status')}</option>
           {Object.entries(stateLabels).map(([value, label]) => (
             <option key={value} value={value}>
-              {label}
+              {t(label)}
             </option>
           ))}
         </SelectInput>
         <SelectInput
-          label="Tipe penggunaan"
+          label={t('Tipe penggunaan')}
           value={filters.shareable}
           onChange={(event) => replaceFilter('shareable', event.target.value)}
         >
-          <option value="">Semua tipe</option>
-          <option value="true">Bisa Dipakai Bersama</option>
-          <option value="false">Biasa</option>
+          <option value="">{t('Semua tipe')}</option>
+          <option value="true">{t('Bisa Dipakai Bersama')}</option>
+          <option value="false">{t('Biasa')}</option>
         </SelectInput>
         <SelectInput
-          label="Tipe kelas"
+          label={t('Tipe kelas')}
           value={filters.classTypeId}
           onChange={(event) => replaceFilter('classType', event.target.value)}
         >
-          <option value="">Semua tipe kelas</option>
+          <option value="">{t('Semua tipe kelas')}</option>
           {classTypes.map((ct) => (
             <option key={ct.id} value={ct.id}>
               {ct.name}
@@ -400,13 +402,13 @@ export function PackagesManagementView() {
       </Panel>
       {canManage && semuaHalamanTerpilih && totalPackages > page.items.length && terpilih.size < totalPackages && (
         <div className="flex flex-wrap items-center gap-3 rounded-dd-md border border-dd-line bg-dd-surface-muted px-4 py-2 text-sm">
-          <span>{page.items.length} paket di halaman ini terpilih.</span>
+          <span>{t('{length} paket di halaman ini terpilih.', { length: page.items.length })}</span>
           <Button size="sm" variant="secondary" loading={memilihSemua} onClick={() => void pilihSemuaHasilFilter()}>
-            Pilih semua hasil filter ({totalPackages} paket)
+            {t('Pilih semua hasil filter ({totalPackages} paket)', { totalPackages })}
           </Button>
         </div>
       )}
-      {error && <AlertBanner tone="danger" title="Paket tidak tersedia" message={error} onDismiss={() => setError('')} />}
+      {error && <AlertBanner tone="danger" title={t('Paket tidak tersedia')} message={error} onDismiss={() => setError('')} />}
       {canManage && page.items.length > 0 && (
         <label className="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-sm font-medium md:hidden">
           <input
@@ -415,7 +417,7 @@ export function PackagesManagementView() {
             checked={semuaHalamanTerpilih}
             onChange={(event) => pilihHalaman(event.target.checked)}
           />
-          Pilih semua di halaman ini
+          {t('Pilih semua di halaman ini')}
         </label>
       )}
       <Panel className="p-0">
@@ -425,9 +427,9 @@ export function PackagesManagementView() {
           rowNumberOffset={pageOffset(cursorHistory.length)}
           rowKey={(item) => item.id}
           onRowClick={(item) => router.push(`/workspace/packages/${item.id}`)}
-          rowDescription={(item) => `Buka detail ${item.name}`}
-          emptyTitle="Paket tidak ditemukan"
-          emptyDescription="Ubah filter atau buat paket baru pada cabang yang sesuai."
+          rowDescription={(item) => t('Buka detail {name}', { name: item.name })}
+          emptyTitle={t('Paket tidak ditemukan')}
+          emptyDescription={t('Ubah filter atau buat paket baru pada cabang yang sesuai.')}
           columns={[
             ...(canManage
               ? [
@@ -439,7 +441,7 @@ export function PackagesManagementView() {
                         <input
                           type="checkbox"
                           className="accent-dd-forest size-5 cursor-pointer"
-                          aria-label="Pilih semua paket di halaman ini"
+                          aria-label={t('Pilih semua paket di halaman ini')}
                           checked={semuaHalamanTerpilih}
                           onChange={(event) => pilihHalaman(event.target.checked)}
                         />
@@ -453,7 +455,7 @@ export function PackagesManagementView() {
                         <input
                           type="checkbox"
                           className="accent-dd-forest size-5 cursor-pointer"
-                          aria-label={`Pilih ${item.name}`}
+                          aria-label={t('Pilih {name}', { name: item.name })}
                           checked={terpilih.has(item.id)}
                           onChange={(event) => pilihSatu(item, event.target.checked)}
                         />
@@ -464,35 +466,35 @@ export function PackagesManagementView() {
               : []),
             {
               id: 'package',
-              header: 'Paket',
+              header: t('Paket'),
               cell: (item) => (
                 <div>
                   <div className="flex items-center gap-1.5">
                     <strong>{item.name}</strong>
-                    {item.isShareable && <Badge tone="success">Duet / Family</Badge>}
-                    {item.perpanjanganMasaAktif && <Badge tone="warning">Perpanjangan masa aktif</Badge>}
+                    {item.isShareable && <Badge tone="success">{t('Duet / Family')}</Badge>}
+                    {item.perpanjanganMasaAktif && <Badge tone="warning">{t('Perpanjangan masa aktif')}</Badge>}
                   </div>
                   <p className="text-xs text-dd-muted">
                     {item.perpanjanganMasaAktif
-                      ? `Tanpa sesi · tambah masa aktif ${item.durationDays > 0 ? item.durationDays : 30} hari`
-                      : `${item.sessionCount} sesi · ${item.durationDays} hari`}
+                      ? t('Tanpa sesi · tambah masa aktif {nilai} hari', { nilai: item.durationDays > 0 ? item.durationDays : 30 })
+                      : t('{sessionCount} sesi · {durationDays} hari', { sessionCount: item.sessionCount, durationDays: item.durationDays })}
                   </p>
                 </div>
               ),
             },
             {
               id: 'branch',
-              header: 'Cakupan Studio/Cabang',
+              header: t('Cakupan Studio/Cabang'),
               cell: (item) => (
                 <div>
                   {item.isMultiBranch ? (
-                    <Badge tone="success">Semua Cabang (Multi-Branch)</Badge>
+                    <Badge tone="success">{t('Semua Cabang (Multi-Branch)')}</Badge>
                   ) : (
                     <Badge tone="neutral">
                       {(item.branch?.name ??
                         item.branchScopes
                           ?.map((scope) => scope.branch?.name ?? scope.branchId.slice(0, 8))
-                          .join(', ')) || 'Single-Branch'}
+                          .join(', ')) || t('Single-Branch')}
                     </Badge>
                   )}
                 </div>
@@ -500,7 +502,7 @@ export function PackagesManagementView() {
             },
             {
               id: 'price',
-              header: 'Harga normal',
+              header: t('Harga normal'),
               cell: (item) => (
                 <div className="flex items-center gap-2" onClick={(event) => event.stopPropagation()}>
                   <span>{formatRupiah(item.priceRp)}</span>
@@ -508,11 +510,11 @@ export function PackagesManagementView() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Ubah harga ${item.name}`}
+                      aria-label={t('Ubah harga {name}', { name: item.name })}
                       leadingIcon={<Pencil className="size-4" aria-hidden="true" />}
                       onClick={() => setPricingPackage(item)}
                     >
-                      Ubah
+                      {t('Ubah')}
                     </Button>
                   )}
                 </div>
@@ -520,28 +522,28 @@ export function PackagesManagementView() {
             },
             {
               id: 'period',
-              header: 'Periode',
+              header: t('Periode'),
               cell: (item) => (
                 <span className="text-xs">
-                  {new Date(item.effectiveFrom).toLocaleDateString('id-ID')} –{' '}
+                  {new Date(item.effectiveFrom).toLocaleDateString(localeIntl(bahasa))} –{' '}
                   {item.effectiveUntil
-                    ? new Date(item.effectiveUntil).toLocaleDateString('id-ID')
-                    : 'tanpa batas'}
+                    ? new Date(item.effectiveUntil).toLocaleDateString(localeIntl(bahasa))
+                    : t('tanpa batas')}
                 </span>
               ),
             },
             {
               id: 'status',
-              header: 'Status',
+              header: t('Status'),
               cell: (item) => (
                 <div className="flex flex-wrap gap-1">
                   <Badge tone={isLiveOrActiveState(item.effectiveState) ? 'success' : 'neutral'}>
                     {packageStateLabel(item.effectiveState)}
                   </Badge>
-                  {item.livePromotion && <Badge tone="warning">Promo live</Badge>}
+                  {item.livePromotion && <Badge tone="warning">{t('Promo live')}</Badge>}
                   {jumlahTeman(item) > 0 && (
                     <Badge tone="neutral">
-                      {jumlahTeman(item) === 1 ? 'Bawa teman' : `Bawa ${jumlahTeman(item)} teman`}
+                      {jumlahTeman(item) === 1 ? t('Bawa teman') : t('Bawa {item} teman', { item: jumlahTeman(item) })}
                     </Badge>
                   )}
                 </div>
@@ -549,7 +551,7 @@ export function PackagesManagementView() {
             },
             {
               id: 'action',
-              header: 'Tindakan',
+              header: t('Tindakan'),
               className: 'whitespace-nowrap',
               cell: (item) => {
                 const isActive = item.effectiveState === 'ACTIVE' || item.status === 'ACTIVE';
@@ -563,34 +565,34 @@ export function PackagesManagementView() {
                       size="sm"
                       onClick={() => router.push(`/workspace/packages/${item.id}`)}
                     >
-                      Lihat detail
+                      {t('Lihat detail')}
                     </Button>
                     {canManage && (
                       <TableActionMenu
-                        label={`Pilihan tindakan untuk ${item.name}`}
+                        label={t('Pilihan tindakan untuk {name}', { name: item.name })}
                         items={[
                           {
                             id: 'edit',
-                            label: 'Edit paket',
+                            label: t('Edit paket'),
                             icon: <Pencil className="size-4" />,
                             onClick: () => setEditingPackage(item),
                           },
                           {
                             id: 'duplicate',
-                            label: 'Duplikasi konfigurasi',
+                            label: t('Duplikasi konfigurasi'),
                             icon: <Copy className="size-4" />,
                             onClick: () => duplicatePackage(item),
                           },
                           {
                             id: 'toggle',
-                            label: isActive ? 'Nonaktifkan' : 'Aktifkan kembali',
+                            label: isActive ? t('Nonaktifkan') : t('Aktifkan kembali'),
                             tone: isActive ? 'warning' : 'success',
                             disabled: busy,
                             onClick: () => void togglePackageState(item),
                           },
                           {
                             id: 'delete',
-                            label: 'Hapus paket',
+                            label: t('Hapus paket'),
                             icon: <Trash2 className="size-4" />,
                             tone: 'danger',
                             disabled: busy,
@@ -618,7 +620,7 @@ export function PackagesManagementView() {
                       <input
                         type="checkbox"
                         className="accent-dd-forest size-5 cursor-pointer"
-                        aria-label={`Pilih ${item.name}`}
+                        aria-label={t('Pilih {name}', { name: item.name })}
                         checked={terpilih.has(item.id)}
                         onChange={(event) => pilihSatu(item, event.target.checked)}
                       />
@@ -628,7 +630,7 @@ export function PackagesManagementView() {
                     <strong>{item.name}</strong>
                     {item.isShareable && (
                       <div className="mt-0.5">
-                        <Badge tone="success">Duet / Family</Badge>
+                        <Badge tone="success">{t('Duet / Family')}</Badge>
                       </div>
                     )}
                   </div>
@@ -638,14 +640,14 @@ export function PackagesManagementView() {
                 </div>
                 <div>
                   {item.isMultiBranch ? (
-                    <Badge tone="success">Semua Cabang (Multi-Branch)</Badge>
+                    <Badge tone="success">{t('Semua Cabang (Multi-Branch)')}</Badge>
                   ) : (
                     <span className="text-sm text-dd-muted">
                       {item.branch?.name ||
                         item.branchScopes
                           ?.map((scope) => scope.branch?.name)
                           .filter(Boolean)
-                          .join(', ') || 'Single-Branch'}
+                          .join(', ') || t('Single-Branch')}
                     </span>
                   )}
                 </div>
@@ -659,10 +661,10 @@ export function PackagesManagementView() {
                       <Button
                         variant="secondary"
                         size="sm"
-                        aria-label={`Ubah harga ${item.name}`}
+                        aria-label={t('Ubah harga {name}', { name: item.name })}
                         onClick={() => setPricingPackage(item)}
                       >
-                        Ubah harga
+                        {t('Ubah harga')}
                       </Button>
                     )}
                     <Button
@@ -670,34 +672,34 @@ export function PackagesManagementView() {
                       size="sm"
                       onClick={() => router.push(`/workspace/packages/${item.id}`)}
                     >
-                      Detail
+                      {t('Detail')}
                     </Button>
                     {canManage && (
                       <TableActionMenu
-                        label={`Pilihan tindakan untuk ${item.name}`}
+                        label={t('Pilihan tindakan untuk {name}', { name: item.name })}
                         items={[
                           {
                             id: 'edit',
-                            label: 'Edit paket',
+                            label: t('Edit paket'),
                             icon: <Pencil className="size-4" />,
                             onClick: () => setEditingPackage(item),
                           },
                           {
                             id: 'duplicate',
-                            label: 'Duplikasi konfigurasi',
+                            label: t('Duplikasi konfigurasi'),
                             icon: <Copy className="size-4" />,
                             onClick: () => duplicatePackage(item),
                           },
                           {
                             id: 'toggle',
-                            label: isActive ? 'Nonaktifkan' : 'Aktifkan kembali',
+                            label: isActive ? t('Nonaktifkan') : t('Aktifkan kembali'),
                             tone: isActive ? 'warning' : 'success',
                             disabled: busy,
                             onClick: () => void togglePackageState(item),
                           },
                           {
                             id: 'delete',
-                            label: 'Hapus paket',
+                            label: t('Hapus paket'),
                             icon: <Trash2 className="size-4" />,
                             tone: 'danger',
                             disabled: busy,
@@ -721,18 +723,18 @@ export function PackagesManagementView() {
         pageSize={ADMIN_PAGE_SIZE}
         hasPrevious={cursorHistory.length > 0}
         hasNext={Boolean(page.page.nextCursor)}
-        totalLabel={`${page.items.length.toLocaleString('id-ID')} dari ${totalPackages.toLocaleString('id-ID')} paket`}
+        totalLabel={t('{jumlah} dari {total} paket', { jumlah: page.items.length.toLocaleString('id-ID'), total: totalPackages.toLocaleString('id-ID') })}
         onPrevious={() => movePage('previous')}
         onNext={() => movePage('next')}
       />
       <Drawer
         open={createOpen}
         className="max-w-2xl"
-        title={duplicateTemplate ? 'Duplikasi paket' : 'Buat paket'}
+        title={duplicateTemplate ? t('Duplikasi paket') : t('Buat paket')}
         description={
           duplicateTemplate
-            ? `Duplikasi konfigurasi dari "${duplicateTemplate.name?.replace(' (Salinan)', '')}". Sesuaikan parameter lalu simpan sebagai paket baru.`
-            : 'Paket adalah katalog global dengan cakupan Studio/Cabang dan tipe kelas yang eksplisit.'
+            ? t('Duplikasi konfigurasi dari "{nilai}". Sesuaikan parameter lalu simpan sebagai paket baru.', { nilai: duplicateTemplate.name?.replace(' (Salinan)', '') ?? '' })
+            : t('Paket adalah katalog global dengan cakupan Studio/Cabang dan tipe kelas yang eksplisit.')
         }
         busy={busy}
         dirty={createDirty}
@@ -745,10 +747,10 @@ export function PackagesManagementView() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => void closeCreate()} disabled={busy}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button type="submit" form="package-create-form" loading={busy}>
-              {duplicateTemplate ? 'Simpan duplikasi paket' : 'Simpan paket'}
+              {duplicateTemplate ? t('Simpan duplikasi paket') : t('Simpan paket')}
             </Button>
           </div>
         }
@@ -767,11 +769,11 @@ export function PackagesManagementView() {
             const isDuplicate = Boolean(duplicateTemplate);
             const accepted = await feedback.confirm({
               tone: 'warning',
-              title: isDuplicate ? 'Buat paket hasil duplikasi?' : 'Buat paket baru?',
+              title: isDuplicate ? t('Buat paket hasil duplikasi?') : t('Buat paket baru?'),
               message: isDuplicate
-                ? 'Paket baru hasil duplikasi akan tersimpan sebagai konfigurasi aktif pada periode yang dipilih.'
-                : 'Paket akan tersimpan sebagai konfigurasi aktif pada periode yang dipilih.',
-              confirmLabel: isDuplicate ? 'Duplikasi paket' : 'Buat paket',
+                ? t('Paket baru hasil duplikasi akan tersimpan sebagai konfigurasi aktif pada periode yang dipilih.')
+                : t('Paket akan tersimpan sebagai konfigurasi aktif pada periode yang dipilih.'),
+              confirmLabel: isDuplicate ? t('Duplikasi paket') : t('Buat paket'),
             });
             if (!accepted) return;
             setBusy(true);
@@ -782,18 +784,18 @@ export function PackagesManagementView() {
               setDuplicateTemplate(null);
               feedback.showToast({
                 tone: 'success',
-                title: isDuplicate ? 'Paket berhasil diduplikasi' : 'Paket dibuat',
-                message: `${created.name} berhasil ditambahkan.`,
+                title: isDuplicate ? t('Paket berhasil diduplikasi') : t('Paket dibuat'),
+                message: t('{name} berhasil ditambahkan.', { name: created.name }),
               });
               router.push(`/workspace/packages/${created.id}`);
             } catch (error) {
               const message = await promotionFailure(
                 error,
-                'Gagal membuat paket. Periksa kelengkapan data, koneksi, atau wewenang akun lalu coba kembali.',
+                t('Gagal membuat paket. Periksa kelengkapan data, koneksi, atau wewenang akun lalu coba kembali.'),
               );
               feedback.showAlert({
                 tone: 'danger',
-                title: isDuplicate ? 'Duplikasi paket belum berhasil' : 'Paket belum dibuat',
+                title: isDuplicate ? t('Duplikasi paket belum berhasil') : t('Paket belum dibuat'),
                 message,
               });
             } finally {
@@ -824,8 +826,8 @@ export function PackagesManagementView() {
           setTerpilih(new Map());
           feedback.showToast({
             tone: 'success',
-            title: 'Maksimal teman tersimpan',
-            message: `${jumlah} paket diperbarui. Booking berikutnya langsung memakai angka baru.`,
+            title: t('Maksimal teman tersimpan'),
+            message: t('{jumlah} paket diperbarui. Booking berikutnya langsung memakai angka baru.', { jumlah }),
           });
           await load();
         }}
@@ -854,7 +856,7 @@ export function PackagesManagementView() {
         onClose={() => setLifecycle(null)}
         onDone={async (message) => {
           setLifecycle(null);
-          feedback.showToast({ tone: 'success', title: 'Paket diperbarui', message });
+          feedback.showToast({ tone: 'success', title: t('Paket diperbarui'), message });
           await load();
         }}
       />
@@ -879,6 +881,7 @@ function PackageCreateForm({
   onDirty(): void;
   onSubmit(command: Record<string, unknown>): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const [isMultiBranch, setIsMultiBranch] = useState(
     initialValues?.isMultiBranch !== undefined ? initialValues.isMultiBranch : true,
   );
@@ -956,11 +959,11 @@ function PackageCreateForm({
     >
       {initialValues && (
         <div className="rounded-dd-sm border border-dd-forest/20 bg-dd-forest/5 p-3 text-xs text-dd-forest">
-          <strong>Mode Duplikasi:</strong> Parameter konfigurasi disalin dari paket sebelumnya. Silakan sesuaikan Business Key, nama, masa berlaku, atau harga sebelum menyimpan.
+          <strong>{t('Mode Duplikasi:')}</strong>{' '}{t('Parameter konfigurasi disalin dari paket sebelumnya. Silakan sesuaikan Business Key, nama, masa berlaku, atau harga sebelum menyimpan.')}
         </div>
       )}
       <fieldset className="grid gap-3 rounded-dd-md border border-dd-line p-3">
-        <legend className="px-1 text-sm font-semibold">Tipe Akses Studio / Cabang</legend>
+        <legend className="px-1 text-sm font-semibold">{t('Tipe Akses Studio / Cabang')}</legend>
         <label className="flex items-start gap-2 text-sm cursor-pointer">
           <input
             type="radio"
@@ -973,9 +976,9 @@ function PackageCreateForm({
             className="mt-1 accent-dd-forest cursor-pointer size-4 shrink-0"
           />
           <div>
-            <span className="font-semibold text-dd-forest">Semua Cabang (Multi-Branch)</span>
+            <span className="font-semibold text-dd-forest">{t('Semua Cabang (Multi-Branch)')}</span>
             <p className="text-xs text-dd-muted">
-              Member dapat booking dan latihan di seluruh studio/cabang Daily Dose Pilates.
+              {t('Member dapat booking dan latihan di seluruh studio/cabang Daily Dose Pilates.')}
             </p>
           </div>
         </label>
@@ -994,16 +997,16 @@ function PackageCreateForm({
             className="mt-1 accent-dd-forest cursor-pointer size-4 shrink-0"
           />
           <div>
-            <span className="font-semibold text-dd-forest">Cabang Tertentu (Single-Branch)</span>
+            <span className="font-semibold text-dd-forest">{t('Cabang Tertentu (Single-Branch)')}</span>
             <p className="text-xs text-dd-muted">
-              Member hanya dapat booking dan latihan di cabang tertentu yang dipilih di bawah.
+              {t('Member hanya dapat booking dan latihan di cabang tertentu yang dipilih di bawah.')}
             </p>
           </div>
         </label>
 
         {!isMultiBranch && (
           <div className="mt-2 grid gap-2 border-t border-dd-line pt-2">
-            <p className="text-[13px] font-bold text-dd-muted">Pilih Cabang:</p>
+            <p className="text-[13px] font-bold text-dd-muted">{t('Pilih Cabang:')}</p>
             {branches.map((branch) => (
               <label className="flex items-center gap-2 text-sm cursor-pointer" key={branch.id}>
                 <input
@@ -1022,12 +1025,12 @@ function PackageCreateForm({
       </fieldset>
 
       <fieldset className="grid gap-2 rounded-dd-md border border-dd-line p-3">
-        <legend className="px-1 text-sm font-semibold">Cakupan Tipe Kelas</legend>
+        <legend className="px-1 text-sm font-semibold">{t('Cakupan Tipe Kelas')}</legend>
         {!isMultiBranch && selectedBranches.length === 0 ? (
-          <p className="text-sm text-dd-muted">Pilih Studio/Cabang terlebih dahulu.</p>
+          <p className="text-sm text-dd-muted">{t('Pilih Studio/Cabang terlebih dahulu.')}</p>
         ) : availableClassTypes.length === 0 ? (
           <p className="text-sm text-dd-danger">
-            Tidak ada tipe kelas yang tersedia untuk studio terpilih.
+            {t('Tidak ada tipe kelas yang tersedia untuk studio terpilih.')}
           </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -1056,7 +1059,7 @@ function PackageCreateForm({
         )}
       </fieldset>
       <fieldset className="grid gap-2 rounded-dd-md border border-dd-line p-3">
-        <legend className="px-1 text-sm font-semibold">Tipe Penggunaan Paket</legend>
+        <legend className="px-1 text-sm font-semibold">{t('Tipe Penggunaan Paket')}</legend>
         <label className="flex items-start gap-2 text-sm cursor-pointer">
           <input
             type="checkbox"
@@ -1066,9 +1069,9 @@ function PackageCreateForm({
             className="mt-1 accent-dd-forest cursor-pointer size-4 shrink-0 rounded"
           />
           <div>
-            <span className="font-semibold text-dd-forest">Bisa Dipakai Bersama (Family / Duet Package)</span>
+            <span className="font-semibold text-dd-forest">{t('Bisa Dipakai Bersama (Family / Duet Package)')}</span>
             <p className="text-xs text-dd-muted">
-              Jika dicentang, pembeli paket dapat mendaftarkan teman atau anggota keluarga untuk ikut memakai sisa sesi dari paket ini.
+              {t('Jika dicentang, pembeli paket dapat mendaftarkan teman atau anggota keluarga untuk ikut memakai sisa sesi dari paket ini.')}
             </p>
           </div>
         </label>
@@ -1084,7 +1087,7 @@ function PackageCreateForm({
         <div>
           <div className="flex items-center justify-between mb-1">
             <label htmlFor="input-businessKey" className="text-sm font-semibold text-dd-ink">
-              Business key
+              {t('Business key')}
             </label>
             <button
               type="button"
@@ -1092,13 +1095,13 @@ function PackageCreateForm({
               className="inline-flex items-center gap-1 text-xs font-semibold text-dd-forest hover:text-dd-forest/80 cursor-pointer"
             >
               <Sparkles className="size-3" />
-              <span>Generate Otomatis</span>
+              <span>{t('Generate Otomatis')}</span>
             </button>
           </div>
           <TextInput
             id="input-businessKey"
             name="businessKey"
-            placeholder="Contoh: PKG-10X-GROUP"
+            placeholder={t('Contoh: PKG-10X-GROUP')}
             value={businessKey}
             onChange={(e) => {
               setBusinessKey(e.target.value);
@@ -1110,8 +1113,8 @@ function PackageCreateForm({
         </div>
         <TextInput
           name="name"
-          label="Nama paket"
-          placeholder="Contoh: 10 Sessions Starter"
+          label={t('Nama paket')}
+          placeholder={t('Contoh: 10 Sessions Starter')}
           defaultValue={initialValues?.name ?? ''}
           required
         />
@@ -1121,39 +1124,39 @@ function PackageCreateForm({
           <TextInput
             key="sessionCount-perpanjangan"
             name="sessionCount"
-            label="Jumlah sesi"
+            label={t('Jumlah sesi')}
             type="number"
             value={0}
             readOnly
-            description="Paket perpanjangan selalu 0 sesi."
+            description={t('Paket perpanjangan selalu 0 sesi.')}
           />
         ) : (
           <TextInput
             key="sessionCount-biasa"
             name="sessionCount"
-            label="Jumlah sesi"
+            label={t('Jumlah sesi')}
             type="number"
             min={1}
-            placeholder="Contoh: 10"
+            placeholder={t('Contoh: 10')}
             defaultValue={initialValues?.sessionCount || ''}
             required
           />
         )}
         <TextInput
           name="durationDays"
-          label="Masa berlaku (hari)"
+          label={t('Masa berlaku (hari)')}
           type="number"
           min={1}
-          placeholder="Contoh: 60"
+          placeholder={t('Contoh: 60')}
           defaultValue={initialValues?.durationDays ?? ''}
           required
         />
         <TextInput
           name="priceRp"
-          label="Harga normal"
+          label={t('Harga normal')}
           type="number"
           min={1}
-          placeholder="Contoh: 2500000"
+          placeholder={t('Contoh: 2500000')}
           defaultValue={initialValues?.priceRp ?? ''}
           required
         />
@@ -1161,14 +1164,14 @@ function PackageCreateForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <TextInput
           name="effectiveFrom"
-          label="Mulai berlaku"
+          label={t('Mulai berlaku')}
           type="date"
           defaultValue={initialValues?.effectiveFrom ?? ''}
           required
         />
         <TextInput
           name="effectiveUntil"
-          label="Berakhir (opsional)"
+          label={t('Berakhir (opsional)')}
           type="date"
           defaultValue={initialValues?.effectiveUntil ?? ''}
         />
@@ -1176,8 +1179,8 @@ function PackageCreateForm({
       <MaksTemanInput defaultValue={initialValues ? jumlahTeman(initialValues) : 0} />
       <TextInput
         name="reason"
-        label="Alasan"
-        placeholder="Alasan pembuatan / audit log"
+        label={t('Alasan')}
+        placeholder={t('Alasan pembuatan / audit log')}
         minLength={3}
         defaultValue={initialValues?.reason ?? ''}
         required
@@ -1260,6 +1263,7 @@ export function UbahHargaModal({
   onClose(): void;
   onSaved(): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const [harga, setHarga] = useState('');
   const [alasan, setAlasan] = useState('');
@@ -1294,13 +1298,13 @@ export function UbahHargaModal({
       });
       feedback.showToast({
         tone: 'success',
-        title: 'Harga paket diperbarui',
-        message: `${pkg.name} kini ${formatRupiah(nilai)}.`,
+        title: t('Harga paket diperbarui'),
+        message: t('{name} kini {harga}.', { name: pkg.name, harga: formatRupiah(nilai) }),
       });
       onClose();
       await onSaved();
     } catch (cause) {
-      setError(await promotionFailure(cause, 'Harga belum tersimpan. Data mungkin berubah; muat ulang lalu coba lagi.'));
+      setError(await promotionFailure(cause, t('Harga belum tersimpan. Data mungkin berubah; muat ulang lalu coba lagi.')));
     } finally {
       setBusy(false);
     }
@@ -1309,35 +1313,35 @@ export function UbahHargaModal({
   return (
     <Modal
       open={Boolean(pkg)}
-      title={`Ubah harga ${pkg.name}`}
+      title={t('Ubah harga {name}', { name: pkg.name })}
       description={
         bisaUbahKomersialDiTempat(pkg)
-          ? 'Paket belum berlaku, jadi harganya langsung diganti.'
-          : 'Harga baru berlaku mulai hari ini sebagai revisi paket. Member yang sudah membeli tidak terpengaruh.'
+          ? t('Paket belum berlaku, jadi harganya langsung diganti.')
+          : t('Harga baru berlaku mulai hari ini sebagai revisi paket. Member yang sudah membeli tidak terpengaruh.')
       }
       busy={busy}
       onClose={onClose}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="secondary" disabled={busy} onClick={onClose}>
-            Batal
+            {t('Batal')}
           </Button>
           <Button loading={busy} disabled={!siap} onClick={() => void simpan()}>
-            Simpan harga
+            {t('Simpan harga')}
           </Button>
         </div>
       }
     >
       <div className="grid gap-3">
-        {error && <AlertBanner tone="danger" title="Harga belum tersimpan" message={error} onDismiss={() => setError('')} />}
+        {error && <AlertBanner tone="danger" title={t('Harga belum tersimpan')} message={error} onDismiss={() => setError('')} />}
         <TextInput
-          label="Harga normal (Rp)"
+          label={t('Harga normal (Rp)')}
           inputMode="numeric"
           value={harga}
           onChange={(event) => setHarga(event.target.value)}
-          description={`Sekarang ${formatRupiah(pkg.priceRp)}`}
+          description={t('Sekarang {priceRp}', { priceRp: formatRupiah(pkg.priceRp) })}
         />
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Pilihan cepat alasan">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('Pilihan cepat alasan')}>
           {ALASAN_UBAH_HARGA.map((teks) => (
             <button
               key={teks}
@@ -1350,16 +1354,16 @@ export function UbahHargaModal({
                   : 'border-dd-border-interactive bg-white text-dd-ink hover:border-dd-forest'
               }`}
             >
-              {teks}
+              {t(teks)}
             </button>
           ))}
         </div>
         <TextInput
-          label="Alasan perubahan"
+          label={t('Alasan perubahan')}
           value={alasan}
           minLength={3}
           onChange={(event) => setAlasan(event.target.value)}
-          description="Tercatat di riwayat harga paket."
+          description={t('Tercatat di riwayat harga paket.')}
         />
       </div>
     </Modal>
@@ -1377,6 +1381,7 @@ export function EditPackageModal({
   onClose(): void;
   onSaved(): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -1398,9 +1403,9 @@ export function EditPackageModal({
   const confirmDiscard = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan perubahan paket?',
-      message: 'Perubahan yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang perubahan',
+      title: t('Batalkan perubahan paket?'),
+      message: t('Perubahan yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang perubahan'),
     });
 
   const handleClose = async () => {
@@ -1415,8 +1420,8 @@ export function EditPackageModal({
     <Drawer
       open={open}
       className="max-w-2xl"
-      title={`Ubah Paket: ${pkg.name}`}
-      description="Perbarui informasi nama, masa berlaku, kuota sesi, atau harga paket."
+      title={t('Ubah Paket: {name}', { name: pkg.name })}
+      description={t('Perbarui informasi nama, masa berlaku, kuota sesi, atau harga paket.')}
       busy={busy}
       dirty={dirty}
       onDirtyClose={confirmDiscard}
@@ -1424,10 +1429,10 @@ export function EditPackageModal({
       footer={
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => void handleClose()} disabled={busy}>
-            Batal
+            {t('Batal')}
           </Button>
           <Button type="submit" form="package-edit-form" loading={busy}>
-            Simpan perubahan
+            {t('Simpan perubahan')}
           </Button>
         </div>
       }
@@ -1454,12 +1459,12 @@ export function EditPackageModal({
 
           const accepted = await feedback.confirm({
             tone: 'warning',
-            title: 'Simpan perubahan paket?',
+            title: t('Simpan perubahan paket?'),
             message:
               commercialChanged && !canEditCommercialInPlace
-                ? 'Perubahan harga/sesi akan dicatat sebagai revisi paket baru secara otomatis. Order lama tidak terpengaruh.'
-                : 'Perubahan metadata paket akan langsung disimpan pada katalog aktif.',
-            confirmLabel: 'Simpan perubahan',
+                ? t('Perubahan harga/sesi akan dicatat sebagai revisi paket baru secara otomatis. Order lama tidak terpengaruh.')
+                : t('Perubahan metadata paket akan langsung disimpan pada katalog aktif.'),
+            confirmLabel: t('Simpan perubahan'),
           });
           if (!accepted) return;
 
@@ -1479,8 +1484,8 @@ export function EditPackageModal({
             });
             feedback.showToast({
               tone: 'success',
-              title: 'Paket diperbarui',
-              message: `Perubahan paket ${name} berhasil disimpan.`,
+              title: t('Paket diperbarui'),
+              message: t('Perubahan paket {name} berhasil disimpan.', { name }),
             });
             setDirty(false);
             onClose();
@@ -1489,7 +1494,7 @@ export function EditPackageModal({
             setError(
               await promotionFailure(
                 cause,
-                'Gagal memperbarui paket. Data mungkin telah berubah atau input tidak valid.',
+                t('Gagal memperbarui paket. Data mungkin telah berubah atau input tidak valid.'),
               ),
             );
           } finally {
@@ -1497,26 +1502,26 @@ export function EditPackageModal({
           }
         }}
       >
-        {error && <AlertBanner tone="danger" title="Perubahan belum tersimpan" message={error} onDismiss={() => setError('')} />}
+        {error && <AlertBanner tone="danger" title={t('Perubahan belum tersimpan')} message={error} onDismiss={() => setError('')} />}
 
         <div className="rounded-dd-md border border-dd-line bg-dd-surface-muted/50 p-3 text-xs text-dd-muted">
-          Business Key:{' '}
-          <code className="font-mono font-semibold text-dd-ink">{pkg.businessKey}</code> · Status:{' '}
+          {t('Business Key:')}
+          <code className="font-mono font-semibold text-dd-ink">{pkg.businessKey}</code>{' '}{t('· Status:')}
           <strong className="font-semibold text-dd-forest">{packageStateLabel(pkg.effectiveState)}</strong>.
           {!canEditCommercialInPlace && (
             <p className="mt-1">
-              Catatan:{' '}
+              {t('Catatan:')}
               {isLiveOrActiveState(pkg.effectiveState)
-                ? 'Paket ini sudah aktif'
-                : 'Paket ini sudah melewati tanggal mulai atau memiliki transaksi'}
-              . Jika mengubah harga, kuota sesi, atau masa berlaku, sistem akan mencatatnya sebagai{' '}
-              <strong>revisi baru</strong> yang aman bagi member aktif.
+                ? t('Paket ini sudah aktif')
+                : t('Paket ini sudah melewati tanggal mulai atau memiliki transaksi')}
+              {t('. Jika mengubah harga, kuota sesi, atau masa berlaku, sistem akan mencatatnya sebagai')}
+              <strong>{t('revisi baru')}</strong>{' '}{t('yang aman bagi member aktif.')}
             </p>
           )}
         </div>
 
         <fieldset className="grid gap-2 rounded-dd-md border border-dd-line p-3">
-          <legend className="px-1 text-sm font-semibold">Tipe Penggunaan Paket</legend>
+          <legend className="px-1 text-sm font-semibold">{t('Tipe Penggunaan Paket')}</legend>
           <label className="flex items-start gap-2 text-sm cursor-pointer">
             <input
               type="checkbox"
@@ -1529,9 +1534,9 @@ export function EditPackageModal({
               className="mt-1 accent-dd-forest cursor-pointer size-4 shrink-0 rounded"
             />
             <div>
-              <span className="font-semibold text-dd-forest">Bisa Dipakai Bersama (Family / Duet Package)</span>
+              <span className="font-semibold text-dd-forest">{t('Bisa Dipakai Bersama (Family / Duet Package)')}</span>
               <p className="text-xs text-dd-muted">
-                Dapat didaftarkan anggota keluarga atau teman untuk memakai kuota sesi bersama.
+                {t('Dapat didaftarkan anggota keluarga atau teman untuk memakai kuota sesi bersama.')}
               </p>
             </div>
           </label>
@@ -1547,13 +1552,13 @@ export function EditPackageModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput
             name="name"
-            label="Nama paket"
+            label={t('Nama paket')}
             defaultValue={pkg.name}
             required
           />
           <TextInput
             name="priceRp"
-            label="Harga normal"
+            label={t('Harga normal')}
             type="number"
             min={1}
             defaultValue={pkg.priceRp}
@@ -1566,17 +1571,17 @@ export function EditPackageModal({
             <TextInput
               key="sessionCount-perpanjangan"
               name="sessionCount"
-              label="Jumlah sesi"
+              label={t('Jumlah sesi')}
               type="number"
               value={0}
               readOnly
-              description="Paket perpanjangan selalu 0 sesi."
+              description={t('Paket perpanjangan selalu 0 sesi.')}
             />
           ) : (
             <TextInput
               key="sessionCount-biasa"
               name="sessionCount"
-              label="Jumlah sesi"
+              label={t('Jumlah sesi')}
               type="number"
               min={1}
               defaultValue={pkg.sessionCount || ''}
@@ -1585,7 +1590,7 @@ export function EditPackageModal({
           )}
           <TextInput
             name="durationDays"
-            label="Masa berlaku (hari)"
+            label={t('Masa berlaku (hari)')}
             type="number"
             min={1}
             defaultValue={pkg.durationDays}
@@ -1596,14 +1601,14 @@ export function EditPackageModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput
             name="effectiveFrom"
-            label="Mulai berlaku"
+            label={t('Mulai berlaku')}
             type="date"
             defaultValue={pkg.effectiveFrom.slice(0, 10)}
             disabled
           />
           <TextInput
             name="effectiveUntil"
-            label="Berakhir (opsional)"
+            label={t('Berakhir (opsional)')}
             type="date"
             defaultValue={pkg.effectiveUntil ? pkg.effectiveUntil.slice(0, 10) : ''}
           />
@@ -1612,9 +1617,9 @@ export function EditPackageModal({
         <MaksTemanInput defaultValue={jumlahTeman(pkg)} />
         <TextInput
           name="reason"
-          label="Alasan perubahan (Audit Log)"
+          label={t('Alasan perubahan (Audit Log)')}
           minLength={3}
-          placeholder="Contoh: Pembaruan tarif sesi kuartal baru"
+          placeholder={t('Contoh: Pembaruan tarif sesi kuartal baru')}
           list="alasan-ubah-paket"
           required
         />
@@ -1630,6 +1635,7 @@ export function EditPackageModal({
 
 /** Centang jenis paket "Perpanjangan masa aktif" (dipakai form buat dan ubah paket). */
 function PerpanjanganCheckbox({ checked, onChange }: { checked: boolean; onChange(checked: boolean): void }) {
+  const { t } = useBahasa();
   return (
     <label className="flex min-h-[44px] items-start gap-2 text-sm cursor-pointer">
       <input
@@ -1640,12 +1646,9 @@ function PerpanjanganCheckbox({ checked, onChange }: { checked: boolean; onChang
         className="mt-1 accent-dd-forest cursor-pointer size-4 shrink-0 rounded"
       />
       <div>
-        <span className="font-semibold text-dd-forest">Perpanjangan masa aktif</span>
+        <span className="font-semibold text-dd-forest">{t('Perpanjangan masa aktif')}</span>
         <p className="text-xs text-dd-muted">
-          Paket tanpa sesi (jumlah sesi otomatis 0). Setelah lunas, masa aktif satu paket member yang
-          masih aktif bertambah sebanyak <strong>Masa berlaku</strong> paket ini (misalnya 30 atau 60
-          hari; kosong berarti 30 hari), paling banyak 3 kali per paket. Pembeli memilih paket yang
-          diperpanjang saat membeli.
+          {t('Paket tanpa sesi (jumlah sesi otomatis 0). Setelah lunas, masa aktif satu paket member yang masih aktif bertambah sebanyak')}{' '}<strong>{t('Masa berlaku')}</strong>{' '}{t('paket ini (misalnya 30 atau 60 hari; kosong berarti 30 hari), paling banyak 3 kali per paket. Pembeli memilih paket yang diperpanjang saat membeli.')}
         </p>
       </div>
     </label>
@@ -1660,17 +1663,18 @@ export function jumlahTeman(item: { bawaTeman?: boolean; maksTeman?: number }): 
 
 /** Isian jumlah teman per kelas; 0 berarti paket tidak boleh bawa teman. */
 function MaksTemanInput({ defaultValue }: { defaultValue: number }) {
+  const { t } = useBahasa();
   return (
     <TextInput
       name="maksTeman"
-      label="Maksimal teman per kelas"
+      label={t('Maksimal teman per kelas')}
       type="number"
       min={0}
       max={5}
       step={1}
       inputMode="numeric"
       defaultValue={String(defaultValue)}
-      description="Isi 0 bila paket tidak boleh bawa teman. Isi 2 supaya pemilik paket bisa datang bertiga. Setiap kursi teman memakai 1 sesi paket ini dan bisa ditambahkan admin dari roster atau oleh member saat booking."
+      description={t('Isi 0 bila paket tidak boleh bawa teman. Isi 2 supaya pemilik paket bisa datang bertiga. Setiap kursi teman memakai 1 sesi paket ini dan bisa ditambahkan admin dari roster atau oleh member saat booking.')}
       required
     />
   );

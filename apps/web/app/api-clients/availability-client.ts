@@ -1,5 +1,6 @@
 import { apiFetch } from '../lib/api-client';
 import { notifySessionFailure } from './session-client';
+import { tr } from '../lib/bahasa';
 
 export interface AvailabilityWindow {
   id: string;
@@ -113,10 +114,10 @@ export function availabilityFailure(error: unknown) {
       'Rentang waktu ini tumpang tindih dengan kelas yang sudah Anda ajar.',
     INVALID_STATE_TRANSITION: 'Ketersediaan yang sudah berakhir tidak dapat diubah atau ditarik.',
   };
-  if (code && messages[code]) return messages[code];
-  if (status === 403) return 'Permission yang sesuai diperlukan.';
-  if (status === 404) return messages.RESOURCE_NOT_FOUND;
-  if (status === 409) return messages.EFFECTIVE_PERIOD_OVERLAP;
-  if (status === 400 || status === 422) return messages.VALIDATION_ERROR;
-  return 'Layanan ketersediaan tidak dapat dijangkau. Periksa koneksi lalu coba lagi.';
+  if (code && messages[code]) return tr(messages[code]);
+  if (status === 403) return tr('Permission yang sesuai diperlukan.');
+  if (status === 404) return tr(messages.RESOURCE_NOT_FOUND!);
+  if (status === 409) return tr(messages.EFFECTIVE_PERIOD_OVERLAP!);
+  if (status === 400 || status === 422) return tr(messages.VALIDATION_ERROR!);
+  return tr('Layanan ketersediaan tidak dapat dijangkau. Periksa koneksi lalu coba lagi.');
 }

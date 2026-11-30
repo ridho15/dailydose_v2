@@ -7,6 +7,7 @@ import { SearchSelect, TextInput } from '../components/forms';
 import { Feedback } from '../ui';
 import type { CustomerDetail } from './customer-client';
 import { customerClient } from './customer-client';
+import { useBahasa } from '../lib/bahasa';
 
 export interface CustomerEditDrawerProps {
   open: boolean;
@@ -40,6 +41,7 @@ export function CustomerEditDrawer({
   canWrite = true,
   onSuccess,
 }: CustomerEditDrawerProps) {
+  const { t } = useBahasa();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -52,11 +54,11 @@ export function CustomerEditDrawer({
     const phoneE164 = String(data.get('phoneE164') || '').trim();
 
     if (!displayName) {
-      setError('Nama lengkap wajib diisi.');
+      setError(t('Nama lengkap wajib diisi.'));
       return;
     }
     if (!phoneE164) {
-      setError('Nomor WhatsApp wajib diisi.');
+      setError(t('Nomor WhatsApp wajib diisi.'));
       return;
     }
 
@@ -88,7 +90,7 @@ export function CustomerEditDrawer({
       await onSuccess(displayName);
       onClose();
     } catch (cause: any) {
-      setError(cause?.message || 'Perubahan profil belum dapat disimpan. Periksa kelengkapan data.');
+      setError(cause?.message || t('Perubahan profil belum dapat disimpan. Periksa kelengkapan data.'));
     } finally {
       setBusy(false);
     }
@@ -102,8 +104,8 @@ export function CustomerEditDrawer({
     <Drawer
       open={open}
       onClose={onClose}
-      title={`Edit Cepat: ${customer.displayName}`}
-      description="Perbarui identitas pribadi, alamat, studio utama, dan kontak darurat pelanggan."
+      title={t('Edit Cepat: {nama}', { nama: customer.displayName })}
+      description={t('Perbarui identitas pribadi, alamat, studio utama, dan kontak darurat pelanggan.')}
       className="max-w-xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4 py-2">
@@ -112,30 +114,30 @@ export function CustomerEditDrawer({
         <div className="grid gap-3 sm:grid-cols-2">
           <TextInput
             required
-            label="Nama Lengkap"
+            label={t('Nama Lengkap')}
             name="displayName"
             defaultValue={customer.displayName}
           />
           <TextInput
-            label="Username (ID Login)"
+            label={t('Username (ID Login)')}
             name="username"
             defaultValue={customer.username ?? ''}
-            placeholder="contoh: budi_santoso"
-            description="Digunakan untuk login member (3-30 karakter)."
+            placeholder={t('contoh: budi_santoso')}
+            description={t('Digunakan untuk login member (3-30 karakter).')}
           />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <TextInput
             type="email"
-            label="Email (Opsional)"
+            label={t('Email (Opsional)')}
             name="email"
             defaultValue={customer.email ?? ''}
-            placeholder="nama@email.com"
+            placeholder={t('nama@email.com')}
           />
           <TextInput
             required
-            label="Nomor WhatsApp / HP"
+            label={t('Nomor WhatsApp / HP')}
             name="phoneE164"
             defaultValue={customer.phoneE164 ?? ''}
           />
@@ -144,33 +146,29 @@ export function CustomerEditDrawer({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <SearchSelect
-              label="Home Studio / Cabang Utama"
+              label={t('Home Studio / Cabang Utama')}
               name="preferredBranchId"
               defaultValue={customer.preferredBranch?.id ?? ''}
-              placeholder="Belum ditentukan"
+              placeholder={t('Belum ditentukan')}
               options={branches.map((b) => ({
                 id: b.id,
                 label: b.name,
               }))}
             />
-            <p className="text-[11px] text-dd-muted leading-tight">
-              Studio utama untuk preferensi jadwal dan komunikasi. Hak akses latihan multi-cabang aktif secara otomatis mengikuti Paket Multi-Cabang atau Paket Bersama (Family/Duet) yang dimiliki member.
-            </p>
+            <p className="text-[11px] text-dd-muted leading-tight">{t('Studio utama untuk preferensi jadwal dan komunikasi. Hak akses latihan multi-cabang aktif secara otomatis mengikuti Paket Multi-Cabang atau Paket Bersama (Family/Duet) yang dimiliki member.')}</p>
           </div>
 
           <div className="grid gap-1.5">
-            <label className="text-xs font-bold text-dd-ink" htmlFor="gender-select">
-              Jenis Kelamin
-            </label>
+            <label className="text-xs font-bold text-dd-ink" htmlFor="gender-select">{t('Jenis Kelamin')}</label>
             <select
               id="gender-select"
               name="genderCode"
               defaultValue={customer.profile?.gender ?? customer.profile?.genderCode ?? ''}
               className="w-full rounded-dd-md border border-dd-line bg-white px-3 py-2 text-sm text-dd-ink outline-none focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15"
             >
-              <option value="">Pilih Jenis Kelamin</option>
-              <option value="FEMALE">Perempuan</option>
-              <option value="MALE">Laki-laki</option>
+              <option value="">{t('Pilih Jenis Kelamin')}</option>
+              <option value="FEMALE">{t('Perempuan')}</option>
+              <option value="MALE">{t('Laki-laki')}</option>
             </select>
           </div>
         </div>
@@ -178,27 +176,27 @@ export function CustomerEditDrawer({
         <div className="grid gap-3 sm:grid-cols-2">
           <TextInput
             type="date"
-            label="Tanggal Lahir"
+            label={t('Tanggal Lahir')}
             name="birthDate"
             defaultValue={birthDateValue}
           />
           <TextInput
-            label="Alamat Domisili"
+            label={t('Alamat Domisili')}
             name="address"
             defaultValue={customer.profile?.address ?? ''}
-            placeholder="Alamat lengkap tempat tinggal"
+            placeholder={t('Alamat lengkap tempat tinggal')}
           />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <TextInput
-            label="Nama Kontak Darurat"
+            label={t('Nama Kontak Darurat')}
             name="emergencyContactName"
             defaultValue={customer.profile?.emergencyContactName ?? ''}
-            placeholder="Nama keluarga / rekan"
+            placeholder={t('Nama keluarga / rekan')}
           />
           <TextInput
-            label="Nomor Kontak Darurat"
+            label={t('Nomor Kontak Darurat')}
             name="emergencyContactPhone"
             defaultValue={customer.profile?.emergencyContactPhone ?? ''}
             placeholder="08123456789"
@@ -206,9 +204,9 @@ export function CustomerEditDrawer({
         </div>
 
         <TextInput
-          label="Catatan perubahan (opsional)"
+          label={t('Catatan perubahan (opsional)')}
           name="reason"
-          placeholder="Contoh: Pembaruan data demografi dan kontak"
+          placeholder={t('Contoh: Pembaruan data demografi dan kontak')}
         />
 
         <div className="flex justify-end gap-2 pt-3 border-t border-dd-line">
@@ -217,12 +215,8 @@ export function CustomerEditDrawer({
             variant="secondary"
             disabled={busy}
             onClick={onClose}
-          >
-            Batal
-          </Button>
-          <Button type="submit" loading={busy} disabled={!canWrite}>
-            Simpan Perubahan Profil
-          </Button>
+          >{t('Batal')}</Button>
+          <Button type="submit" loading={busy} disabled={!canWrite}>{t('Simpan Perubahan Profil')}</Button>
         </div>
       </form>
     </Drawer>

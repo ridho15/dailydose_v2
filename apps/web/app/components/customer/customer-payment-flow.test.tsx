@@ -195,7 +195,7 @@ describe('customer payment proof preview', () => {
     // Switch to QRIS tab
     await user.click(screen.getByRole('tab', { name: /QRIS Instan/ }));
     expect(screen.getByText('Scan QRIS Instan')).toBeVisible();
-    expect(screen.getByLabelText('QRIS Code Daily Dose Pilates')).toBeInTheDocument();
+    expect(screen.getByLabelText('Kode QRIS Daily Dose Pilates')).toBeInTheDocument();
     expect(screen.getByText('Nominal Otomatis Terdeteksi')).toBeVisible();
     expect(screen.getByRole('link', { name: /Konfirmasi via WhatsApp CS/i })).toHaveAttribute(
       'href',

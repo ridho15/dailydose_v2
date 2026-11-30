@@ -37,6 +37,7 @@ import {
   TextInput,
 } from '../components/forms';
 import { pageOffset } from '../lib/pagination';
+import { bahasaAktif, localeIntl, tr, useBahasa } from '../lib/bahasa';
 
 const emptySummary: AssignmentManagementSummary = { total: 0, active: 0, ended: 0 };
 
@@ -65,6 +66,7 @@ export function AssignmentsView({
   activeBranchId?: string;
   access?: { canRead: boolean; canManage: boolean };
 }) {
+  const { t } = useBahasa();
   const [contextBranchId] = useActiveBranchState();
   const branchId = activeBranchId ?? contextBranchId;
   const sessionContext = useSessionContext();
@@ -118,8 +120,8 @@ export function AssignmentsView({
   }, [load, filters.q]);
 
   const scopeLabel = branchId
-    ? (branches.find((branch) => branch.id === branchId)?.name ?? 'Cabang aktif')
-    : 'Semua cabang yang diizinkan';
+    ? (branches.find((branch) => branch.id === branchId)?.name ?? t('Cabang aktif'))
+    : t('Semua cabang yang diizinkan');
 
   const resetPage = (next: Omit<AssignmentFilters, 'branchId' | 'cursor'>) => {
     setFilters(next);
@@ -138,7 +140,7 @@ export function AssignmentsView({
     () => [
       {
         id: 'user',
-        header: 'Pengguna',
+        header: t('Pengguna'),
         cell: (item: AssignmentManagementItem) => (
           <div>
             <strong className="block">{item.user.displayName}</strong>
@@ -150,36 +152,36 @@ export function AssignmentsView({
       },
       {
         id: 'branch',
-        header: 'Cabang',
+        header: t('Cabang'),
         cell: (item: AssignmentManagementItem) => <span>{item.branch.name}</span>,
       },
       {
         id: 'type',
-        header: 'Penugasan',
-        cell: (item: AssignmentManagementItem) => typeLabel[item.assignmentType],
+        header: t('Penugasan'),
+        cell: (item: AssignmentManagementItem) => t(typeLabel[item.assignmentType]),
       },
       {
         id: 'period',
-        header: 'Periode',
+        header: t('Periode'),
         cell: (item: AssignmentManagementItem) => (
           <span className="whitespace-nowrap">
             {formatAssignmentDate(item.activeFrom)} –{' '}
-            {item.activeUntil ? formatAssignmentDate(item.activeUntil) : 'Tanpa akhir'}
+            {item.activeUntil ? formatAssignmentDate(item.activeUntil) : t('Tanpa akhir')}
           </span>
         ),
       },
       {
         id: 'status',
-        header: 'Status',
+        header: t('Status'),
         cell: (item: AssignmentManagementItem) => (
           <Badge tone={item.status === 'ACTIVE' ? 'success' : 'neutral'}>
-            {item.status === 'ACTIVE' ? 'Aktif' : 'Berakhir'}
+            {item.status === 'ACTIVE' ? t('Aktif') : t('Berakhir')}
           </Badge>
         ),
       },
       {
         id: 'action',
-        header: <span className="sr-only">Tindakan</span>,
+        header: <span className="sr-only">{t('Tindakan')}</span>,
         className: 'text-right',
         cell: (item: AssignmentManagementItem) =>
           item.status === 'ACTIVE' && canManage ? (
@@ -190,21 +192,19 @@ export function AssignmentsView({
                 event.stopPropagation();
                 setEnding(item);
               }}
-            >
-              Akhiri
-            </Button>
+            >{t('Akhiri')}</Button>
           ) : null,
       },
     ],
-    [canManage],
+    [canManage, t],
   );
 
   if (sessionContext && sessionContext.status === 'loading')
     return (
       <AdminPageState
         kind="error"
-        title="Memuat konteks akses"
-        description="Izin dan cakupan cabang sedang diperiksa."
+        title={t('Memuat konteks akses')}
+        description={t('Izin dan cakupan cabang sedang diperiksa.')}
       />
     );
   if (!canRead) return <AdminPageState kind="forbidden" />;
@@ -212,9 +212,9 @@ export function AssignmentsView({
   return (
     <div className="grid gap-5">
       <AdminPageHeader
-        title="Penugasan"
+        title={t('Penugasan')}
         titleId="assignment-title"
-        description="Kelola periode Owner dan Instruktur. Pembacaan dan pembuatan penugasan dapat dilakukan untuk cabang spesifik secara mandiri atau mengikuti filter topbar."
+        description={t('Kelola periode Owner dan Instruktur. Pembacaan dan pembuatan penugasan dapat dilakukan untuk cabang spesifik secara mandiri atau mengikuti filter topbar.')}
         actions={
           <>
             <Button
@@ -223,44 +223,38 @@ export function AssignmentsView({
               leadingIcon={<RefreshCw className="size-4" aria-hidden="true" />}
               onClick={() => void load()}
               disabled={loading}
-            >
-              Segarkan
-            </Button>
+            >{t('Segarkan')}</Button>
             <Button
               type="button"
               leadingIcon={<Plus className="size-4" aria-hidden="true" />}
               onClick={() => setCreateOpen(true)}
               disabled={!canManage || (!branchId && branches.length === 0)}
-              title={!canManage ? 'Akun ini tidak memiliki izin untuk mengelola penugasan' : undefined}
-            >
-              Buat penugasan
-            </Button>
+              title={!canManage ? t('Akun ini tidak memiliki izin untuk mengelola penugasan') : undefined}
+            >{t('Buat penugasan')}</Button>
           </>
         }
       />
 
       {!branchId && canManage && (
-        <Panel className="border-dd-brass/40 bg-dd-brass-soft/35 p-4 text-sm text-dd-warning">
-          Mode semua cabang menampilkan data seluruh lokasi. Untuk membuat penugasan baru, klik 'Buat penugasan' dan tentukan cabang target langsung di dalam formulir.
-        </Panel>
+        <Panel className="border-dd-brass/40 bg-dd-brass-soft/35 p-4 text-sm text-dd-warning">{t('Mode semua cabang menampilkan data seluruh lokasi. Untuk membuat penugasan baru, klik \'Buat penugasan\' dan tentukan cabang target langsung di dalam formulir.')}</Panel>
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Total penugasan" value={summary.total.toLocaleString('id-ID')} />
-        <StatCard label="Aktif" value={summary.active.toLocaleString('id-ID')} tone="success" />
-        <StatCard label="Berakhir" value={summary.ended.toLocaleString('id-ID')} />
+        <StatCard label={t('Total penugasan')} value={summary.total.toLocaleString('id-ID')} />
+        <StatCard label={t('Aktif')} value={summary.active.toLocaleString('id-ID')} tone="success" />
+        <StatCard label={t('Berakhir')} value={summary.ended.toLocaleString('id-ID')} />
       </div>
 
       <FilterBar>
         <SearchInput
-          label="Cari pengguna atau cabang"
-          placeholder="Nama, telepon, atau cabang"
+          label={t('Cari pengguna atau cabang')}
+          placeholder={t('Nama, telepon, atau cabang')}
           value={filters.q ?? ''}
           onChange={(event) => resetPage({ ...filters, q: event.target.value || undefined })}
           wrapperClassName="min-w-64 flex-1"
         />
         <SelectInput
-          label="Tipe penugasan"
+          label={t('Tipe penugasan')}
           value={filters.type ?? ''}
           onChange={(event) =>
             resetPage({
@@ -270,12 +264,12 @@ export function AssignmentsView({
           }
           wrapperClassName="min-w-44"
         >
-          <option value="">Semua tipe</option>
-          <option value="OWNER">Owner cabang</option>
-          <option value="INSTRUCTOR">Instruktur</option>
+          <option value="">{t('Semua tipe')}</option>
+          <option value="OWNER">{t('Owner cabang')}</option>
+          <option value="INSTRUCTOR">{t('Instruktur')}</option>
         </SelectInput>
         <SelectInput
-          label="Status"
+          label={t('Status')}
           value={filters.status ?? ''}
           onChange={(event) =>
             resetPage({
@@ -285,14 +279,12 @@ export function AssignmentsView({
           }
           wrapperClassName="min-w-40"
         >
-          <option value="">Semua status</option>
-          <option value="ACTIVE">Aktif</option>
-          <option value="ENDED">Berakhir</option>
+          <option value="">{t('Semua status')}</option>
+          <option value="ACTIVE">{t('Aktif')}</option>
+          <option value="ENDED">{t('Berakhir')}</option>
         </SelectInput>
         {(filters.q || filters.type || filters.status) && (
-          <Button type="button" variant="ghost" onClick={() => resetPage({})}>
-            Reset filter
-          </Button>
+          <Button type="button" variant="ghost" onClick={() => resetPage({})}>{t('Reset filter')}</Button>
         )}
       </FilterBar>
 
@@ -302,9 +294,9 @@ export function AssignmentsView({
             failure === 'FORBIDDEN' ? 'forbidden' : failure === 'STALE_VERSION' ? 'stale' : 'error'
           }
           description={
-            failureDetail ? `${failureCopy[failure]} (${failureDetail})` : failureCopy[failure]
+            failureDetail ? `${t(failureCopy[failure])} (${failureDetail})` : t(failureCopy[failure])
           }
-          action={<Button onClick={() => void load()}>Coba lagi</Button>}
+          action={<Button onClick={() => void load()}>{t('Coba lagi')}</Button>}
         />
       ) : (
         <>
@@ -314,8 +306,8 @@ export function AssignmentsView({
             columns={columns}
             rowKey={(item) => item.id}
             loading={loading}
-            emptyTitle="Belum ada penugasan"
-            emptyDescription="Tidak ada penugasan yang sesuai dengan cakupan dan filter saat ini."
+            emptyTitle={t('Belum ada penugasan')}
+            emptyDescription={t('Tidak ada penugasan yang sesuai dengan cakupan dan filter saat ini.')}
             mobileCard={(item) => (
               <div className="grid gap-3">
                 <div className="flex items-start justify-between gap-3">
@@ -324,24 +316,22 @@ export function AssignmentsView({
                     <span className="text-sm text-dd-muted">{item.branch.name}</span>
                   </div>
                   <Badge tone={item.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                    {item.status === 'ACTIVE' ? 'Aktif' : 'Berakhir'}
+                    {item.status === 'ACTIVE' ? t('Aktif') : t('Berakhir')}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <span>
-                    <span className="block text-xs text-dd-muted">Tipe</span>
-                    {typeLabel[item.assignmentType]}
+                    <span className="block text-xs text-dd-muted">{t('Tipe')}</span>
+                    {t(typeLabel[item.assignmentType])}
                   </span>
                   <span>
-                    <span className="block text-xs text-dd-muted">Periode</span>
+                    <span className="block text-xs text-dd-muted">{t('Periode')}</span>
                     {formatAssignmentDate(item.activeFrom)} –{' '}
-                    {item.activeUntil ? formatAssignmentDate(item.activeUntil) : 'Tanpa akhir'}
+                    {item.activeUntil ? formatAssignmentDate(item.activeUntil) : t('Tanpa akhir')}
                   </span>
                 </div>
                 {item.status === 'ACTIVE' && canManage && (
-                  <Button type="button" variant="secondary" onClick={() => setEnding(item)}>
-                    Akhiri penugasan
-                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => setEnding(item)}>{t('Akhiri penugasan')}</Button>
                 )}
               </div>
             )}
@@ -349,7 +339,7 @@ export function AssignmentsView({
           <Pagination
             hasPrevious={cursorHistory.length > 0}
             hasNext={Boolean(nextCursor)}
-            totalLabel={`${summary.total.toLocaleString('id-ID')} penugasan`}
+            totalLabel={t('{n} penugasan', { n: summary.total.toLocaleString('id-ID') })}
             currentPage={cursorHistory.length + 1}
             onPrevious={() => {
               const previous = cursorHistory.at(-1);
@@ -382,8 +372,8 @@ export function AssignmentsView({
           setSelectedUser(undefined);
           feedback?.showToast({
             tone: 'success',
-            title: 'Penugasan dibuat',
-            message: 'Penugasan baru telah dicatat dan diaudit.',
+            title: t('Penugasan dibuat'),
+            message: t('Penugasan baru telah dicatat dan diaudit.'),
           });
           await load();
         }}
@@ -399,8 +389,8 @@ export function AssignmentsView({
           setEnding(undefined);
           feedback?.showToast({
             tone: 'success',
-            title: 'Penugasan diakhiri',
-            message: 'Perubahan periode telah dicatat dalam audit.',
+            title: t('Penugasan diakhiri'),
+            message: t('Perubahan periode telah dicatat dalam audit.'),
           });
           await load();
         }}
@@ -433,6 +423,7 @@ function CreateAssignmentDrawer({
   onCreated(): Promise<void>;
   onFailure(error: unknown): void;
 }) {
+  const { t } = useBahasa();
   const feedback = useOptionalAppFeedback();
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -454,9 +445,9 @@ function CreateAssignmentDrawer({
   const confirmDiscard = () =>
     feedback?.confirm({
       tone: 'warning',
-      title: 'Batalkan penugasan?',
-      message: 'Pengguna dan periode yang dipilih akan dikosongkan.',
-      confirmLabel: 'Buang input',
+      title: t('Batalkan penugasan?'),
+      message: t('Pengguna dan periode yang dipilih akan dikosongkan.'),
+      confirmLabel: t('Buang input'),
     }) ?? Promise.resolve(true);
   const cancel = async () => {
     if (!hasChanges || (await confirmDiscard())) {
@@ -477,7 +468,7 @@ function CreateAssignmentDrawer({
   return (
     <Drawer
       open={open}
-      title="Buat penugasan"
+      title={t('Buat penugasan')}
       busy={busy}
       dirty={hasChanges}
       onDirtyClose={confirmDiscard}
@@ -488,18 +479,14 @@ function CreateAssignmentDrawer({
       }}
       footer={
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => void cancel()}>
-            Batal
-          </Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => void cancel()}>{t('Batal')}</Button>
           <Button
             type="submit"
             form="assignment-create-form"
             loading={busy}
             leadingIcon={<UserRoundCheck className="size-4" aria-hidden="true" />}
             disabled={!selectedUser || !effectiveBranchId}
-          >
-            Buat penugasan
-          </Button>
+          >{t('Buat penugasan')}</Button>
         </div>
       }
     >
@@ -514,9 +501,9 @@ function CreateAssignmentDrawer({
           const assignmentType = String(data.get('assignmentType')) as AssignmentType;
           const confirmed =
             (await feedback?.confirm({
-              title: 'Buat penugasan?',
-              message: `${selectedUser.label} akan memperoleh penugasan ${typeLabel[assignmentType]} pada ${targetBranchName}.`,
-              confirmLabel: 'Buat penugasan',
+              title: t('Buat penugasan?'),
+              message: t('{nama} akan memperoleh penugasan {tipe} pada {cabang}.', { nama: selectedUser.label, tipe: t(typeLabel[assignmentType]), cabang: targetBranchName }),
+              confirmLabel: t('Buat penugasan'),
             })) ?? true;
           if (!confirmed) return;
           setBusy(true);
@@ -541,12 +528,12 @@ function CreateAssignmentDrawer({
       >
         {branches.length > 0 ? (
           <SearchSelect
-            label="Cabang Penugasan"
+            label={t('Cabang Penugasan')}
             name="branchId"
             required
             clearable={false}
             value={effectiveBranchId}
-            placeholder="Pilih cabang penugasan"
+            placeholder={t('Pilih cabang penugasan')}
             options={branches.map((b) => ({
               id: b.id,
               label: b.name,
@@ -558,29 +545,28 @@ function CreateAssignmentDrawer({
             }}
           />
         ) : (
-          <Panel className="bg-dd-surface-muted p-4 text-sm text-dd-muted">
-            Cakupan cabang: <strong className="text-dd-ink">{targetBranchName}</strong>
+          <Panel className="bg-dd-surface-muted p-4 text-sm text-dd-muted">{t('Cakupan cabang:')}{' '}<strong className="text-dd-ink">{targetBranchName}</strong>
           </Panel>
         )}
         <AsyncSearchSelect
-          label="Pengguna"
+          label={t('Pengguna')}
           value={selectedUser?.id ?? ''}
           selectedOption={selectedUser}
           loadOptions={lookup}
           onChange={(_id, option) => onSelectedUser(option)}
-          placeholder="Ketik minimal 2 karakter"
+          placeholder={t('Ketik minimal 2 karakter')}
         />
-        <SelectInput label="Tipe penugasan" name="assignmentType" defaultValue="INSTRUCTOR">
-          <option value="INSTRUCTOR">Instruktur</option>
-          <option value="OWNER">Owner cabang</option>
+        <SelectInput label={t('Tipe penugasan')} name="assignmentType" defaultValue="INSTRUCTOR">
+          <option value="INSTRUCTOR">{t('Instruktur')}</option>
+          <option value="OWNER">{t('Owner cabang')}</option>
         </SelectInput>
-        <DateInput label="Aktif mulai" name="activeFrom" required />
+        <DateInput label={t('Aktif mulai')} name="activeFrom" required />
         <DateInput
-          label="Aktif sampai"
-          description="Opsional. Tanggal akhir bersifat eksklusif."
+          label={t('Aktif sampai')}
+          description={t('Opsional. Tanggal akhir bersifat eksklusif.')}
           name="activeUntil"
         />
-        <Textarea label="Alasan" name="reason" minLength={3} maxLength={500} required />
+        <Textarea label={t('Alasan')} name="reason" minLength={3} maxLength={500} required />
       </form>
     </Drawer>
   );
@@ -601,6 +587,7 @@ function EndAssignmentDialog({
   onEnded(): Promise<void>;
   onFailure(error: unknown): void;
 }) {
+  const { t } = useBahasa();
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -615,9 +602,9 @@ function EndAssignmentDialog({
   const confirmDiscard = () =>
     feedback?.confirm({
       tone: 'warning',
-      title: 'Batalkan akhir penugasan?',
-      message: 'Waktu efektif dan alasan yang belum diproses akan hilang.',
-      confirmLabel: 'Buang perubahan',
+      title: t('Batalkan akhir penugasan?'),
+      message: t('Waktu efektif dan alasan yang belum diproses akan hilang.'),
+      confirmLabel: t('Buang perubahan'),
     }) ?? Promise.resolve(true);
   const cancel = async () => {
     if (!dirty || (await confirmDiscard())) {
@@ -629,8 +616,8 @@ function EndAssignmentDialog({
   return (
     <DestructiveDialog
       open={Boolean(item)}
-      title="Akhiri penugasan"
-      impact={`Akses ${item ? typeLabel[item.assignmentType] : ''} berhenti pada awal tanggal efektif.`}
+      title={t('Akhiri penugasan')}
+      impact={t('Akses {tipe} berhenti pada awal tanggal efektif.', { tipe: item ? t(typeLabel[item.assignmentType]) : '' })}
       scope={item?.branch.name}
       busy={busy}
       dirty={dirty}
@@ -642,12 +629,8 @@ function EndAssignmentDialog({
       }}
       footer={
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => void cancel()}>
-            Batal
-          </Button>
-          <Button type="submit" form="assignment-end-form" variant="danger" loading={busy}>
-            Akhiri penugasan
-          </Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => void cancel()}>{t('Batal')}</Button>
+          <Button type="submit" form="assignment-end-form" variant="danger" loading={busy}>{t('Akhiri penugasan')}</Button>
         </div>
       }
     >
@@ -666,16 +649,16 @@ function EndAssignmentDialog({
           const trimmedReason = rawReason.trim();
 
           if (trimmedReason.length < 3) {
-            setDialogError('Alasan pengakhiran penugasan wajib diisi minimal 3 karakter (tidak boleh hanya spasi).');
+            setDialogError(t('Alasan pengakhiran penugasan wajib diisi minimal 3 karakter (tidak boleh hanya spasi).'));
             return;
           }
 
           const confirmed =
             (await feedback?.confirm({
               tone: 'danger',
-              title: 'Konfirmasi akhir penugasan',
-              message: `Penugasan ${item.user.displayName} pada ${item.branch.name} akan diakhiri dan dicatat dalam audit.`,
-              confirmLabel: 'Akhiri penugasan',
+              title: t('Konfirmasi akhir penugasan'),
+              message: t('Penugasan {nama} pada {cabang} akan diakhiri dan dicatat dalam audit.', { nama: item.user.displayName, cabang: item.branch.name }),
+              confirmLabel: t('Akhiri penugasan'),
             })) ?? true;
           if (!confirmed) return;
           setBusy(true);
@@ -692,7 +675,7 @@ function EndAssignmentDialog({
             await onEnded();
           } catch (error) {
             const detail = assignmentFailureDetail(error);
-            setDialogError(detail ?? 'Gagal mengakhiri penugasan. Periksa kembali alasan dan periode tindakan.');
+            setDialogError(detail ?? t('Gagal mengakhiri penugasan. Periksa kembali alasan dan periode tindakan.'));
           } finally {
             setBusy(false);
           }
@@ -703,14 +686,14 @@ function EndAssignmentDialog({
             {dialogError}
           </div>
         )}
-        <TextInput label="Efektif berakhir" name="effectiveAt" type="datetime-local" required />
+        <TextInput label={t('Efektif berakhir')} name="effectiveAt" type="datetime-local" required />
         <Textarea 
-          label="Alasan" 
+          label={t('Alasan')} 
           name="reason" 
           minLength={3} 
           maxLength={500} 
           required 
-          placeholder="Tuliskan alasan pengakhiran penugasan secara jelas..."
+          placeholder={t('Tuliskan alasan pengakhiran penugasan secara jelas...')}
         />
       </form>
     </DestructiveDialog>
@@ -718,8 +701,8 @@ function EndAssignmentDialog({
 }
 
 export function formatAssignmentDate(value?: string | null) {
-  if (!value) return 'Tanggal tidak tersedia';
+  if (!value) return tr('Tanggal tidak tersedia');
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/u.test(value) ? `${value}T00:00:00Z` : value);
-  if (Number.isNaN(date.getTime())) return 'Tanggal tidak tersedia';
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+  if (Number.isNaN(date.getTime())) return tr('Tanggal tidak tersedia');
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
 }

@@ -2,12 +2,13 @@ import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional }
 import { AutoCancelService } from '../classes/auto-cancel.service';
 import { PesanOtomatisMemberService } from '../notifications/pesan-otomatis-member.service';
 import { InstrukturTerlambatService } from '../notifications/instruktur-terlambat.service';
-import { PemberitahuanSuperOwnerService } from '../notifications/pemberitahuan-super-owner.service';
+import { PemberitahuanSuperOwnerService, pemberitahuanTeks } from '../notifications/pemberitahuan-super-owner.service';
 import { ClassSlotService } from '../classes/slot-kelas.service';
 import { PrismaService } from '../database/prisma.service';
 import { KirimQrService } from '../notifications/kirim-qr.service';
 import { ReminderScheduleService } from '../notifications/reminder-schedule.service';
 import { PaymentExpirationWorkerService } from '../packages/payment-expiration-worker';
+import { teks } from '../bahasa/bahasa';
 
 export type SchedulerJobName =
   | 'expire-orders'
@@ -240,8 +241,13 @@ export class SchedulerService implements OnApplicationBootstrap, OnModuleDestroy
     await this.superOwner
       .kirim({
         kunci: `JOB_GAGAL:${job.name}:${r.sejak}`,
-        judul: 'Pekerjaan otomatis gagal',
-        isi: `"${job.label}" gagal ${r.jumlah} kali berturut-turut (galat ${galat}). Cek halaman Kesehatan Sistem dan log server; hubungi pengembang bila berlanjut.`,
+        ...pemberitahuanTeks(
+          teks('Pekerjaan otomatis gagal'),
+          teks(
+          '"{pekerjaan}" gagal {jumlah} kali berturut-turut (galat {galat}). Cek halaman Kesehatan Sistem dan log server; hubungi pengembang bila berlanjut.',
+            { pekerjaan: job.label, jumlah: r.jumlah, galat },
+          ),
+        ),
         kategori: 'SYSTEM',
         href: '/workspace',
         payload: { job: job.name, galat },
@@ -256,8 +262,13 @@ export class SchedulerService implements OnApplicationBootstrap, OnModuleDestroy
     await this.superOwner
       .kirim({
         kunci: `JOB_PULIH:${job.name}:${r.sejak}`,
-        judul: 'Pekerjaan otomatis pulih',
-        isi: `"${job.label}" berjalan normal lagi setelah gagal ${r.jumlah} kali berturut-turut.`,
+        ...pemberitahuanTeks(
+          teks('Pekerjaan otomatis pulih'),
+          teks('"{pekerjaan}" berjalan normal lagi setelah gagal {jumlah} kali berturut-turut.', {
+            pekerjaan: job.label,
+            jumlah: r.jumlah,
+          }),
+        ),
         kategori: 'SYSTEM',
         href: '/workspace',
         payload: { job: job.name },

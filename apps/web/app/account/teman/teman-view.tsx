@@ -191,7 +191,7 @@ export function TemanView({ client = browserSosialClient, tabAwal }: { client?: 
                   onClick={() => void aksi('tampil', () => client.aturTampil(!data.tampil), data.tampil ? t('Anda tidak lagi terlihat oleh member lain.') : t('Sekarang member sekelas bisa melihat Anda.'))}
                   className={`relative inline-flex h-11 w-[68px] shrink-0 items-center rounded-full border-2 transition-colors motion-reduce:transition-none ${data.tampil ? 'border-dd-forest bg-dd-forest' : 'border-dd-border-interactive bg-dd-surface-muted'}`}
                 >
-                  <span className="sr-only">{data.tampil ? t('Aktif') : t('Mati')}</span>
+                  <span className="sr-only">{data.tampil ? t('Aktif||sakelar') : t('Mati')}</span>
                   <span
                     aria-hidden="true"
                     className={`inline-block size-8 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${data.tampil ? 'translate-x-[26px]' : 'translate-x-[2px]'}`}

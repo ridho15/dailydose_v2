@@ -1,3 +1,5 @@
+import { bahasaAktif, localeIntl } from './bahasa';
+
 export const rupiahFormatter = new Intl.NumberFormat('id-ID', {
   style: 'currency',
   currency: 'IDR',
@@ -22,7 +24,7 @@ export function formatTanggal(
   if (!value) return '-';
   const date = typeof value === 'object' ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '-';
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     dateStyle: 'medium',
     ...options,
   }).format(date);
@@ -46,7 +48,7 @@ export function formatTanggalWaktu(value: Date | string | number | null | undefi
   if (!value) return '-';
   const date = typeof value === 'object' ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '-';
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
@@ -73,7 +75,7 @@ export function formatTanggalSingkat(
   const { timeZone, weekday, month = 'short', now = new Date() } = options;
   const yearOf = (instant: Date) =>
     Number(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric' }).format(instant));
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), {
     timeZone,
     ...(weekday ? { weekday } : {}),
     day: 'numeric',

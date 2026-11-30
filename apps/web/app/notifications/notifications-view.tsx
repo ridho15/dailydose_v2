@@ -25,6 +25,7 @@ import {
   type UserNotification,
 } from '@/api-clients/notification-client';
 import { Button } from '../components/actions';
+import { bahasaAktif, localeIntl, tr, useBahasa } from '../lib/bahasa';
 
 // ── Tone helpers ─────────────────────────────────────────────────────────────
 const toneDot: Record<string, string> = {
@@ -86,17 +87,18 @@ function formatRelativeTime(dateString: string): string {
   const minutes = Math.floor(diff / 60_000);
   const hours = Math.floor(diff / 3_600_000);
   const days = Math.floor(diff / 86_400_000);
-  if (minutes < 1) return 'Baru saja';
-  if (minutes < 60) return `${minutes} mnt lalu`;
-  if (hours < 24) return `${hours} jam lalu`;
-  if (days < 7) return `${days} hari lalu`;
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(dateString));
+  if (minutes < 1) return tr('Baru saja');
+  if (minutes < 60) return tr('{n} mnt lalu', { n: minutes });
+  if (hours < 24) return tr('{n} jam lalu', { n: hours });
+  if (days < 7) return tr('{n} hari lalu', { n: days });
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), { dateStyle: 'medium' }).format(new Date(dateString));
 }
 
 type FilterTab = 'all' | 'unread' | string;
 
 // ── Main component ────────────────────────────────────────────────────────────
 export function NotificationsView() {
+  const { t } = useBahasa();
   const client = browserNotificationClient;
 
   const [items, setItems] = useState<UserNotification[]>([]);
@@ -172,7 +174,7 @@ export function NotificationsView() {
       setUnread(0);
       setItems((current) => current.map((item) => ({ ...item, readAt })));
     } catch {
-      setActionError('Gagal menandai semua notifikasi sebagai dibaca.');
+      setActionError(t('Gagal menandai semua notifikasi sebagai dibaca.'));
     } finally {
       setMarkingAll(false);
     }
@@ -194,7 +196,7 @@ export function NotificationsView() {
       });
       setNextCursor(page.page.nextCursor);
     } catch {
-      setActionError('Gagal memuat halaman berikutnya.');
+      setActionError(t('Gagal memuat halaman berikutnya.'));
     } finally {
       setLoadingMore(false);
     }
@@ -212,9 +214,9 @@ export function NotificationsView() {
       {/* ── Header ── */}
       <div className="mb-6 flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-dd-ink sm:text-3xl">Notifikasi</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-dd-ink sm:text-3xl">{t('Notifikasi')}</h1>
           <p className="mt-0.5 text-sm text-dd-muted">
-            {unread > 0 ? `${unread} belum dibaca` : 'Semua sudah dibaca'}
+            {unread > 0 ? t('{jumlah} belum dibaca', { jumlah: unread }) : t('Semua sudah dibaca')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -228,7 +230,7 @@ export function NotificationsView() {
               void loadUnreadCount();
             }}
           >
-            Perbarui
+            {t('Perbarui')}
           </Button>
           {unread > 0 && (
             <Button
@@ -239,7 +241,7 @@ export function NotificationsView() {
               onClick={() => void markAllRead()}
               disabled={markingAll}
             >
-              {markingAll ? 'Menandai…' : 'Tandai semua'}
+              {markingAll ? t('Menandai…') : t('Tandai semua')}
             </Button>
           )}
         </div>
@@ -249,9 +251,9 @@ export function NotificationsView() {
       <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1">
         <Filter className="shrink-0 size-4 text-dd-muted" aria-hidden="true" />
         {[
-          { key: 'all', label: 'Semua' },
-          { key: 'unread', label: `Belum dibaca${unread > 0 ? ` (${unread})` : ''}` },
-          ...Object.entries(categoryLabel).map(([key, label]) => ({ key, label })),
+          { key: 'all', label: t('Semua') },
+          { key: 'unread', label: `${t('Belum dibaca')}${unread > 0 ? ` (${unread})` : ''}` },
+          ...Object.entries(categoryLabel).map(([key, label]) => ({ key, label: t(label) })),
         ].map(({ key, label }) => (
           <button
             key={key}
@@ -282,19 +284,19 @@ export function NotificationsView() {
       <div
         className="overflow-hidden rounded-dd-lg border border-dd-line bg-white"
         aria-live="polite"
-        aria-label="Daftar notifikasi"
+        aria-label={t('Daftar notifikasi')}
       >
         {status === 'loading' && (
           <div className="flex flex-col items-center gap-3 py-16 text-dd-muted">
             <LoaderCircle className="size-7 animate-spin motion-reduce:animate-none" />
-            <span className="text-sm">Memuat notifikasi…</span>
+            <span className="text-sm">{t('Memuat notifikasi…')}</span>
           </div>
         )}
 
         {status === 'error' && (
           <div className="flex flex-col items-center gap-4 py-16 text-center">
             <Bell className="size-8 text-dd-muted" />
-            <p className="text-sm text-dd-muted">Notifikasi belum dapat dimuat.</p>
+            <p className="text-sm text-dd-muted">{t('Notifikasi belum dapat dimuat.')}</p>
             <Button
               type="button"
               variant="secondary"
@@ -302,7 +304,7 @@ export function NotificationsView() {
               leadingIcon={<RefreshCw className="size-4" aria-hidden="true" />}
               onClick={() => void load(true)}
             >
-              Coba lagi
+              {t('Coba lagi')}
             </Button>
           </div>
         )}
@@ -310,11 +312,11 @@ export function NotificationsView() {
         {status === 'ready' && visibleItems.length === 0 && (
           <div className="flex flex-col items-center gap-3 py-16 text-center">
             <Bell className="size-8 text-dd-muted" />
-            <strong className="text-sm text-dd-ink">Tidak ada notifikasi</strong>
+            <strong className="text-sm text-dd-ink">{t('Tidak ada notifikasi')}</strong>
             <p className="text-xs text-dd-muted">
               {activeFilter === 'unread'
-                ? 'Semua notifikasi sudah dibaca.'
-                : 'Pembaruan penting akan muncul di sini.'}
+                ? t('Semua notifikasi sudah dibaca.')
+                : t('Pembaruan penting akan muncul di sini.')}
             </p>
           </div>
         )}
@@ -325,7 +327,7 @@ export function NotificationsView() {
               const isUnread = !item.readAt;
               const catColor = categoryColors[item.category] ?? 'bg-dd-surface-muted text-dd-muted';
               const catIcon = categoryIcon[item.category];
-              const catLabel = categoryLabel[item.category] ?? item.category;
+              const catLabel = t(categoryLabel[item.category] ?? item.category);
 
               const content = (
                 <div
@@ -356,17 +358,17 @@ export function NotificationsView() {
                       {isUnread && (
                         <span
                           className="inline-block size-2 rounded-full bg-dd-forest"
-                          aria-label="Belum dibaca"
+                          aria-label={t('Belum dibaca')}
                         />
                       )}
                     </div>
 
                     {/* Title + message */}
                     <strong className="block text-sm font-semibold text-dd-ink">
-                      {item.title}
+                      {t(item.title)}
                     </strong>
                     <span className="mt-1 block text-xs leading-relaxed text-dd-muted">
-                      {item.message}
+                      {t(item.message)}
                     </span>
 
                     {/* Action CTA Button */}
@@ -425,7 +427,7 @@ export function NotificationsView() {
               disabled={loadingMore}
               onClick={() => void loadMore()}
             >
-              {loadingMore ? 'Memuat…' : 'Muat lebih banyak'}
+              {loadingMore ? t('Memuat…') : t('Muat lebih banyak')}
             </Button>
           </div>
         )}

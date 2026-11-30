@@ -693,6 +693,20 @@ nilai lama 30 hari) lalu buat ulang container API. `AUTH_ACCESS_TTL_SECONDS` tet
 Hanya member yang diingat. Staf wajib login lagi: cookie sesi browser, dan sesinya berakhir paling lama
 `AUTH_STAFF_SESSION_SECONDS` sejak login (bawaan 43200 = 12 jam; tidak wajib diisi).
 
+Bahasa akun (30 November 2026): pilihan bahasa tampilan (Indonesia, English, 简体中文) disimpan per akun
+supaya ikut ke perangkat lain dan dipakai untuk notifikasi aplikasi, WhatsApp, dan email ke akun itu. Selama
+tabel ini belum dibuat, pilihan hanya tersimpan di cookie browser dan semua pesan server tetap berbahasa Indonesia.
+
+```sql
+CREATE TABLE `preferensi_bahasa` (
+    `userId` CHAR(36) NOT NULL,
+    `bahasa` VARCHAR(5) NOT NULL,
+    `diubahPada` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    PRIMARY KEY (`userId`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

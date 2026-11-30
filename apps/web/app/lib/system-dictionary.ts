@@ -6,6 +6,8 @@
  */
 
 import { orderStatusLabels } from './order-presenters';
+import { bahasaAktif, localeIntl, tr } from './bahasa';
+import { trLabel } from './label-terjemahan';
 
 export interface VerificationStatusInfo {
   code: string;
@@ -120,7 +122,7 @@ export function formatStudioName(
   identifier: string | null | undefined,
   mode: 'full' | 'short' = 'full',
 ): string {
-  if (!identifier) return 'Studio Daily Dose';
+  if (!identifier) return tr('Studio Daily Dose');
   const trimmed = identifier.trim();
   const normalizedKey = trimmed.toUpperCase();
   const lowerKey = trimmed.toLowerCase();
@@ -152,30 +154,30 @@ export function formatStudioName(
  * Format tipe kelas (misal: PRIVATE_GROUP -> Private Group).
  */
 export function formatClassType(type: string | null | undefined): string {
-  if (!type) return 'Kelas Studio';
+  if (!type) return tr('Kelas Studio');
   const key = type.trim().toUpperCase();
   if (CLASS_TYPE_DICTIONARY[key]) {
-    return CLASS_TYPE_DICTIONARY[key];
+    return trLabel(CLASS_TYPE_DICTIONARY[key]);
   }
-  return key
+  return trLabel(key
     .split('_')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(' ');
+    .join(' '));
 }
 
 /**
  * Format tingkat kemahiran kelas (misal: ALL_LEVELS -> Semua Level).
  */
 export function formatClassLevel(level: string | null | undefined): string {
-  if (!level) return 'Semua Level';
+  if (!level) return tr('Semua Level');
   const key = level.trim().toUpperCase();
   if (CLASS_LEVEL_DICTIONARY[key]) {
-    return CLASS_LEVEL_DICTIONARY[key];
+    return trLabel(CLASS_LEVEL_DICTIONARY[key]);
   }
-  return key
+  return trLabel(key
     .split('_')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(' ');
+    .join(' '));
 }
 
 /**
@@ -193,7 +195,7 @@ export function formatTimezone(tz: string | null | undefined): string {
 export function formatAnomalyType(code: string | null | undefined): string {
   if (!code) return '—';
   const key = code.trim().toUpperCase();
-  return ANOMALY_DICTIONARY[key] || key.replace(/_/g, ' ');
+  return trLabel(ANOMALY_DICTIONARY[key] || key.replace(/_/g, ' '));
 }
 
 /**
@@ -202,7 +204,7 @@ export function formatAnomalyType(code: string | null | undefined): string {
 export function formatSeverity(severity: string | null | undefined): string {
   if (!severity) return '—';
   const key = severity.trim().toUpperCase();
-  return SEVERITY_DICTIONARY[key] || key;
+  return trLabel(SEVERITY_DICTIONARY[key] || key);
 }
 
 /**
@@ -214,16 +216,17 @@ export function formatReminderStatus(status: string | null | undefined): {
 } {
   if (!status) return { label: '—', tone: 'neutral' };
   const key = status.trim().toUpperCase();
-  return REMINDER_STATUS_DICTIONARY[key] || { label: key, tone: 'neutral' };
+  const hasil = REMINDER_STATUS_DICTIONARY[key];
+  return hasil ? { ...hasil, label: trLabel(hasil.label) } : { label: key, tone: 'neutral' };
 }
 
 /**
  * Terjemahkan kode error API teknis ke penjelasan ramah pengguna.
  */
 export function formatApiErrorCode(code: string | null | undefined): string {
-  if (!code) return 'Terjadi kendala pada sistem. Silakan coba beberapa saat lagi.';
+  if (!code) return tr('Terjadi kendala pada sistem. Silakan coba beberapa saat lagi.');
   const key = code.trim().toUpperCase();
-  return API_ERROR_DICTIONARY[key] || code;
+  return trLabel(API_ERROR_DICTIONARY[key] || code);
 }
 
 /**
@@ -238,23 +241,23 @@ export function formatVerificationStatus(status: string | null | undefined): Ver
     case 'VERIFIED_BY_STUDIO':
       return {
         code: normalized,
-        label: 'Terverifikasi',
-        description: 'Identitas Anda telah terverifikasi resmi oleh studio Daily Dose.',
+        label: tr('Terverifikasi'),
+        description: tr('Identitas Anda telah terverifikasi resmi oleh studio Daily Dose.'),
         variant: 'success',
       };
     case 'PENDING':
     case 'IN_REVIEW':
       return {
         code: normalized,
-        label: 'Sedang Diperiksa',
-        description: 'Data kamu sedang diperiksa tim studio. Kami kabari lewat WhatsApp kalau sudah selesai.',
+        label: tr('Sedang Diperiksa'),
+        description: tr('Data kamu sedang diperiksa tim studio. Kami kabari lewat WhatsApp kalau sudah selesai.'),
         variant: 'warning',
       };
     case 'REJECTED':
       return {
         code: normalized,
-        label: 'Verifikasi Ditolak',
-        description: 'Data verifikasi ditolak oleh tim studio. Silakan periksa dan kirim ulang data Anda.',
+        label: tr('Verifikasi Ditolak'),
+        description: tr('Data verifikasi ditolak oleh tim studio. Silakan periksa dan kirim ulang data Anda.'),
         variant: 'danger',
       };
     case 'CUSTOMER_VERIFICATION_REQUIRED':
@@ -262,9 +265,10 @@ export function formatVerificationStatus(status: string | null | undefined): Ver
     default:
       return {
         code: normalized,
-        label: 'Belum Terverifikasi',
-        description:
+        label: tr('Belum Terverifikasi'),
+        description: trLabel(
           'Verifikasi identitas diperlukan sebelum membeli paket dan booking kelas. Sekitar 2 menit.',
+        ),
         variant: 'info',
       };
   }
@@ -274,18 +278,18 @@ export function formatVerificationStatus(status: string | null | undefined): Ver
  * Format status booking.
  */
 export function formatBookingStatus(status: string | null | undefined): string {
-  if (!status) return 'Menunggu';
+  if (!status) return tr('Menunggu');
   const key = status.trim().toUpperCase();
-  return BOOKING_STATUS_DICTIONARY[key] || key;
+  return trLabel(BOOKING_STATUS_DICTIONARY[key] || key);
 }
 
 /**
  * Format status pesanan / pembayaran.
  */
 export function formatOrderStatus(status: string | null | undefined): string {
-  if (!status) return 'Menunggu';
+  if (!status) return tr('Menunggu');
   const key = status.trim().toUpperCase();
-  return ORDER_STATUS_DICTIONARY[key] || key;
+  return trLabel(ORDER_STATUS_DICTIONARY[key] || key);
 }
 
 /**
@@ -312,15 +316,15 @@ export function formatTanggalHuman(
     ...options,
   };
 
-  return new Intl.DateTimeFormat('id-ID', defaultOptions).format(date);
+  return new Intl.DateTimeFormat(localeIntl(bahasaAktif()), defaultOptions).format(date);
 }
 
 /**
  * Format ringkasan jumlah pesanan / item (menghilangkan format membingungkan "1 dari 0").
  */
 export function formatCountLabel(count: number, itemNoun: string = 'pesanan'): string {
-  if (count <= 0) return `Belum ada ${itemNoun}`;
-  return `Menampilkan ${count} ${itemNoun}`;
+  if (count <= 0) return tr('Belum ada {itemNoun}', { itemNoun: trLabel(itemNoun) });
+  return tr('Menampilkan {count} {itemNoun}', { count, itemNoun: trLabel(itemNoun) });
 }
 
 /**

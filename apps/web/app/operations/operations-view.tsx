@@ -23,6 +23,7 @@ import {
 } from '../components/admin/admin-ui';
 import { SelectInput, TextInput } from '../components/forms';
 import { pageOffset } from '../lib/pagination';
+import { useBahasa, localeIntl, bahasaAktif } from '../lib/bahasa';
 
 const statusLabel: Record<string, string> = {
   PENDING: 'Menunggu',
@@ -35,7 +36,7 @@ const statusLabel: Record<string, string> = {
 };
 
 const formatStart = (value: string) =>
-  new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  new Intl.DateTimeFormat(localeIntl(bahasaAktif()), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 export function OperationsView({
   client = browserOperationsClient,
@@ -47,6 +48,7 @@ export function OperationsView({
   /** Menimpa izin dari sesi (dipakai tes): pemulihan email dan menjalankan evaluasi kuota. */
   access?: { canRecover?: boolean; canRunEvaluation?: boolean };
 }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
@@ -79,10 +81,10 @@ export function OperationsView({
   const runEvaluation = async () => {
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Jalankan evaluasi kuota H-24?',
+      title: t('Jalankan evaluasi kuota H-24?'),
       message:
-        'Kelas yang kuotanya belum terpenuhi akan dibatalkan, reservasi pesertanya dilepas, dan peserta serta instruktur diberi tahu lewat WhatsApp. Tindakan ini tidak dapat dibatalkan.',
-      confirmLabel: 'Jalankan evaluasi',
+        t('Kelas yang kuotanya belum terpenuhi akan dibatalkan, reservasi pesertanya dilepas, dan peserta serta instruktur diberi tahu lewat WhatsApp. Tindakan ini tidak dapat dibatalkan.'),
+      confirmLabel: t('Jalankan evaluasi'),
     });
     if (!accepted) return;
     setEvaluating(true);
@@ -119,57 +121,53 @@ export function OperationsView({
   return (
     <section className="space-y-6" aria-labelledby="operations-title">
       <AdminPageHeader
-        title="Operasional"
+        title={t('Operasional')}
         titleId="operations-title"
-        description="Jalankan evaluasi kuota H-24 dan pantau pengiriman email transaksional."
-        badges={<StatusBadge tone="info">Ops / Super Owner</StatusBadge>}
+        description={t('Jalankan evaluasi kuota H-24 dan pantau pengiriman email transaksional.')}
+        badges={<StatusBadge tone="info">{t('Ops / Super Owner')}</StatusBadge>}
       />
       <Panel className="space-y-4 p-6 sm:p-8">
         <div>
-          <p className="text-[13px] font-bold text-dd-muted">Kelas</p>
-          <h2 className="mt-2 text-2xl font-semibold text-dd-ink">Evaluasi kuota H-24</h2>
+          <p className="text-[13px] font-bold text-dd-muted">{t('Kelas')}</p>
+          <h2 className="mt-2 text-2xl font-semibold text-dd-ink">{t('Evaluasi kuota H-24')}</h2>
           <p className="mt-2 text-sm text-dd-muted">
-            Kelas yang sudah masuk batas konfirmasi diperiksa: kuota terpenuhi → dikonfirmasi; kurang
-            dari minimum → dibatalkan otomatis, reservasi dilepas, dan peserta serta instruktur
-            diberi tahu lewat WhatsApp. Evaluasi dijalankan manual dari sini atau dari halaman
-            Reminder.
+            {t('Kelas yang sudah masuk batas konfirmasi diperiksa: kuota terpenuhi → dikonfirmasi; kurang dari minimum → dibatalkan otomatis, reservasi dilepas, dan peserta serta instruktur diberi tahu lewat WhatsApp. Evaluasi dijalankan manual dari sini atau dari halaman Reminder.')}
           </p>
         </div>
         {canRunEvaluation ? (
           <div>
             <Button loading={evaluating} disabled={evaluating} onClick={() => void runEvaluation()}>
-              Jalankan evaluasi sekarang
+              {t('Jalankan evaluasi sekarang')}
             </Button>
           </div>
         ) : (
           <Feedback kind="info">
-            Anda dapat melihat halaman ini, tetapi menjalankan evaluasi memerlukan izin otomasi.
+            {t('Anda dapat melihat halaman ini, tetapi menjalankan evaluasi memerlukan izin otomasi.')}
           </Feedback>
         )}
         {evaluationFailure && <Feedback kind="error">{evaluationFailure}</Feedback>}
         {evaluation?.skipped && (
           <Feedback kind="warning">
-            Evaluasi otomatis dinonaktifkan di lingkungan ini, jadi tidak ada kelas yang diperiksa.
-            Hubungi administrator sistem bila ini tidak diharapkan.
+            {t('Evaluasi otomatis dinonaktifkan di lingkungan ini, jadi tidak ada kelas yang diperiksa. Hubungi administrator sistem bila ini tidak diharapkan.')}
           </Feedback>
         )}
         {evaluation && !evaluation.skipped && (
           <div className="space-y-3" role="status" aria-live="polite">
             <div className="grid gap-3 sm:grid-cols-3">
-              <StatCard label="Kelas diperiksa" value={String(evaluation.evaluatedSlotsCount)} />
+              <StatCard label={t('Kelas diperiksa')} value={String(evaluation.evaluatedSlotsCount)} />
               <StatCard
-                label="Dikonfirmasi"
+                label={t('Dikonfirmasi')}
                 value={String(evaluation.confirmedSlotsCount)}
                 tone="success"
               />
               <StatCard
-                label="Dibatalkan"
+                label={t('Dibatalkan')}
                 value={String(evaluation.cancelledSlotsCount)}
                 tone={evaluation.cancelledSlotsCount > 0 ? 'warning' : undefined}
               />
             </div>
             {evaluation.cancelledSlots.length === 0 ? (
-              <p className="m-0 text-sm text-dd-muted">Tidak ada kelas yang dibatalkan pada evaluasi ini.</p>
+              <p className="m-0 text-sm text-dd-muted">{t('Tidak ada kelas yang dibatalkan pada evaluasi ini.')}</p>
             ) : (
               <ul className="m-0 grid list-none gap-2 p-0">
                 {evaluation.cancelledSlots.map((item) => (
@@ -179,8 +177,7 @@ export function OperationsView({
                   >
                     <strong>{item.className}</strong> · {item.branchName} · {formatStart(item.startAt)}
                     <span className="block text-xs text-dd-muted">
-                      {item.bookedCount} dari minimum {item.minQuota} peserta ·{' '}
-                      {item.refundedBookingsCount} reservasi dilepas
+                      {t('{bookedCount} dari minimum {minQuota} peserta · {refundedBookingsCount} reservasi dilepas', { bookedCount: item.bookedCount, minQuota: item.minQuota, refundedBookingsCount: item.refundedBookingsCount })}
                     </span>
                   </li>
                 ))}
@@ -189,49 +186,49 @@ export function OperationsView({
           </div>
         )}
       </Panel>
-      {busy && <Skeleton label="Memuat pengiriman email" />}
+      {busy && <Skeleton label={t('Memuat pengiriman email')} />}
       {failure && <Feedback kind="error">{failure}</Feedback>}
       {message && !busy && <Feedback kind="status">{message}</Feedback>}
       <Panel className="p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[13px] font-bold text-dd-muted">
-              Email transaksional
+              {t('Email transaksional')}
             </p>
-            <h2 className="mt-2 text-2xl font-semibold text-dd-ink">Pengiriman email</h2>
+            <h2 className="mt-2 text-2xl font-semibold text-dd-ink">{t('Pengiriman email')}</h2>
             <p className="mt-2 text-sm text-dd-muted">
-              Penerima tetap dimasking dan percobaan ulang manual selalu masuk audit.
+              {t('Penerima tetap dimasking dan percobaan ulang manual selalu masuk audit.')}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <StatusBadge tone="info">SMTP terkonfigurasi</StatusBadge>
-            <StatusBadge tone="warning">Kegagalan terlihat</StatusBadge>
+            <StatusBadge tone="info">{t('SMTP terkonfigurasi')}</StatusBadge>
+            <StatusBadge tone="warning">{t('Kegagalan terlihat')}</StatusBadge>
           </div>
         </div>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <StatCard label="Pending" value={String(emailPage?.metrics.pendingCount ?? 0)} />
+          <StatCard label={t('Tertunda')} value={String(emailPage?.metrics.pendingCount ?? 0)} />
           <StatCard
-            label="Accepted"
+            label={t('Diterima')}
             value={`${((emailPage?.metrics.acceptedRateBasisPoints ?? 0) / 100).toFixed(2)}%`}
             tone="success"
           />
           <StatCard
-            label="Terminal"
+            label={t('Gagal permanen')}
             value={String(emailPage?.metrics.terminalFailureCount ?? 0)}
             tone="warning"
           />
-          <StatCard label="Percobaan ulang" value={String(emailPage?.metrics.retryCount ?? 0)} />
+          <StatCard label={t('Percobaan ulang')} value={String(emailPage?.metrics.retryCount ?? 0)} />
           <StatCard
-            label="Queue age"
+            label={t('Usia antrean')}
             value={`${emailPage?.metrics.queueAgeSeconds ?? 0}s`}
-            helper={`Rate-limit waits: ${emailPage?.metrics.rateLimitWaitCount ?? 0}`}
+            helper={t('Menunggu batas kirim: {jumlah}', { jumlah: emailPage?.metrics.rateLimitWaitCount ?? 0 })}
           />
         </div>
       </Panel>
       <FilterBar>
         <SelectInput
-          label="Filter status email"
-          aria-label="Filter status email"
+          label={t('Filter status email')}
+          aria-label={t('Filter status email')}
           value={emailStatusFilter}
           onChange={(event) => {
             setEmailStatusFilter(event.target.value);
@@ -239,7 +236,7 @@ export function OperationsView({
             setEmailCursorHistory([]);
           }}
         >
-          <option value="">Semua status</option>
+          <option value="">{t('Semua status')}</option>
           {[
             'PENDING',
             'SENDING',
@@ -250,22 +247,22 @@ export function OperationsView({
             'FALLBACK_IN_APP',
           ].map((status) => (
             <option key={status} value={status}>
-              {statusLabel[status]}
+              {t(statusLabel[status] ?? '')}
             </option>
           ))}
         </SelectInput>
         <TextInput
-          label="Alasan mencoba kembali"
-          aria-label="Alasan mencoba kembali pengiriman email"
+          label={t('Alasan mencoba kembali')}
+          aria-label={t('Alasan mencoba kembali pengiriman email')}
           value={emailRetryReason}
           onChange={(event) => setEmailRetryReason(event.target.value)}
-          placeholder="Contoh: konfigurasi email sudah diperbaiki"
+          placeholder={t('Contoh: konfigurasi email sudah diperbaiki')}
         />
       </FilterBar>
       {emailPage && emailPage.items.length === 0 ? (
         <EmptyState
-          title="Belum ada delivery email"
-          description="Ubah filter atau muat ulang antrean."
+          title={t('Belum ada delivery email')}
+          description={t('Ubah filter atau muat ulang antrean.')}
         />
       ) : emailPage ? (
         <DataTable
@@ -275,7 +272,7 @@ export function OperationsView({
           columns={[
             {
               id: 'status',
-              header: 'Status',
+              header: t('Status'),
               cell: (item) => (
                 <Badge
                   tone={
@@ -286,24 +283,24 @@ export function OperationsView({
                         : 'warning'
                   }
                 >
-                  {statusLabel[item.status] ?? 'Status tidak dikenal'}
+                  {t(statusLabel[item.status] ?? 'Status tidak dikenal')}
                 </Badge>
               ),
             },
             {
               id: 'recipient',
-              header: 'Penerima',
+              header: t('Penerima'),
               cell: (item) => item.recipientMasked,
             },
-            { id: 'event', header: 'Peristiwa', cell: (item) => humanizeEvent(item.eventType) },
+            { id: 'event', header: t('Peristiwa'), cell: (item) => humanizeEvent(item.eventType) },
             {
               id: 'attempt',
-              header: 'Percobaan',
+              header: t('Percobaan'),
               cell: (item) => `${item.attemptCount}/${item.maxAttempts}`,
             },
             {
               id: 'action',
-              header: 'Pemulihan',
+              header: t('Pemulihan'),
               cell: (item) => (
                 <Button
                   variant="secondary"
@@ -336,10 +333,10 @@ export function OperationsView({
                             }
                           : current,
                       );
-                    }, 'Pengiriman ulang email dijadwalkan.')
+                    }, t('Pengiriman ulang email dijadwalkan.'))
                   }
                 >
-                  Coba kirim kembali
+                  {t('Coba kirim kembali')}
                 </Button>
               ),
             },
@@ -348,13 +345,13 @@ export function OperationsView({
             <div>
               <div className="flex items-center justify-between gap-3">
                 <Badge tone={item.status === 'ACCEPTED_BY_SMTP' ? 'success' : 'warning'}>
-                  {statusLabel[item.status] ?? 'Status tidak dikenal'}
+                  {t(statusLabel[item.status] ?? 'Status tidak dikenal')}
                 </Badge>
                 <span className="text-xs text-dd-muted">{item.recipientMasked}</span>
               </div>
               <p className="mt-3 break-all text-sm">{humanizeEvent(item.eventType)}</p>
               <p className="mt-1 text-xs text-dd-muted">
-                {item.attemptCount}/{item.maxAttempts} percobaan · {item.rateLimitWaitCount} jeda
+                {t('{attemptCount}/{maxAttempts} percobaan · {rateLimitWaitCount} jeda', { attemptCount: item.attemptCount, maxAttempts: item.maxAttempts, rateLimitWaitCount: item.rateLimitWaitCount })}
               </p>
             </div>
           )}

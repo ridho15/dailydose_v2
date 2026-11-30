@@ -18,6 +18,7 @@ import { Button } from '../components/actions';
 import { AsyncSearchSelect, DateInput, SelectInput, TextInput } from '../components/forms';
 import { pageOffset } from '../lib/pagination';
 import { auditActionLabel, auditObjectLabel } from '../lib/audit-labels';
+import { useBahasa, localeIntl, tr } from '../lib/bahasa';
 
 const failureCopy: Record<UiFailure, string> = {
   AUTHENTICATION_REQUIRED: 'Sesi berakhir. Silakan masuk kembali.',
@@ -47,7 +48,7 @@ const actionLabels: Record<string, string> = {
   'security.user_profile_updated': 'Profil pengguna diperbarui',
 };
 
-const humanizeAction = (action: string) => actionLabels[action] ?? auditActionLabel(action);
+const humanizeAction = (action: string) => (actionLabels[action] ? tr(actionLabels[action]) : auditActionLabel(action));
 
 export function AuditView({
   client = browserIdentityClient,
@@ -57,6 +58,7 @@ export function AuditView({
   /** Ekspor audit butuh API `/audit-exports` yang belum ada; halaman produksi mematikannya. */
   exportEnabled?: boolean;
 }) {
+  const { t, bahasa } = useBahasa();
   const context = useSessionContext();
   // Cakupan cabang mengikuti pemilih "Cabang aktif" di topbar.
   const branchId = context?.activeBranchId ?? '';
@@ -81,9 +83,9 @@ export function AuditView({
   });
   const exportPeriodError =
     filters.from && filters.until && filters.from > filters.until
-      ? 'Tanggal awal tidak boleh melewati tanggal akhir.'
+      ? t('Tanggal awal tidak boleh melewati tanggal akhir.')
       : !filters.from || !filters.until
-        ? 'Pilih tanggal awal dan tanggal akhir untuk membuat export.'
+        ? t('Pilih tanggal awal dan tanggal akhir untuk membuat export.')
         : '';
   const lookup = useCallback(
     (q: string) =>
@@ -118,14 +120,15 @@ export function AuditView({
   return (
     <section className="audit-workspace space-y-6" aria-labelledby="audit-page-title">
       <AdminPageHeader
-        title="Audit akses"
+        title={t('Audit akses')}
         titleId="audit-page-title"
-        description="Riwayat perubahan akses yang sudah dimasking. Token, password, OTP, dan data privat tidak ditampilkan."
+        description={t('Riwayat perubahan akses yang sudah dimasking. Token, password, OTP, dan data privat tidak ditampilkan.')}
+        // i18n-abaikan: nama peran
         actions={<StatusBadge tone="info">SUPER OWNER</StatusBadge>}
       />
 
       <FilterBar
-        label="Filter audit akses"
+        label={t('Filter audit akses')}
         applying={loading}
         onApply={() => {
           setCursor(undefined);
@@ -134,7 +137,7 @@ export function AuditView({
         }}
       >
         <AsyncSearchSelect
-          label="Aktor"
+          label={t('Aktor')}
           value={actor?.id ?? ''}
           selectedOption={actor}
           loadOptions={lookup}
@@ -142,10 +145,10 @@ export function AuditView({
             setActor(option as LookupOption | undefined);
             setFilters({ ...filters, actorId: option?.id ?? '' });
           }}
-          placeholder="Cari nama aktor"
+          placeholder={t('Cari nama aktor')}
         />
         <AsyncSearchSelect
-          label="Target pengguna"
+          label={t('Target pengguna')}
           value={target?.id ?? ''}
           selectedOption={target}
           loadOptions={lookup}
@@ -153,38 +156,38 @@ export function AuditView({
             setTarget(option as LookupOption | undefined);
             setFilters({ ...filters, targetUserId: option?.id ?? '' });
           }}
-          placeholder="Cari nama target"
+          placeholder={t('Cari nama target')}
         />
         <TextInput
-          label="Tindakan"
+          label={t('Tindakan')}
           value={filters.action}
           onChange={(event) => setFilters({ ...filters, action: event.target.value })}
-          placeholder="Contoh: role pengguna diubah"
+          placeholder={t('Contoh: role pengguna diubah')}
         />
         <DateInput
-          label="Dari tanggal"
+          label={t('Dari tanggal')}
           value={filters.from}
           onChange={(event) => setFilters({ ...filters, from: event.target.value })}
         />
         <DateInput
-          label="Sampai tanggal"
+          label={t('Sampai tanggal')}
           value={filters.until}
           onChange={(event) => setFilters({ ...filters, until: event.target.value })}
         />
         <TextInput
-          label="Referensi permintaan"
+          label={t('Referensi permintaan')}
           value={filters.correlationId}
           onChange={(event) => setFilters({ ...filters, correlationId: event.target.value })}
-          placeholder="Correlation ID"
+          placeholder={t('Correlation ID')}
         />
       </FilterBar>
 
-      {loading && items.length === 0 && <Skeleton label="Memuat audit akses" />}
-      {failure && <Feedback kind="error">{failureCopy[failure]}</Feedback>}
+      {loading && items.length === 0 && <Skeleton label={t('Memuat audit akses')} />}
+      {failure && <Feedback kind="error">{t(failureCopy[failure])}</Feedback>}
       {!loading && !failure && items.length === 0 && (
         <EmptyState
-          title="Belum ada hasil audit"
-          description="Terapkan filter untuk menampilkan riwayat perubahan akses."
+          title={t('Belum ada hasil audit')}
+          description={t('Terapkan filter untuk menampilkan riwayat perubahan akses.')}
         />
       )}
       {items.length > 0 && (
@@ -195,35 +198,35 @@ export function AuditView({
           columns={[
             {
               id: 'time',
-              header: 'Waktu',
-              cell: (item) => new Date(item.occurredAt).toLocaleString('id-ID'),
+              header: t('Waktu'),
+              cell: (item) => new Date(item.occurredAt).toLocaleString(localeIntl(bahasa)),
             },
             {
               id: 'action',
-              header: 'Tindakan',
+              header: t('Tindakan'),
               cell: (item) => <strong>{humanizeAction(item.action)}</strong>,
             },
             {
               id: 'actor',
-              header: 'Aktor',
-              cell: (item) => item.actor?.displayName ?? 'Sistem',
+              header: t('Aktor'),
+              cell: (item) => item.actor?.displayName ?? t('Sistem'),
             },
             {
               id: 'target',
-              header: 'Target',
+              header: t('Target'),
               cell: (item) => item.target?.displayName ?? auditObjectLabel(item.objectType),
             },
             {
               id: 'branch',
-              header: 'Cabang',
-              cell: (item) => item.branch?.name ?? 'Global',
+              header: t('Cabang'),
+              cell: (item) => item.branch?.name ?? t('Global'),
             },
             {
               id: 'reference',
-              header: 'Referensi',
+              header: t('Referensi'),
               cell: (item) => (
                 <details>
-                  <summary className="cursor-pointer text-dd-forest">Lihat referensi</summary>
+                  <summary className="cursor-pointer text-dd-forest">{t('Lihat referensi')}</summary>
                   <code className="mt-1 block max-w-48 break-all text-xs">
                     {item.correlationId}
                   </code>
@@ -236,13 +239,13 @@ export function AuditView({
               <div className="flex items-start justify-between gap-3">
                 <strong>{humanizeAction(item.action)}</strong>
                 <time className="text-xs text-dd-muted">
-                  {new Date(item.occurredAt).toLocaleString('id-ID')}
+                  {new Date(item.occurredAt).toLocaleString(localeIntl(bahasa))}
                 </time>
               </div>
               <p className="mt-2 text-sm text-dd-muted">
-                Aktor: {item.actor?.displayName ?? 'Sistem'}
+                {t('Aktor: {nama}', { nama: item.actor?.displayName ?? t('Sistem') })}
               </p>
-              <p className="mt-1 text-xs text-dd-muted">Cabang: {item.branch?.name ?? 'Global'}</p>
+              <p className="mt-1 text-xs text-dd-muted">{t('Cabang: {nama}', { nama: item.branch?.name ?? t('Global') })}</p>
             </div>
           )}
         />
@@ -266,28 +269,27 @@ export function AuditView({
       />
       {!exportEnabled && (
         <Feedback kind="info">
-          Ekspor audit belum tersedia. Ekspor akan diaktifkan setelah audit disimpan permanen di
-          database.
+          {t('Ekspor audit belum tersedia. Ekspor akan diaktifkan setelah audit disimpan permanen di database.')}
         </Feedback>
       )}
       {exportEnabled && (
         <Panel className="p-5">
-          <h2 className="text-lg font-semibold text-dd-ink">Export audit privat</h2>
+          <h2 className="text-lg font-semibold text-dd-ink">{t('Export audit privat')}</h2>
           <p className="mt-1 text-sm text-dd-muted">
-            Export berjalan asynchronous, kedaluwarsa dalam 24 jam, dan setiap unduhan memerlukan
-            otorisasi singkat.
+            {t('Export berjalan asynchronous, kedaluwarsa dalam 24 jam, dan setiap unduhan memerlukan otorisasi singkat.')}
           </p>
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <SelectInput
-              label="Format"
+              label={t('Format')}
               value={exportFormat}
               onChange={(event) => setExportFormat(event.target.value as 'CSV' | 'JSONL')}
             >
               <option>CSV</option>
+              {/* i18n-abaikan: nama format berkas */}
               <option>JSONL</option>
             </SelectInput>
             <TextInput
-              label="Alasan"
+              label={t('Alasan')}
               wrapperClassName="min-w-72 flex-1"
               value={exportReason}
               minLength={3}
@@ -324,7 +326,7 @@ export function AuditView({
                 })()
               }
             >
-              Buat export
+              {t('Buat export')}
             </Button>
           </div>
           {exportPeriodError && (
@@ -344,11 +346,10 @@ export function AuditView({
                         : 'warning'
                   }
                 >
-                  {exportStatusLabels[exportJob.status] ?? exportJob.status}
+                  {t(exportStatusLabels[exportJob.status] ?? exportJob.status)}
                 </Badge>
                 <p className="mt-2 text-sm text-dd-muted">
-                  {exportJob.rowCount.toLocaleString('id-ID')} baris · kedaluwarsa{' '}
-                  {new Date(exportJob.expiresAt).toLocaleString('id-ID')}
+                  {t('{baris} baris · kedaluwarsa {waktu}', { baris: exportJob.rowCount.toLocaleString('id-ID'), waktu: new Date(exportJob.expiresAt).toLocaleString(localeIntl(bahasa)) })}
                 </p>
               </div>
               <div className="flex gap-2">
@@ -362,7 +363,7 @@ export function AuditView({
                         .catch((error) => setFailure(failureCode(error)))
                     }
                   >
-                    Periksa status
+                    {t('Periksa status')}
                   </Button>
                 )}
                 {exportJob.status === 'READY' && (
@@ -374,7 +375,7 @@ export function AuditView({
                         .catch((error) => setFailure(failureCode(error)))
                     }
                   >
-                    Unduh file ekspor
+                    {t('Unduh file ekspor')}
                   </Button>
                 )}
               </div>

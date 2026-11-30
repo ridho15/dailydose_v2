@@ -35,6 +35,7 @@ import { Feedback } from '../ui';
 import { formatRupiah } from '../lib/formatters';
 import { formatBranchTime } from '../lib/class-time';
 import { cleanWhatsAppPhone } from './whatsapp-reminder-presets';
+import { useBahasa } from '../lib/bahasa';
 
 export interface WalkInDrawerProps {
   open: boolean;
@@ -64,6 +65,7 @@ export function WalkInDrawer({
   now = new Date(),
 }: WalkInDrawerProps) {
   const feedback = useAppFeedback();
+  const { t } = useBahasa();
   const timezone = branch.timezone ?? 'Asia/Jakarta';
 
   // Wizard Step
@@ -172,19 +174,19 @@ export function WalkInDrawer({
 
 
   const getClassName = (slot: ClassSlot) =>
-    workspace?.classTypes.find((t) => t.id === slot.classTypeId)?.name ??
+    workspace?.classTypes.find((ct) => ct.id === slot.classTypeId)?.name ??
     (slot as any).classType?.name ??
-    'Kelas Pilates';
+    t('Kelas Pilates');
 
   const getStudioName = (slot: ClassSlot) =>
     workspace?.studios.find((s) => s.id === slot.studioId)?.name ??
     (slot as any).studio?.name ??
-    'Studio Utama';
+    t('Studio Utama');
 
   const getInstructorName = (slot: ClassSlot) =>
     (slot as any).instructor?.displayName ??
     workspace?.instructors.find((i) => i.id === slot.instructorUserId)?.displayName ??
-    'Instruktur';
+    t('Instruktur');
 
   const selectedSlot = useMemo(
     () => availableSlots.find((s) => s.id === selectedSlotId),
@@ -211,7 +213,7 @@ export function WalkInDrawer({
   // Step 1 validation feedback
   const step1PhoneError =
     phone.trim().length > 0 && (!cleanPhone || cleanPhone.length < 9)
-      ? 'Nomor WhatsApp belum valid (minimal 9 digit angka).'
+      ? t('Nomor WhatsApp belum valid (minimal 9 digit angka).')
       : null;
 
   // Execute Walk-In & Instant Reserve
@@ -245,7 +247,7 @@ export function WalkInDrawer({
           const code = custError?.code ?? custError?.error?.code;
           if (code === 'IDENTITY_CONFLICT') {
             setErrorMessage(
-              'Nomor WhatsApp atau email ini sudah terdaftar sebagai member. Silakan gunakan opsi "Member Sudah Terdaftar" untuk mencari namanya.',
+              t('Nomor WhatsApp atau email ini sudah terdaftar sebagai member. Silakan gunakan opsi "Member Sudah Terdaftar" untuk mencari namanya.'),
             );
             setSubmitting(false);
             setStep(1);
@@ -256,12 +258,12 @@ export function WalkInDrawer({
       }
 
       if (!customerUserId) {
-        throw new Error('Data member tidak ditemukan.');
+        throw new Error(t('Data member tidak ditemukan.'));
       }
 
       // Execute Walk-in Instant Reserve on backend
       if (!bookingClient.walkIn) {
-        throw new Error('Fitur walk-in kasir belum didukung.');
+        throw new Error(t('Fitur walk-in kasir belum didukung.'));
       }
 
       const noteText =
@@ -282,8 +284,10 @@ export function WalkInDrawer({
 
       feedback.showToast({
         tone: 'success',
-        title: 'Walk-In Berhasil Didaftarkan! ✨',
-        message: `${isNewCustomer ? displayName.trim() : existingCustomerOption?.label} resmi terdaftar di kelas. Pembayaran kasir dikirim ke antrean verifikasi Manager.`,
+        title: t('Walk-In Berhasil Didaftarkan! ✨'),
+        message: t('{nama} resmi terdaftar di kelas. Pembayaran kasir dikirim ke antrean verifikasi Manager.', {
+          nama: (isNewCustomer ? displayName.trim() : existingCustomerOption?.label) ?? '',
+        }),
       });
 
       onSuccess?.(result);
@@ -291,16 +295,16 @@ export function WalkInDrawer({
     } catch (cause: any) {
       const code = cause?.code ?? cause?.data?.code ?? cause?.error?.code;
       if (code === 'CLASS_CAPACITY_FULL') {
-        setErrorMessage('Kapasitas kelas telah penuh. Silakan pilih jadwal kelas lain hari ini.');
+        setErrorMessage(t('Kapasitas kelas telah penuh. Silakan pilih jadwal kelas lain hari ini.'));
         setStep(2);
       } else if (code === 'CLASS_ALREADY_ENDED') {
-        setErrorMessage('Kelas ini sudah selesai. Silakan pilih kelas berikutnya hari ini.');
+        setErrorMessage(t('Kelas ini sudah selesai. Silakan pilih kelas berikutnya hari ini.'));
         setStep(2);
       } else if (code === 'DUPLICATE_ACTIVE_BOOKING') {
-        setErrorMessage('Member sudah memiliki booking aktif di kelas ini.');
+        setErrorMessage(t('Member sudah memiliki booking aktif di kelas ini.'));
       } else {
         setErrorMessage(
-          cause instanceof Error ? cause.message : 'Terjadi kendala saat memproses walk-in kasir.',
+          cause instanceof Error ? cause.message : t('Terjadi kendala saat memproses walk-in kasir.'),
         );
       }
     } finally {
@@ -311,17 +315,17 @@ export function WalkInDrawer({
   return (
     <Drawer
       open={open}
-      title="Alur Cepat Walk-In & Booking Kasir"
-      description={`Daftarkan member baru, pilih kelas hari ini, dan catat pembayaran kasir untuk cabang ${branch.name}.`}
+      title={t('Alur Cepat Walk-In & Booking Kasir')}
+      description={t('Daftarkan member baru, pilih kelas hari ini, dan catat pembayaran kasir untuk cabang {cabang}.', { cabang: branch.name })}
       busy={submitting}
       dirty={isStep1Valid || Boolean(selectedSlotId)}
       onClose={onClose}
       onDirtyClose={() =>
         feedback.confirm({
           tone: 'warning',
-          title: 'Batalkan walk-in member?',
-          message: 'Data isian walk-in dan pilihan kelas belum tersimpan.',
-          confirmLabel: 'Batalkan',
+          title: t('Batalkan walk-in member?'),
+          message: t('Data isian walk-in dan pilihan kelas belum tersimpan.'),
+          confirmLabel: t('Batalkan'),
         })
       }
       footer={
@@ -333,11 +337,11 @@ export function WalkInDrawer({
               disabled={submitting}
               onClick={() => setStep((s) => (s - 1) as Step)}
             >
-              ← Kembali
+              ← {t('Kembali')}
             </Button>
           ) : (
             <Button type="button" variant="secondary" disabled={submitting} onClick={onClose}>
-              Batal
+              {t('Batal')}
             </Button>
           )}
 
@@ -349,7 +353,7 @@ export function WalkInDrawer({
                 disabled={step === 1 ? !isStep1Valid : !isStep2Valid}
                 onClick={() => setStep((s) => (s + 1) as Step)}
               >
-                Lanjut ke Langkah {step + 1} →
+                {t('Lanjut ke Langkah {n}', { n: step + 1 })} →
               </Button>
             ) : (
               <Button
@@ -360,7 +364,7 @@ export function WalkInDrawer({
                 leadingIcon={<Sparkles className="size-4" aria-hidden="true" />}
                 onClick={() => void handleCompleteWalkIn()}
               >
-                Konfirmasi Walk-In & Ikut Kelas
+                {t('Konfirmasi Walk-In & Ikut Kelas')}
               </Button>
             )}
           </div>
@@ -369,7 +373,7 @@ export function WalkInDrawer({
     >
       <div className="space-y-6">
         {/* Step Indicator */}
-        <nav aria-label="Langkah Walk-In" className="border-b border-dd-line pb-4">
+        <nav aria-label={t('Langkah Walk-In')} className="border-b border-dd-line pb-4">
           <ol className="flex items-center justify-between text-xs sm:text-sm">
             <li
               className={`flex items-center gap-1.5 font-semibold ${
@@ -387,7 +391,7 @@ export function WalkInDrawer({
               >
                 {isStep1Valid && step > 1 ? '✓' : '1'}
               </span>
-              <span>1. Data Member</span>
+              <span>1. {t('Data Member')}</span>
             </li>
             <span className="text-dd-muted" aria-hidden="true">
               →
@@ -408,7 +412,7 @@ export function WalkInDrawer({
               >
                 {isStep2Valid && step > 2 ? '✓' : '2'}
               </span>
-              <span>2. Pilih Kelas</span>
+              <span>2. {t('Pilih Kelas')}</span>
             </li>
             <span className="text-dd-muted" aria-hidden="true">
               →
@@ -425,7 +429,7 @@ export function WalkInDrawer({
               >
                 3
               </span>
-              <span>3. Paket & Kasir</span>
+              <span>3. {t('Paket & Kasir')}</span>
             </li>
           </ol>
         </nav>
@@ -443,9 +447,9 @@ export function WalkInDrawer({
         {step === 1 && (
           <div className="space-y-5" data-testid="walkin-step-1">
             <div>
-              <h3 className="m-0 text-base font-semibold text-dd-ink">Pilih Status Member</h3>
+              <h3 className="m-0 text-base font-semibold text-dd-ink">{t('Pilih Status Member')}</h3>
               <p className="m-0 mt-0.5 text-xs text-dd-muted">
-                Daftarkan member baru yang belum memiliki akun, atau cari data member yang sudah pernah terdaftar.
+                {t('Daftarkan member baru yang belum memiliki akun, atau cari data member yang sudah pernah terdaftar.')}
               </p>
             </div>
 
@@ -460,7 +464,7 @@ export function WalkInDrawer({
                 }`}
               >
                 <UserPlus className="size-4 shrink-0" aria-hidden="true" />
-                <span className="text-sm">Member Baru Walk-In</span>
+                <span className="text-sm">{t('Member Baru Walk-In')}</span>
               </button>
 
               <button
@@ -473,7 +477,7 @@ export function WalkInDrawer({
                 }`}
               >
                 <UserCheck className="size-4 shrink-0" aria-hidden="true" />
-                <span className="text-sm">Member Sudah Terdaftar</span>
+                <span className="text-sm">{t('Member Sudah Terdaftar')}</span>
               </button>
             </div>
 
@@ -481,41 +485,41 @@ export function WalkInDrawer({
               <div className="space-y-4 rounded-dd-md border border-dd-line bg-white p-4">
                 <div className="space-y-1">
                   <TextInput
-                    label="Nama Lengkap Member"
+                    label={t('Nama Lengkap Member')}
                     required
                     value={displayName}
-                    placeholder="Contoh: Dewi Lestari"
+                    placeholder={t('Contoh: Dewi Lestari')}
                     onChange={(e) => setDisplayName(e.target.value)}
                   />
                   {displayName.trim().length > 0 && displayName.trim().length < 2 && (
-                    <p className="m-0 text-xs text-dd-danger">Nama member minimal 2 karakter.</p>
+                    <p className="m-0 text-xs text-dd-danger">{t('Nama member minimal 2 karakter.')}</p>
                   )}
                 </div>
 
                 <div className="space-y-1">
                   <TextInput
-                    label="Nomor WhatsApp"
+                    label={t('Nomor WhatsApp')}
                     required
                     type="tel"
                     value={phone}
-                    placeholder="Contoh: 081234567890"
+                    placeholder={t('Contoh: 081234567890')}
                     onChange={(e) => setPhone(e.target.value)}
                   />
                   {step1PhoneError ? (
                     <p className="m-0 text-xs text-dd-danger">{step1PhoneError}</p>
                   ) : (
                     <p className="m-0 text-xs text-dd-muted">
-                      Nomor WhatsApp aktif untuk kirim info booking dan tautan check-in mandiri.
+                      {t('Nomor WhatsApp aktif untuk kirim info booking dan tautan check-in mandiri.')}
                     </p>
                   )}
                 </div>
 
                 <div className="space-y-1">
                   <TextInput
-                    label="Alamat Email (Opsional)"
+                    label={t('Alamat Email (Opsional)')}
                     type="email"
                     value={email}
-                    placeholder="dewi@example.com"
+                    placeholder={'dewi@example.com' /* i18n-abaikan: contoh alamat email */}
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
@@ -523,11 +527,11 @@ export function WalkInDrawer({
             ) : (
               <div className="rounded-dd-md border border-dd-line bg-white p-4">
                 <AsyncSearchSelect
-                  label="Cari Akun Member"
+                  label={t('Cari Akun Member')}
                   required
                   value={existingCustomerOption?.id ?? ''}
                   selectedOption={existingCustomerOption}
-                  placeholder="Ketik nama, nomor telepon, atau email…"
+                  placeholder={t('Ketik nama, nomor telepon, atau email…')}
                   loadOptions={searchExistingCustomers}
                   onChange={(_id, opt) => setExistingCustomerOption(opt)}
                 />
@@ -540,15 +544,15 @@ export function WalkInDrawer({
         {step === 2 && (
           <div className="space-y-4" data-testid="walkin-step-2">
             <div>
-              <h3 className="m-0 text-base font-semibold text-dd-ink">Pilih Kelas Hari Ini</h3>
+              <h3 className="m-0 text-base font-semibold text-dd-ink">{t('Pilih Kelas Hari Ini')}</h3>
               <p className="m-0 mt-0.5 text-xs text-dd-muted">
-                Pilih sesi kelas aktif hari ini di {branch.name} yang ingin diikuti langsung.
+                {t('Pilih sesi kelas aktif hari ini di {cabang} yang ingin diikuti langsung.', { cabang: branch.name })}
               </p>
             </div>
 
             {availableSlots.length === 0 ? (
               <Feedback kind="info">
-                Tidak ada kelas yang masih berlangsung atau akan mulai hari ini di {branch.name}.
+                {t('Tidak ada kelas yang masih berlangsung atau akan mulai hari ini di {cabang}.', { cabang: branch.name })}
               </Feedback>
             ) : (
               <div className="grid gap-2.5">
@@ -580,11 +584,11 @@ export function WalkInDrawer({
                         </span>
                         {isFull ? (
                           <span className="rounded-full bg-dd-danger/10 px-2 py-0.5 text-xs font-semibold text-dd-danger">
-                            Penuh
+                            {t('Penuh')}
                           </span>
                         ) : (
                           <span className="rounded-full bg-dd-forest/10 px-2 py-0.5 text-xs font-semibold text-dd-forest">
-                            Tersisa {availableSeats} kursi
+                            {t('Tersisa {n} kursi', { n: availableSeats })}
                           </span>
                         )}
                       </div>
@@ -596,18 +600,18 @@ export function WalkInDrawer({
                         {isSelected && (
                           <span className="flex items-center gap-1 text-xs font-semibold text-dd-forest">
                             <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                            Dipilih
+                            {t('Dipilih')}
                           </span>
                         )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dd-muted">
-                        <span>Studio: {getStudioName(slot)}</span>
+                        <span>{t('Studio: {nama}', { nama: getStudioName(slot) })}</span>
                         <span>•</span>
-                        <span>Instruktur: {getInstructorName(slot)}</span>
+                        <span>{t('Instruktur: {nama}', { nama: getInstructorName(slot) })}</span>
                         <span>•</span>
                         <span>
-                          {slot.bookedCount} / {slot.capacity} peserta
+                          {t('{terisi} / {kapasitas} peserta', { terisi: slot.bookedCount, kapasitas: slot.capacity })}
                         </span>
                       </div>
                     </button>
@@ -622,9 +626,9 @@ export function WalkInDrawer({
         {step === 3 && (
           <div className="space-y-5" data-testid="walkin-step-3">
             <div>
-              <h3 className="m-0 text-base font-semibold text-dd-ink">Pilih Paket & Kasir Studio</h3>
+              <h3 className="m-0 text-base font-semibold text-dd-ink">{t('Pilih Paket & Kasir Studio')}</h3>
               <p className="m-0 mt-0.5 text-xs text-dd-muted">
-                Pilih paket latihan dan metode pembayaran kasir meja depan.
+                {t('Pilih paket latihan dan metode pembayaran kasir meja depan.')}
               </p>
             </div>
 
@@ -634,8 +638,11 @@ export function WalkInDrawer({
                 <div className="flex items-center gap-2">
                   <Calendar className="size-4 shrink-0" aria-hidden="true" />
                   <span className="font-semibold">
-                    Kelas Hari Ini: {getClassName(selectedSlot)} ({formatBranchTime(selectedSlot.startAt, timezone)} –{' '}
-                    {formatBranchTime(selectedSlot.endAt, timezone)})
+                    {t('Kelas Hari Ini: {kelas} ({mulai} – {selesai})', {
+                      kelas: getClassName(selectedSlot),
+                      mulai: formatBranchTime(selectedSlot.startAt, timezone),
+                      selesai: formatBranchTime(selectedSlot.endAt, timezone),
+                    })}
                   </span>
                 </div>
                 <button
@@ -643,18 +650,18 @@ export function WalkInDrawer({
                   onClick={() => setStep(2)}
                   className="font-semibold underline hover:text-dd-forest/80"
                 >
-                  Ganti
+                  {t('Ganti')}
                 </button>
               </div>
             )}
 
             {/* Package Selection */}
             <div className="space-y-2">
-              <label className="block text-sm font-semibold text-dd-ink">Pilihan Paket Member</label>
+              <label className="block text-sm font-semibold text-dd-ink">{t('Pilihan Paket Member')}</label>
               {packagesLoading ? (
-                <div className="py-4 text-center text-xs text-dd-muted">Memuat paket cabang…</div>
+                <div className="py-4 text-center text-xs text-dd-muted">{t('Memuat paket cabang…')}</div>
               ) : packages.length === 0 ? (
-                <Feedback kind="warning">Tidak ada paket aktif untuk cabang ini.</Feedback>
+                <Feedback kind="warning">{t('Tidak ada paket aktif untuk cabang ini.')}</Feedback>
               ) : (
                 <div className="grid gap-2">
                   {packages.map((pkg) => {
@@ -673,7 +680,7 @@ export function WalkInDrawer({
                         <div>
                           <p className="m-0 text-sm font-semibold text-dd-ink">{pkg.name}</p>
                           <p className="m-0 text-xs text-dd-muted">
-                            {pkg.sessionCount} Sesi · Berlaku {pkg.durationDays} hari
+                            {t('{sesi} Sesi · Berlaku {hari} hari', { sesi: pkg.sessionCount, hari: pkg.durationDays })}
                           </p>
                         </div>
                         <div className="text-right">
@@ -690,7 +697,7 @@ export function WalkInDrawer({
 
             {/* Payment Method Selector */}
             <div className="space-y-2">
-              <label className="block text-sm font-semibold text-dd-ink">Metode Pembayaran Kasir</label>
+              <label className="block text-sm font-semibold text-dd-ink">{t('Metode Pembayaran Kasir')}</label>
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
@@ -702,7 +709,7 @@ export function WalkInDrawer({
                   }`}
                 >
                   <Wallet className="size-5" aria-hidden="true" />
-                  <span className="text-xs">💵 Tunai / Cash</span>
+                  <span className="text-xs">💵 {t('Tunai / Cash')}</span>
                 </button>
 
                 <button
@@ -715,7 +722,7 @@ export function WalkInDrawer({
                   }`}
                 >
                   <CreditCard className="size-5" aria-hidden="true" />
-                  <span className="text-xs">💳 Kartu (EDC)</span>
+                  <span className="text-xs">💳 {t('Kartu (EDC)')}</span>
                 </button>
 
                 <button
@@ -728,7 +735,7 @@ export function WalkInDrawer({
                   }`}
                 >
                   <QrCode className="size-5" aria-hidden="true" />
-                  <span className="text-xs">📱 QRIS Studio</span>
+                  <span className="text-xs">📱 {t('QRIS Studio')}</span>
                 </button>
               </div>
             </div>
@@ -736,9 +743,9 @@ export function WalkInDrawer({
             {/* Payment Note */}
             <div>
               <TextInput
-                label="Catatan Pembayaran / No. Struk (Opsional)"
+                label={t('Catatan Pembayaran / No. Struk (Opsional)')}
                 value={paymentNote}
-                placeholder="Contoh: Uang tunai pas diterima di meja resepsionis"
+                placeholder={t('Contoh: Uang tunai pas diterima di meja resepsionis')}
                 onChange={(e) => setPaymentNote(e.target.value)}
               />
             </div>
@@ -747,13 +754,15 @@ export function WalkInDrawer({
             <div className="rounded-dd-md border border-dd-forest/30 bg-dd-forest/5 p-4 text-xs text-dd-ink space-y-2">
               <div className="flex items-center gap-1.5 font-bold text-dd-forest">
                 <Sparkles className="size-4 shrink-0" aria-hidden="true" />
-                <span>Instant Reserve Sesi Pertama & Rekap Kasir</span>
+                <span>{t('Instant Reserve Sesi Pertama & Rekap Kasir')}</span>
               </div>
               <p className="m-0 leading-relaxed text-dd-ink">
-                <strong>1. Kursi Terkonfirmasi Instan:</strong> Member langsung terdaftar di kelas hari ini sehingga dapat segera masuk latihan tanpa menunggu persetujuan.
+                <strong>1. {t('Kursi Terkonfirmasi Instan:')}</strong>{' '}
+                {t('Member langsung terdaftar di kelas hari ini sehingga dapat segera masuk latihan tanpa menunggu persetujuan.')}
               </p>
               <p className="m-0 leading-relaxed text-dd-muted">
-                <strong>2. Rekapitulasi Kasir Studio (Prinsip 4-Mata):</strong> Catatan pembayaran kasir ini otomatis masuk antrean verifikasi Manager untuk rekonsiliasi kas harian studio.
+                <strong>2. {t('Rekapitulasi Kasir Studio (Prinsip 4-Mata):')}</strong>{' '}
+                {t('Catatan pembayaran kasir ini otomatis masuk antrean verifikasi Manager untuk rekonsiliasi kas harian studio.')}
               </p>
             </div>
           </div>

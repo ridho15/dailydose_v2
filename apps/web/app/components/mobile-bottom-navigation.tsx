@@ -131,7 +131,7 @@ export function MobileBottomNavigation({
 
     return (
       <nav
-        aria-label="Navigasi Bawah Instruktur"
+        aria-label={t('Navigasi Bawah Instruktur')}
         className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-dd-line/80 bg-white/95 backdrop-blur-xl shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-4 items-stretch h-[68px] max-w-lg mx-auto px-1">
@@ -165,7 +165,7 @@ export function MobileBottomNavigation({
                   />
                 </div>
                 <span className="truncate max-w-full tracking-tight text-center leading-none text-[12px]">
-                  {tab.label}
+                  {t(tab.label)}
                 </span>
               </Link>
             );
@@ -186,7 +186,7 @@ export function MobileBottomNavigation({
   }));
   return (
     <nav
-      aria-label="Navigasi Bawah Workspace"
+      aria-label={t('Navigasi Bawah Workspace')}
       className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-dd-line/80 bg-white/95 backdrop-blur-xl shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1.5 px-2"
     >
       <div
@@ -217,14 +217,14 @@ export function MobileBottomNavigation({
                 />
                 {tab.badge > 0 ? (
                   <span
-                    aria-label={`${tab.badge} antrean`}
+                    aria-label={t('{jumlah} antrean', { jumlah: tab.badge })}
                     className={`absolute -top-1.5 -right-2.5 grid min-h-4 min-w-4 place-items-center rounded-full px-1 text-[13px] font-bold text-white leading-none shadow-xs ${tab.badgeColor}`}
                   >
                     {tab.badge > 99 ? '99+' : tab.badge}
                   </span>
                 ) : null}
               </div>
-              <span className="truncate max-w-[64px] tracking-tight">{tab.label}</span>
+              <span className="truncate max-w-[64px] tracking-tight">{t(tab.label)}</span>
               {active && (
                 <span className="w-4 h-0.5 mt-0.5 rounded-full bg-dd-forest" aria-hidden="true" />
               )}
@@ -235,13 +235,13 @@ export function MobileBottomNavigation({
         <button
           type="button"
           onClick={onOpenMenu}
-          aria-label="Buka semua menu navigasi"
+          aria-label={t('Buka semua menu navigasi')}
           className="flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-dd-md text-[13px] font-semibold text-dd-muted hover:text-dd-forest hover:bg-dd-surface-muted/60 transition-all select-none focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-dd-forest-dark"
         >
           <div className="relative shrink-0 mb-0.5">
             <Menu className="size-5 stroke-[1.8]" aria-hidden="true" />
           </div>
-          <span className="truncate max-w-[64px] tracking-tight">Menu</span>
+          <span className="truncate max-w-[64px] tracking-tight">{t('Menu')}</span>
         </button>
       </div>
     </nav>

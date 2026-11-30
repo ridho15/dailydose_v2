@@ -284,5 +284,6 @@ describe('HelpView Component (Tahap 1)', () => {
       );
     }
     expect(results.violations).toHaveLength(0);
-  });
+    // axe atas seluruh halaman panduan (10 alur + glosarium + tabel error) butuh 10-35 detik saat mesin sibuk.
+  }, 60_000);
 });

@@ -30,6 +30,7 @@ import { SelectInput, Textarea } from '../../components/forms';
 import { EmptyState, Feedback, Skeleton } from '../../ui';
 import { PemindaiMeja } from './pemindai-meja';
 import { useSessionContext } from '../../session-context';
+import { tr, useBahasa } from '../../lib/bahasa';
 
 /** Lama kartu "sudah check-in" tampil sebelum menutup sendiri, seperti mockup. */
 export const DURASI_KARTU_MS = 8_000;
@@ -76,6 +77,7 @@ export function CheckInDeskView({
 }) {
   const session = useSessionContext();
   const feedback = useAppFeedback();
+  const { t } = useBahasa();
   const branchId = branchIdOverride ?? session?.activeBranchId ?? '';
   // Petugas Check-in (`attendance:desk` saja) hanya memindai dan mencatat manual: keputusan kuota,
   // menutup kelas, dan laporan tidak hadir disembunyikan (server juga menolaknya).
@@ -131,7 +133,7 @@ export function CheckInDeskView({
       setFailure(
         checkInDeskFailure(
           error,
-          'Data check-in tidak dapat dimuat. Periksa koneksi lalu muat ulang.',
+          tr('Data check-in tidak dapat dimuat. Periksa koneksi lalu muat ulang.'),
         ),
       );
     }
@@ -156,11 +158,11 @@ export function CheckInDeskView({
     return (
       <section aria-labelledby="ci-title" className="space-y-4">
         <h1 id="ci-title" className="m-0 text-[28px] font-semibold text-dd-ink">
-          Check-in
+          {t('Check-in')}
         </h1>
         <EmptyState
-          title="Pilih cabang dulu"
-          description="Layar check-in menampilkan satu studio. Pilih cabang di bilah atas."
+          title={t('Pilih cabang dulu')}
+          description={t('Layar check-in menampilkan satu studio. Pilih cabang di bilah atas.')}
         />
       </section>
     );
@@ -179,11 +181,11 @@ export function CheckInDeskView({
     try {
       await client.tetapJalan(kelas.id, alasan);
       setMessage(
-        `${kelas.namaKelas} ${jam(kelas.startAt, tz)} tetap berjalan. Keputusan sudah dilaporkan ke Super Owner.`,
+        t('{kelas} {jam} tetap berjalan. Keputusan sudah dilaporkan ke Super Owner.', { kelas: kelas.namaKelas, jam: jam(kelas.startAt, tz) }),
       );
       await muat();
     } catch (error) {
-      setFailure(checkInDeskFailure(error, 'Keputusan belum tercatat. Coba lagi.'));
+      setFailure(checkInDeskFailure(error, t('Keputusan belum tercatat. Coba lagi.')));
     } finally {
       setBusyId(null);
     }
@@ -192,9 +194,9 @@ export function CheckInDeskView({
   const batalkan = async (kelas: KelasMeja) => {
     const setuju = await feedback.confirm({
       tone: 'danger',
-      title: `Batalkan ${kelas.namaKelas} ${jam(kelas.startAt, tz)}?`,
-      message: `${kelas.terdaftar} peserta mendapatkan sesinya kembali utuh. Kelas tidak bisa diaktifkan lagi dari layar ini.`,
-      confirmLabel: 'Batalkan kelas',
+      title: t('Batalkan {kelas} {jam}?', { kelas: kelas.namaKelas, jam: jam(kelas.startAt, tz) }),
+      message: t('{n} peserta mendapatkan sesinya kembali utuh. Kelas tidak bisa diaktifkan lagi dari layar ini.', { n: kelas.terdaftar }),
+      confirmLabel: t('Batalkan kelas'),
     });
     if (!setuju) return;
     setBusyId(kelas.id);
@@ -207,11 +209,11 @@ export function CheckInDeskView({
         `Di bawah kuota minimum saat check-in: ${kelas.hadir} hadir dari minimum ${kelas.kuota.minimum}.`,
       );
       setMessage(
-        `${kelas.namaKelas} ${jam(kelas.startAt, tz)} dibatalkan dan sesi peserta dikembalikan.`,
+        t('{kelas} {jam} dibatalkan dan sesi peserta dikembalikan.', { kelas: kelas.namaKelas, jam: jam(kelas.startAt, tz) }),
       );
       await muat();
     } catch (error) {
-      setFailure(classSlotFailure(error) ?? 'Perubahan kelas belum tersimpan. Coba lagi.');
+      setFailure(classSlotFailure(error) ?? t('Perubahan kelas belum tersimpan. Coba lagi.'));
     } finally {
       setBusyId(null);
     }
@@ -224,9 +226,9 @@ export function CheckInDeskView({
       const kontrol = await classClient.completionControl(kelas.id);
       const setuju = await feedback.confirm({
         tone: 'warning',
-        title: `Tutup kelas ${jam(kelas.startAt, tz)}?`,
-        message: `${kontrol.attendanceCount} peserta hadir dan sesinya terpotong. ${kontrol.noShowCount} peserta tidak hadir, sesinya hangus dan masuk laporan di bawah.`,
-        confirmLabel: 'Tutup kelas',
+        title: t('Tutup kelas {jam}?', { jam: jam(kelas.startAt, tz) }),
+        message: t('{hadir} peserta hadir dan sesinya terpotong. {absen} peserta tidak hadir, sesinya hangus dan masuk laporan di bawah.', { hadir: kontrol.attendanceCount, absen: kontrol.noShowCount }),
+        confirmLabel: t('Tutup kelas'),
       });
       if (!setuju) return;
       await classClient.complete(
@@ -235,10 +237,10 @@ export function CheckInDeskView({
         kontrol.controlHash,
         'Ditutup dari layar check-in meja depan',
       );
-      setMessage(`Kelas ${jam(kelas.startAt, tz)} ditutup.`);
+      setMessage(t('Kelas {jam} ditutup.', { jam: jam(kelas.startAt, tz) }));
       await muat();
     } catch (error) {
-      setFailure(classSlotFailure(error) ?? 'Perubahan kelas belum tersimpan. Coba lagi.');
+      setFailure(classSlotFailure(error) ?? t('Perubahan kelas belum tersimpan. Coba lagi.'));
     } finally {
       setBusyId(null);
     }
@@ -247,17 +249,16 @@ export function CheckInDeskView({
   return (
     <section aria-labelledby="ci-title" className="space-y-[22px]">
       <h1 id="ci-title" className="sr-only">
-        Check-in hari ini{meja ? ` di ${meja.namaCabang}` : ''}
+        {meja ? t('Check-in hari ini di {cabang}', { cabang: meja.namaCabang }) : t('Check-in hari ini')}
       </h1>
 
       {(meja?.kelasTertinggal ?? 0) > 0 && (
         <Feedback kind="warning" autoDismiss={false}>
-          {meja?.kelasTertinggal} kelas hari-hari sebelumnya belum diselesaikan, jadi sesi pesertanya masih
-          tertahan.{' '}
+          {t('{n} kelas hari-hari sebelumnya belum diselesaikan, jadi sesi pesertanya masih tertahan.', { n: meja?.kelasTertinggal ?? 0 })}{' '}
           <a className="font-semibold underline" href="/workspace/classes/riwayat">
-            Buka riwayat kelas
+            {t('Buka riwayat kelas')}
           </a>{' '}
-          untuk menyelesaikannya.
+          {t('untuk menyelesaikannya.')}
         </Feedback>
       )}
 
@@ -274,21 +275,19 @@ export function CheckInDeskView({
           className="flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-dd-border-interactive bg-white p-6"
         >
           <p className="m-0 text-[17px] text-dd-muted">
-            Belum ada check-in baru. Kartu besar dengan foto selfie member muncul di sini begitu
-            QR-nya dipindai, supaya wajahnya bisa dicocokkan.
+            {t('Belum ada check-in baru. Kartu besar dengan foto selfie member muncul di sini begitu QR-nya dipindai, supaya wajahnya bisa dicocokkan.')}
           </p>
         </section>
       )}
       {kartu && (
         <p className="-mt-3 m-0 text-[15px] text-dd-muted">
-          Kartu ini menutup sendiri setelah 8 detik, atau tekan Tutup sekarang untuk langsung
-          memindai orang berikutnya.
+          {t('Kartu ini menutup sendiri setelah 8 detik, atau tekan Tutup sekarang untuk langsung memindai orang berikutnya.')}
         </p>
       )}
 
       {failure && <Feedback kind="error">{failure}</Feedback>}
       {message && <Feedback kind="status">{message}</Feedback>}
-      {!meja && !failure && <Skeleton label="Memuat check-in hari ini" />}
+      {!meja && !failure && <Skeleton label={t('Memuat check-in hari ini')} />}
 
       {meja && (
         <div className="flex flex-wrap items-start gap-5">
@@ -297,11 +296,11 @@ export function CheckInDeskView({
             className="flex min-w-0 flex-[999_1_420px] flex-col gap-3.5"
           >
             <h2 id="ci-classes" className="m-0 text-[22px] font-semibold text-dd-ink">
-              Kelas hari ini
+              {t('Kelas hari ini')}
             </h2>
             {kelasAktif.length === 0 ? (
               <p className="m-0 rounded-dd-md border border-dd-border-interactive bg-white p-5 text-[15px] text-dd-muted">
-                Tidak ada kelas lagi hari ini di {meja.namaCabang}.
+                {t('Tidak ada kelas lagi hari ini di {cabang}.', { cabang: meja.namaCabang })}
               </p>
             ) : (
               kelasAktif.map((kelas) => (
@@ -330,19 +329,19 @@ export function CheckInDeskView({
                 wajibAlasan={!bolehKelola}
                 tandai={classClient.verifyInstructorAttendance.bind(classClient)}
                 onDone={(nama) => {
-                  setMessage(`Kehadiran instruktur ${nama} dicatat.`);
+                  setMessage(t('Kehadiran instruktur {nama} dicatat.', { nama }));
                   void muat();
                 }}
               />
             )}
             <h2 id="ci-log" className="m-0 text-[22px] font-semibold text-dd-ink">
-              Tercatat hari ini
+              {t('Tercatat hari ini')}
             </h2>
             <div className="rounded-dd-md border border-dd-border-interactive bg-white p-5">
               {meja.tercatat.length === 0 ? (
-                <p className="m-0 text-[15px] text-dd-muted">Belum ada yang tercatat hari ini.</p>
+                <p className="m-0 text-[15px] text-dd-muted">{t('Belum ada yang tercatat hari ini.')}</p>
               ) : (
-                <ul className="m-0 list-none p-0" aria-label="Kehadiran tercatat hari ini">
+                <ul className="m-0 list-none p-0" aria-label={t('Kehadiran tercatat hari ini')}>
                   {meja.tercatat.slice(0, 8).map((item) => (
                     <li
                       key={item.id}
@@ -354,10 +353,12 @@ export function CheckInDeskView({
                           className={`block text-sm ${item.manual ? 'text-dd-warning' : 'text-dd-muted'}`}
                         >
                           {item.manual
-                            ? `Dicatat manual${item.dicatatOleh ? ` oleh ${item.dicatatOleh}` : ''}`
+                            ? item.dicatatOleh
+                              ? t('Dicatat manual oleh {nama}', { nama: item.dicatatOleh })
+                              : t('Dicatat manual')
                             : item.jenis === 'INSTRUKTUR'
-                              ? 'Pindai QR · instruktur'
-                              : `Pindai QR · ${item.namaKelas} ${jam(item.mulaiKelas, tz)}`}
+                              ? t('Pindai QR · instruktur')
+                              : t('Pindai QR · {kelas} {jam}', { kelas: item.namaKelas, jam: jam(item.mulaiKelas, tz) })}
                         </span>
                       </span>
                       <span
@@ -376,10 +377,10 @@ export function CheckInDeskView({
                 onClick={() => setManualOpen(true)}
                 disabled={!bookingClient.backfillAttendance}
               >
-                Catat kehadiran manual
+                {t('Catat kehadiran manual')}
               </Button>
               <p className="m-0 mt-2.5 text-sm text-dd-muted">
-                Dipakai saat QR member tidak terbaca. Nama staf pencatat ikut tersimpan.
+                {t('Dipakai saat QR member tidak terbaca. Nama staf pencatat ikut tersimpan.')}
               </p>
             </div>
 
@@ -389,11 +390,10 @@ export function CheckInDeskView({
                 className="rounded-dd-md border border-dd-border-interactive bg-white p-5"
               >
                 <h3 className="m-0 font-sans text-lg font-bold text-dd-ink">
-                  Tutup kelas {jam(kelas.startAt, tz)}
+                  {t('Tutup kelas {jam}', { jam: jam(kelas.startAt, tz) })}
                 </h3>
                 <p className="m-0 mt-1 text-[15px] text-dd-muted">
-                  Kelas sudah selesai. Menutup kelas memotong sesi peserta yang hadir dan mencatat
-                  sisanya sebagai tidak hadir.
+                  {t('Kelas sudah selesai. Menutup kelas memotong sesi peserta yang hadir dan mencatat sisanya sebagai tidak hadir.')}
                 </p>
                 <Button
                   fullWidth
@@ -401,7 +401,7 @@ export function CheckInDeskView({
                   disabled={busyId === kelas.id}
                   onClick={() => void tutupKelas(kelas)}
                 >
-                  {busyId === kelas.id ? 'Menutup…' : `Tutup kelas ${jam(kelas.startAt, tz)}`}
+                  {busyId === kelas.id ? t('Menutup…') : t('Tutup kelas {jam}', { jam: jam(kelas.startAt, tz) })}
                 </Button>
               </div>
             ))}
@@ -424,7 +424,7 @@ export function CheckInDeskView({
           onClose={() => setManualOpen(false)}
           onDone={(nama) => {
             setManualOpen(false);
-            setMessage(`Kehadiran ${nama} dicatat manual.`);
+            setMessage(t('Kehadiran {nama} dicatat manual.', { nama }));
             void muat();
           }}
         />
@@ -442,6 +442,7 @@ function KartuCheckIn({
   timezone: string;
   onClose(): void;
 }) {
+  const { t } = useBahasa();
   return (
     <section
       aria-live="polite"
@@ -452,12 +453,12 @@ function KartuCheckIn({
         {kartu.fotoUrl ? (
           <img
             src={resolvePublicImageUrl(kartu.fotoUrl)}
-            alt={`Foto ${kartu.nama} saat mendaftar`}
+            alt={t('Foto {nama} saat mendaftar', { nama: kartu.nama })}
             className="size-32 rounded-[14px] border-2 border-[#bfe3cd] object-cover"
           />
         ) : (
           <span className="flex size-32 items-center justify-center rounded-[14px] border-2 border-[#bfe3cd] bg-[#1a3a28] p-2 text-center text-[15px] leading-snug text-[#bfe3cd]">
-            Belum ada foto selfie
+            {t('Belum ada foto selfie')}
           </span>
         )}
         <span className="absolute -bottom-2.5 -right-2.5 flex size-[46px] items-center justify-center rounded-full border-[3px] border-dd-forest bg-[#6ee7a8]">
@@ -469,24 +470,24 @@ function KartuCheckIn({
           id="ci-ok"
           className="m-0 mb-2 text-[clamp(28px,3.4vw,40px)] font-semibold leading-[1.1] tracking-[-0.02em] text-white"
         >
-          {kartu.nama} sudah check-in
+          {t('{nama} sudah check-in', { nama: kartu.nama })}
         </h2>
         <p className="m-0 mb-1.5 text-xl text-white">
           {[
             kartu.namaKelas,
-            `${jam(kartu.mulaiKelas, timezone)} sampai ${jam(kartu.selesaiKelas, timezone)}`,
+            t('{mulai} sampai {selesai}', { mulai: jam(kartu.mulaiKelas, timezone), selesai: jam(kartu.selesaiKelas, timezone) }),
             kartu.namaStudio,
           ]
             .filter(Boolean)
             .join(' · ')}
         </p>
         <p className="m-0 mb-2.5 text-lg text-[#bfe3cd]">
-          Tercatat pukul {jam(kartu.tercatatPada, timezone)}. Terima kasih, selamat berlatih.
+          {t('Tercatat pukul {jam}. Terima kasih, selamat berlatih.', { jam: jam(kartu.tercatatPada, timezone) })}
         </p>
         <p className="m-0 text-base text-[#bfe3cd]">
           {kartu.fotoUrl
-            ? 'Cocokkan foto di samping dengan orang di depan Anda. Jika berbeda, tekan Tutup sekarang dan catat manual.'
-            : 'Member ini belum mengunggah selfie, jadi wajahnya belum bisa dicocokkan. Minta dia melengkapinya di menu Akun.'}
+            ? t('Cocokkan foto di samping dengan orang di depan Anda. Jika berbeda, tekan Tutup sekarang dan catat manual.')
+            : t('Member ini belum mengunggah selfie, jadi wajahnya belum bisa dicocokkan. Minta dia melengkapinya di menu Akun.')}
         </p>
       </div>
       <button
@@ -494,13 +495,14 @@ function KartuCheckIn({
         onClick={onClose}
         className="min-h-[52px] shrink-0 rounded-[10px] border border-[#bfe3cd] bg-transparent px-[22px] text-[17px] font-bold text-white transition hover:bg-white/10"
       >
-        Tutup sekarang
+        {t('Tutup sekarang')}
       </button>
     </section>
   );
 }
 
 function BilahHadir({ hadir, dari, kurang }: { hadir: number; dari: number; kurang: boolean }) {
+  const { t } = useBahasa();
   const persen = dari > 0 ? Math.min(100, Math.round((hadir / dari) * 100)) : 0;
   return (
     <div
@@ -508,7 +510,7 @@ function BilahHadir({ hadir, dari, kurang }: { hadir: number; dari: number; kura
       aria-valuemin={0}
       aria-valuemax={dari}
       aria-valuenow={hadir}
-      aria-label={`${hadir} hadir dari ${dari}`}
+      aria-label={t('{hadir} hadir dari {dari}', { hadir, dari })}
       className="mt-3 h-3.5 overflow-hidden rounded-full border border-dd-border-interactive bg-[#c9ced6]"
     >
       <div
@@ -534,6 +536,7 @@ function KartuKelas({
   onBatalkan(): void;
   bolehMemutuskan?: boolean;
 }) {
+  const { t } = useBahasa();
   const [menulisAlasan, setMenulisAlasan] = useState(false);
   const [alasan, setAlasan] = useState('');
   const { kuota } = kelas;
@@ -545,11 +548,11 @@ function KartuKelas({
   const judul = `${jam(kelas.startAt, timezone)} · ${kelas.namaKelas}`;
   const lencana = butuhKeputusan ? (
     <span className="shrink-0 rounded-[7px] bg-dd-warning px-2.5 py-1 text-sm font-bold text-white">
-      Kurang {kuota.kurang} orang
+      {t('Kurang {n} orang', { n: kuota.kurang ?? 0 })}
     </span>
   ) : kelas.berjalan ? (
     <span className="shrink-0 rounded-[7px] border border-dd-forest bg-dd-success-soft px-2.5 py-1 text-sm font-bold text-dd-forest">
-      Berjalan
+      {t('Berjalan')}
     </span>
   ) : null;
 
@@ -570,18 +573,17 @@ function KartuKelas({
       {butuhKeputusan ? (
         <p className="m-0 mt-2 text-base text-dd-warning">
           <strong>
-            {kuota.hadir} hadir dari minimum {kuota.minimum}.
+            {t('{hadir} hadir dari minimum {minimum}.', { hadir: kuota.hadir, minimum: kuota.minimum ?? 0 })}
           </strong>{' '}
-          Batas keputusan {Math.max(0, kuota.menitTersisa ?? 0)} menit lagi, pukul{' '}
-          {jam(batas, timezone)}.
+          {t('Batas keputusan {menit} menit lagi, pukul {jam}.', { menit: Math.max(0, kuota.menitTersisa ?? 0), jam: jam(batas, timezone) })}
         </p>
       ) : (
         <p className="m-0 mt-2 text-base text-dd-ink">
-          {kelas.hadir} hadir dari {kelas.terdaftar} terdaftar
+          {t('{hadir} hadir dari {terdaftar} terdaftar', { hadir: kelas.hadir, terdaftar: kelas.terdaftar })}
           {kuota.minimum !== null &&
             (kuota.status === 'TERPENUHI'
-              ? ` · minimum ${kuota.minimum} terpenuhi`
-              : ` · minimum ${kuota.minimum}`)}
+              ? t(' · minimum {n} terpenuhi', { n: kuota.minimum })
+              : t(' · minimum {n}', { n: kuota.minimum }))}
         </p>
       )}
 
@@ -593,27 +595,27 @@ function KartuKelas({
 
       {kelas.keputusan && (
         <p className="m-0 mt-3 text-[15px] text-dd-ink">
-          Tetap dijalankan, diputuskan {kelas.keputusan.oleh ?? 'staf'} pukul{' '}
-          {jam(kelas.keputusan.pada, timezone)}. Sudah dilaporkan ke Super Owner.
+          {t('Tetap dijalankan, diputuskan {oleh} pukul {jam}. Sudah dilaporkan ke Super Owner.', { oleh: kelas.keputusan.oleh ?? t('staf'), jam: jam(kelas.keputusan.pada, timezone) })}
         </p>
       )}
 
       {!butuhKeputusan && kelas.berjalan && belumPindai > 0 && (
         <p className="m-0 mt-3 text-[15px] text-dd-muted">
-          {belumPindai === 1 ? 'Satu' : belumPindai} peserta belum memindai QR. Jika sampai kelas
-          selesai tetap tidak memindai, mereka masuk laporan tidak hadir.
+          {belumPindai === 1
+            ? t('Satu peserta belum memindai QR. Jika sampai kelas selesai tetap tidak memindai, mereka masuk laporan tidak hadir.')
+            : t('{n} peserta belum memindai QR. Jika sampai kelas selesai tetap tidak memindai, mereka masuk laporan tidak hadir.', { n: belumPindai })}
         </p>
       )}
 
       {kuota.status === 'KURANG_LEWAT_BATAS' && !kelas.keputusan && (
         <p className="m-0 mt-3 text-[15px] text-dd-warning">
-          Batas keputusan sudah lewat. Kelas tetap berjalan dan kekurangannya dicatat.
+          {t('Batas keputusan sudah lewat. Kelas tetap berjalan dan kekurangannya dicatat.')}
         </p>
       )}
 
       {butuhKeputusan && !bolehMemutuskan && (
         <p className="m-0 mt-3 text-[15px] text-dd-warning">
-          Kelas ini kurang dari kuota minimum. Beri tahu Admin atau Manager cabang untuk memutuskan.
+          {t('Kelas ini kurang dari kuota minimum. Beri tahu Admin atau Manager cabang untuk memutuskan.')}
         </p>
       )}
 
@@ -622,8 +624,8 @@ function KartuKelas({
           {menulisAlasan ? (
             <div className="mt-4 space-y-2.5">
               <Textarea
-                label="Alasan tetap menjalankan kelas"
-                description={`Minimal ${MIN_ALASAN} karakter, mis. "Dua peserta sudah di studio".`}
+                label={t('Alasan tetap menjalankan kelas')}
+                description={t('Minimal {n} karakter, mis. "Dua peserta sudah di studio".', { n: MIN_ALASAN })}
                 value={alasan}
                 rows={2}
                 onChange={(event) => setAlasan(event.target.value)}
@@ -633,17 +635,17 @@ function KartuKelas({
                   disabled={busy || alasan.trim().length < MIN_ALASAN}
                   onClick={() => onTetapJalan(alasan.trim())}
                 >
-                  {busy ? 'Mencatat…' : 'Kirim, tetap jalankan'}
+                  {busy ? t('Mencatat…') : t('Kirim, tetap jalankan')}
                 </Button>
                 <Button variant="secondary" onClick={() => setMenulisAlasan(false)}>
-                  Kembali
+                  {t('Kembali')}
                 </Button>
               </div>
             </div>
           ) : (
             <div className="mt-4 flex flex-wrap gap-2.5">
               <Button disabled={busy} onClick={() => setMenulisAlasan(true)}>
-                Tetap jalankan kelas
+                {t('Tetap jalankan kelas')}
               </Button>
               <button
                 type="button"
@@ -651,21 +653,19 @@ function KartuKelas({
                 onClick={onBatalkan}
                 className="min-h-11 rounded-dd-sm border border-dd-danger bg-white px-4 text-[15px] font-bold text-dd-danger transition hover:bg-dd-danger-soft disabled:opacity-60"
               >
-                Batalkan, kembalikan sesi
+                {t('Batalkan, kembalikan sesi')}
               </button>
             </div>
           )}
           <div className="mt-4 flex gap-3 rounded-dd-sm border border-dd-warning-line bg-white p-4 text-[15px] text-dd-warning">
             <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
             <p className="m-0">
-              <strong>Menjalankan kelas di bawah kuota dilaporkan ke Super Owner.</strong> Honor
-              instruktur tetap penuh sementara peserta kurang, jadi selisihnya tercatat sebagai
-              beban cabang. Nama Anda dan alasannya ikut tersimpan.
+              <strong>{t('Menjalankan kelas di bawah kuota dilaporkan ke Super Owner.')}</strong>{' '}
+              {t('Honor instruktur tetap penuh sementara peserta kurang, jadi selisihnya tercatat sebagai beban cabang. Nama Anda dan alasannya ikut tersimpan.')}
             </p>
           </div>
           <p className="m-0 mt-3 text-[15px] text-dd-warning">
-            Sistem tidak membatalkan sendiri saat peserta sudah berada di studio. Tanpa keputusan
-            sampai batas waktu, kelas tetap berjalan dan kekurangannya dicatat.
+            {t('Sistem tidak membatalkan sendiri saat peserta sudah berada di studio. Tanpa keputusan sampai batas waktu, kelas tetap berjalan dan kekurangannya dicatat.')}
           </p>
         </>
       )}
@@ -674,28 +674,28 @@ function KartuKelas({
 }
 
 function TabelTidakHadir({ baris, timezone }: { baris: BarisTidakHadir[]; timezone: string }) {
+  const { t } = useBahasa();
   return (
     <section aria-labelledby="ci-noshow" className="space-y-3">
       <h2 id="ci-noshow" className="m-0 text-[22px] font-semibold text-dd-ink">
-        Tidak hadir, sesi hangus
+        {t('Tidak hadir, sesi hangus')}
       </h2>
       <p className="m-0 max-w-4xl text-base text-dd-muted">
-        Peserta terdaftar yang tidak memindai QR sampai kelas ditutup. Sesinya terpotong sesuai
-        aturan, dan tercatat di sini supaya bisa dikoreksi kalau ternyata kesalahan studio.
+        {t('Peserta terdaftar yang tidak memindai QR sampai kelas ditutup. Sesinya terpotong sesuai aturan, dan tercatat di sini supaya bisa dikoreksi kalau ternyata kesalahan studio.')}
       </p>
       {baris.length === 0 ? (
         <p className="m-0 rounded-dd-md border border-dd-border-interactive bg-white p-5 text-[15px] text-dd-muted">
-          Belum ada peserta yang tidak hadir hari ini.
+          {t('Belum ada peserta yang tidak hadir hari ini.')}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-dd-md border border-dd-border-interactive bg-white">
           <table className="w-full min-w-[640px] border-collapse text-left">
             <thead>
               <tr className="border-b border-dd-line text-[15px] font-bold text-dd-muted">
-                <th className="px-5 py-3.5 font-bold">Member</th>
-                <th className="px-5 py-3.5 font-bold">Kelas</th>
-                <th className="px-5 py-3.5 font-bold">Sesi</th>
-                <th className="px-5 py-3.5 text-right font-bold">Kalau ini salah kami</th>
+                <th className="px-5 py-3.5 font-bold">{t('Member')}</th>
+                <th className="px-5 py-3.5 font-bold">{t('Kelas')}</th>
+                <th className="px-5 py-3.5 font-bold">{t('Sesi')}</th>
+                <th className="px-5 py-3.5 text-right font-bold">{t('Kalau ini salah kami')}</th>
               </tr>
             </thead>
             <tbody>
@@ -705,18 +705,18 @@ function TabelTidakHadir({ baris, timezone }: { baris: BarisTidakHadir[]; timezo
                     <span className="block text-base font-bold text-dd-ink">{row.nama}</span>
                     {row.sisaSesi !== null && (
                       <span className="block text-[15px] text-dd-muted">
-                        Sisa {row.sisaSesi} sesi
+                        {t('Sisa {n} sesi', { n: row.sisaSesi })}
                       </span>
                     )}
                   </td>
                   <td className="px-5 py-3.5 text-base text-dd-ink">
-                    {jam(row.mulai, timezone)} {row.namaKelas ?? 'Kelas'}
+                    {jam(row.mulai, timezone)} {row.namaKelas ?? t('Kelas')}
                   </td>
                   <td className="px-5 py-3.5 text-base font-bold">
                     {row.sudahDikoreksi ? (
-                      <span className="text-dd-forest">Sudah dikembalikan</span>
+                      <span className="text-dd-forest">{t('Sudah dikembalikan')}</span>
                     ) : (
-                      <span className="text-dd-danger">Hangus, 1 sesi</span>
+                      <span className="text-dd-danger">{t('Hangus, 1 sesi')}</span>
                     )}
                   </td>
                   <td className="px-5 py-3.5 text-right">
@@ -729,7 +729,7 @@ function TabelTidakHadir({ baris, timezone }: { baris: BarisTidakHadir[]; timezo
                         }).toString()}`}
                         className="inline-flex min-h-11 items-center rounded-dd-sm border border-dd-border-interactive bg-white px-4 text-[15px] font-bold text-dd-forest no-underline transition hover:border-dd-forest"
                       >
-                        Kembalikan sesi
+                        {t('Kembalikan sesi')}
                       </Link>
                     )}
                   </td>
@@ -740,9 +740,7 @@ function TabelTidakHadir({ baris, timezone }: { baris: BarisTidakHadir[]; timezo
         </div>
       )}
       <p className="m-0 max-w-4xl text-[15px] text-dd-muted">
-        Tombol Kembalikan sesi membuka halaman Penyesuaian dengan member, kelas, dan jumlah sesi
-        sudah terisi. Yang perlu ditambahkan hanya alasan dan buktinya. Hanya Super Owner dan Studio
-        Manager yang dapat menyelesaikannya.
+        {t('Tombol Kembalikan sesi membuka halaman Penyesuaian dengan member, kelas, dan jumlah sesi sudah terisi. Yang perlu ditambahkan hanya alasan dan buktinya. Hanya Super Owner dan Studio Manager yang dapat menyelesaikannya.')}
       </p>
     </section>
   );
@@ -764,6 +762,7 @@ function CatatManual({
   onClose(): void;
   onDone(nama: string): void;
 }) {
+  const { t } = useBahasa();
   const [kelasId, setKelasId] = useState(kelas[0]?.id ?? '');
   const [peserta, setPeserta] = useState<CustomerBookingRecord[]>([]);
   const [bookingId, setBookingId] = useState('');
@@ -802,12 +801,12 @@ function CatatManual({
         dipilih.version,
         kunci.current,
       );
-      onDone(dipilih.customer?.displayName ?? 'peserta');
+      onDone(dipilih.customer?.displayName ?? t('peserta'));
     } catch (error) {
       const pesan = await bookingFailure(error);
       setFailure(
         /TOO_EARLY|terlalu awal|belum dimulai/i.test(pesan)
-          ? 'Pencatatan manual baru bisa dilakukan setelah kelas mulai.'
+          ? t('Pencatatan manual baru bisa dilakukan setelah kelas mulai.')
           : pesan,
       );
     } finally {
@@ -818,20 +817,19 @@ function CatatManual({
   return (
     <Drawer
       open={open}
-      title="Catat kehadiran manual"
-      description="Untuk member yang QR-nya tidak terbaca. Nama Anda tersimpan sebagai pencatat."
+      title={t('Catat kehadiran manual')}
+      description={t('Untuk member yang QR-nya tidak terbaca. Nama Anda tersimpan sebagai pencatat.')}
       onClose={onClose}
     >
       <div className="space-y-4">
         {failure && <Feedback kind="error">{failure}</Feedback>}
         {kelas.length === 0 ? (
           <p className="m-0 text-[15px] text-dd-muted">
-            Belum ada kelas yang sudah mulai hari ini. Pencatatan manual baru bisa setelah kelas
-            mulai.
+            {t('Belum ada kelas yang sudah mulai hari ini. Pencatatan manual baru bisa setelah kelas mulai.')}
           </p>
         ) : (
           <>
-            <SelectInput label="Kelas" value={kelasId} onChange={(e) => setKelasId(e.target.value)}>
+            <SelectInput label={t('Kelas')} value={kelasId} onChange={(e) => setKelasId(e.target.value)}>
               {kelas.map((k) => (
                 <option key={k.id} value={k.id}>
                   {jam(k.startAt, timezone)} · {k.namaKelas}
@@ -839,23 +837,23 @@ function CatatManual({
               ))}
             </SelectInput>
             <SelectInput
-              label="Member"
+              label={t('Member')}
               value={bookingId}
               onChange={(e) => setBookingId(e.target.value)}
               disabled={peserta.length === 0}
             >
               <option value="">
-                {peserta.length === 0 ? 'Semua peserta sudah tercatat' : 'Pilih member'}
+                {peserta.length === 0 ? t('Semua peserta sudah tercatat') : t('Pilih member')}
               </option>
               {peserta.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.customer?.displayName ?? 'Member'}
+                  {item.customer?.displayName ?? t('Member')}
                 </option>
               ))}
             </SelectInput>
             <Textarea
-              label="Alasan"
-              description="Mis. kamera tablet tidak membaca QR. Minimal 3 karakter."
+              label={t('Alasan')}
+              description={t('Mis. kamera tablet tidak membaca QR. Minimal 3 karakter.')}
               value={alasan}
               rows={2}
               onChange={(e) => setAlasan(e.target.value)}
@@ -865,7 +863,7 @@ function CatatManual({
               disabled={busy || !dipilih || alasan.trim().length < 3}
               onClick={() => void simpan()}
             >
-              {busy ? 'Mencatat…' : 'Catat hadir'}
+              {busy ? t('Mencatat…') : t('Catat hadir')}
             </Button>
           </>
         )}
@@ -898,6 +896,7 @@ export function InstrukturBelumHadir({
   tandai(id: string, notes?: string): Promise<unknown>;
   onDone(nama: string): void;
 }) {
+  const { t } = useBahasa();
   const [pilih, setPilih] = useState<string | null>(null);
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -915,7 +914,7 @@ export function InstrukturBelumHadir({
 
   const simpan = async (k: KelasMeja) => {
     if (wajibAlasan && alasan.trim().length < 5) {
-      setGalat('Tulis alasan minimal 5 karakter, misalnya "QR instruktur tidak terbaca".');
+      setGalat(t('Tulis alasan minimal 5 karakter, misalnya "QR instruktur tidak terbaca".'));
       return;
     }
     setSibuk(true);
@@ -924,9 +923,9 @@ export function InstrukturBelumHadir({
       await tandai(k.id, alasan.trim() || undefined);
       setPilih(null);
       setAlasan('');
-      onDone(k.namaInstruktur ?? 'instruktur');
+      onDone(k.namaInstruktur ?? t('instruktur'));
     } catch {
-      setGalat('Gagal mencatat. Pastikan kelas sudah dimulai (paling cepat 45 menit sebelumnya) dan belum lewat 2 jam setelah selesai.');
+      setGalat(t('Gagal mencatat. Pastikan kelas sudah dimulai (paling cepat 45 menit sebelumnya) dan belum lewat 2 jam setelah selesai.'));
     } finally {
       setSibuk(false);
     }
@@ -934,7 +933,7 @@ export function InstrukturBelumHadir({
 
   return (
     <div className="rounded-dd-md border border-dd-warning-line/60 bg-dd-warning-soft p-5">
-      <h3 className="m-0 font-sans text-lg font-bold text-dd-ink">Instruktur belum tercatat</h3>
+      <h3 className="m-0 font-sans text-lg font-bold text-dd-ink">{t('Instruktur belum tercatat')}</h3>
       <ul className="m-0 mt-2 list-none p-0">
         {daftar.map((k) => {
           const telat = now > new Date(k.startAt).getTime() + TOLERANSI_INSTRUKTUR_MS;
@@ -945,32 +944,32 @@ export function InstrukturBelumHadir({
                   <span className="block text-base font-bold text-dd-ink">{k.namaInstruktur}</span>
                   <span className="block text-sm text-dd-muted">
                     {jam(k.startAt, timezone)} · {k.namaKelas}
-                    {telat ? ' · lewat 10 menit, Super Owner diberi tahu' : ''}
+                    {telat ? t(' · lewat 10 menit, Super Owner diberi tahu') : ''}
                   </span>
                 </span>
                 {pilih !== k.id && (
                   <Button variant="secondary" size="sm" onClick={() => { setPilih(k.id); setGalat(''); }}>
-                    Tandai hadir
+                    {t('Tandai hadir')}
                   </Button>
                 )}
               </div>
               {pilih === k.id && (
                 <div className="mt-2 flex flex-col gap-2">
                   <Textarea
-                    label={wajibAlasan ? 'Alasan dicatat manual (wajib)' : 'Catatan (opsional)'}
+                    label={wajibAlasan ? t('Alasan dicatat manual (wajib)') : t('Catatan (opsional)')}
                     value={alasan}
                     onChange={(e) => setAlasan(e.target.value)}
                     rows={2}
                     maxLength={255}
-                    placeholder="Contoh: QR instruktur tidak terbaca"
+                    placeholder={t('Contoh: QR instruktur tidak terbaca')}
                   />
                   {galat && <Feedback kind="error" onDismiss={() => setGalat('')}>{galat}</Feedback>}
                   <div className="flex gap-2">
                     <Button size="sm" loading={sibuk} onClick={() => void simpan(k)}>
-                      Simpan hadir
+                      {t('Simpan hadir')}
                     </Button>
                     <Button size="sm" variant="ghost" disabled={sibuk} onClick={() => { setPilih(null); setAlasan(''); setGalat(''); }}>
-                      Batal
+                      {t('Batal')}
                     </Button>
                   </div>
                 </div>

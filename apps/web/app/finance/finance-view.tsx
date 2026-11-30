@@ -57,6 +57,7 @@ import { formatDay, presetRange, RANGE_PRESETS, rangeProblem } from './report-ra
 import { formatRupiah, formatTanggalSingkat } from '../lib/formatters';
 import { pageOffset } from '../lib/pagination';
 import { formatAnomalyType, formatSeverity, formatStudioName } from '../lib/system-dictionary';
+import { localeIntl, tr, useBahasa } from '../lib/bahasa';
 
 const date = (value: Date) => value.toISOString().slice(0, 10);
 
@@ -69,15 +70,15 @@ type ReportSubTab =
 
 /** Label modal laporan laba: paket terjual mulai November 2026, sesi terpakai sebelumnya. */
 export function labelModalLaporan(p: ProfitData): string {
-  return p.metodeModal === 'PEMAKAIAN' ? 'Modal Sesi Terpakai' : 'Modal Paket Terjual';
+  return p.metodeModal === 'PEMAKAIAN' ? tr('Modal Sesi Terpakai') : tr('Modal Paket Terjual');
 }
 
 export function dasarModalLaporan(p: ProfitData): string {
-  const balik = p.modalBalikRp ? ` · dikurangi pembatalan/refund ${formatRupiah(p.modalBalikRp)}` : '';
-  if (p.metodeModal === 'PEMAKAIAN') return `${p.sesiTerpakai ?? 0} sesi terpakai x modal per sesi`;
+  const balik = p.modalBalikRp ? ` · ${tr('dikurangi pembatalan/refund {nominal}', { nominal: formatRupiah(p.modalBalikRp) })}` : '';
+  if (p.metodeModal === 'PEMAKAIAN') return tr('{n} sesi terpakai x modal per sesi', { n: p.sesiTerpakai ?? 0 });
   if (p.metodeModal === 'CAMPURAN')
-    return `${p.sesiTerpakai ?? 0} sesi terpakai sebelum 1 Nov 2026 + ${p.sesiTerjual ?? 0} sesi terjual${balik}`;
-  return `${p.sesiTerjual ?? 0} sesi terjual x modal per sesi${balik}`;
+    return `${tr('{terpakai} sesi terpakai sebelum 1 Nov 2026 + {terjual} sesi terjual', { terpakai: p.sesiTerpakai ?? 0, terjual: p.sesiTerjual ?? 0 })}${balik}`;
+  return `${tr('{n} sesi terjual x modal per sesi', { n: p.sesiTerjual ?? 0 })}${balik}`;
 }
 
 /** Kas payroll simpanan satu cabang saja bila laporan difilter ke cabang itu. */
@@ -109,6 +110,8 @@ export function FinanceView({
   kasClient?: Pick<KeuanganClient, 'ringkasanBulanan'>;
   initialTab?: MainTab;
 }) {
+  const { t, bahasa } = useBahasa();
+  const locale = localeIntl(bahasa);
   const context = useSessionContext();
   const searchParams = useSearchParams();
   const session = context?.session;
@@ -219,7 +222,7 @@ export function FinanceView({
       setInstructorRealtimeData(realtime);
       setOtherCostData(other);
     } catch (err: any) {
-      setReportError(financeFailureMessage(err));
+      setReportError(t(financeFailureMessage(err)));
     } finally {
       setReportLoading(false);
     }
@@ -313,7 +316,7 @@ export function FinanceView({
   if (!allowed)
     return (
       <Feedback kind="error">
-        Anda tidak memiliki izin finance:reconcile untuk membuka modul finansial.
+        {t('Anda tidak memiliki izin finance:reconcile untuk membuka modul finansial.')}
       </Feedback>
     );
 
@@ -322,8 +325,8 @@ export function FinanceView({
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="Keuangan"
-        description="Omzet, honor instruktur aktual, biaya lain, dan laba bersih untuk rentang tanggal yang Anda pilih, serta rekonsiliasi transaksi."
+        title={t('Keuangan')}
+        description={t('Omzet, honor instruktur aktual, biaya lain, dan laba bersih untuk rentang tanggal yang Anda pilih, serta rekonsiliasi transaksi.')}
         actions={
           <div className="flex gap-2">
             {context?.hasCapability('finance:export') && (
@@ -333,7 +336,7 @@ export function FinanceView({
                 disabled={exporting || !reconData || !client.exportReport}
                 onClick={() => void exportCsv()}
               >
-                {exporting ? 'Mengekspor…' : 'Ekspor CSV'}
+                {exporting ? t('Mengekspor…') : t('Ekspor CSV')}
               </Button>
             )}
             <Button
@@ -349,7 +352,7 @@ export function FinanceView({
                 void loadReports();
               }}
             >
-              Segarkan
+              {t('Segarkan')}
             </Button>
           </div>
         }
@@ -358,7 +361,7 @@ export function FinanceView({
       {reportError && <Feedback kind="error">{reportError}</Feedback>}
       {reconFailed && (
         <Feedback kind="error">
-          Gagal memuat atau mengekspor data finansial server. Silakan coba kembali.
+          {t('Gagal memuat atau mengekspor data finansial server. Silakan coba kembali.')}
         </Feedback>
       )}
 
@@ -374,7 +377,7 @@ export function FinanceView({
           }`}
         >
           <PieChart className="h-5 w-5" />
-          Laporan Keuangan & Honor Instruktur
+          {t('Laporan Keuangan & Honor Instruktur')}
         </button>
 
         <button
@@ -387,7 +390,7 @@ export function FinanceView({
           }`}
         >
           <Scale className="h-5 w-5" />
-          Rekonsiliasi Transaksi & Anomali (Opsional)
+          {t('Rekonsiliasi Transaksi & Anomali (Opsional)')}
         </button>
       </div>
 
@@ -400,16 +403,16 @@ export function FinanceView({
           <Panel className="flex flex-wrap items-end gap-4 p-4">
             <div className="w-64">
               <SearchSelect
-                label="Cabang Studio"
+                label={t('Cabang Studio')}
                 value={selectedBranchId}
                 onChange={(val) => setSelectedBranchId(val)}
                 options={branches.map((b) => ({ id: b.id, label: `${b.code} - ${b.name}` }))}
-                placeholder="Pilih Cabang..."
+                placeholder={t('Pilih Cabang...')}
               />
             </div>
 
             <label className="grid gap-1 text-[13px] font-bold text-dd-muted">
-              Dari tanggal
+              {t('Dari tanggal')}
               <input
                 type="date"
                 value={reportRange.from}
@@ -419,7 +422,7 @@ export function FinanceView({
               />
             </label>
             <label className="grid gap-1 text-[13px] font-bold text-dd-muted">
-              Sampai tanggal
+              {t('Sampai tanggal')}
               <input
                 type="date"
                 value={reportRange.until}
@@ -429,14 +432,14 @@ export function FinanceView({
               />
             </label>
 
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Rentang cepat">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('Rentang cepat')}>
               {RANGE_PRESETS.map((preset) => (
                 <Button
                   key={preset.id}
                   variant="secondary"
                   onClick={() => setReportRange(presetRange(preset.id))}
                 >
-                  {preset.label}
+                  {t(preset.label)}
                 </Button>
               ))}
             </div>
@@ -454,7 +457,7 @@ export function FinanceView({
               }`}
             >
               <PieChart className="h-4 w-4" />
-              1. Laba Bersih
+              {t('1. Laba Bersih')}
             </button>
 
             <button
@@ -467,7 +470,7 @@ export function FinanceView({
               }`}
             >
               <TrendingUp className="h-4 w-4" />
-              2. Omset Penjualan
+              {t('2. Omset Penjualan')}
             </button>
 
             <button
@@ -480,7 +483,7 @@ export function FinanceView({
               }`}
             >
               <Users className="h-4 w-4" />
-              3. Biaya Instruktur Aktual
+              {t('3. Biaya Instruktur Aktual')}
             </button>
 
             <button
@@ -493,7 +496,7 @@ export function FinanceView({
               }`}
             >
               <DollarSign className="h-4 w-4" />
-              4. Biaya Operasional Lain
+              {t('4. Biaya Operasional Lain')}
             </button>
           </div>
 
@@ -507,8 +510,7 @@ export function FinanceView({
             return (
               <Feedback kind="warning">
                 <span className="block">
-                  {belum} kelas di periode ini sudah lewat jamnya tetapi belum berstatus Selesai, sehingga
-                  honor instruktur dan sesi terpakainya belum masuk laporan ini.
+                  {t('{n} kelas di periode ini sudah lewat jamnya tetapi belum berstatus Selesai, sehingga honor instruktur dan sesi terpakainya belum masuk laporan ini.', { n: belum })}
                 </span>
                 {bolehSelesaikan && (
                   <span className="mt-2 block">
@@ -525,20 +527,20 @@ export function FinanceView({
                               selectedBranchId && selectedBranchId !== 'ALL' ? selectedBranchId : undefined,
                           });
                           setHasilSelesai(
-                            `${hasil.selesai} kelas diselesaikan` +
-                              (hasil.dilewati ? `, ${hasil.dilewati} dilewati karena belum ada presensi peserta (selesaikan manual setelah dicek)` : '') +
-                              (hasil.gagal ? `, ${hasil.gagal} gagal` : '') +
+                            t('{n} kelas diselesaikan', { n: hasil.selesai }) +
+                              (hasil.dilewati ? `, ${t('{n} dilewati karena belum ada presensi peserta (selesaikan manual setelah dicek)', { n: hasil.dilewati })}` : '') +
+                              (hasil.gagal ? `, ${t('{n} gagal', { n: hasil.gagal })}` : '') +
                               '.',
                           );
                           await loadReports();
                         } catch (error) {
-                          setHasilSelesai(error instanceof Error ? error.message : 'Gagal menyelesaikan kelas.');
+                          setHasilSelesai(t(error instanceof Error ? error.message : 'Gagal menyelesaikan kelas.'));
                         } finally {
                           setMenyelesaikan(false);
                         }
                       }}
                     >
-                      {menyelesaikan ? 'Menyelesaikan…' : 'Selesaikan kelas yang sudah lewat'}
+                      {menyelesaikan ? t('Menyelesaikan…') : t('Selesaikan kelas yang sudah lewat')}
                     </Button>
                   </span>
                 )}
@@ -552,7 +554,7 @@ export function FinanceView({
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard
-                  label="Total Omset Penjualan"
+                  label={t('Total Omset Penjualan')}
                   value={formatRupiah(profitData.omsetRp)}
                   tone="success"
                 />
@@ -563,15 +565,15 @@ export function FinanceView({
                   tone="neutral"
                 />
                 <StatCard
-                  label="Laba Kotor (Gross Profit)"
+                  label={t('Laba Kotor (Gross Profit)')}
                   value={formatRupiah(profitData.grossProfitRp)}
-                  helper={`Margin ${profitData.grossMarginPercent ?? 0}%`}
+                  helper={t('Margin {persen}%', { persen: profitData.grossMarginPercent ?? 0 })}
                   tone="success"
                 />
                 <StatCard
-                  label="Laba Bersih Aktual"
+                  label={t('Laba Bersih Aktual')}
                   value={formatRupiah(profitData.netProfitRealtimeRp)}
-                  helper={`Margin ${profitData.netMarginPercent ?? (profitData.omsetRp > 0 ? Math.round((profitData.netProfitRealtimeRp / profitData.omsetRp) * 1000) / 10 : 0)}%`}
+                  helper={t('Margin {persen}%', { persen: profitData.netMarginPercent ?? (profitData.omsetRp > 0 ? Math.round((profitData.netProfitRealtimeRp / profitData.omsetRp) * 1000) / 10 : 0) })}
                   tone={profitData.netProfitRealtimeRp >= 0 ? 'success' : 'danger'}
                 />
               </div>
@@ -579,14 +581,14 @@ export function FinanceView({
               <div className="grid gap-6">
                 <Panel className="space-y-4 p-5">
                   <div className="flex items-center justify-between border-b border-dd-line/60 pb-3">
-                    <h3 className="text-base font-semibold">Laporan Laba Rugi Berjenjang (P&L)</h3>
+                    <h3 className="text-base font-semibold">{t('Laporan Laba Rugi Berjenjang (P&L)')}</h3>
                     <Badge tone={profitData.netProfitRealtimeRp >= 0 ? 'success' : 'danger'}>
-                      Margin Bersih: {profitData.netMarginPercent ?? 0}%
+                      {t('Margin Bersih: {persen}%', { persen: profitData.netMarginPercent ?? 0 })}
                     </Badge>
                   </div>
                   <div className="space-y-3 divide-y divide-dd-line text-sm">
                     <div className="flex justify-between pt-2">
-                      <span className="text-dd-muted">Omzet Penjualan Bersih ({formatDay(profitData.from)} – {formatDay(profitData.until)}):</span>
+                      <span className="text-dd-muted">{t('Omzet Penjualan Bersih ({dari} – {sampai}):', { dari: formatDay(profitData.from), sampai: formatDay(profitData.until) })}</span>
                       <span className="font-semibold">{formatRupiah(profitData.omsetRp)}</span>
                     </div>
                     <div className="flex justify-between pt-2 text-dd-warning">
@@ -599,38 +601,37 @@ export function FinanceView({
                     </div>
                     {(profitData.penjualanMinumanRp ?? 0) > 0 && (
                       <div className="flex justify-between pt-2">
-                        <span>(+) Penjualan minuman:</span>
+                        <span>(+) {t('Penjualan minuman:')}</span>
                         <span className="font-semibold">{formatRupiah(profitData.penjualanMinumanRp ?? 0)}</span>
                       </div>
                     )}
                     <div className="flex justify-between pt-2 font-medium bg-dd-forest/5 px-2 py-1.5 rounded-dd-sm">
-                      <span className="text-dd-forest">(=) Laba Kotor (Gross Profit):</span>
+                      <span className="text-dd-forest">(=) {t('Laba Kotor (Gross Profit):')}</span>
                       <span className="font-bold text-dd-forest">
                         {formatRupiah(profitData.grossProfitRp)}
                         <span className="ml-1.5 text-xs text-dd-forest/80">({profitData.grossMarginPercent ?? 0}%)</span>
                       </span>
                     </div>
                     <div className="flex justify-between pt-2 text-dd-danger">
-                      <span>(-) Beban Operasional Lain:</span>
+                      <span>(-) {t('Beban Operasional Lain:')}</span>
                       <span className="font-semibold">
                         - {formatRupiah(profitData.otherCostRp)}
                       </span>
                     </div>
                     <div className="flex justify-between pt-2 font-medium bg-dd-surface-muted/50 px-2 py-1.5 rounded-dd-sm">
-                      <span className="text-dd-ink">(=) Laba Bersih Operasional:</span>
+                      <span className="text-dd-ink">(=) {t('Laba Bersih Operasional:')}</span>
                       <span className="font-bold text-dd-forest">
                         {formatRupiah(profitData.netProfitRealtimeRp)}
                         <span className="ml-1.5 text-xs text-dd-muted">({profitData.netMarginPercent ?? 0}%)</span>
                       </span>
                     </div>
                     <p className="m-0 pt-3 text-dd-muted">
-                      Honor instruktur yang dibayar periode ini {formatRupiah(profitData.costRealtimeRp)}{' '}
-                      (kelas ter-scan QR, tab 3){' '}
+                      {t('Honor instruktur yang dibayar periode ini {nominal} (kelas ter-scan QR, tab 3)', { nominal: formatRupiah(profitData.costRealtimeRp) })}{' '}
                       {profitData.metodeModal === 'PEMAKAIAN'
-                        ? 'tidak mengurangi laba di atas.'
-                        : 'dibayar dari kas payroll simpanan · tidak mengurangi laba.'}
+                        ? t('tidak mengurangi laba di atas.')
+                        : t('dibayar dari kas payroll simpanan · tidak mengurangi laba.')}
                       {(profitData.sesiTanpaModal ?? 0) > 0 &&
-                        ` ${profitData.sesiTanpaModal} sesi belum punya modal per sesi dan dihitung Rp0; atur di Master Data.`}
+                        ` ${t('{n} sesi belum punya modal per sesi dan dihitung Rp0; atur di Master Data.', { n: profitData.sesiTanpaModal ?? 0 })}`}
                     </p>
                   </div>
                 </Panel>
@@ -638,13 +639,13 @@ export function FinanceView({
 
               {kasGagal && (
                 <Feedback kind="warning">
-                  Kas payroll simpanan belum dapat dimuat. Tekan Segarkan untuk mencoba lagi.
+                  {t('Kas payroll simpanan belum dapat dimuat. Tekan Segarkan untuk mencoba lagi.')}
                 </Feedback>
               )}
               {kasPayroll?.kas.berlaku && (
                 <KasPayrollSimpananTabel
                   kas={kasUntukCabang(kasPayroll.kas, selectedBranchId)}
-                  judul={`Kas payroll simpanan · ${new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${kasPayroll.period}-01T00:00:00Z`))}`}
+                  judul={`${t('Kas payroll simpanan')} · ${new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${kasPayroll.period}-01T00:00:00Z`))}`}
                   judulId="finance-kas-payroll-title"
                 />
               )}
@@ -656,17 +657,17 @@ export function FinanceView({
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-3">
                 <StatCard
-                  label="Total Omset Paket PAID"
+                  label={t('Total Omset Paket PAID')}
                   value={formatRupiah(omsetData.totalOmsetRp)}
                   tone="success"
                 />
                 <StatCard
-                  label="Jumlah Transaksi Terbayar"
-                  value={`${omsetData.totalTransactionCount} Transaksi`}
+                  label={t('Jumlah Transaksi Terbayar')}
+                  value={t('{n} Transaksi', { n: omsetData.totalTransactionCount })}
                   tone="neutral"
                 />
                 <StatCard
-                  label="Rata-rata Transaksi"
+                  label={t('Rata-rata Transaksi')}
                   value={
                     omsetData.totalTransactionCount > 0
                       ? formatRupiah(
@@ -680,59 +681,59 @@ export function FinanceView({
 
               <Panel className="p-5 space-y-4">
                 <h3 className="text-sm font-bold text-dd-muted">
-                  Distribusi Metode Pembayaran
+                  {t('Distribusi Metode Pembayaran')}
                 </h3>
                 <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
                   {Object.entries(omsetData.byPaymentMethod).map(([method, val]) => (
                     <div key={method} className="rounded-dd-md border border-dd-line p-3">
                       <span className="text-[13px] font-bold text-dd-muted">{method}</span>
                       <p className="mt-1 text-base font-semibold">{formatRupiah(val.amountRp)}</p>
-                      <p className="text-xs text-dd-muted">{val.count} pembayaran</p>
+                      <p className="text-xs text-dd-muted">{t('{n} pembayaran', { n: val.count })}</p>
                     </div>
                   ))}
                 </div>
               </Panel>
 
               <Panel className="space-y-4 p-5">
-                <h3 className="text-base font-semibold">Daftar Transaksi Pembelian Paket</h3>
+                <h3 className="text-base font-semibold">{t('Daftar Transaksi Pembelian Paket')}</h3>
                 {omsetData.transactions.length === 0 ? (
                   <AdminEmptyState
-                    title="Tidak Ada Transaksi"
-                    description="Belum ada transaksi paket terbayar (PAID) pada rentang tanggal ini."
+                    title={t('Tidak Ada Transaksi')}
+                    description={t('Belum ada transaksi paket terbayar (PAID) pada rentang tanggal ini.')}
                   />
                 ) : (
                   <DataTable<OmsetTransaction>
                     items={omsetData.transactions}
-                    rowKey={(t) => t.id}
-                    mobileCard={(t) => (
+                    rowKey={(tx) => tx.id}
+                    mobileCard={(tx) => (
                       <div className="space-y-1 text-xs">
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-dd-muted">{t.orderNumber}</span>
-                          <span className="font-semibold text-dd-success">{formatRupiah(t.totalAmountRp)}</span>
+                          <span className="font-mono text-dd-muted">{tx.orderNumber}</span>
+                          <span className="font-semibold text-dd-success">{formatRupiah(tx.totalAmountRp)}</span>
                         </div>
-                        <div className="font-medium text-dd-ink text-sm">{t.customerName}</div>
-                        <div className="text-dd-muted">{t.packageName} · {t.paymentMethod}</div>
-                        <div className="text-[11px] text-dd-muted">{new Date(t.paidAt).toLocaleDateString('id-ID')}</div>
+                        <div className="font-medium text-dd-ink text-sm">{tx.customerName}</div>
+                        <div className="text-dd-muted">{tx.packageName} · {tx.paymentMethod}</div>
+                        <div className="text-[11px] text-dd-muted">{new Date(tx.paidAt).toLocaleDateString(locale)}</div>
                       </div>
                     )}
                     columns={[
-                      { id: 'orderNumber', header: 'Nomor Invoice', cell: (t) => t.orderNumber },
-                      { id: 'customerName', header: 'Pelanggan', cell: (t) => t.customerName },
-                      { id: 'packageName', header: 'Paket', cell: (t) => t.packageName },
+                      { id: 'orderNumber', header: t('Nomor Invoice'), cell: (tx) => tx.orderNumber },
+                      { id: 'customerName', header: t('Pelanggan'), cell: (tx) => tx.customerName },
+                      { id: 'packageName', header: t('Paket'), cell: (tx) => tx.packageName },
                       {
                         id: 'totalAmountRp',
-                        header: 'Total Nominal',
-                        cell: (t) => (
+                        header: t('Total Nominal'),
+                        cell: (tx) => (
                           <span className="font-semibold text-dd-success">
-                            {formatRupiah(t.totalAmountRp)}
+                            {formatRupiah(tx.totalAmountRp)}
                           </span>
                         ),
                       },
-                      { id: 'paymentMethod', header: 'Metode', cell: (t) => t.paymentMethod },
+                      { id: 'paymentMethod', header: t('Metode'), cell: (tx) => tx.paymentMethod },
                       {
                         id: 'paidAt',
-                        header: 'Waktu Bayar',
-                        cell: (t) => new Date(t.paidAt).toLocaleDateString('id-ID'),
+                        header: t('Waktu Bayar'),
+                        cell: (tx) => new Date(tx.paidAt).toLocaleDateString(locale),
                       },
                     ]}
                   />
@@ -746,24 +747,24 @@ export function FinanceView({
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard
-                  label="Total Beban Instruktur Aktual"
+                  label={t('Total Beban Instruktur Aktual')}
                   value={formatRupiah(instructorRealtimeData.totalInstructorCostRp)}
                   tone="success"
                 />
                 <StatCard
-                  label="Belum Terverifikasi Presensi"
+                  label={t('Belum Terverifikasi Presensi')}
                   value={formatRupiah(instructorRealtimeData.totalUnverifiedFeeRp)}
-                  helper={`${instructorRealtimeData.unverifiedClassCount} kelas`}
+                  helper={t('{n} kelas', { n: instructorRealtimeData.unverifiedClassCount })}
                   tone={instructorRealtimeData.unverifiedClassCount > 0 ? 'warning' : 'neutral'}
                 />
                 <StatCard
-                  label="Total Jam Mengajar Aktual"
-                  value={`${instructorRealtimeData.totalTeachingHours} Jam`}
+                  label={t('Total Jam Mengajar Aktual')}
+                  value={t('{n} Jam', { n: instructorRealtimeData.totalTeachingHours })}
                   tone="neutral"
                 />
                 <StatCard
-                  label="Jumlah Instruktur Aktif"
-                  value={`${instructorRealtimeData.instructorCount} Orang`}
+                  label={t('Jumlah Instruktur Aktif')}
+                  value={t('{n} Orang', { n: instructorRealtimeData.instructorCount })}
                   tone="neutral"
                 />
               </div>
@@ -773,13 +774,13 @@ export function FinanceView({
                   <div>
                     <h3 className="text-base font-semibold">
                       {instructorViewMode === 'SUMMARY'
-                        ? 'Rekapitulasi Biaya per Instruktur'
-                        : 'Audit Detail Presensi & Honor per Sesi Kelas'}
+                        ? t('Rekapitulasi Biaya per Instruktur')
+                        : t('Audit Detail Presensi & Honor per Sesi Kelas')}
                     </h3>
                     <p className="text-xs text-dd-muted">
                       {instructorViewMode === 'SUMMARY'
-                        ? 'Ringkasan jam mengajar, tarif kategori, dan status verifikasi presensi per instruktur.'
-                        : 'Daftar audit seluruh kelas selesai dengan verifikasi QR, lokasi geofence/GPS, dan honor modal.'}
+                        ? t('Ringkasan jam mengajar, tarif kategori, dan status verifikasi presensi per instruktur.')
+                        : t('Daftar audit seluruh kelas selesai dengan verifikasi QR, lokasi geofence/GPS, dan honor modal.')}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 rounded-dd-md border border-dd-line bg-dd-surface-muted/40 p-1">
@@ -792,7 +793,7 @@ export function FinanceView({
                           : 'text-dd-muted hover:text-dd-ink'
                       }`}
                     >
-                      Rekap Instruktur ({instructorRealtimeData.instructors.length})
+                      {t('Rekap Instruktur ({n})', { n: instructorRealtimeData.instructors.length })}
                     </button>
                     <button
                       type="button"
@@ -803,24 +804,25 @@ export function FinanceView({
                           : 'text-dd-muted hover:text-dd-ink'
                       }`}
                     >
-                      Rincian per Sesi ({instructorRealtimeData.sessions?.length ?? 0})
+                      {t('Rincian per Sesi ({n})', { n: instructorRealtimeData.sessions?.length ?? 0 })}
                     </button>
                   </div>
                 </div>
 
                 {instructorRealtimeData.unverifiedClassCount > 0 && (
                   <Feedback kind="warning">
-                    {instructorRealtimeData.unverifiedClassCount} kelas senilai{' '}
-                    {formatRupiah(instructorRealtimeData.totalUnverifiedFeeRp)} belum punya presensi
-                    instruktur. Verifikasi dari detail kelas di menu Kelas sebelum honor dibayarkan.
+                    {t('{n} kelas senilai {nominal} belum punya presensi instruktur. Verifikasi dari detail kelas di menu Kelas sebelum honor dibayarkan.', {
+                      n: instructorRealtimeData.unverifiedClassCount,
+                      nominal: formatRupiah(instructorRealtimeData.totalUnverifiedFeeRp),
+                    })}
                   </Feedback>
                 )}
 
                 {instructorViewMode === 'SUMMARY' ? (
                   instructorRealtimeData.instructors.length === 0 ? (
                     <AdminEmptyState
-                      title="Belum Ada Aktivitas Kelas"
-                      description="Tidak ada slot kelas berstatus COMPLETED pada rentang tanggal ini."
+                      title={t('Belum Ada Aktivitas Kelas')}
+                      description={t('Tidak ada slot kelas berstatus COMPLETED pada rentang tanggal ini.')}
                     />
                   ) : (
                     <DataTable<InstructorCostBreakdown>
@@ -833,14 +835,14 @@ export function FinanceView({
                             <span className="font-bold text-sm text-dd-forest">{formatRupiah(r.totalFeeRp)}</span>
                           </div>
                           <div className="grid grid-cols-3 gap-1 py-1 text-[11px] text-dd-muted border-y border-dd-line/40">
-                            <div>Group: {r.groupHours}j ({formatRupiah(r.groupFeeRp)})</div>
-                            <div>Semi: {r.semiPrivateHours}j ({formatRupiah(r.semiPrivateFeeRp)})</div>
-                            <div>Priv: {r.privateHours}j ({formatRupiah(r.privateFeeRp)})</div>
+                            <div>{t('Group: {jam}j ({nominal})', { jam: r.groupHours, nominal: formatRupiah(r.groupFeeRp) })}</div>
+                            <div>{t('Semi: {jam}j ({nominal})', { jam: r.semiPrivateHours, nominal: formatRupiah(r.semiPrivateFeeRp) })}</div>
+                            <div>{t('Priv: {jam}j ({nominal})', { jam: r.privateHours, nominal: formatRupiah(r.privateFeeRp) })}</div>
                           </div>
                           <div className="flex items-center justify-between text-dd-muted">
-                            <span>Total durasi: <strong>{r.totalHours} jam</strong></span>
+                            <span>{t('Total durasi:')} <strong>{t('{n} jam', { n: r.totalHours })}</strong></span>
                             {r.unverifiedClassCount > 0 && (
-                              <Badge tone="warning">{r.unverifiedClassCount} kelas belum verifikasi</Badge>
+                              <Badge tone="warning">{t('{n} kelas belum verifikasi', { n: r.unverifiedClassCount })}</Badge>
                             )}
                           </div>
                         </div>
@@ -848,58 +850,58 @@ export function FinanceView({
                       columns={[
                         {
                           id: 'instructorName',
-                          header: 'Nama Instruktur',
+                          header: t('Nama Instruktur'),
                           cell: (r) => <span className="font-bold">{r.instructorName}</span>,
                         },
                         {
                           id: 'groupFeeRp',
-                          header: 'Group Class',
+                          header: t('Group Class'),
                           cell: (r) => (
                             <div>
                               <span>{formatRupiah(r.groupFeeRp)}</span>
-                              <span className="block text-xs text-dd-muted">({r.groupHours} jam)</span>
+                              <span className="block text-xs text-dd-muted">({t('{n} jam', { n: r.groupHours })})</span>
                             </div>
                           ),
                         },
                         {
                           id: 'semiPrivateFeeRp',
-                          header: 'Semi Private',
+                          header: t('Semi Private'),
                           cell: (r) => (
                             <div>
                               <span>{formatRupiah(r.semiPrivateFeeRp)}</span>
                               <span className="block text-xs text-dd-muted">
-                                ({r.semiPrivateHours} jam)
+                                ({t('{n} jam', { n: r.semiPrivateHours })})
                               </span>
                             </div>
                           ),
                         },
                         {
                           id: 'privateFeeRp',
-                          header: 'Private Class',
+                          header: t('Private Class'),
                           cell: (r) => (
                             <div>
                               <span>{formatRupiah(r.privateFeeRp)}</span>
                               <span className="block text-xs text-dd-muted">
-                                ({r.privateHours} jam)
+                                ({t('{n} jam', { n: r.privateHours })})
                               </span>
                             </div>
                           ),
                         },
                         {
                           id: 'totalFeeRp',
-                          header: 'Total Honorarium',
+                          header: t('Total Honorarium'),
                           cell: (r) => (
                             <div>
                               <span className="font-bold text-dd-forest">
                                 {formatRupiah(r.totalFeeRp)}
                               </span>
                               <span className="block text-xs font-semibold text-dd-muted">
-                                {r.totalHours} jam total
+                                {t('{n} jam total', { n: r.totalHours })}
                               </span>
                               {r.unverifiedClassCount > 0 && (
                                 <span className="mt-1 block">
                                   <Badge tone="warning">
-                                    {r.unverifiedClassCount} kelas belum terverifikasi
+                                    {t('{n} kelas belum terverifikasi', { n: r.unverifiedClassCount })}
                                   </Badge>
                                 </span>
                               )}
@@ -912,8 +914,8 @@ export function FinanceView({
                 ) : (
                   (instructorRealtimeData.sessions?.length ?? 0) === 0 ? (
                     <AdminEmptyState
-                      title="Belum Ada Sesi Kelas"
-                      description="Tidak ada slot kelas berstatus COMPLETED pada rentang tanggal ini."
+                      title={t('Belum Ada Sesi Kelas')}
+                      description={t('Tidak ada slot kelas berstatus COMPLETED pada rentang tanggal ini.')}
                     />
                   ) : (
                     <DataTable<InstructorSessionItem>
@@ -929,20 +931,20 @@ export function FinanceView({
                             <div className="text-right">
                               <strong className="block text-sm text-dd-forest">{formatRupiah(s.feeRp)}</strong>
                               {s.isManualFee ? (
-                                <Badge tone="warning">Manual Flat</Badge>
+                                <Badge tone="warning">{t('Tarif Tetap Manual')}</Badge>
                               ) : (
-                                <span className="text-[11px] text-dd-muted">{formatRupiah(s.feePerJamRp)}/j</span>
+                                <span className="text-[11px] text-dd-muted">{formatRupiah(s.feePerJamRp)}/{t('j')}</span>
                               )}
                             </div>
                           </div>
                           <div className="flex items-center justify-between text-[11px] text-dd-muted pt-1 border-t border-dd-line/40">
                             <span>
                               {formatTanggalSingkat(s.startAt)} ·{' '}
-                              {new Date(s.startAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} -{' '}
-                              {new Date(s.endAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} ({s.teachingHours} jam)
+                              {new Date(s.startAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} -{' '}
+                              {new Date(s.endAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} ({t('{n} jam', { n: s.teachingHours })})
                             </span>
                             <Badge tone={s.attendanceVerified ? 'success' : 'warning'}>
-                              {s.attendanceVerified ? 'Terverifikasi' : 'Belum Verifikasi'}
+                              {s.attendanceVerified ? t('Terverifikasi') : t('Belum Verifikasi')}
                             </Badge>
                           </div>
                         </div>
@@ -950,34 +952,34 @@ export function FinanceView({
                       columns={[
                         {
                           id: 'time',
-                          header: 'Waktu Kelas',
+                          header: t('Waktu Kelas'),
                           cell: (s) => (
                             <div>
                               <strong className="block text-xs font-semibold text-dd-ink">
-                                {new Date(s.startAt).toLocaleDateString('id-ID', {
+                                {new Date(s.startAt).toLocaleDateString(locale, {
                                   day: 'numeric',
                                   month: 'short',
                                   year: 'numeric',
                                 })}
                               </strong>
                               <span className="text-xs text-dd-muted">
-                                {new Date(s.startAt).toLocaleTimeString('id-ID', {
+                                {new Date(s.startAt).toLocaleTimeString(locale, {
                                   hour: '2-digit',
                                   minute: '2-digit',
                                 })}{' '}
                                 -{' '}
-                                {new Date(s.endAt).toLocaleTimeString('id-ID', {
+                                {new Date(s.endAt).toLocaleTimeString(locale, {
                                   hour: '2-digit',
                                   minute: '2-digit',
                                 })}{' '}
-                                ({s.teachingHours} jam)
+                                ({t('{n} jam', { n: s.teachingHours })})
                               </span>
                             </div>
                           ),
                         },
                         {
                           id: 'classType',
-                          header: 'Jenis Kelas & Cabang',
+                          header: t('Jenis Kelas & Cabang'),
                           cell: (s) => (
                             <div>
                               <span className="font-semibold text-dd-ink">{s.classTypeName}</span>
@@ -987,22 +989,22 @@ export function FinanceView({
                         },
                         {
                           id: 'instructor',
-                          header: 'Instruktur',
+                          header: t('Instruktur'),
                           cell: (s) => <span className="font-medium text-dd-ink">{s.instructorName}</span>,
                         },
                         {
                           id: 'fee',
-                          header: 'Honor Sesi (Modal)',
+                          header: t('Honor Sesi (Modal)'),
                           cell: (s) => (
                             <div>
                               <span className="font-bold text-dd-forest">{formatRupiah(s.feeRp)}</span>
                               {s.isManualFee ? (
                                 <span className="ml-1.5 inline-block text-[10px]">
-                                  <Badge tone="warning">Manual Flat</Badge>
+                                  <Badge tone="warning">{t('Tarif Tetap Manual')}</Badge>
                                 </span>
                               ) : (
                                 <span className="block text-xs text-dd-muted">
-                                  {formatRupiah(s.feePerJamRp)}/jam
+                                  {formatRupiah(s.feePerJamRp)}/{t('jam')}
                                 </span>
                               )}
                             </div>
@@ -1010,23 +1012,23 @@ export function FinanceView({
                         },
                         {
                           id: 'attendance',
-                          header: 'Status Presensi & Geofence',
+                          header: t('Status Presensi & Geofence'),
                           cell: (s) => (
                             <div className="space-y-1">
                               {s.attendanceVerified ? (
                                 <>
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <Badge tone="success">Terverifikasi QR</Badge>
+                                    <Badge tone="success">{t('Terverifikasi QR')}</Badge>
                                     {s.distanceMeters !== null && (
                                       <Badge tone={s.isWithinGeofence ? 'success' : 'warning'}>
-                                        {s.isWithinGeofence ? 'Dalam Area' : 'Di Luar Area'} ({s.distanceMeters}m)
+                                        {s.isWithinGeofence ? t('Dalam Area') : t('Di Luar Area')} ({s.distanceMeters}m)
                                       </Badge>
                                     )}
                                   </div>
                                   {s.attendanceTime && (
                                     <span className="block text-[11px] text-dd-muted">
-                                      Scan:{' '}
-                                      {new Date(s.attendanceTime).toLocaleTimeString('id-ID', {
+                                      {t('Scan:')}{' '}
+                                      {new Date(s.attendanceTime).toLocaleTimeString(locale, {
                                         hour: '2-digit',
                                         minute: '2-digit',
                                       })}
@@ -1034,7 +1036,7 @@ export function FinanceView({
                                   )}
                                 </>
                               ) : (
-                                <Badge tone="danger">Belum Presensi</Badge>
+                                <Badge tone="danger">{t('Belum Presensi')}</Badge>
                               )}
                             </div>
                           ),
@@ -1054,17 +1056,17 @@ export function FinanceView({
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-3">
                 <StatCard
-                  label="Total Biaya Operasional"
+                  label={t('Total Biaya Operasional')}
                   value={formatRupiah(otherCostData.totalOtherCostRp)}
                   tone="danger"
                 />
                 <StatCard
-                  label="Jumlah Pengeluaran"
-                  value={`${otherCostData.items.length} Item`}
+                  label={t('Jumlah Pengeluaran')}
+                  value={t('{n} Item', { n: otherCostData.items.length })}
                   tone="neutral"
                 />
                 <StatCard
-                  label="Rentang Tanggal"
+                  label={t('Rentang Tanggal')}
                   value={`${formatDay(otherCostData.from ?? reportRange.from)} – ${formatDay(otherCostData.until ?? reportRange.until)}`}
                   tone="neutral"
                 />
@@ -1080,25 +1082,25 @@ export function FinanceView({
 
               <Panel className="p-5 space-y-3">
                 <h3 className="text-sm font-bold text-dd-muted">
-                  Distribusi Kategori Beban
+                  {t('Distribusi Kategori Beban')}
                 </h3>
                 <div className="grid gap-4 sm:grid-cols-3 md:grid-cols-6">
                   {Object.entries(otherCostData.byCategory).map(([cat, val]) => (
                     <div key={cat} className="rounded-dd-md border border-dd-line p-3">
                       <span className="text-[13px] font-bold text-dd-muted">{cat}</span>
                       <p className="mt-1 text-sm font-semibold">{formatRupiah(val.amountRp)}</p>
-                      <p className="text-xs text-dd-muted">{val.count} transaksi</p>
+                      <p className="text-xs text-dd-muted">{t('{n} transaksi', { n: val.count })}</p>
                     </div>
                   ))}
                 </div>
               </Panel>
 
               <Panel className="space-y-4 p-5">
-                <h3 className="text-base font-semibold">Daftar Pengeluaran Operasional</h3>
+                <h3 className="text-base font-semibold">{t('Daftar Pengeluaran Operasional')}</h3>
                 {otherCostData.items.length === 0 ? (
                   <AdminEmptyState
-                    title="Belum Ada Biaya Operasional"
-                    description="Belum ada biaya operasional pada rentang tanggal ini."
+                    title={t('Belum Ada Biaya Operasional')}
+                    description={t('Belum ada biaya operasional pada rentang tanggal ini.')}
                   />
                 ) : (
                   <DataTable<OtherCostItem>
@@ -1120,7 +1122,7 @@ export function FinanceView({
                                 className="text-dd-forest font-semibold hover:underline"
                                 onClick={() => setEditingCost(c)}
                               >
-                                Ubah
+                                {t('Ubah')}
                               </button>
                             )}
                             <button
@@ -1128,34 +1130,34 @@ export function FinanceView({
                               className="text-dd-danger font-semibold hover:underline flex items-center gap-0.5"
                               onClick={() => setCostToDelete(c)}
                             >
-                              Hapus
+                              {t('Hapus')}
                             </button>
                           </div>
                         </div>
                       </div>
                     )}
                     columns={[
-                      { id: 'incurredOn', header: 'Tanggal', cell: (c) => formatDay(c.incurredOn) },
-                      { id: 'category', header: 'Kategori', cell: (c) => c.category },
-                      { id: 'description', header: 'Deskripsi', cell: (c) => c.description },
+                      { id: 'incurredOn', header: t('Tanggal'), cell: (c) => formatDay(c.incurredOn) },
+                      { id: 'category', header: t('Kategori'), cell: (c) => c.category },
+                      { id: 'description', header: t('Deskripsi'), cell: (c) => c.description },
                       {
                         id: 'amountRp',
-                        header: 'Nominal',
+                        header: t('Nominal'),
                         cell: (c) => (
                           <span className="font-semibold text-dd-danger">
                             {formatRupiah(c.amountRp)}
                           </span>
                         ),
                       },
-                      { id: 'createdByName', header: 'Dicatat Oleh', cell: (c) => c.createdByName },
+                      { id: 'createdByName', header: t('Dicatat Oleh'), cell: (c) => c.createdByName },
                       {
                         id: 'id',
-                        header: 'Aksi',
+                        header: t('Aksi'),
                         cell: (c) => (
                           <div className="flex flex-wrap gap-1">
                             {canManageCosts && client.updateOtherCost && (
                               <Button variant="ghost" onClick={() => setEditingCost(c)}>
-                                Ubah
+                                {t('Ubah')}
                               </Button>
                             )}
                             <Button
@@ -1163,7 +1165,7 @@ export function FinanceView({
                               leadingIcon={<Trash2 className="h-4 w-4 text-dd-danger" />}
                               onClick={() => setCostToDelete(c)}
                             >
-                              Hapus
+                              {t('Hapus')}
                             </Button>
                           </div>
                         ),
@@ -1184,15 +1186,15 @@ export function FinanceView({
         <div className="space-y-6">
           <Panel className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="text-xl font-semibold">Rekonsiliasi transaksi</h2>
+              <h2 className="text-xl font-semibold">{t('Rekonsiliasi transaksi')}</h2>
               <p className="text-sm text-dd-muted">
-                Ringkasan pembayaran pesanan yang diharapkan dan yang diterima per periode.
+                {t('Ringkasan pembayaran pesanan yang diharapkan dan yang diterima per periode.')}
               </p>
             </div>
             <FilterBar>
               <div className="flex flex-wrap gap-3">
                 <label className="grid gap-1 text-xs font-bold text-dd-muted">
-                  Dari tanggal
+                  {t('Dari tanggal')}
                   <input
                     className="rounded-dd-sm border border-dd-line bg-dd-surface px-3 py-2 text-sm text-dd-ink outline-none transition focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15"
                     type="date"
@@ -1201,7 +1203,7 @@ export function FinanceView({
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-bold text-dd-muted">
-                  Sampai tanggal
+                  {t('Sampai tanggal')}
                   <input
                     className="rounded-dd-sm border border-dd-line bg-dd-surface px-3 py-2 text-sm text-dd-ink outline-none transition focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15"
                     type="date"
@@ -1215,17 +1217,17 @@ export function FinanceView({
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard
-              label="Ekspektasi Pembayaran"
+              label={t('Ekspektasi Pembayaran')}
               value={formatRupiah(metrics?.expectedRp ?? 0)}
               tone="neutral"
             />
             <StatCard
-              label="Diterima Rekening"
+              label={t('Diterima Rekening')}
               value={formatRupiah(metrics?.receivedRp ?? 0)}
               tone="neutral"
             />
             <StatCard
-              label="Disetujui Manual / Gateway"
+              label={t('Disetujui Manual / Gateway')}
               value={formatRupiah(metrics?.approvedRp ?? 0)}
               tone="success"
             />
@@ -1234,14 +1236,14 @@ export function FinanceView({
           {/* Anomali Table: tampil hanya jika ada hasil pemeriksaan */}
           {((reconData?.anomalies.items.length ?? 0) > 0 || anomalyCursorHistory.length > 0) && (
           <Panel className="space-y-4 p-5">
-            <h3 className="text-base font-semibold">Deteksi Anomali Rekonsiliasi</h3>
+            <h3 className="text-base font-semibold">{t('Deteksi Anomali Rekonsiliasi')}</h3>
             <DataTable
               rowNumberOffset={pageOffset(anomalyCursorHistory.length)}
               items={reconData?.anomalies.items ?? []}
               loading={reconLoading}
               rowKey={(item) => item.purchaseId}
-              emptyTitle="Tidak Ada Anomali Rekonsiliasi"
-              emptyDescription="Tidak ada pembayaran tertahan dan tidak ada instruktur yang terlambat check-in."
+              emptyTitle={t('Tidak Ada Anomali Rekonsiliasi')}
+              emptyDescription={t('Tidak ada pembayaran tertahan dan tidak ada instruktur yang terlambat check-in.')}
               mobileCard={(item: any) => (
                 <div className="space-y-1 text-xs">
                   <div className="flex items-center justify-between">
@@ -1253,11 +1255,11 @@ export function FinanceView({
                   <div className="font-semibold text-dd-ink">
                     {formatAnomalyType(item.code)}
                   </div>
-                  {item.message && <div className="text-dd-muted">{item.message}</div>}
+                  {item.message && <div className="text-dd-muted">{t(item.message)}</div>}
                   <div className="flex items-center justify-between text-[11px] text-dd-muted pt-1 border-t border-dd-line/40">
-                    <span>{branches.find((b) => b.code === item.branchCode)?.name || formatStudioName(item.branchCode, 'short')} · {new Date(item.submittedAt).toLocaleDateString('id-ID')}</span>
+                    <span>{branches.find((b) => b.code === item.branchCode)?.name || formatStudioName(item.branchCode, 'short')} · {new Date(item.submittedAt).toLocaleDateString(locale)}</span>
                     <Link href={item.href || '#'} className="font-semibold text-dd-forest hover:underline">
-                      {item.code === 'INSTRUKTUR_TERLAMBAT' ? 'Buka Jadwal →' : 'Buka Pembayaran →'}
+                      {item.code === 'INSTRUKTUR_TERLAMBAT' ? `${t('Buka Jadwal')} →` : `${t('Buka Pembayaran')} →`}
                     </Link>
                   </div>
                 </div>
@@ -1265,13 +1267,13 @@ export function FinanceView({
               columns={[
                 {
                   id: 'branch',
-                  header: 'Studio/Cabang',
+                  header: t('Studio/Cabang'),
                   cell: (item: any) =>
                     branches.find((b) => b.code === item.branchCode)?.name || formatStudioName(item.branchCode, 'short'),
                 },
                 {
                   id: 'severity',
-                  header: 'Tingkat Urgensi',
+                  header: t('Tingkat Urgensi'),
                   cell: (item: any) => (
                     <Badge tone={item.severity === 'ERROR' ? 'danger' : 'warning'}>
                       {formatSeverity(item.severity)}
@@ -1280,34 +1282,34 @@ export function FinanceView({
                 },
                 {
                   id: 'code',
-                  header: 'Jenis Anomali',
+                  header: t('Jenis Anomali'),
                   cell: (item: any) => (
                     <span className="text-xs font-medium text-dd-ink">
                       {formatAnomalyType(item.code)}
-                      {item.message && <span className="block font-normal text-dd-muted">{item.message}</span>}
+                      {item.message && <span className="block font-normal text-dd-muted">{t(item.message)}</span>}
                     </span>
                   ),
                 },
                 {
                   id: 'amount',
-                  header: 'Nominal',
+                  header: t('Nominal'),
                   cell: (item: any) => (item.code === 'INSTRUKTUR_TERLAMBAT' ? '—' : formatRupiah(item.amountRp)),
                 },
                 {
                   id: 'date',
-                  header: 'Waktu',
+                  header: t('Waktu'),
                   cell: (item: any) =>
-                    new Date(item.submittedAt).toLocaleDateString('id-ID'),
+                    new Date(item.submittedAt).toLocaleDateString(locale),
                 },
                 {
                   id: 'action',
-                  header: 'Aksi',
+                  header: t('Aksi'),
                   cell: (item: any) => (
                     <Link
                       href={item.href || '#'}
                       className="text-xs font-semibold text-dd-forest hover:underline"
                     >
-                      {item.code === 'INSTRUKTUR_TERLAMBAT' ? 'Buka Jadwal' : 'Buka Pembayaran'}
+                      {item.code === 'INSTRUKTUR_TERLAMBAT' ? t('Buka Jadwal') : t('Buka Pembayaran')}
                     </Link>
                   ),
                 },
@@ -1342,61 +1344,61 @@ export function FinanceView({
           {/* Arus kas lama: tampil hanya jika ada datanya */}
           {((reconData?.legacyCashflow.items.length ?? 0) > 0 || legacyCursorHistory.length > 0) && (
           <Panel className="space-y-4 p-5">
-            <h3 className="text-base font-semibold">Entri arus kas lama (v1)</h3>
+            <h3 className="text-base font-semibold">{t('Entri arus kas lama (v1)')}</h3>
             <DataTable
               rowNumberOffset={pageOffset(legacyCursorHistory.length)}
               items={reconData?.legacyCashflow.items ?? []}
               loading={reconLoading}
               rowKey={(item) => item.id}
-              emptyTitle="Arus kas lama (v1) belum terhubung"
-              emptyDescription="Belum ada data v1 yang dapat ditampilkan."
+              emptyTitle={t('Arus kas lama (v1) belum terhubung')}
+              emptyDescription={t('Belum ada data v1 yang dapat ditampilkan.')}
               mobileCard={(item: any) => (
                 <div className="space-y-1 text-xs">
                   <div className="flex items-center justify-between">
                     <Badge tone={item.type === 'INCOME' ? 'success' : 'warning'}>
-                      {item.type === 'INCOME' ? 'Income' : 'Expense'}
+                      {item.type === 'INCOME' ? t('Pemasukan') : t('Pengeluaran')}
                     </Badge>
                     <span className="font-bold text-sm text-dd-ink">{formatRupiah(item.amountRp)}</span>
                   </div>
                   <div className="font-medium text-dd-ink">{item.description ?? '—'}</div>
                   <div className="text-[11px] text-dd-muted pt-1 border-t border-dd-line/40">
-                    {item.branch?.name ?? 'Global'} · {new Date(item.occurredAt).toLocaleDateString('id-ID')}
+                    {item.branch?.name ?? t('Global')} · {new Date(item.occurredAt).toLocaleDateString(locale)}
                   </div>
                 </div>
               )}
               columns={[
                 {
                   id: 'date',
-                  header: 'Tanggal',
-                  cell: (item) => new Date(item.occurredAt).toLocaleDateString('id-ID'),
+                  header: t('Tanggal'),
+                  cell: (item) => new Date(item.occurredAt).toLocaleDateString(locale),
                 },
                 {
                   id: 'type',
-                  header: 'Tipe',
+                  header: t('Tipe'),
                   cell: (item) => (
                     <Badge tone={item.type === 'INCOME' ? 'success' : 'warning'}>
-                      {item.type === 'INCOME' ? 'Income' : 'Expense'}
+                      {item.type === 'INCOME' ? t('Pemasukan') : t('Pengeluaran')}
                     </Badge>
                   ),
                 },
                 {
                   id: 'description',
-                  header: 'Deskripsi',
+                  header: t('Deskripsi'),
                   cell: (item) => item.description ?? '—',
                 },
                 {
                   id: 'branch',
-                  header: 'Studio/Cabang',
-                  cell: (item) => item.branch?.name ?? 'Global',
+                  header: t('Studio/Cabang'),
+                  cell: (item) => item.branch?.name ?? t('Global'),
                 },
-                { id: 'amount', header: 'Nominal', cell: (item) => formatRupiah(item.amountRp) },
+                { id: 'amount', header: t('Nominal'), cell: (item) => formatRupiah(item.amountRp) },
               ]}
             />
             {reconData && (
               <div className="border-t border-dd-line p-4">
                 <Pagination
-                  previousAriaLabel="Arus kas lama (v1) sebelumnya"
-                  nextAriaLabel="Arus kas lama (v1) berikutnya"
+                  previousAriaLabel={t('Arus kas lama (v1) sebelumnya')}
+                  nextAriaLabel={t('Arus kas lama (v1) berikutnya')}
                   hasPrevious={legacyCursorHistory.length > 0 && !reconLoading}
                   hasNext={Boolean(reconData.legacyCashflow.page.nextCursor) && !reconLoading}
                   currentPage={legacyCursorHistory.length + 1}
@@ -1422,13 +1424,13 @@ export function FinanceView({
       )}
       <ReasonDialog
         open={Boolean(costToDelete)}
-        title="Hapus biaya operasional?"
+        title={t('Hapus biaya operasional?')}
         description={
           costToDelete
-            ? `${costToDelete.category} · ${costToDelete.description}. Biaya ini dihapus permanen dan tidak dapat dipulihkan.`
+            ? `${costToDelete.category} · ${costToDelete.description}. ${t('Biaya ini dihapus permanen dan tidak dapat dipulihkan.')}`
             : undefined
         }
-        confirmLabel="Hapus biaya"
+        confirmLabel={t('Hapus biaya')}
         tone="danger"
         maxLength={500}
         onCancel={() => setCostToDelete(null)}
@@ -1443,8 +1445,8 @@ export function FinanceView({
             } catch (error) {
               feedback.showToast({
                 tone: 'danger',
-                title: 'Biaya belum dapat dihapus',
-                message: financeFailureMessage(error),
+                title: t('Biaya belum dapat dihapus'),
+                message: t(financeFailureMessage(error)),
               });
             }
           })();

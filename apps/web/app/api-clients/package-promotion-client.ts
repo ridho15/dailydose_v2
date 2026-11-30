@@ -1,5 +1,6 @@
 import { foregroundFetch } from '../components/app-loading';
 import { ApiError, parseApiError } from '../lib/api-client';
+import { tr } from '../lib/bahasa';
 
 export type PackagePromotionRecord = {
   id: string;
@@ -343,22 +344,22 @@ export async function promotionFailure(error: unknown, fallback: string): Promis
   const issue = (detailsArray[0] as { issue?: string } | undefined)?.issue;
 
   if (code === 'VALIDATION_ERROR') {
-    if (issue === 'TOO_LARGE') return 'Nilai diskon terlalu besar (persen maks. 90; nominal harus di bawah harga paket).';
-    if (issue === 'BEFORE_START') return 'Tanggal berakhir harus setelah tanggal mulai.';
-    if (issue === 'BEFORE_FROM') return 'Tanggal berakhir tidak boleh lebih awal dari tanggal mulai.';
-    if (issue === 'IN_THE_PAST') return 'Tanggal berakhir promo sudah lewat.';
+    if (issue === 'TOO_LARGE') return tr('Nilai diskon terlalu besar (persen maks. 90; nominal harus di bawah harga paket).');
+    if (issue === 'BEFORE_START') return tr('Tanggal berakhir harus setelah tanggal mulai.');
+    if (issue === 'BEFORE_FROM') return tr('Tanggal berakhir tidak boleh lebih awal dari tanggal mulai.');
+    if (issue === 'IN_THE_PAST') return tr('Tanggal berakhir promo sudah lewat.');
     if (issue === 'EXTENSION_MUST_BE_ZERO')
-      return 'Paket perpanjangan masa aktif harus 0 sesi. Ubah jumlah sesi menjadi 0 atau hapus centang Perpanjangan masa aktif.';
-    return 'Data yang dimasukkan belum valid. Pastikan Business Key, nama paket, jumlah sesi (min. 1), dan harga telah terisi dengan benar.';
+      return tr('Paket perpanjangan masa aktif harus 0 sesi. Ubah jumlah sesi menjadi 0 atau hapus centang Perpanjangan masa aktif.');
+    return tr('Data yang dimasukkan belum valid. Pastikan Business Key, nama paket, jumlah sesi (min. 1), dan harga telah terisi dengan benar.');
   }
-  if (issue) return issue;
-  if (code && promotionMessages[code]) return promotionMessages[code]!;
+  if (issue) return tr(issue);
+  if (code && promotionMessages[code]) return tr(promotionMessages[code]!);
 
-  if (parsed.status === 403) return promotionMessages.FORBIDDEN!;
-  if (parsed.status === 404) return promotionMessages.RESOURCE_NOT_FOUND!;
+  if (parsed.status === 403) return tr(promotionMessages.FORBIDDEN!);
+  if (parsed.status === 404) return tr(promotionMessages.RESOURCE_NOT_FOUND!);
   if (parsed.status === 409) {
-    if (code && promotionMessages[code]) return promotionMessages[code]!;
-    return promotionMessages.PROMOTION_OVERLAP!;
+    if (code && promotionMessages[code]) return tr(promotionMessages[code]!);
+    return tr(promotionMessages.PROMOTION_OVERLAP!);
   }
 
   if (
@@ -367,8 +368,8 @@ export async function promotionFailure(error: unknown, fallback: string): Promis
     !parsed.message.startsWith('offline') &&
     !parsed.message.startsWith('Http error')
   ) {
-    return parsed.message;
+    return tr(parsed.message);
   }
 
-  return fallback;
+  return tr(fallback);
 }

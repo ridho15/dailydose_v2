@@ -7,9 +7,11 @@ import { useTrackedRouter } from '../../components/app-loading';
 import { isCustomerOnlySession } from '../../lib/session-audience';
 import { useSessionContext } from '../../session-context';
 import { Skeleton } from '../../ui';
+import { useBahasa } from '../../lib/bahasa';
 
 export function WorkspaceBookingsPageView() {
   const context = useSessionContext();
+  const { t } = useBahasa();
   const router = useTrackedRouter();
   const params = useSearchParams();
   const session = context?.session;
@@ -107,7 +109,7 @@ export function WorkspaceBookingsPageView() {
     });
   }, [context, params, paramsKey, router]);
 
-  if (customerOnly) return <Skeleton label="Membuka booking Anda" />;
+  if (customerOnly) return <Skeleton label={t('Membuka booking Anda')} />;
   const requestedTab = params.get('tab');
   const tab =
     requestedTab === 'reschedules' || requestedTab === 'attendance' ? requestedTab : 'bookings';

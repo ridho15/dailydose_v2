@@ -27,6 +27,7 @@ import {
 import { publicContainer } from '../components/public/public-styles';
 import { useSessionContext } from '../session-context';
 import { isCustomerOnlySession } from '../lib/session-audience';
+import { useBahasa } from '../lib/bahasa';
 
 type RoleKey = 'customer' | 'frontdesk' | 'finance' | 'owner';
 
@@ -314,13 +315,13 @@ const roleGuides: Record<
             { label: 'Status Evaluasi H-24', value: 'CONFIRMED (Ready)', tone: 'success' },
             { label: 'Daftar Hadir', value: '6 Member Terdaftar' },
           ],
-          statusBadge: { text: 'Slot Ready', tone: 'info' },
+          statusBadge: { text: 'Slot siap', tone: 'info' },
         },
       },
     ],
   },
   finance: {
-    roleName: 'Finance & Accounting',
+    roleName: 'Keuangan & Akuntansi',
     tagline: 'Panduan verifikasi pembayaran, buku besar saldo (Ledger), dan rekonsiliasi arus kas',
     icon: Receipt,
     sections: [
@@ -360,7 +361,7 @@ const roleGuides: Record<
             { label: 'Rekening Tujuan', value: 'BCA - Daily Dose Indonesia' },
             { label: 'Keputusan Finance', value: 'APPROVED & LEDGER POSTED', tone: 'success' },
           ],
-          statusBadge: { text: 'Approved', tone: 'success' },
+          statusBadge: { text: 'Disetujui', tone: 'success' },
         },
       },
       {
@@ -398,7 +399,7 @@ const roleGuides: Record<
             { label: 'Referensi Booking', value: 'BKG-202608-0042' },
             { label: 'Saldo Akhir', value: '9 Sesi Tersedia', tone: 'info' },
           ],
-          statusBadge: { text: 'Audit Synced', tone: 'info' },
+          statusBadge: { text: 'Audit tersinkron', tone: 'info' },
         },
       },
     ],
@@ -411,7 +412,7 @@ const roleGuides: Record<
     sections: [
       {
         id: 'own-dashboard',
-        title: '1. Executive Multi-Branch Command Center',
+        title: '1. Pusat Kendali Eksekutif Multi-Cabang',
         badge: 'Pengawasan Bisnis',
         description:
           'Melihat metrik performa seluruh cabang studio (Jakarta, Tangerang & Surabaya) dalam satu tampilan komprehensif.',
@@ -480,12 +481,12 @@ const roleGuides: Record<
             { label: 'Total User Staf', value: '8 Pengguna Terotorisasi' },
             { label: 'Evaluasi H-24 Auto-Job', value: 'RUNNING (Sehat)', tone: 'success' },
             {
-              label: 'Audit Log Integrity',
+              label: 'Integritas log audit',
               value: '100% Immutable (Tervalidasi)',
               tone: 'success',
             },
           ],
-          statusBadge: { text: 'Secure & Compliant', tone: 'success' },
+          statusBadge: { text: 'Aman & sesuai aturan', tone: 'success' },
         },
       },
     ],
@@ -493,6 +494,7 @@ const roleGuides: Record<
 };
 
 export function GuideView() {
+  const { t } = useBahasa();
   const session = useSessionContext()?.session;
   const isStaff = Boolean(session && !isCustomerOnlySession(session));
   const [activeRole, setActiveRole] = useState<RoleKey>('customer');
@@ -500,11 +502,11 @@ export function GuideView() {
 
   const currentGuide = roleGuides[activeRole] ?? roleGuides.customer;
 
+  // Pencarian mencocokkan teks sumber dan teks terjemahan yang sedang tampil.
+  const cocok = (teks: string) =>
+    teks.toLowerCase().includes(searchQuery.toLowerCase()) || t(teks).toLowerCase().includes(searchQuery.toLowerCase());
   const filteredSections = currentGuide.sections.filter(
-    (sec) =>
-      sec.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      sec.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      sec.steps.some((st) => st.title.toLowerCase().includes(searchQuery.toLowerCase())),
+    (sec) => cocok(sec.title) || cocok(sec.description) || sec.steps.some((st) => cocok(st.title)),
   );
 
   const availableTabs = [
@@ -525,24 +527,24 @@ export function GuideView() {
         <div className={publicContainer}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <span className="inline-flex items-center gap-2 rounded-full bg-dd-forest-dark/10 px-3.5 py-1 text-[13px] font-bold text-dd-forest">
-              <BookOpen className="size-3.5" /> Pusat Panduan Resmi
+              <BookOpen className="size-3.5" />{' '}{t('Pusat Panduan Resmi')}
             </span>
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-dd-forest no-underline hover:underline"
             >
               <ArrowLeft className="size-3.5" />
-              <span>Kembali ke Beranda</span>
+              <span>{t('Kembali ke Beranda')}</span>
             </Link>
           </div>
 
           <h1 className="mt-4 font-sans text-3xl font-bold tracking-tight text-dd-ink sm:text-4xl">
-            Panduan Penggunaan Aplikasi Daily Dose
+            {t('Panduan Penggunaan Aplikasi Daily Dose')}
           </h1>
           <p className="mt-2 max-w-2xl text-base text-dd-muted">
             {isStaff
-              ? 'Tata cara operasional lengkap langkah-demi-langkah beserta pratinjau antarmuka untuk Pelanggan, Front Desk, Tim Finance, dan Super Owner.'
-              : 'Tata cara penggunaan aplikasi langkah-demi-langkah mulai dari pendaftaran, pembelian paket, pemesanan jadwal kelas, hingga check-in di studio.'}
+              ? t('Tata cara operasional lengkap langkah-demi-langkah beserta pratinjau antarmuka untuk Pelanggan, Front Desk, Tim Finance, dan Super Owner.')
+              : t('Tata cara penggunaan aplikasi langkah-demi-langkah mulai dari pendaftaran, pembelian paket, pemesanan jadwal kelas, hingga check-in di studio.')}
           </p>
 
           {/* Search Box */}
@@ -551,7 +553,7 @@ export function GuideView() {
               <Search className="absolute top-3.5 left-4 size-4 text-dd-muted" />
               <input
                 type="text"
-                placeholder="Cari panduan (misal: booking, bayar, qr pass, reschedule)..."
+                placeholder={t('Cari panduan (misal: booking, bayar, qr pass, reschedule)...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full rounded-dd-md border border-dd-line bg-dd-cream/50 py-3 pr-4 pl-11 text-sm text-dd-ink outline-none transition focus:border-dd-forest focus:bg-white"
@@ -564,7 +566,7 @@ export function GuideView() {
       {/* Role Switcher Tabs */}
       {availableTabs.length > 1 && (
         <nav
-          aria-label="Pilih Peran Pengguna"
+          aria-label={t('Pilih Peran Pengguna')}
           className="border-b border-dd-line bg-white/80 sticky top-0 z-20 backdrop-blur-md"
         >
           <div className={publicContainer}>
@@ -587,7 +589,7 @@ export function GuideView() {
                     }`}
                   >
                     <Icon className="size-4" />
-                    {tab.label}
+                    {t(tab.label)}
                   </button>
                 );
               })}
@@ -605,8 +607,8 @@ export function GuideView() {
               <currentGuide.icon className="size-6" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-dd-ink">{currentGuide.roleName}</h2>
-              <p className="mt-1 text-sm text-dd-muted">{currentGuide.tagline}</p>
+              <h2 className="text-xl font-bold text-dd-ink">{t(currentGuide.roleName)}</h2>
+              <p className="mt-1 text-sm text-dd-muted">{t(currentGuide.tagline)}</p>
             </div>
           </div>
         </div>
@@ -616,14 +618,14 @@ export function GuideView() {
           <div className="rounded-dd-lg border border-dashed border-dd-line bg-white p-12 text-center text-dd-muted">
             <HelpCircle className="mx-auto size-8 text-dd-muted" />
             <p className="mt-3 font-semibold">
-              Tidak ada panduan yang cocok dengan pencarian Anda.
+              {t('Tidak ada panduan yang cocok dengan pencarian Anda.')}
             </p>
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               className="mt-2 text-xs font-bold text-dd-forest underline"
             >
-              Reset Pencarian
+              {t('Reset Pencarian')}
             </button>
           </div>
         ) : (
@@ -638,11 +640,11 @@ export function GuideView() {
                 <div className="border-b border-dd-line bg-dd-surface-muted/50 p-6 sm:px-8">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="rounded-full bg-dd-forest-dark/10 px-3 py-0.5 text-[13px] font-bold text-dd-forest">
-                      {section.badge}
+                      {t(section.badge)}
                     </span>
                   </div>
-                  <h3 className="mt-2 text-lg font-bold text-dd-ink sm:text-xl">{section.title}</h3>
-                  <p className="mt-1 text-sm text-dd-muted">{section.description}</p>
+                  <h3 className="mt-2 text-lg font-bold text-dd-ink sm:text-xl">{t(section.title)}</h3>
+                  <p className="mt-1 text-sm text-dd-muted">{t(section.description)}</p>
                 </div>
 
                 {/* Grid: Steps & Visual Mockup */}
@@ -650,7 +652,7 @@ export function GuideView() {
                   {/* Left: Steps List */}
                   <div className="space-y-6 lg:col-span-7">
                     <h4 className="text-[13px] font-bold text-dd-muted">
-                      Langkah-demi-Langkah:
+                      {t('Langkah-demi-Langkah:')}
                     </h4>
                     <ol className="space-y-4 m-0 p-0 list-none">
                       {section.steps.map((st) => (
@@ -663,15 +665,15 @@ export function GuideView() {
                           </span>
                           <div className="flex-1">
                             <strong className="block text-sm font-semibold text-dd-ink">
-                              {st.title}
+                              {t(st.title)}
                             </strong>
                             <p className="mt-1 text-xs leading-relaxed text-dd-muted">
-                              {st.description}
+                              {t(st.description)}
                             </p>
                             {st.tips && (
                               <div className="mt-2.5 flex items-center gap-1.5 rounded-dd-sm bg-dd-brass-soft/50 px-2.5 py-1 text-[11px] font-medium text-dd-brass-dark">
                                 <Sparkles className="size-3 shrink-0" />
-                                <span>Tip: {st.tips}</span>
+                                <span>{t('Tip: {tips}', { tips: t(st.tips) })}</span>
                               </div>
                             )}
                           </div>
@@ -683,12 +685,12 @@ export function GuideView() {
                   {/* Right: Interactive Visual Mockup / Screenshot preview */}
                   <div className="lg:col-span-5">
                     <h4 className="mb-3 text-[13px] font-bold text-dd-muted">
-                      Pratinjau Antarmuka Aplikasi:
+                      {t('Pratinjau Antarmuka Aplikasi:')}
                     </h4>
                     <div className="rounded-dd-lg border border-dd-line bg-dd-surface p-5 shadow-dd-soft">
                       <div className="flex items-center justify-between border-b border-dd-line pb-3">
                         <span className="text-xs font-bold text-dd-ink">
-                          {section.mockup.title}
+                          {t(section.mockup.title)}
                         </span>
                         {section.mockup.statusBadge && (
                           <span
@@ -700,7 +702,7 @@ export function GuideView() {
                                   : 'bg-dd-info-soft text-dd-info'
                             }`}
                           >
-                            {section.mockup.statusBadge.text}
+                            {t(section.mockup.statusBadge.text)}
                           </span>
                         )}
                       </div>
@@ -710,7 +712,7 @@ export function GuideView() {
                             key={item.label}
                             className="flex items-center justify-between gap-2 text-xs"
                           >
-                            <dt className="text-dd-muted">{item.label}</dt>
+                            <dt className="text-dd-muted">{t(item.label)}</dt>
                             <dd
                               className={`font-semibold ${
                                 item.tone === 'success'
@@ -722,14 +724,14 @@ export function GuideView() {
                                       : 'text-dd-ink'
                               }`}
                             >
-                              {item.value}
+                              {t(item.value)}
                             </dd>
                           </div>
                         ))}
                       </dl>
                       <div className="mt-5 flex items-center justify-center gap-1.5 rounded-dd-sm border border-dashed border-dd-line bg-white p-3 text-center text-[11px] text-dd-muted">
                         <CheckCircle2 className="size-3.5 text-dd-success shrink-0" />
-                        <span>Terhubung secara otomatis ke database pusat Daily Dose</span>
+                        <span>{t('Terhubung secara otomatis ke database pusat Daily Dose')}</span>
                       </div>
                     </div>
                   </div>
@@ -743,9 +745,9 @@ export function GuideView() {
         <div className="mt-14 rounded-dd-lg bg-dd-forest p-8 text-white shadow-dd-float">
           <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
             <div>
-              <h3 className="text-xl font-bold">Siap Menggunakan Daily Dose?</h3>
+              <h3 className="text-xl font-bold">{t('Siap Menggunakan Daily Dose?')}</h3>
               <p className="mt-1 text-sm text-white/70">
-                Masuk ke akun Anda atau jelajahi jadwal kelas pilates sekarang.
+                {t('Masuk ke akun Anda atau jelajahi jadwal kelas pilates sekarang.')}
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -753,13 +755,13 @@ export function GuideView() {
                 href="/classes"
                 className="rounded-dd-sm bg-white px-5 py-2.5 text-xs font-bold text-dd-forest no-underline transition hover:bg-white/90"
               >
-                Lihat Jadwal Kelas
+                {t('Lihat Jadwal Kelas')}
               </Link>
               <Link
                 href="/sign-in"
                 className="rounded-dd-sm border border-white/40 px-5 py-2.5 text-xs font-bold text-white no-underline transition hover:bg-white/10"
               >
-                Masuk ke Portal
+                {t('Masuk ke Portal')}
               </Link>
             </div>
           </div>

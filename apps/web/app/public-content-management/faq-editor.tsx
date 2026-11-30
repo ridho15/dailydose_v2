@@ -7,6 +7,7 @@ import { useAppFeedback } from '../components/app-feedback';
 import { Textarea, TextInput } from '../components/forms';
 import { StatusBadge } from '../ui';
 import { contentFailure, request } from './content-api';
+import { useBahasa } from '../lib/bahasa';
 
 const FAQ_KEY = 'CLASS_DETAIL_FAQ';
 const MAX_ITEMS = 50;
@@ -50,6 +51,7 @@ export function FaqEditor({
   onMessage(message: string): void;
   onError(message: string): void;
 }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const rows = items.filter((item) => item.contentKey === FAQ_KEY);
   const source = rows[0];
@@ -83,9 +85,9 @@ export function FaqEditor({
     if (entry.question.trim() || entry.answer.trim()) {
       const accepted = await feedback.confirm({
         tone: 'warning',
-        title: `Hapus pertanyaan ${number}?`,
-        message: 'Pertanyaan dan jawabannya dihapus dari daftar ini. Simpan FAQ untuk menerapkannya di situs.',
-        confirmLabel: 'Hapus',
+        title: t('Hapus pertanyaan {number}?', { number }),
+        message: t('Pertanyaan dan jawabannya dihapus dari daftar ini. Simpan FAQ untuk menerapkannya di situs.'),
+        confirmLabel: t('Hapus'),
       });
       if (!accepted) return;
     }
@@ -104,11 +106,11 @@ export function FaqEditor({
       };
       await request('/public-content-management/FAQ', { method: 'PUT', body: JSON.stringify({ payload }) });
       onMessage(
-        'FAQ tersimpan. Halaman kelas memperbarui tampilannya dalam beberapa menit (cache situs).',
+        t('FAQ tersimpan. Halaman kelas memperbarui tampilannya dalam beberapa menit (cache situs).'),
       );
       await onChanged();
     } catch (cause) {
-      onError(contentFailure(cause, 'Gagal menyimpan FAQ.', 'faq'));
+      onError(contentFailure(cause, t('Gagal menyimpan FAQ.'), 'faq'));
     } finally {
       setBusy(false);
     }
@@ -117,18 +119,18 @@ export function FaqEditor({
   const reset = async () => {
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Kembalikan ke pertanyaan bawaan?',
-      message: 'FAQ yang tersimpan tidak lagi dipakai; halaman kelas memakai 3 pertanyaan bawaan.',
-      confirmLabel: 'Kembalikan',
+      title: t('Kembalikan ke pertanyaan bawaan?'),
+      message: t('FAQ yang tersimpan tidak lagi dipakai; halaman kelas memakai 3 pertanyaan bawaan.'),
+      confirmLabel: t('Kembalikan'),
     });
     if (!accepted) return;
     setBusy(true);
     try {
       await request('/public-content-management/FAQ/reset', { method: 'POST', body: JSON.stringify({}) });
-      onMessage('Halaman kelas kembali memakai pertanyaan bawaan.');
+      onMessage(t('Halaman kelas kembali memakai pertanyaan bawaan.'));
       await onChanged();
     } catch (cause) {
-      onError(contentFailure(cause, 'FAQ belum dapat dikembalikan ke bawaan.', 'faq'));
+      onError(contentFailure(cause, t('FAQ belum dapat dikembalikan ke bawaan.'), 'faq'));
     } finally {
       setBusy(false);
     }
@@ -140,18 +142,17 @@ export function FaqEditor({
         <div className="flex flex-col gap-4 border-b border-dd-line/60 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 id="faq-editor-title" className="text-lg font-bold text-dd-ink">
-              FAQ Halaman Detail Kelas
+              {t('FAQ Halaman Detail Kelas')}
             </h2>
             <p className="mt-0.5 text-xs text-dd-muted">
-              Pertanyaan yang sama tampil di halaman detail semua jenis kelas (maks. {MAX_ITEMS}{' '}
-              pertanyaan).
+              {t('Pertanyaan yang sama tampil di halaman detail semua jenis kelas (maks. {MAX_ITEMS} pertanyaan).', { MAX_ITEMS })}
             </p>
             <div className="mt-2">
               {source ? (
-                <StatusBadge tone="success">Tampil di situs</StatusBadge>
+                <StatusBadge tone="success">{t('Tampil di situs')}</StatusBadge>
               ) : (
                 <StatusBadge tone="neutral">
-                  Belum ada FAQ tersimpan — halaman kelas memakai 3 pertanyaan bawaan
+                  {t('Belum ada FAQ tersimpan — halaman kelas memakai 3 pertanyaan bawaan')}
                 </StatusBadge>
               )}
             </div>
@@ -159,18 +160,17 @@ export function FaqEditor({
           <div className="flex flex-wrap gap-2">
             {source && (
               <Button variant="secondary" disabled={busy} onClick={() => void reset()}>
-                Kembalikan ke Bawaan
+                {t('Kembalikan ke Bawaan')}
               </Button>
             )}
             <Button disabled={busy || !complete} loading={busy} onClick={() => void save()}>
-              Simpan & Tampilkan FAQ
+              {t('Simpan & Tampilkan FAQ')}
             </Button>
           </div>
         </div>
         {!complete && (
           <p className="mt-3 text-xs text-dd-muted" role="note">
-            Isi minimal satu pertanyaan; pertanyaan dan jawaban masing-masing minimal {MIN_TEXT}{' '}
-            karakter.
+            {t('Isi minimal satu pertanyaan; pertanyaan dan jawaban masing-masing minimal {MIN_TEXT} karakter.', { MIN_TEXT })}
           </p>
         )}
       </div>
@@ -182,13 +182,13 @@ export function FaqEditor({
             className="grid gap-3 rounded-dd-xl border border-dd-line bg-white p-5"
           >
             <div className="flex items-center justify-between gap-2">
-              <strong className="text-sm text-dd-ink">Butir {index + 1}</strong>
+              <strong className="text-sm text-dd-ink">{t('Butir {nomor}', { nomor: index + 1 })}</strong>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   disabled={index === 0 || busy}
                   onClick={() => move(index, -1)}
-                  aria-label={`Geser pertanyaan ${index + 1} ke atas`}
+                  aria-label={t('Geser pertanyaan {nomor} ke atas', { nomor: index + 1 })}
                   className="rounded p-1.5 text-dd-muted hover:bg-dd-surface-muted hover:text-dd-ink disabled:opacity-30"
                 >
                   <ArrowUp className="size-4" aria-hidden="true" />
@@ -197,7 +197,7 @@ export function FaqEditor({
                   type="button"
                   disabled={index === entries.length - 1 || busy}
                   onClick={() => move(index, 1)}
-                  aria-label={`Geser pertanyaan ${index + 1} ke bawah`}
+                  aria-label={t('Geser pertanyaan {nomor} ke bawah', { nomor: index + 1 })}
                   className="rounded p-1.5 text-dd-muted hover:bg-dd-surface-muted hover:text-dd-ink disabled:opacity-30"
                 >
                   <ArrowDown className="size-4" aria-hidden="true" />
@@ -206,7 +206,7 @@ export function FaqEditor({
                   type="button"
                   disabled={busy}
                   onClick={() => void remove(entry, index + 1)}
-                  aria-label={`Hapus pertanyaan ${index + 1}`}
+                  aria-label={t('Hapus pertanyaan {nomor}', { nomor: index + 1 })}
                   className="rounded p-1.5 text-dd-danger hover:bg-dd-danger-soft disabled:opacity-30"
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
@@ -214,13 +214,13 @@ export function FaqEditor({
               </div>
             </div>
             <TextInput
-              label={`Pertanyaan ${index + 1}`}
+              label={t('Pertanyaan {nomor}', { nomor: index + 1 })}
               value={entry.question}
               maxLength={200}
               onChange={(event) => update(entry.uid, { question: event.target.value })}
             />
             <Textarea
-              label={`Jawaban ${index + 1}`}
+              label={t('Jawaban {nomor}', { nomor: index + 1 })}
               value={entry.answer}
               maxLength={1500}
               rows={3}
@@ -238,7 +238,7 @@ export function FaqEditor({
             setEntries((current) => [...current, { uid: nextUid(), question: '', answer: '' }])
           }
         >
-          <Plus className="size-4" aria-hidden="true" /> Tambah pertanyaan
+          <Plus className="size-4" aria-hidden="true" />{' '}{t('Tambah pertanyaan')}
         </Button>
       </div>
     </section>

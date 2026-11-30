@@ -21,6 +21,7 @@ import { browserPackagePromotionClient } from '@/api-clients/package-promotion-c
 import { browserMasterClient } from '@/api-clients/master-client';
 import { ADMIN_PAGE_SIZE, pageOffset } from '../lib/pagination';
 import { useVoucherLifecycle } from './use-voucher-lifecycle';
+import { useBahasa, localeIntl } from '../lib/bahasa';
 
 const labels: Record<string, string> = {
   DRAFT: 'Draft',
@@ -32,6 +33,7 @@ const labels: Record<string, string> = {
 };
 
 export function VouchersView() {
+  const { t, bahasa } = useBahasa();
   const session = useSessionContext();
   const router = useTrackedRouter();
   const pathname = usePathname() ?? '/workspace/vouchers';
@@ -74,9 +76,9 @@ export function VouchersView() {
   const confirmDiscardCreate = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan pembuatan voucher?',
-      message: 'Input voucher yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang input',
+      title: t('Batalkan pembuatan voucher?'),
+      message: t('Input voucher yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang input'),
     });
   const closeCreate = async () => {
     if (!createDirty || (await confirmDiscardCreate())) {
@@ -96,7 +98,7 @@ export function VouchersView() {
       setTotalItems(result.total ?? result.page?.total ?? result.items.length);
       setNextCursor(result.page?.nextCursor ?? null);
     } catch {
-      setError('Voucher belum dapat dimuat. Coba lagi.');
+      setError(t('Voucher belum dapat dimuat. Coba lagi.'));
     } finally {
       setBusy(false);
     }
@@ -107,13 +109,13 @@ export function VouchersView() {
 
   const lifecycle = useVoucherLifecycle(() => load(page));
 
-  if (!session || session.status === 'loading') return <Skeleton label="Memuat voucher" />;
+  if (!session || session.status === 'loading') return <Skeleton label={t('Memuat voucher')} />;
   if (!canRead)
     return (
       <AlertBanner
         tone="danger"
-        title="Akses terbatas"
-        message="Anda tidak memiliki akses melihat voucher."
+        title={t('Akses terbatas')}
+        message={t('Anda tidak memiliki akses melihat voucher.')}
       />
     );
 
@@ -122,13 +124,13 @@ export function VouchersView() {
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-dd-line pb-5">
         <div>
           <p className="text-[13px] font-bold text-dd-forest">
-            Administrasi
+            {t('Administrasi')}
           </p>
           <h1 id="voucher-title" className="mt-1 text-3xl font-semibold">
-            Voucher & promo
+            {t('Voucher & promo')}
           </h1>
           <p className="mt-2 text-sm text-dd-muted">
-            Kelola promo dengan periode, cakupan paket, dan kuota yang dapat diaudit.
+            {t('Kelola promo dengan periode, cakupan paket, dan kuota yang dapat diaudit.')}
           </p>
         </div>
         {canManage && (
@@ -136,7 +138,7 @@ export function VouchersView() {
             leadingIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => setCreateOpen(true)}
           >
-            Buat voucher
+            {t('Buat voucher')}
           </Button>
         )}
       </header>
@@ -153,7 +155,7 @@ export function VouchersView() {
             }}
           >
             <StatCard
-              label={labels[value] ?? value}
+              label={t(labels[value] ?? value)}
               value={String(summary[value] ?? 0)}
               tone={value === 'ACTIVE' ? 'success' : 'neutral'}
             />
@@ -162,7 +164,7 @@ export function VouchersView() {
       </div>
       <Panel className="grid gap-3 p-4 sm:grid-cols-[1fr_220px]">
         <TextInput
-          label="Cari voucher"
+          label={t('Cari voucher')}
           value={q}
           onChange={(event) => {
             setQ(event.target.value);
@@ -170,10 +172,10 @@ export function VouchersView() {
             setCursor(undefined);
             setCursorHistory([]);
           }}
-          placeholder="Kode atau nama voucher"
+          placeholder={t('Kode atau nama voucher')}
         />
         <SelectInput
-          label="Status"
+          label={t('Status')}
           value={status}
           onChange={(event) => {
             setStatus(event.target.value);
@@ -182,21 +184,21 @@ export function VouchersView() {
             setCursorHistory([]);
           }}
         >
-          <option value="">Semua status</option>
+          <option value="">{t('Semua status')}</option>
           {Object.entries(labels).map(([value, label]) => (
             <option key={value} value={value}>
-              {label}
+              {t(label)}
             </option>
           ))}
         </SelectInput>
       </Panel>
-      {error && <AlertBanner tone="danger" title="Gagal memuat voucher" message={error} onDismiss={() => setError('')} />}
+      {error && <AlertBanner tone="danger" title={t('Gagal memuat voucher')} message={error} onDismiss={() => setError('')} />}
       {busy && items.length === 0 ? (
-        <Skeleton label="Memuat daftar voucher" />
+        <Skeleton label={t('Memuat daftar voucher')} />
       ) : items.length === 0 ? (
         <EmptyState
-          title="Belum ada voucher"
-          description="Buat voucher pertama untuk katalog paket."
+          title={t('Belum ada voucher')}
+          description={t('Buat voucher pertama untuk katalog paket.')}
         />
       ) : (
         <DataTable
@@ -206,7 +208,7 @@ export function VouchersView() {
           columns={[
             {
               id: 'code',
-              header: 'Voucher',
+              header: t('Voucher'),
               cell: (item) => (
                 <div>
                   <strong className="block">{item.code}</strong>
@@ -216,7 +218,7 @@ export function VouchersView() {
             },
             {
               id: 'discount',
-              header: 'Diskon',
+              header: t('Diskon'),
               cell: (item) => {
                 const isPercent =
                   String(item.discountType).toUpperCase() === 'PERCENTAGE' ||
@@ -227,16 +229,16 @@ export function VouchersView() {
                   : `Rp ${(item.discountValue ?? 0).toLocaleString('id-ID')}`;
               },
             },
-            { id: 'scope', header: 'Cakupan', cell: (item) => item.branch?.name ?? 'Semua cabang' },
+            { id: 'scope', header: t('Cakupan'), cell: (item) => item.branch?.name ?? t('Semua cabang') },
             {
               id: 'period',
-              header: 'Periode',
+              header: t('Periode'),
               cell: (item) =>
-                `${new Date(item.activeFrom).toLocaleDateString('id-ID')} – ${item.activeUntil ? new Date(item.activeUntil).toLocaleDateString('id-ID') : 'tanpa batas'}`,
+                `${new Date(item.activeFrom).toLocaleDateString(localeIntl(bahasa))} – ${item.activeUntil ? new Date(item.activeUntil).toLocaleDateString(localeIntl(bahasa)) : t('tanpa batas')}`,
             },
             {
               id: 'status',
-              header: 'Status',
+              header: t('Status'),
               cell: (item) => (
                 <Badge
                   tone={
@@ -247,19 +249,19 @@ export function VouchersView() {
                         : 'warning'
                   }
                 >
-                  {labels[item.status]}
+                  {t(labels[item.status] ?? '')}
                 </Badge>
               ),
             },
             {
               id: 'usage',
-              header: 'Penggunaan',
+              header: t('Penggunaan'),
               cell: (item) =>
                 `${item.redeemedCount}${item.totalUsageLimit ? ` / ${item.totalUsageLimit}` : ''}`,
             },
             {
               id: 'actions',
-              header: 'Tindakan',
+              header: t('Tindakan'),
               cell: (item) => (
                 <div
                   className="flex items-center gap-1.5"
@@ -273,18 +275,18 @@ export function VouchersView() {
                       router.push(`/workspace/vouchers/${item.id}`);
                     }}
                   >
-                    Lihat detail
+                    {t('Lihat detail')}
                   </Button>
                   {canManage && (
                     <TableActionMenu
-                      ariaLabel={`Aksi voucher ${item.code}`}
+                      ariaLabel={t('Aksi voucher {code}', { code: item.code })}
                       disabled={busy}
                       items={[
                         ...(item.status !== 'ARCHIVED'
                           ? [
                               {
                                 id: 'edit',
-                                label: 'Edit',
+                                label: t('Edit'),
                                 icon: <Pencil className="size-3.5" aria-hidden="true" />,
                                 onClick: () => setEditingVoucher(item),
                               },
@@ -303,7 +305,7 @@ export function VouchersView() {
               <div className="flex justify-between">
                 <strong>{item.code}</strong>
                 <Badge tone={item.status === 'ACTIVE' ? 'success' : 'warning'}>
-                  {labels[item.status]}
+                  {t(labels[item.status] ?? '')}
                 </Badge>
               </div>
               <span className="text-sm text-dd-muted">{item.name}</span>
@@ -313,7 +315,7 @@ export function VouchersView() {
                 String(item.discountType) === '%')
                   ? `${item.discountValue}%`
                   : `Rp ${item.discountValue.toLocaleString('id-ID')}`}{' '}
-                · {item.branch?.name ?? 'Semua cabang'}
+                · {item.branch?.name ?? t('Semua cabang')}
               </span>
               <div
                 className="mt-2 flex flex-wrap gap-2 border-t border-dd-line/50 pt-2"
@@ -327,18 +329,18 @@ export function VouchersView() {
                     router.push(`/workspace/vouchers/${item.id}`);
                   }}
                 >
-                  Lihat detail
+                  {t('Lihat detail')}
                 </Button>
                 {canManage && (
                   <TableActionMenu
-                    ariaLabel={`Aksi voucher ${item.code}`}
+                    ariaLabel={t('Aksi voucher {code}', { code: item.code })}
                     disabled={busy}
                     items={[
                       ...(item.status !== 'ARCHIVED'
                         ? [
                             {
                               id: 'edit',
-                              label: 'Edit',
+                              label: t('Edit'),
                               icon: <Pencil className="size-3.5" aria-hidden="true" />,
                               onClick: () => setEditingVoucher(item),
                             },
@@ -352,7 +354,7 @@ export function VouchersView() {
             </div>
           )}
           onRowClick={(item) => router.push(`/workspace/vouchers/${item.id}`)}
-          rowDescription={(item) => `Buka detail voucher ${item.code}`}
+          rowDescription={(item) => t('Buka detail voucher {code}', { code: item.code })}
         />
       )}
       <Pagination
@@ -363,7 +365,7 @@ export function VouchersView() {
         hasPrevious={page > 1 && !busy}
         hasNext={page < totalPages && !busy}
         showPageNumbers
-        totalLabel={`${totalItems.toLocaleString('id-ID')} voucher`}
+        totalLabel={t('{jumlah} voucher', { jumlah: totalItems.toLocaleString('id-ID') })}
         onPageChange={(target) => setPage(target)}
         onPrevious={() => setPage((p) => Math.max(1, p - 1))}
         onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
@@ -371,8 +373,8 @@ export function VouchersView() {
       <Drawer
         open={createOpen}
         className="max-w-2xl"
-        title="Buat voucher"
-        description="Voucher promo diskon sesi pilates dengan batas kuota dan cakupan yang dapat diaudit."
+        title={t('Buat voucher')}
+        description={t('Voucher promo diskon sesi pilates dengan batas kuota dan cakupan yang dapat diaudit.')}
         onClose={() => {
           setCreateDirty(false);
           setCreateOpen(false);
@@ -388,7 +390,7 @@ export function VouchersView() {
               onClick={() => void closeCreate()}
               disabled={busy}
             >
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               type="submit"
@@ -396,7 +398,7 @@ export function VouchersView() {
               leadingIcon={<TicketPercent className="size-4" aria-hidden="true" />}
               loading={busy}
             >
-              Simpan voucher
+              {t('Simpan voucher')}
             </Button>
           </div>
         }
@@ -409,10 +411,10 @@ export function VouchersView() {
             event.preventDefault();
             const accepted = await feedback.confirm({
               tone: 'warning',
-              title: 'Buat voucher baru?',
+              title: t('Buat voucher baru?'),
               message:
-                'Voucher disimpan sebagai draft. Cakupan cabang, class type, dan paket akan menentukan siapa yang dapat menggunakannya.',
-              confirmLabel: 'Buat voucher',
+                t('Voucher disimpan sebagai draft. Cakupan cabang, class type, dan paket akan menentukan siapa yang dapat menggunakannya.'),
+              confirmLabel: t('Buat voucher'),
             });
             if (!accepted) return;
             setBusy(true);
@@ -440,16 +442,16 @@ export function VouchersView() {
               setCreateOpen(false);
               feedback.showToast({
                 tone: 'success',
-                title: 'Voucher dibuat',
-                message: 'Voucher disimpan sebagai draft dan belum dapat digunakan pelanggan.',
+                title: t('Voucher dibuat'),
+                message: t('Voucher disimpan sebagai draft dan belum dapat digunakan pelanggan.'),
               });
               await load();
             } catch {
-              const msg = 'Voucher belum berhasil dibuat. Periksa input dan coba lagi.';
+              const msg = t('Voucher belum berhasil dibuat. Periksa input dan coba lagi.');
               setError(msg);
               feedback.showToast({
                 tone: 'danger',
-                title: 'Gagal membuat voucher',
+                title: t('Gagal membuat voucher'),
                 message: msg,
               });
             } finally {
@@ -457,41 +459,41 @@ export function VouchersView() {
             }
           }}
         >
-          {error && <AlertBanner tone="danger" title="Voucher belum tersimpan" message={error} onDismiss={() => setError('')} />}
+          {error && <AlertBanner tone="danger" title={t('Voucher belum tersimpan')} message={error} onDismiss={() => setError('')} />}
           <div className="grid gap-4 sm:grid-cols-2">
             <TextInput
-              label="Kode voucher"
-              placeholder="Contoh: NEWYEAR2026"
+              label={t('Kode voucher')}
+              placeholder={t('Contoh: NEWYEAR2026')}
               required
               value={form.code}
               onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })}
             />
             <TextInput
-              label="Nama voucher"
-              placeholder="Contoh: Promo Awal Tahun"
+              label={t('Nama voucher')}
+              placeholder={t('Contoh: Promo Awal Tahun')}
               required
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
             />
           </div>
           <Textarea
-            label="Deskripsi"
+            label={t('Deskripsi')}
             value={form.description}
             onChange={(event) => setForm({ ...form, description: event.target.value })}
-            placeholder="Keterangan promosi untuk tim operasional..."
-            description="Penjelasan internal yang aman dan tidak memuat data pelanggan."
+            placeholder={t('Keterangan promosi untuk tim operasional...')}
+            description={t('Penjelasan internal yang aman dan tidak memuat data pelanggan.')}
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectInput
-              label="Tipe diskon"
+              label={t('Tipe diskon')}
               value={form.discountType}
               onChange={(event) => setForm({ ...form, discountType: event.target.value })}
             >
-              <option value="PERCENTAGE">Persentase (%)</option>
-              <option value="FIXED_AMOUNT">Nominal tetap (Rp)</option>
+              <option value="PERCENTAGE">{t('Persentase (%)')}</option>
+              <option value="FIXED_AMOUNT">{t('Nominal tetap (Rp)')}</option>
             </SelectInput>
             <TextInput
-              label="Nilai diskon"
+              label={t('Nilai diskon')}
               type="number"
               min={1}
               required
@@ -501,16 +503,16 @@ export function VouchersView() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextInput
-              label="Batas maksimum diskon"
+              label={t('Batas maksimum diskon')}
               type="number"
               min={0}
               value={form.maxDiscountRp}
               onChange={(event) => setForm({ ...form, maxDiscountRp: event.target.value })}
-              placeholder="Kosongkan jika tanpa batas"
-              description="Opsional untuk diskon persentase."
+              placeholder={t('Kosongkan jika tanpa batas')}
+              description={t('Opsional untuk diskon persentase.')}
             />
             <TextInput
-              label="Minimum pembelian"
+              label={t('Minimum pembelian')}
               type="number"
               min={0}
               value={form.minimumPurchaseRp}
@@ -519,25 +521,25 @@ export function VouchersView() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextInput
-              label="Mulai aktif"
+              label={t('Mulai aktif')}
               type="datetime-local"
               required
               value={form.activeFrom}
               onChange={(event) => setForm({ ...form, activeFrom: event.target.value })}
             />
             <TextInput
-              label="Berakhir"
+              label={t('Berakhir')}
               type="datetime-local"
               value={form.activeUntil}
               onChange={(event) => setForm({ ...form, activeUntil: event.target.value })}
-              description="Kosongkan jika tidak memiliki batas akhir."
+              description={t('Kosongkan jika tidak memiliki batas akhir.')}
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <SearchSelect
-              label="Cakupan cabang"
+              label={t('Cakupan cabang')}
               value={form.branchId}
-              placeholder="Semua cabang"
+              placeholder={t('Semua cabang')}
               options={(session.session?.branches ?? []).map((branch) => ({
                 id: branch.id,
                 label: branch.name,
@@ -549,9 +551,9 @@ export function VouchersView() {
                     selectedPackageIds.length > 0 &&
                     !(await feedback.confirm({
                       tone: 'warning',
-                      title: 'Ganti cakupan cabang?',
-                      message: 'Pilihan paket yang sudah dipilih akan dikosongkan.',
-                      confirmLabel: 'Ganti cabang',
+                      title: t('Ganti cakupan cabang?'),
+                      message: t('Pilihan paket yang sudah dipilih akan dikosongkan.'),
+                      confirmLabel: t('Ganti cabang'),
                     }))
                   )
                     return;
@@ -564,9 +566,9 @@ export function VouchersView() {
               }}
             />
             <SearchSelect
-              label="Cakupan tipe kelas"
+              label={t('Cakupan tipe kelas')}
               value={form.classTypeId}
-              placeholder="Semua tipe kelas"
+              placeholder={t('Semua tipe kelas')}
               options={classTypes.map((item) => ({ id: item.id, label: item.name }))}
               onChange={(classTypeId) => {
                 void (async () => {
@@ -574,9 +576,9 @@ export function VouchersView() {
                     selectedPackageIds.length > 0 &&
                     !(await feedback.confirm({
                       tone: 'warning',
-                      title: 'Ganti cakupan tipe kelas?',
-                      message: 'Pilihan paket yang sudah dipilih akan dikosongkan.',
-                      confirmLabel: 'Ganti tipe kelas',
+                      title: t('Ganti cakupan tipe kelas?'),
+                      message: t('Pilihan paket yang sudah dipilih akan dikosongkan.'),
+                      confirmLabel: t('Ganti tipe kelas'),
                     }))
                   )
                     return;
@@ -584,13 +586,13 @@ export function VouchersView() {
                   setSelectedPackageIds([]);
                 })();
               }}
-              description="Opsional. Kosong berarti seluruh tipe kelas."
+              description={t('Opsional. Kosong berarti seluruh tipe kelas.')}
             />
           </div>
           <AsyncMultiSearchSelect
-            label="Cakupan paket"
-            description="Tanpa pilihan berarti voucher berlaku untuk semua paket dalam cakupan."
-            placeholder="Cari dan pilih paket"
+            label={t('Cakupan paket')}
+            description={t('Tanpa pilihan berarti voucher berlaku untuk semua paket dalam cakupan.')}
+            placeholder={t('Cari dan pilih paket')}
             value={selectedPackageIds}
             loadOptions={async (query, cursor) => {
               const page = await browserPackagePromotionClient.packages({
@@ -613,27 +615,27 @@ export function VouchersView() {
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <TextInput
-              label="Kuota total"
+              label={t('Kuota total')}
               type="number"
               min={0}
-              placeholder="Kosongkan jika tanpa batas"
+              placeholder={t('Kosongkan jika tanpa batas')}
               value={form.totalUsageLimit}
               onChange={(event) => setForm({ ...form, totalUsageLimit: event.target.value })}
             />
             <TextInput
-              label="Batas per pelanggan"
+              label={t('Batas per pelanggan')}
               type="number"
               min={0}
-              placeholder="Kosongkan jika tanpa batas"
+              placeholder={t('Kosongkan jika tanpa batas')}
               value={form.perCustomerUsageLimit}
               onChange={(event) => setForm({ ...form, perCustomerUsageLimit: event.target.value })}
             />
           </div>
           <TextInput
-            label="Alasan pembuatan"
+            label={t('Alasan pembuatan')}
             minLength={3}
             required
-            placeholder="Contoh: Rilis promo kampanye tahun baru"
+            placeholder={t('Contoh: Rilis promo kampanye tahun baru')}
             value={form.reason}
             onChange={(event) => setForm({ ...form, reason: event.target.value })}
           />
@@ -662,6 +664,7 @@ function EditVoucherModal({
   onClose(): void;
   onSaved(): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const feedback = useAppFeedback();
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -674,9 +677,9 @@ function EditVoucherModal({
   const confirmDiscard = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan perubahan voucher?',
-      message: 'Perubahan yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang perubahan',
+      title: t('Batalkan perubahan voucher?'),
+      message: t('Perubahan yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang perubahan'),
     });
 
   const handleClose = async () => {
@@ -697,8 +700,8 @@ function EditVoucherModal({
     <Drawer
       open={open}
       className="max-w-2xl"
-      title={`Ubah Voucher: ${voucher.code}`}
-      description="Perbarui parameter diskon, kuota penggunaan, periode aktif, atau informasi voucher."
+      title={t('Ubah Voucher: {code}', { code: voucher.code })}
+      description={t('Perbarui parameter diskon, kuota penggunaan, periode aktif, atau informasi voucher.')}
       busy={busy}
       dirty={dirty}
       onDirtyClose={confirmDiscard}
@@ -706,10 +709,10 @@ function EditVoucherModal({
       footer={
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => void handleClose()} disabled={busy}>
-            Batal
+            {t('Batal')}
           </Button>
           <Button type="submit" form="voucher-edit-form" loading={busy}>
-            Simpan perubahan
+            {t('Simpan perubahan')}
           </Button>
         </div>
       }
@@ -737,9 +740,9 @@ function EditVoucherModal({
 
           const accepted = await feedback.confirm({
             tone: 'warning',
-            title: 'Simpan perubahan voucher?',
-            message: `Parameter baru untuk voucher ${voucher.code} akan langsung berlaku untuk transaksi checkout berikutnya.`,
-            confirmLabel: 'Simpan perubahan',
+            title: t('Simpan perubahan voucher?'),
+            message: t('Parameter baru untuk voucher {code} akan langsung berlaku untuk transaksi checkout berikutnya.', { code: voucher.code }),
+            confirmLabel: t('Simpan perubahan'),
           });
           if (!accepted) return;
 
@@ -762,27 +765,27 @@ function EditVoucherModal({
             });
             feedback.showToast({
               tone: 'success',
-              title: 'Voucher diperbarui',
-              message: `Voucher ${voucher.code} berhasil diperbarui.`,
+              title: t('Voucher diperbarui'),
+              message: t('Voucher {code} berhasil diperbarui.', { code: voucher.code }),
             });
             setDirty(false);
             onClose();
             await onSaved();
           } catch {
-            setError('Gagal memperbarui voucher. Data mungkin telah berubah atau input tidak valid.');
+            setError(t('Gagal memperbarui voucher. Data mungkin telah berubah atau input tidak valid.'));
           } finally {
             setBusy(false);
           }
         }}
       >
-        {error && <AlertBanner tone="danger" title="Perubahan belum tersimpan" message={error} onDismiss={() => setError('')} />}
+        {error && <AlertBanner tone="danger" title={t('Perubahan belum tersimpan')} message={error} onDismiss={() => setError('')} />}
 
         <div className="rounded-dd-md border border-dd-line bg-dd-surface-muted/50 p-3 text-xs text-dd-muted">
-          Kode Voucher: <strong className="font-mono font-semibold text-dd-ink">{voucher.code}</strong> · Penggunaan:{' '}
-          <strong className="text-dd-ink">{voucher.redeemedCount} kali</strong>.
+          {t('Kode Voucher:')}{' '}<strong className="font-mono font-semibold text-dd-ink">{voucher.code}</strong>{' '}{t('· Penggunaan:')}
+          <strong className="text-dd-ink">{t('{redeemedCount} kali', { redeemedCount: voucher.redeemedCount })}</strong>.
           {hasRedemptions && (
             <p className="mt-1">
-              Catatan: Voucher ini telah digunakan pelanggan. Kode unik voucher terkunci untuk menjaga integritas data histori transaksi.
+              {t('Catatan: Voucher ini telah digunakan pelanggan. Kode unik voucher terkunci untuk menjaga integritas data histori transaksi.')}
             </p>
           )}
         </div>
@@ -790,13 +793,13 @@ function EditVoucherModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput
             name="code"
-            label="Kode voucher"
+            label={t('Kode voucher')}
             defaultValue={voucher.code}
             disabled
           />
           <TextInput
             name="name"
-            label="Nama voucher"
+            label={t('Nama voucher')}
             defaultValue={voucher.name}
             required
           />
@@ -804,23 +807,23 @@ function EditVoucherModal({
 
         <Textarea
           name="description"
-          label="Deskripsi voucher"
+          label={t('Deskripsi voucher')}
           defaultValue={voucher.description ?? ''}
-          placeholder="Keterangan promosi..."
+          placeholder={t('Keterangan promosi...')}
         />
 
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectInput
             name="discountType"
-            label="Tipe diskon"
+            label={t('Tipe diskon')}
             defaultValue={voucher.discountType}
           >
-            <option value="PERCENTAGE">Persentase (%)</option>
-            <option value="FIXED_AMOUNT">Nominal Tetap (Rp)</option>
+            <option value="PERCENTAGE">{t('Persentase (%)')}</option>
+            <option value="FIXED_AMOUNT">{t('Nominal Tetap (Rp)')}</option>
           </SelectInput>
           <TextInput
             name="discountValue"
-            label="Nilai diskon"
+            label={t('Nilai diskon')}
             type="number"
             min={1}
             defaultValue={voucher.discountValue}
@@ -831,15 +834,15 @@ function EditVoucherModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput
             name="maxDiscountRp"
-            label="Batas maksimum diskon"
+            label={t('Batas maksimum diskon')}
             type="number"
             min={0}
             defaultValue={voucher.maxDiscountRp ?? ''}
-            placeholder="Opsional untuk diskon persentase"
+            placeholder={t('Opsional untuk diskon persentase')}
           />
           <TextInput
             name="minimumPurchaseRp"
-            label="Minimum pembelian"
+            label={t('Minimum pembelian')}
             type="number"
             min={0}
             defaultValue={voucher.minimumPurchaseRp}
@@ -849,14 +852,14 @@ function EditVoucherModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput
             name="activeFrom"
-            label="Mulai aktif"
+            label={t('Mulai aktif')}
             type="datetime-local"
             defaultValue={toInputDate(voucher.activeFrom)}
             required
           />
           <TextInput
             name="activeUntil"
-            label="Berakhir"
+            label={t('Berakhir')}
             type="datetime-local"
             defaultValue={toInputDate(voucher.activeUntil)}
           />
@@ -865,27 +868,27 @@ function EditVoucherModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput
             name="totalUsageLimit"
-            label="Kuota total"
+            label={t('Kuota total')}
             type="number"
             min={0}
             defaultValue={voucher.totalUsageLimit ?? ''}
-            placeholder="Kosongkan jika tanpa batas"
+            placeholder={t('Kosongkan jika tanpa batas')}
           />
           <TextInput
             name="perCustomerUsageLimit"
-            label="Batas per pelanggan"
+            label={t('Batas per pelanggan')}
             type="number"
             min={0}
             defaultValue={voucher.perCustomerUsageLimit ?? ''}
-            placeholder="Kosongkan jika tanpa batas"
+            placeholder={t('Kosongkan jika tanpa batas')}
           />
         </div>
 
         <TextInput
           name="reason"
-          label="Alasan pembaruan"
+          label={t('Alasan pembaruan')}
           minLength={3}
-          placeholder="Contoh: Penyesuaian kuota promo liburan"
+          placeholder={t('Contoh: Penyesuaian kuota promo liburan')}
           required
         />
       </form>

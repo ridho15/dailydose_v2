@@ -12,12 +12,18 @@ import { Button } from '../../components/actions';
 import { Modal } from '../../components/app-feedback';
 import { SelectInput } from '../../components/forms';
 import { Feedback, Skeleton, StatusBadge } from '../../ui';
+import { bahasaAktif, localeIntl, tr, useBahasa, type Bahasa } from '../../lib/bahasa';
 
 const rp = (n: number) => `${n < 0 ? '−' : ''}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-const namaBulan = (p: string) => `${BULAN[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
-const tanggal = (iso: string) =>
-  new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+const namaBulan = (p: string, b: Bahasa = bahasaAktif()) =>
+  b === 'id'
+    ? `${BULAN[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`
+    : new Intl.DateTimeFormat(localeIntl(b), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+        new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5, 7)) - 1, 1)),
+      );
+const tanggal = (iso: string, locale = 'id-ID') =>
+  new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
 
 /** Enam bulan terakhir (YYYY-MM), terbaru dulu, menurut jam Jakarta. */
 export function pilihanBulan(now: number): string[] {
@@ -32,10 +38,10 @@ const hariIniWib = (now: number) => new Intl.DateTimeFormat('en-CA', { timeZone:
 
 /** Galat tanggal transfer sebelum dikirim (server memeriksa aturan yang sama). */
 export function galatTanggalTransfer(tanggal: string, periode: string, hariIni: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return 'Isi tanggal transfer sesuai mutasi rekening.';
-  if (tanggal > hariIni) return 'Tanggal transfer tidak boleh setelah hari ini. Pilih tanggal transfer yang sebenarnya.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return tr('Isi tanggal transfer sesuai mutasi rekening.');
+  if (tanggal > hariIni) return tr('Tanggal transfer tidak boleh setelah hari ini. Pilih tanggal transfer yang sebenarnya.');
   if (tanggal < `${periode}-01`)
-    return `Tanggal transfer tidak boleh sebelum 1 ${namaBulan(periode)}. Periksa bulan honor atau tanggal transfernya.`;
+    return tr('Tanggal transfer tidak boleh sebelum 1 {bulan}. Periksa bulan honor atau tanggal transfernya.', { bulan: namaBulan(periode) });
   return '';
 }
 
@@ -47,6 +53,7 @@ type Client = Required<Pick<KeuanganClient, 'statusPembayaranHonor' | 'catatPemb
  * setiap instruktur menerima notifikasi aplikasi dan WhatsApp.
  */
 export function PembayaranHonorSection({ client, now = Date.now() }: { client: Client; now?: number }) {
+  const { t, bahasa } = useBahasa();
   const bulan = useMemo(() => pilihanBulan(now), [now]);
   // Bawaan bulan lalu: honor dibayar setelah bulannya selesai.
   const [periode, setPeriode] = useState(bulan[1]!);
@@ -71,8 +78,9 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
       setPilih(new Set(bisaDibayar(hasil).map((b) => b.instructorId)));
     } catch (error) {
       setData(null);
-      setGagal(pembayaranHonorFailure(error, 'Status pembayaran honor belum dapat dimuat. Coba muat ulang.'));
+      setGagal(t(pembayaranHonorFailure(error, 'Status pembayaran honor belum dapat dimuat. Coba muat ulang.')));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t hanya menerjemahkan pesan, tidak perlu memuat ulang
   }, [client, periode, bisaDibayar]);
 
   useEffect(() => {
@@ -90,7 +98,7 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
       return;
     }
     if (!bukti) {
-      setGalatSimpan('Unggah bukti transfer dulu (foto atau PDF, maksimal 8 MB).');
+      setGalatSimpan(t('Unggah bukti transfer dulu (foto atau PDF, maksimal 8 MB).'));
       return;
     }
     setSibuk(true);
@@ -104,10 +112,10 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
       });
       setBuka(false);
       setBukti(null);
-      setPesan(`${hasil.dibayar} instruktur tercatat sudah dibayar (${rp(hasil.totalRp)}) dan sudah diberi tahu.`);
+      setPesan(t('{n} instruktur tercatat sudah dibayar ({total}) dan sudah diberi tahu.', { n: hasil.dibayar, total: rp(hasil.totalRp) }));
       await muat();
     } catch (error) {
-      setGalatSimpan(pembayaranHonorFailure(error, 'Pembayaran belum tercatat. Coba lagi.'));
+      setGalatSimpan(t(pembayaranHonorFailure(error, 'Pembayaran belum tercatat. Coba lagi.')));
       // Batas waktu: transfer mungkin sudah tercatat di server; muat ulang supaya statusnya terlihat.
       if (error instanceof DOMException) void muat();
     } finally {
@@ -128,17 +136,16 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="bayar-honor-title" className="m-0 text-xl font-semibold">
-            Status pembayaran honor
+            {t('Status pembayaran honor')}
           </h2>
           <p className="m-0 mt-0.5 max-w-[68ch] text-[15px] text-dd-muted">
-            Setelah honor ditransfer, centang instruktur yang dibayar, unggah bukti transfer, lalu simpan. Instruktur
-            menerima notifikasi dan statusnya menjadi Sudah dibayar.
+            {t('Setelah honor ditransfer, centang instruktur yang dibayar, unggah bukti transfer, lalu simpan. Instruktur menerima notifikasi dan statusnya menjadi Sudah dibayar.')}
           </p>
         </div>
-        <SelectInput label="Bulan honor" value={periode} onChange={(e) => setPeriode(e.target.value)}>
+        <SelectInput label={t('Bulan honor')} value={periode} onChange={(e) => setPeriode(e.target.value)}>
           {bulan.map((b) => (
             <option key={b} value={b}>
-              {namaBulan(b)}
+              {namaBulan(b, bahasa)}
             </option>
           ))}
         </SelectInput>
@@ -148,22 +155,20 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
       {pesan && <Feedback kind="status" onDismiss={() => setPesan('')}>{pesan}</Feedback>}
       {data && !data.siap && (
         <Feedback kind="error">
-          Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor atau pembayaran_honor_cabang belum
-          dibuat). Hubungi pengembang untuk menjalankan SQL di docs/DEPLOY.md.
+          {t('Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor atau pembayaran_honor_cabang belum dibuat). Hubungi pengembang untuk menjalankan SQL di docs/DEPLOY.md.')}
         </Feedback>
       )}
       {data && (data.tanpaRincian ?? 0) > 0 && (
         <Feedback kind="warning">
-          {data.tanpaRincian} transfer bulan ini dicatat sebelum ada rincian per cabang, jadi belum mengurangi Kas payroll
-          simpanan dan Dana aktual. Cocokkan nominalnya secara manual dengan mutasi rekening.
+          {t('{n} transfer bulan ini dicatat sebelum ada rincian per cabang, jadi belum mengurangi Kas payroll simpanan dan Dana aktual. Cocokkan nominalnya secara manual dengan mutasi rekening.', { n: data.tanpaRincian ?? 0 })}
         </Feedback>
       )}
 
       {!data && !gagal ? (
-        <Skeleton label="Memuat status pembayaran honor" />
+        <Skeleton label={t('Memuat status pembayaran honor')} />
       ) : data && data.baris.length === 0 ? (
         <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-5 text-[15px] text-dd-muted">
-          Tidak ada honor instruktur untuk {namaBulan(periode)}.
+          {t('Tidak ada honor instruktur untuk {bulan}.', { bulan: namaBulan(periode, bahasa) })}
         </p>
       ) : data ? (
         <div className="rounded-dd-lg border border-dd-line bg-white">
@@ -178,7 +183,7 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
                       checked={pilih.has(b.instructorId)}
                       onChange={() => ubahPilih(b.instructorId)}
                       disabled={!data.siap || b.honorRp <= 0}
-                      aria-label={`Bayar ${b.nama}`}
+                      aria-label={t('Bayar {nama}', { nama: b.nama })}
                     />
                   ) : (
                     <CheckCircle2 className="size-5 shrink-0 text-dd-forest" aria-hidden="true" />
@@ -186,7 +191,7 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
                   <span className="min-w-0">
                     <span className="block font-semibold text-dd-ink">{b.nama}</span>
                     <span className="block text-sm text-dd-muted">
-                      {rp(b.honorRp)} · {b.rekening ? `${b.rekening.bankName} ****${b.rekening.akhiran}` : 'Rekening belum diisi'}
+                      {rp(b.honorRp)} · {b.rekening ? `${b.rekening.bankName} ****${b.rekening.akhiran}` : t('Rekening belum diisi')}
                     </span>
                   </span>
                 </label>
@@ -194,12 +199,11 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
                   {b.pembayaran ? (
                     <>
                       <StatusBadge tone="success">
-                        Sudah dibayar {rp(b.pembayaran.jumlahRp)} · {tanggal(b.pembayaran.dibayarPada)}
+                        {t('Sudah dibayar {nominal}', { nominal: rp(b.pembayaran.jumlahRp) })} · {tanggal(b.pembayaran.dibayarPada, localeIntl(bahasa))}
                       </StatusBadge>
                       {b.selisihRp !== 0 && (
                         <StatusBadge tone="warning">
-                          Honor berubah {b.selisihRp > 0 ? '+' : ''}
-                          {rp(b.selisihRp)}
+                          {t('Honor berubah {nominal}', { nominal: `${b.selisihRp > 0 ? '+' : ''}${rp(b.selisihRp)}` })}
                         </StatusBadge>
                       )}
                       <a
@@ -209,11 +213,11 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
                         className="inline-flex min-h-11 items-center gap-1 font-semibold text-dd-forest underline-offset-4 hover:underline"
                       >
                         <FileText className="size-4" aria-hidden="true" />
-                        Bukti
+                        {t('Bukti')}
                       </a>
                     </>
                   ) : (
-                    <StatusBadge tone="neutral">Belum dibayar</StatusBadge>
+                    <StatusBadge tone="neutral">{t('Belum dibayar')}</StatusBadge>
                   )}
                 </div>
               </li>
@@ -221,7 +225,7 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dd-line px-5 py-3">
             <span className="text-[15px] text-dd-muted">
-              Sudah dibayar {rp(data.totalDibayarRp)} dari {rp(data.totalHonorRp)}
+              {t('Sudah dibayar {dibayar} dari {total}', { dibayar: rp(data.totalDibayarRp), total: rp(data.totalHonorRp) })}
             </span>
             <Button
               disabled={!data.siap || terpilih.length === 0}
@@ -231,7 +235,7 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
                 setBuka(true);
               }}
             >
-              Catat transfer ({terpilih.length})
+              {t('Catat transfer ({n})', { n: terpilih.length })}
             </Button>
           </div>
         </div>
@@ -243,12 +247,12 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
           if (!sibuk) setBuka(false);
         }}
         busy={sibuk}
-        title={`Catat transfer honor ${namaBulan(periode)}`}
-        description={`${terpilih.length} instruktur, total ${rp(totalTerpilih)}. Nominal mengikuti hitungan sistem dan mengurangi Kas payroll simpanan serta Dana aktual cabang pada bulan tanggal transfer.`}
+        title={t('Catat transfer honor {bulan}', { bulan: namaBulan(periode, bahasa) })}
+        description={t('{n} instruktur, total {total}. Nominal mengikuti hitungan sistem dan mengurangi Kas payroll simpanan serta Dana aktual cabang pada bulan tanggal transfer.', { n: terpilih.length, total: rp(totalTerpilih) })}
       >
         <div className="flex flex-col gap-4">
           <label className="text-sm font-medium text-dd-ink">
-            Tanggal transfer (wajib, sesuai mutasi rekening)
+            {t('Tanggal transfer (wajib, sesuai mutasi rekening)')}
             <input
               type="date"
               required
@@ -262,7 +266,7 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
             />
           </label>
           <label className="text-sm font-medium text-dd-ink">
-            Bukti transfer (foto atau PDF, wajib)
+            {t('Bukti transfer (foto atau PDF, wajib)')}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -283,10 +287,10 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
           {galatSimpan && <Feedback kind="error" onDismiss={() => setGalatSimpan('')}>{galatSimpan}</Feedback>}
           <div className="flex justify-end gap-3">
             <Button variant="ghost" disabled={sibuk} onClick={() => setBuka(false)}>
-              Batal
+              {t('Batal')}
             </Button>
             <Button loading={sibuk} onClick={() => void simpan()}>
-              Simpan dan beri tahu instruktur
+              {t('Simpan dan beri tahu instruktur')}
             </Button>
           </div>
         </div>

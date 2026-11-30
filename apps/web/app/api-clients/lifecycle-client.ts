@@ -1,5 +1,6 @@
 import { apiFetch } from '../lib/api-client';
 import { notifySessionFailure } from './session-client';
+import { tr } from '../lib/bahasa';
 
 /** Jenis yang dikenal modul lifecycle di server (`apps/api/src/lifecycle`). */
 export type LifecycleKind =
@@ -92,8 +93,8 @@ export async function lifecycleFailureMessage(error: unknown): Promise<string> {
   }
   const code: string | undefined = data?.code ?? data?.error?.code;
   const issue: string | undefined = (data?.details ?? data?.error?.details)?.[0]?.issue;
-  if (code?.startsWith('CANNOT_DELETE_') && issue) return issue;
-  if (code && MESSAGES[code]) return MESSAGES[code]!;
-  if (issue) return issue;
-  return 'Permintaan gagal. Periksa koneksi lalu coba lagi.';
+  if (code?.startsWith('CANNOT_DELETE_') && issue) return tr(issue);
+  if (code && MESSAGES[code]) return tr(MESSAGES[code]!);
+  if (issue) return tr(issue);
+  return tr('Permintaan gagal. Periksa koneksi lalu coba lagi.');
 }

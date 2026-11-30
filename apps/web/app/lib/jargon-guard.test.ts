@@ -7,7 +7,7 @@ const appRoot = resolve(process.cwd(), 'app');
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === 'api-clients' ? [] : walk(path);
+    if (statSync(path).isDirectory()) return name === 'api-clients' || name === 'kamus' ? [] : walk(path);
     return /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [path] : [];
   });
 }

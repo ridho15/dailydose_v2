@@ -1,4 +1,5 @@
 import { apiFetch } from '../lib/api-client';
+import { tr } from '../lib/bahasa';
 
 export type StatusKuota = 'TERPENUHI' | 'KURANG' | 'KURANG_LEWAT_BATAS' | 'TANPA_KUOTA';
 
@@ -136,10 +137,10 @@ export function checkInDeskFailure(error: unknown, cadangan: string): string {
   const code = typed?.data?.error?.code ?? typed?.data?.code;
   const issue = typed?.data?.issues?.[0]?.issue;
   if (typed?.status === 403 || code === 'FORBIDDEN')
-    return 'Akun Anda tidak memegang akses check-in untuk cabang ini.';
-  if (issue === 'TOO_SHORT') return 'Tulis alasan minimal 10 karakter.';
+    return tr('Akun Anda tidak memegang akses check-in untuk cabang ini.');
+  if (issue === 'TOO_SHORT') return tr('Tulis alasan minimal 10 karakter.');
   if (issue === 'NO_DECISION_NEEDED')
-    return 'Kelas ini tidak perlu diputuskan lagi: kuotanya sudah terpenuhi atau batas waktunya lewat.';
-  if (code === 'RESOURCE_NOT_FOUND') return 'Kelas tidak ditemukan. Muat ulang halaman.';
-  return cadangan;
+    return tr('Kelas ini tidak perlu diputuskan lagi: kuotanya sudah terpenuhi atau batas waktunya lewat.');
+  if (code === 'RESOURCE_NOT_FOUND') return tr('Kelas tidak ditemukan. Muat ulang halaman.');
+  return tr(cadangan);
 }

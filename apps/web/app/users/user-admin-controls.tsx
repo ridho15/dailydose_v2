@@ -11,6 +11,7 @@ import { Button } from '../components/actions';
 import { Drawer, useOptionalAppFeedback } from '../components/app-feedback';
 import { SearchSelect, TextInput } from '../components/forms';
 import { roleLabel } from '../lib/role-labels';
+import { useBahasa } from '../lib/bahasa';
 
 export const statusLabels = {
   PENDING_ACTIVATION: 'Menunggu aktivasi',
@@ -34,13 +35,12 @@ export function RoleSelection({
   value: RoleSelectionValue;
   onChange(value: RoleSelectionValue): void;
 }) {
+  const { t } = useBahasa();
   return (
     <fieldset className="grid gap-3 rounded-dd-lg border border-dd-line bg-dd-surface-muted p-4">
       <div className="flex flex-col gap-1 pb-1">
-        <legend className="text-sm font-bold text-dd-ink">Peran Staf &amp; Cabang Studio</legend>
-        <p className="text-xs text-dd-muted">
-          Pilih peran staf yang ditugaskan. Jika peran memerlukan cabang, pilih studio tempat staf bertugas.
-        </p>
+        <legend className="text-sm font-bold text-dd-ink">{t('Peran Staf & Cabang Studio')}</legend>
+        <p className="text-xs text-dd-muted">{t('Pilih peran staf yang ditugaskan. Jika peran memerlukan cabang, pilih studio tempat staf bertugas.')}</p>
       </div>
       {catalog.map((item) => {
         const selected = value[item.role] !== undefined;
@@ -74,23 +74,23 @@ export function RoleSelection({
                         : 'bg-dd-surface-muted text-dd-muted'
                     }`}
                   >
-                    {item.scope === 'BRANCH' ? 'Per Cabang' : 'Semua Cabang'}
+                    {item.scope === 'BRANCH' ? t('Per Cabang') : t('Semua Cabang')}
                   </span>
                 </span>
                 <small className="mt-1 block text-xs leading-5 text-dd-muted">
                   {item.scope === 'BRANCH'
-                    ? 'Staf ditugaskan pada satu studio/cabang spesifik.'
-                    : 'Akses berlaku secara global di seluruh cabang studio.'}
+                    ? t('Staf ditugaskan pada satu studio/cabang spesifik.')
+                    : t('Akses berlaku secara global di seluruh cabang studio.')}
                 </small>
               </span>
             </label>
             {selected && item.scope === 'BRANCH' && (
               <SearchSelect
                 wrapperClassName="mt-3 pl-7"
-                label={`Cabang untuk ${roleLabel(item.role)}`}
+                label={t('Cabang untuk {role}', { role: roleLabel(item.role) })}
                 value={value[item.role] ?? ''}
                 required
-                placeholder="Pilih cabang studio..."
+                placeholder={t('Pilih cabang studio...')}
                 options={branches.map((branch) => ({ id: branch.id, label: branch.name }))}
                 onChange={(branchId) => onChange({ ...value, [item.role]: branchId })}
               />
@@ -136,6 +136,7 @@ export function InviteUserDrawer({
     roles: { role: ApplicationRole; branchId?: string | null }[];
   }): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const feedback = useOptionalAppFeedback();
   const [selection, setSelection] = useState<RoleSelectionValue>({});
   const [dirty, setDirty] = useState(false);
@@ -176,9 +177,9 @@ export function InviteUserDrawer({
   const confirmDiscard = () =>
     feedback?.confirm({
       tone: 'warning',
-      title: 'Batalkan pembuatan pengguna?',
-      message: 'Data pengguna dan role yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang input',
+      title: t('Batalkan pembuatan pengguna?'),
+      message: t('Data pengguna dan role yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang input'),
     }) ?? Promise.resolve(true);
 
   const cancel = async () => {
@@ -193,7 +194,7 @@ export function InviteUserDrawer({
   return (
     <Drawer
       open={open}
-      title="Tambah Pengguna Baru"
+      title={t('Tambah Pengguna Baru')}
       busy={submitting}
       dirty={hasChanges}
       onDirtyClose={confirmDiscard}
@@ -210,65 +211,56 @@ export function InviteUserDrawer({
             variant="secondary"
             disabled={submitting}
             onClick={() => void cancel()}
-          >
-            Batal
-          </Button>
+          >{t('Batal')}</Button>
           <Button
             type="submit"
             form="internal-user-create-form"
             loading={submitting}
             disabled={invalid}
-          >
-            Simpan Pengguna &amp; Aktifkan
-          </Button>
+          >{t('Simpan Pengguna & Aktifkan')}</Button>
         </div>
       }
     >
       <form
         id="internal-user-create-form"
         className="grid gap-5"
-        aria-label="Buat pengguna internal"
+        aria-label={t('Buat pengguna internal')}
         onChange={() => setDirty(true)}
         onSubmit={submit}
       >
-        <p className="text-sm leading-6 text-dd-muted">
-          Buat akun staf baru untuk operasional studio. Pengguna langsung aktif dan dapat segera login dengan email serta kata sandi yang ditentukan.
-        </p>
+        <p className="text-sm leading-6 text-dd-muted">{t('Buat akun staf baru untuk operasional studio. Pengguna langsung aktif dan dapat segera login dengan email serta kata sandi yang ditentukan.')}</p>
         <TextInput
-          label="Nama Lengkap"
+          label={t('Nama Lengkap')}
           name="displayName"
-          placeholder="contoh: Sarah Kartika"
+          placeholder={t('contoh: Sarah Kartika')}
           minLength={2}
           maxLength={160}
           required
         />
         <TextInput
-          label="Alamat Email"
+          label={t('Alamat Email')}
           name="email"
           type="email"
-          placeholder="contoh: sarah@dailydose.test"
+          placeholder={t('contoh: sarah@dailydose.test')}
           autoComplete="off"
           required
         />
         <TextInput
-          label="Nomor WhatsApp / HP (Opsional)"
+          label={t('Nomor WhatsApp / HP (Opsional)')}
           name="phone"
           type="tel"
-          placeholder="contoh: 081234567890"
+          placeholder={t('contoh: 081234567890')}
         />
 
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-bold text-dd-ink" htmlFor="user-password-input">
-              Kata Sandi Awal (Minimal 8 karakter)
-            </label>
+            <label className="text-xs font-bold text-dd-ink" htmlFor="user-password-input">{t('Kata Sandi Awal (Minimal 8 karakter)')}</label>
             <button
               type="button"
               onClick={generateRandomPassword}
               className="inline-flex items-center gap-1 text-xs font-semibold text-dd-forest hover:underline"
             >
-              <RefreshCw className="h-3 w-3" /> Buat Sandi Acak
-            </button>
+              <RefreshCw className="h-3 w-3" />{' '}{t('Buat Sandi Acak')}</button>
           </div>
           <div className="relative flex items-center">
             <input
@@ -279,7 +271,7 @@ export function InviteUserDrawer({
                 setPassword(e.target.value);
                 setDirty(true);
               }}
-              placeholder="Masukkan password atau klik Buat Sandi Acak"
+              placeholder={t('Masukkan password atau klik Buat Sandi Acak')}
               minLength={8}
               className={inputClass}
             />
@@ -288,14 +280,12 @@ export function InviteUserDrawer({
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3 text-dd-muted hover:text-dd-ink"
               tabIndex={-1}
-              aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+              aria-label={showPassword ? t('Sembunyikan password') : t('Lihat password')}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
-          <p className="text-xs text-dd-muted">
-            Jika dikosongkan, pengguna dapat login via Google OAuth atau sandi diset nanti oleh admin.
-          </p>
+          <p className="text-xs text-dd-muted">{t('Jika dikosongkan, pengguna dapat login via Google OAuth atau sandi diset nanti oleh admin.')}</p>
         </div>
 
         <RoleSelection

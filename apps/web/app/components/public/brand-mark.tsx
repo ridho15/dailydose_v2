@@ -1,5 +1,8 @@
+'use client';
+
 import Image from 'next/image';
 import Link from 'next/link';
+import { useBahasa } from '../../lib/bahasa';
 
 type BrandMarkProps = {
   /**
@@ -29,8 +32,9 @@ export function BrandMark({
   ariaLabel = 'Daily Dose Pilates — kembali ke halaman utama',
   tone = 'default',
 }: BrandMarkProps) {
+  const { t } = useBahasa();
   return (
-    <Link className={`inline-flex items-center ${className}`} href={href} aria-label={ariaLabel}>
+    <Link className={`inline-flex items-center ${className}`} href={href} aria-label={t(ariaLabel)}>
       <Image
         className="block h-auto w-full object-contain"
         src={tone === 'light' ? '/images/logo-white.png' : '/images/logo.png'}

@@ -19,6 +19,7 @@ import { Panel, StatCard } from '../components/admin/admin-ui';
 import { Feedback, Skeleton, StatusBadge } from '../ui';
 import { AdminPageHeader } from '../components/admin/admin-page-header';
 import { notifySessionFailure } from '@/api-clients/session-client';
+import { useBahasa, localeIntl } from '../lib/bahasa';
 
 export type HealthStatus = 'READY' | 'DEGRADED' | 'NOT_READY';
 export type HealthDependency = {
@@ -123,6 +124,7 @@ export function HealthView({
 }: {
   loadHealth?: () => Promise<HealthResult>;
 }) {
+  const { t, bahasa } = useBahasa();
   const [state, setState] = useState<ViewState>({ kind: 'loading', result: null });
   const mounted = useRef(true);
 
@@ -147,7 +149,7 @@ export function HealthView({
   const result = state.result;
   const meta = result ? statusMeta[result.status] : null;
   const checkedAt = result
-    ? new Intl.DateTimeFormat('id-ID', {
+    ? new Intl.DateTimeFormat(localeIntl(bahasa), {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: 'Asia/Jakarta',
@@ -158,9 +160,9 @@ export function HealthView({
     <section className="space-y-6" aria-labelledby="health-title">
       <>
         <AdminPageHeader
-          title="Status sistem"
+          title={t('Status sistem')}
           titleId="health-title"
-          description="Kesiapan layanan internal dan dependency penting tanpa menampilkan konfigurasi privat."
+          description={t('Kesiapan layanan internal dan dependency penting tanpa menampilkan konfigurasi privat.')}
           actions={
             <Button
               variant="secondary"
@@ -171,29 +173,28 @@ export function HealthView({
                 className={`size-4 ${state.kind === 'loading' ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
-              Segarkan
+              {t('Segarkan')}
             </Button>
           }
         />
 
         {result && meta ? (
           <div className="grid gap-3 sm:grid-cols-3">
-            <StatCard label="Kondisi sistem" value={meta.label} tone={meta.tone} />
+            <StatCard label={t('Kondisi sistem')} value={t(meta.label)} tone={meta.tone} />
             <StatCard
-              label="Komponen normal"
+              label={t('Komponen normal')}
               value={`${result.dependencies.filter((item) => item.status === 'READY').length}/${result.dependencies.length}`}
             />
-            <StatCard label="Pemeriksaan terakhir" value={checkedAt ?? '—'} />
+            <StatCard label={t('Pemeriksaan terakhir')} value={checkedAt ?? '—'} />
           </div>
         ) : (
-          <Skeleton label="Memeriksa status sistem" />
+          <Skeleton label={t('Memeriksa status sistem')} />
         )}
       </>
 
       {state.kind === 'error' && (
         <Feedback kind="error">
-          Status terbaru tidak dapat diperiksa. Data lama tidak dianggap sebagai kondisi terkini.
-          Periksa koneksi lalu gunakan tombol “Segarkan”.
+          {t('Status terbaru tidak dapat diperiksa. Data lama tidak dianggap sebagai kondisi terkini. Periksa koneksi lalu gunakan tombol “Segarkan”.')}
         </Feedback>
       )}
 
@@ -206,15 +207,15 @@ export function HealthView({
           >
             <meta.icon className={`mt-0.5 size-5 shrink-0 ${meta.iconClass}`} aria-hidden="true" />
             <div>
-              <strong className="block text-dd-ink">{meta.label}</strong>
-              <p className="mt-1 text-sm leading-6 text-dd-muted">{meta.description}</p>
+              <strong className="block text-dd-ink">{t(meta.label)}</strong>
+              <p className="mt-1 text-sm leading-6 text-dd-muted">{t(meta.description)}</p>
             </div>
           </div>
 
           <section aria-labelledby="dependency-title">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 id="dependency-title" className="text-lg font-semibold text-dd-ink">
-                Komponen layanan
+                {t('Komponen layanan')}
               </h2>
               <span className="inline-flex items-center gap-1.5 text-xs text-dd-muted">
                 <Clock3 className="size-3.5" aria-hidden="true" />
@@ -233,22 +234,23 @@ export function HealthView({
                   <Panel
                     key={dependency.name}
                     className={`p-5 ${dependencyStatus.cardClass}`}
-                    aria-label={`${dependencyInfo.label}: ${dependencyStatus.label}`}
+                    aria-label={`${t(dependencyInfo.label)}: ${t(dependencyStatus.label)}`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <span className="grid size-10 place-items-center rounded-dd-md bg-white shadow-sm">
                         <Icon className="size-5 text-dd-forest" aria-hidden="true" />
                       </span>
                       <StatusBadge tone={dependencyStatus.tone}>
-                        {dependencyStatus.label}
+                        {t(dependencyStatus.label)}
                       </StatusBadge>
                     </div>
-                    <h3 className="mt-4 font-semibold text-dd-ink">{dependencyInfo.label}</h3>
+                    <h3 className="mt-4 font-semibold text-dd-ink">{t(dependencyInfo.label)}</h3>
                     <p className="mt-1 text-sm leading-6 text-dd-muted">
                       {dependency.detailCode
-                        ? (detailMessages[dependency.detailCode] ??
-                          'Komponen memerlukan pemeriksaan operasional.')
-                        : dependencyStatus.description}
+                        ? t(
+                          detailMessages[dependency.detailCode] ?? 'Komponen memerlukan pemeriksaan operasional.',
+                        )
+                        : t(dependencyStatus.description)}
                     </p>
                   </Panel>
                 );

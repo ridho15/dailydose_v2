@@ -5,15 +5,17 @@ import { useState } from 'react';
 import { browserIdentityClient, type IdentityClient } from '@/api-clients/identity-client';
 import { Feedback } from '../ui';
 import { AuthPageShell } from '../components/auth/auth-page-shell';
+import { useBahasa } from '../lib/bahasa';
 
 export function ResetPasswordView({ client = browserIdentityClient }: { client?: IdentityClient }) {
+  const { t } = useBahasa();
   const [show, setShow] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'mismatch' | 'error'>('idle');
   return (
     <AuthPageShell
-      eyebrow="Account help"
-      title="Set a new password"
-      description="Choose a password with at least 8 characters. For your security, you'll be signed out on other devices."
+      eyebrow={t('Bantuan akun')}
+      title={t('Buat password baru')}
+      description={t('Pilih password minimal 8 karakter. Demi keamanan, Anda akan dikeluarkan dari perangkat lain.')}
     >
       <form
         method="post"
@@ -35,7 +37,7 @@ export function ResetPasswordView({ client = browserIdentityClient }: { client?:
         }}
       >
         <label className="grid min-w-0 gap-2 text-sm font-bold">
-          New password
+          {t('Password baru')}
           <span className="relative min-w-0">
             <input
               className="min-h-[50px] w-full min-w-0 rounded-none border border-ed-border-ui bg-white px-4 pr-24 text-sm text-ed-ink transition-colors focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
@@ -44,7 +46,7 @@ export function ResetPasswordView({ client = browserIdentityClient }: { client?:
               minLength={8}
               maxLength={128}
               autoComplete="new-password"
-              placeholder="At least 8 characters"
+              placeholder={t('Minimal 8 karakter')}
               required
             />
             <button
@@ -52,12 +54,12 @@ export function ResetPasswordView({ client = browserIdentityClient }: { client?:
               type="button"
               onClick={() => setShow((value) => !value)}
             >
-              {show ? 'Hide' : 'Show'}
+              {show ? t('Sembunyikan') : t('Tampilkan')}
             </button>
           </span>
         </label>
         <label className="grid min-w-0 gap-2 text-sm font-bold">
-          Confirm new password
+          {t('Konfirmasi password baru')}
           <input
             className="min-h-[50px] w-full min-w-0 rounded-none border border-ed-border-ui bg-white px-4 text-sm text-ed-ink transition-colors focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
             name="confirmation"
@@ -65,7 +67,7 @@ export function ResetPasswordView({ client = browserIdentityClient }: { client?:
             minLength={8}
             maxLength={128}
             autoComplete="new-password"
-            placeholder="Type it once more"
+            placeholder={t('Ketik sekali lagi')}
             required
           />
         </label>
@@ -73,19 +75,22 @@ export function ResetPasswordView({ client = browserIdentityClient }: { client?:
           className="min-h-[50px] rounded-none bg-dd-forest px-5 font-bold text-white transition-colors hover:bg-ed-deep focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f] disabled:bg-ed-line disabled:text-ed-muted"
           disabled={status === 'loading'}
         >
-          Save new password
+          {t('Simpan password baru')}
         </button>
       </form>
       {status === 'done' && (
         <Feedback kind="status">
-          Your password is updated. <Link href="/sign-in">Sign in</Link> whenever you&apos;re ready.
+          {t('Password Anda sudah diperbarui.')} <Link href="/sign-in">{t('Masuk')}</Link>{' '}
+          {t('kapan pun Anda siap.')}
         </Feedback>
       )}
       {status === 'mismatch' && (
-        <Feedback kind="error">The two passwords don&apos;t match yet. Please try again.</Feedback>
+        <Feedback kind="error">{t('Kedua password belum sama. Silakan coba lagi.')}</Feedback>
       )}
       {status === 'error' && (
-        <Feedback kind="error">This reset link has expired or was already used. Request a fresh one from the Forgot password page.</Feedback>
+        <Feedback kind="error">
+          {t('Tautan reset ini sudah kedaluwarsa atau sudah dipakai. Minta tautan baru dari halaman Lupa password.')}
+        </Feedback>
       )}
     </AuthPageShell>
   );

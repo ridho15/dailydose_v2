@@ -26,8 +26,10 @@ import { messageForApiError, useAppFeedback } from '../../components/app-feedbac
 import { Button, ButtonLink } from '../../components/actions';
 import { useStudioPreference } from '../../components/public/public-experience';
 import { PageHeader, Skeleton, StatusBadge } from '../../ui';
+import { useBahasa } from '../../lib/bahasa';
 
 export function ProfileView() {
+  const { t } = useBahasa();
   const sessionContext = useSessionContext();
   const session = sessionContext?.session;
   const feedback = useAppFeedback();
@@ -55,13 +57,13 @@ export function ProfileView() {
     return (
       <main className="space-y-6" aria-labelledby="profile-loading-title">
         <PageHeader
-          eyebrow="Pengaturan Akun"
-          title="Profil Saya"
-          description="Kelola informasi identitas, kontak akun, dan preferensi studio utama Anda."
+          eyebrow={t('Pengaturan Akun')}
+          title={t('Profil Saya')}
+          description={t('Kelola informasi identitas, kontak akun, dan preferensi studio utama Anda.')}
           titleId="profile-loading-title"
         />
         <section className="rounded-dd-xl border border-dd-line bg-white p-8">
-          <Skeleton label="Memuat profil pengguna" />
+          <Skeleton label={t('Memuat profil pengguna')} />
         </section>
       </main>
     );
@@ -76,15 +78,15 @@ export function ProfileView() {
       session.roles.some((role) => internalStaffRoles.has(role)),
   );
   const roleBadge = (() => {
-    if (session?.roles.includes('SUPER_OWNER')) return { tone: 'success' as const, label: 'Super Owner', detail: 'Akses Penuh Sistem' };
-    if (session?.roles.includes('OWNER')) return { tone: 'success' as const, label: 'Owner Cabang', detail: 'Manajemen Cabang' };
-    if (session?.roles.includes('HEAD_INSTRUCTOR') || session?.roles.includes('INSTRUCTOR')) return { tone: 'info' as const, label: 'Instruktur', detail: 'Jadwal & Presensi' };
-    if (session?.roles.includes('FINANCE')) return { tone: 'info' as const, label: 'Finance', detail: 'Kasir & Pembayaran' };
-    if (session?.roles.includes('ADMIN') || session?.roles.includes('MANAGER')) return { tone: 'info' as const, label: 'Operasional', detail: 'Staf Studio' };
+    if (session?.roles.includes('SUPER_OWNER')) return { tone: 'success' as const, label: 'Super Owner', detail: t('Akses Penuh Sistem') };
+    if (session?.roles.includes('OWNER')) return { tone: 'success' as const, label: t('Owner Cabang'), detail: t('Manajemen Cabang') };
+    if (session?.roles.includes('HEAD_INSTRUCTOR') || session?.roles.includes('INSTRUCTOR')) return { tone: 'info' as const, label: t('Instruktur'), detail: t('Jadwal & Presensi') };
+    if (session?.roles.includes('FINANCE')) return { tone: 'info' as const, label: t('Finance'), detail: t('Kasir & Pembayaran') };
+    if (session?.roles.includes('ADMIN') || session?.roles.includes('MANAGER')) return { tone: 'info' as const, label: t('Operasional'), detail: t('Staf Studio') };
     return {
       tone: isVerified ? ('success' as const) : ('neutral' as const),
-      label: isVerified ? 'Member Terverifikasi' : 'Member Daily Dose',
-      detail: 'Akun Member Pribadi',
+      label: isVerified ? t('Member Terverifikasi') : t('Member Daily Dose'),
+      detail: t('Akun Member Pribadi'),
     };
   })();
 
@@ -93,21 +95,21 @@ export function ProfileView() {
   return (
     <main className="space-y-6" aria-labelledby="profile-heading">
       <PageHeader
-        eyebrow="Pengaturan Akun"
-        title="Profil Saya"
-        description="Kelola informasi identitas, kontak akun, dan preferensi studio utama Anda."
+        eyebrow={t('Pengaturan Akun')}
+        title={t('Profil Saya')}
+        description={t('Kelola informasi identitas, kontak akun, dan preferensi studio utama Anda.')}
         titleId="profile-heading"
         backHref="/account"
-        backLabel="Kembali ke Beranda"
+        backLabel={t('Kembali ke Beranda')}
         context={
           <div className="flex flex-wrap items-center gap-2">
             {isInternal && (
               <ButtonLink href="/workspace" variant="primary">
-                Buka Workspace
+                {t('Buka Workspace')}
               </ButtonLink>
             )}
             <ButtonLink href="/account/security" variant="secondary">
-              Keamanan Akun
+              {t('Keamanan Akun')}
             </ButtonLink>
           </div>
         }
@@ -133,7 +135,7 @@ export function ProfileView() {
                 </StatusBadge>
               </div>
               <p className="mt-1 text-xs text-dd-muted">
-                {profile.username ? `@${profile.username} · ` : ''}{profile.emailMasked ?? 'Email akun terdaftar'} · {roleBadge.detail}
+                {profile.username ? `@${profile.username} · ` : ''}{profile.emailMasked ?? t('Email akun terdaftar')} · {roleBadge.detail}
               </p>
             </div>
           </div>
@@ -160,8 +162,8 @@ export function ProfileView() {
             setState('ready');
             feedback.showToast({
               tone: 'success',
-              title: 'Profil diperbarui',
-              message: 'Nama tampilan terbaru sudah berhasil disimpan.',
+              title: t('Profil diperbarui'),
+              message: t('Nama tampilan terbaru sudah berhasil disimpan.'),
             });
             await sessionContext?.refresh();
           } catch (error) {
@@ -169,17 +171,17 @@ export function ProfileView() {
             setState(status === 409 ? 'stale' : 'error');
             setMessage(
               status === 409
-                ? 'Profil sudah diperbarui di sesi lain. Muat ulang sebelum mencoba kembali.'
-                : 'Profil belum dapat disimpan. Periksa koneksi Anda.',
+                ? t('Profil sudah diperbarui di sesi lain. Muat ulang sebelum mencoba kembali.')
+                : t('Profil belum dapat disimpan. Periksa koneksi Anda.'),
             );
             if (status !== 409) feedback.showAlert({ tone: 'danger', ...messageForApiError(error) });
           }
         }}
       >
         <div className="border-b border-dd-line/60 pb-4">
-          <h3 className="text-base font-semibold text-dd-ink">Informasi Akun</h3>
+          <h3 className="text-base font-semibold text-dd-ink">{t('Informasi Akun')}</h3>
           <p className="mt-0.5 text-xs text-dd-muted">
-            Nama tampilan Anda akan digunakan pada daftar kehadiran instruktur dan jadwal reservasi kelas.
+            {t('Nama tampilan Anda akan digunakan pada daftar kehadiran instruktur dan jadwal reservasi kelas.')}
           </p>
         </div>
 
@@ -187,29 +189,29 @@ export function ProfileView() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <span className="flex items-center justify-between text-[13px] font-bold text-dd-forest">
-                <span>Username (ID Login)</span>
+                <span>{t('Username (ID Login)')}</span>
                 <span className="flex items-center gap-1 text-[13px] font-normal text-dd-muted">
-                  <Lock className="size-3" /> Akun Terdaftar
+                  <Lock className="size-3" /> {t('Akun Terdaftar')}
                 </span>
               </span>
               <div className="relative mt-1.5 flex items-center">
                 <input
                   id="username"
                   name="username"
-                  value={profile.username ? `@${profile.username}` : 'Belum diatur'}
+                  value={profile.username ? `@${profile.username}` : t('Belum diatur')}
                   readOnly
                   disabled
                   className="w-full rounded-dd-md border border-dd-line bg-dd-surface-muted px-3.5 py-2.5 text-sm font-medium font-mono text-dd-ink cursor-not-allowed"
                 />
               </div>
               <p className="mt-1 text-[12px] text-dd-muted">
-                Username resmi Anda untuk masuk ke aplikasi Daily Dose.
+                {t('Username resmi Anda untuk masuk ke aplikasi Daily Dose.')}
               </p>
             </div>
 
             <div>
               <label htmlFor="displayName" className="block text-[13px] font-bold text-dd-forest">
-                Nama Lengkap / Tampilan
+                {t('Nama Lengkap / Tampilan')}
               </label>
               <div className="relative mt-1.5">
                 <input
@@ -220,11 +222,11 @@ export function ProfileView() {
                   maxLength={160}
                   required
                   className="w-full rounded-dd-md border border-dd-line bg-white px-3.5 py-2.5 text-sm text-dd-ink transition focus:border-dd-forest focus:outline-none focus:ring-1 focus:ring-dd-forest"
-                  placeholder="Masukkan nama lengkap Anda"
+                  placeholder={t('Masukkan nama lengkap Anda')}
                 />
               </div>
               <p className="mt-1 text-[12px] text-dd-muted">
-                Nama yang ditampilkan di jadwal instruktur &amp; kartu reservasi kelas.
+                {t('Nama yang ditampilkan di jadwal instruktur & kartu reservasi kelas.')}
               </p>
             </div>
           </div>
@@ -232,14 +234,14 @@ export function ProfileView() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <span className="flex items-center justify-between text-[13px] font-bold text-dd-forest">
-                <span>Email Akun</span>
+                <span>{t('Email Akun')}</span>
                 <span className="flex items-center gap-1 text-[13px] font-normal text-dd-muted">
-                  <Lock className="size-3" /> Terverifikasi
+                  <Lock className="size-3" /> {t('Terverifikasi')}
                 </span>
               </span>
               <div className="relative mt-1.5 flex items-center">
                 <input
-                  value={profile.emailMasked ?? 'Belum tersedia'}
+                  value={profile.emailMasked ?? t('Belum tersedia')}
                   readOnly
                   disabled
                   className="w-full rounded-dd-md border border-dd-line bg-dd-surface-muted px-3.5 py-2.5 text-sm text-dd-muted cursor-not-allowed"
@@ -249,20 +251,20 @@ export function ProfileView() {
 
             <div>
               <span className="flex items-center justify-between text-[13px] font-bold text-dd-forest">
-                <span>Nomor WhatsApp</span>
+                <span>{t('Nomor WhatsApp')}</span>
                 {profile.phoneMasked ? (
                   <span className="flex items-center gap-1 text-[13px] font-normal text-dd-muted">
-                    <Lock className="size-3" /> Terverifikasi
+                    <Lock className="size-3" /> {t('Terverifikasi')}
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 text-[13px] font-semibold text-dd-warning">
-                    Belum terdaftar
+                    {t('Belum terdaftar')}
                   </span>
                 )}
               </span>
               <div className="relative mt-1.5 flex items-center">
                 <input
-                  value={profile.phoneMasked ?? 'Belum terdaftar (Akun Google)'}
+                  value={profile.phoneMasked ?? t('Belum terdaftar (Akun Google)')}
                   readOnly
                   disabled
                   className="w-full rounded-dd-md border border-dd-line bg-dd-surface-muted px-3.5 py-2.5 text-sm text-dd-muted cursor-not-allowed"
@@ -270,7 +272,7 @@ export function ProfileView() {
               </div>
               {!profile.phoneMasked && (
                 <p className="mt-1.5 text-[13px] text-dd-warning font-medium">
-                  Nomor WhatsApp digunakan untuk pengiriman e-tiket QR check-in studio.
+                  {t('Nomor WhatsApp digunakan untuk pengiriman e-tiket QR check-in studio.')}
                 </p>
               )}
             </div>
@@ -279,7 +281,7 @@ export function ProfileView() {
           <div className="flex items-start gap-2.5 rounded-dd-lg bg-dd-surface-muted p-3.5 text-xs leading-5 text-dd-muted border border-dd-line/50">
             <Info className="size-4 text-dd-forest shrink-0 mt-0.5" />
             <span>
-              Untuk alasan keamanan akun, penggantian alamat email atau nomor telepon WhatsApp resmi memerlukan permohonan verifikasi melalui tim Daily Dose Studio.
+              {t('Untuk alasan keamanan akun, penggantian alamat email atau nomor telepon WhatsApp resmi memerlukan permohonan verifikasi melalui tim Daily Dose Studio.')}
             </span>
           </div>
         </div>
@@ -298,11 +300,11 @@ export function ProfileView() {
         )}
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Button type="submit" loading={state === 'saving'} loadingLabel="Menyimpan perubahan…">
-            Simpan Perubahan
+          <Button type="submit" loading={state === 'saving'} loadingLabel={t('Menyimpan perubahan…')}>
+            {t('Simpan Perubahan')}
           </Button>
           <ButtonLink href="/account/security" variant="secondary">
-            Pengaturan Password & Keamanan
+            {t('Pengaturan Password & Keamanan')}
           </ButtonLink>
         </div>
       </form>
@@ -313,10 +315,10 @@ export function ProfileView() {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <MapPin className="size-5 text-dd-forest" />
-              <h3 className="text-base font-semibold text-dd-ink">Studio Latihan Utama</h3>
+              <h3 className="text-base font-semibold text-dd-ink">{t('Studio Latihan Utama')}</h3>
             </div>
             <p className="text-xs leading-5 text-dd-muted max-w-xl">
-              Studio utama Anda digunakan sebagai filter bawaan saat melihat jadwal kelas, paket sesi, dan reservasi harian.
+              {t('Studio utama Anda digunakan sebagai filter bawaan saat melihat jadwal kelas, paket sesi, dan reservasi harian.')}
             </p>
           </div>
           <Button
@@ -325,22 +327,22 @@ export function ProfileView() {
             className="shrink-0"
             onClick={() => studioPreference?.openStudioPreference()}
           >
-            Ganti Studio
+            {t('Ganti Studio')}
           </Button>
         </div>
 
         <div className="mt-4 rounded-dd-lg border border-dd-line/60 bg-dd-surface-muted p-4">
           <div className="flex items-center justify-between">
             <strong className="text-sm font-semibold text-dd-ink">
-              {profile.preferredBranch?.name ?? 'Muara Karang, Jakarta Utara'}
+              {profile.preferredBranch?.name ?? 'Muara Karang, Jakarta Utara' /* i18n-abaikan: nama tempat */}
             </strong>
             <span className="text-[13px] font-medium text-dd-forest bg-white px-2 py-0.5 rounded border border-dd-line">
-              Aktif
+              {t('Aktif')}
             </span>
           </div>
           <p className="mt-1 text-xs text-dd-muted">
             {profile.preferredBranch?.publicProfile?.address ??
-              'Pluit Karang Cantik Blok P 3 Timur No. 18, Muara Karang, Jakarta Utara'}
+              'Pluit Karang Cantik Blok P 3 Timur No. 18, Muara Karang, Jakarta Utara' /* i18n-abaikan: alamat */}
           </p>
         </div>
       </section>
@@ -354,11 +356,11 @@ export function ProfileView() {
           <div className="flex items-center justify-between">
             <ShieldCheck className="size-5 text-dd-forest group-hover:scale-105 transition-transform" />
             <StatusBadge tone={isVerified ? 'success' : 'neutral'}>
-              {isVerified ? 'Disetujui' : 'Cek Status'}
+              {isVerified ? t('Disetujui') : t('Cek Status')}
             </StatusBadge>
           </div>
-          <strong className="mt-3 block text-sm font-semibold text-dd-ink">Verifikasi Identitas Akun</strong>
-          <p className="mt-1 text-xs text-dd-muted">Dokumen identitas resmi & selfie akun.</p>
+          <strong className="mt-3 block text-sm font-semibold text-dd-ink">{t('Verifikasi Identitas Akun')}</strong>
+          <p className="mt-1 text-xs text-dd-muted">{t('Dokumen identitas resmi & selfie akun.')}</p>
         </Link>
 
         <Link
@@ -369,16 +371,16 @@ export function ProfileView() {
             <CreditCard className="size-5 text-dd-forest group-hover:scale-105 transition-transform" />
             {badges.actionableOrdersCount > 0 ? (
               <span className="rounded-full bg-dd-brass px-2 py-0.5 text-[13px] font-bold text-white shadow-xs">
-                {badges.actionableOrdersCount} perlu tindakan
+                {t('{n} perlu tindakan', { n: badges.actionableOrdersCount })}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-dd-forest">
-                Buka <ChevronRight className="size-3.5" />
+                {t('Buka')} <ChevronRight className="size-3.5" />
               </span>
             )}
           </div>
-          <strong className="mt-3 block text-sm font-semibold text-dd-ink">Pesanan Saya</strong>
-          <p className="mt-1 text-xs text-dd-muted">Riwayat transaksi & status pembayaran transfer.</p>
+          <strong className="mt-3 block text-sm font-semibold text-dd-ink">{t('Pesanan Saya')}</strong>
+          <p className="mt-1 text-xs text-dd-muted">{t('Riwayat transaksi & status pembayaran transfer.')}</p>
         </Link>
 
         <Link
@@ -388,11 +390,11 @@ export function ProfileView() {
           <div className="flex items-center justify-between">
             <PackageCheck className="size-5 text-dd-forest group-hover:scale-105 transition-transform" />
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-dd-forest">
-              Buka <ChevronRight className="size-3.5" />
+              {t('Buka')} <ChevronRight className="size-3.5" />
             </span>
           </div>
-          <strong className="mt-3 block text-sm font-semibold text-dd-ink">Paket & Sesi</strong>
-          <p className="mt-1 text-xs text-dd-muted">Beli paket baru atau cek kuota sesi Anda.</p>
+          <strong className="mt-3 block text-sm font-semibold text-dd-ink">{t('Paket & Sesi')}</strong>
+          <p className="mt-1 text-xs text-dd-muted">{t('Beli paket baru atau cek kuota sesi Anda.')}</p>
         </Link>
 
         <Link
@@ -402,11 +404,11 @@ export function ProfileView() {
           <div className="flex items-center justify-between">
             <CalendarDays className="size-5 text-dd-forest group-hover:scale-105 transition-transform" />
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-dd-forest">
-              Buka <ChevronRight className="size-3.5" />
+              {t('Buka')} <ChevronRight className="size-3.5" />
             </span>
           </div>
-          <strong className="mt-3 block text-sm font-semibold text-dd-ink">Booking Saya</strong>
-          <p className="mt-1 text-xs text-dd-muted">Jadwal reservasi & tiket QR check-in.</p>
+          <strong className="mt-3 block text-sm font-semibold text-dd-ink">{t('Booking Saya')}</strong>
+          <p className="mt-1 text-xs text-dd-muted">{t('Jadwal reservasi & tiket QR check-in.')}</p>
         </Link>
       </section>
     </main>

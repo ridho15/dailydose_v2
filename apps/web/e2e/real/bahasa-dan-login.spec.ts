@@ -64,6 +64,41 @@ test.describe('Bahasa tampilan dan aturan ingat login', () => {
     await ctx.close();
   });
 
+  test('bahasa akun tersimpan di database dan ikut ke perangkat lain setelah login', async ({ browser }) => {
+    const maya = await prisma.user.findFirstOrThrow({ where: { email: 'customer.maya@dailydose.test' } });
+    await prisma.preferensiBahasa.deleteMany({ where: { userId: maya.id } });
+    const masuk = async (ctx: Awaited<ReturnType<typeof browser.newContext>>) => {
+      const page = await ctx.newPage();
+      await page.goto('/sign-in');
+      await page.getByLabel(/Email, username, atau WhatsApp/i).fill('customer.maya@dailydose.test');
+      await page.getByLabel(/^Password/i).fill(PASSWORD);
+      await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+      await page.waitForURL((u) => !u.pathname.includes('/sign-in'), { timeout: 20_000 });
+      return page;
+    };
+
+    // Perangkat 1: login dalam bahasa Indonesia, lalu ganti ke Mandarin.
+    const hp = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const p1 = await masuk(hp);
+    await p1.goto('/account/teman');
+    await p1.getByRole('combobox', { name: /Language/ }).first().selectOption('zh');
+    await expect(p1.getByRole('heading', { name: '好友', level: 1 })).toBeVisible();
+    await expect
+      .poll(async () => (await prisma.preferensiBahasa.findUnique({ where: { userId: maya.id } }))?.bahasa, { timeout: 10_000 })
+      .toBe('zh');
+
+    // Perangkat 2: tanpa cookie bahasa; halaman login masih Indonesia, setelah login ikut bahasa akun.
+    const laptop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const p2 = await masuk(laptop);
+    await p2.goto('/account/teman');
+    await expect(p2.getByRole('heading', { name: '好友', level: 1 })).toBeVisible();
+    expect((await laptop.cookies()).find((c) => c.name === 'dd_bahasa')?.value).toBe('zh');
+    await p2.screenshot({ path: 'test-results/bahasa-akun-zh-1280.png' });
+
+    await prisma.preferensiBahasa.deleteMany({ where: { userId: maya.id } });
+    await Promise.all([hp.close(), laptop.close()]);
+  });
+
   test('member diingat; Manager wajib login lagi (cookie sesi browser)', async ({ browser }) => {
     const masuk = async (email: string) => {
       const ctx = await browser.newContext();

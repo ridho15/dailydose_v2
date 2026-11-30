@@ -17,6 +17,7 @@ import { Feedback, StatusBadge } from '../../ui';
 import { Modal, useAppFeedback } from '../../components/app-feedback';
 import { Pencil, Trash2 } from 'lucide-react';
 import { GridKetersediaan } from './grid-ketersediaan';
+import { useBahasa } from '../../lib/bahasa';
 
 const statusLabels: Record<string, string> = {
   ACTIVE: 'Aktif',
@@ -34,6 +35,7 @@ export function AvailabilityView({
 }) {
   const sessionContext = useSessionContext();
   const feedback = useAppFeedback();
+  const { t } = useBahasa();
   const branch = sessionContext?.activeBranch ?? null;
   const capabilities = sessionContext?.session?.capabilities ?? [];
   const canRead = capabilities.includes('availability:self:read');
@@ -53,15 +55,18 @@ export function AvailabilityView({
   const withdraw = async (item: AvailabilityWindow) => {
     const accepted = await feedback.confirm({
       tone: 'danger',
-      title: 'Tarik ketersediaan?',
-      message: `Ketersediaan ${formatBranchDay(localDateKey(item.startAt, item.timezone), item.timezone)}, ${formatBranchTime(item.startAt, item.timezone)}–${formatBranchTime(item.endAt, item.timezone)} akan dihapus dan tidak lagi terlihat oleh admin.`,
-      confirmLabel: 'Tarik ketersediaan',
+      title: t('Tarik ketersediaan?'),
+      message: t('Ketersediaan {hari}, {jam} akan dihapus dan tidak lagi terlihat oleh admin.', {
+        hari: formatBranchDay(localDateKey(item.startAt, item.timezone), item.timezone),
+        jam: `${formatBranchTime(item.startAt, item.timezone)}–${formatBranchTime(item.endAt, item.timezone)}`,
+      }),
+      confirmLabel: t('Tarik ketersediaan'),
     });
     if (!accepted) return;
     try {
       await client.remove(item.id);
       setListFailure(undefined);
-      setMessage('Ketersediaan ditarik.');
+      setMessage(t('Ketersediaan ditarik.'));
       await load();
     } catch (error) {
       setListFailure(availabilityFailure(error));
@@ -79,7 +84,7 @@ export function AvailabilityView({
       endAt = zonedLocalDateTime(String(data.get('date')), String(data.get('endTime')), editing.timezone);
       if (endAt <= startAt) throw new Error('INVALID_RANGE');
     } catch {
-      setEditFailure('Waktu selesai harus setelah waktu mulai.');
+      setEditFailure(t('Waktu selesai harus setelah waktu mulai.'));
       return;
     }
     setEditFailure(undefined);
@@ -87,7 +92,7 @@ export function AvailabilityView({
     try {
       await client.update(editing.id, { startAt, endAt });
       setEditing(null);
-      setMessage('Ketersediaan diperbarui.');
+      setMessage(t('Ketersediaan diperbarui.'));
       await load();
     } catch (error) {
       setEditFailure(availabilityFailure(error));
@@ -99,11 +104,11 @@ export function AvailabilityView({
   const rowActions = (item: AvailabilityWindow) =>
     canCreate && item.status === 'ACTIVE' ? (
       <TableActionMenu
-        ariaLabel={`Aksi ketersediaan ${formatBranchDay(localDateKey(item.startAt, item.timezone), item.timezone)}`}
+        ariaLabel={t('Aksi ketersediaan {hari}', { hari: formatBranchDay(localDateKey(item.startAt, item.timezone), item.timezone) })}
         items={[
           {
             key: 'edit',
-            label: 'Ubah jam',
+            label: t('Ubah jam'),
             icon: <Pencil className="size-4" aria-hidden="true" />,
             onClick: () => {
               setEditFailure(undefined);
@@ -112,7 +117,7 @@ export function AvailabilityView({
           },
           {
             key: 'withdraw',
-            label: 'Tarik',
+            label: t('Tarik'),
             tone: 'danger',
             icon: <Trash2 className="size-4" aria-hidden="true" />,
             onClick: () => void withdraw(item),
@@ -152,11 +157,11 @@ export function AvailabilityView({
         aria-labelledby="availability-title"
       >
         <AdminPageHeader
-          title="Ketersediaan mengajar"
+          title={t('Ketersediaan mengajar')}
           titleId="availability-title"
-          description="Anda tidak memiliki izin untuk membaca ketersediaan mengajar."
+          description={t('Anda tidak memiliki izin untuk membaca ketersediaan mengajar.')}
         />
-        <Feedback kind="error">Akses ketersediaan memerlukan izin availability:self:read.</Feedback>
+        <Feedback kind="error">{t('Akses ketersediaan memerlukan izin availability:self:read.')}</Feedback>
       </section>
     );
   }
@@ -168,12 +173,12 @@ export function AvailabilityView({
         aria-labelledby="availability-title"
       >
         <AdminPageHeader
-          title="Ketersediaan mengajar"
+          title={t('Ketersediaan mengajar')}
           titleId="availability-title"
-          description="Pilih cabang aktif pada bagian atas workspace untuk membuka ketersediaan."
+          description={t('Pilih cabang aktif pada bagian atas workspace untuk membuka ketersediaan.')}
         />
         <Feedback kind="warning">
-          Pilih cabang aktif untuk mengajukan atau melihat ketersediaan mengajar Anda.
+          {t('Pilih cabang aktif untuk mengajukan atau melihat ketersediaan mengajar Anda.')}
         </Feedback>
       </section>
     );
@@ -182,19 +187,19 @@ export function AvailabilityView({
   return (
     <section className="space-y-6" aria-labelledby="availability-title">
       <AdminPageHeader
-        title="Ketersediaan mengajar"
+        title={t('Ketersediaan mengajar')}
         titleId="availability-title"
-        description={`Ajukan dan lihat jam Anda tersedia mengajar di ${branch.name}. Admin menggunakan ini untuk menjadwalkan kelas.`}
+        description={t('Ajukan dan lihat jam Anda tersedia mengajar di {cabang}. Admin menggunakan ini untuk menjadwalkan kelas.', { cabang: branch.name })}
       />
 
       {canCreate && <GridKetersediaan client={client} branch={branch} onTersimpan={() => void load()} />}
 
       {canCreate && (
         <div className="rounded-2xl border border-dd-line/80 bg-white p-5">
-          <h2 className="text-lg font-semibold text-dd-ink">Jam lain (di luar Pagi, Siang, Sore)</h2>
+          <h2 className="text-lg font-semibold text-dd-ink">{t('Jam lain (di luar Pagi, Siang, Sore)')}</h2>
           <form
             className="mt-4 grid gap-4 sm:grid-cols-3"
-            aria-label="Form ketersediaan mengajar"
+            aria-label={t('Form ketersediaan mengajar')}
             onSubmit={(event) => {
               event.preventDefault();
               const form = event.currentTarget;
@@ -215,7 +220,7 @@ export function AvailabilityView({
                 );
                 if (endAt <= startAt) throw new Error('INVALID_RANGE');
               } catch {
-                setFormFailure('Waktu selesai harus setelah waktu mulai.');
+                setFormFailure(t('Waktu selesai harus setelah waktu mulai.'));
                 return;
               }
 
@@ -225,7 +230,7 @@ export function AvailabilityView({
 
               if (recurringChecked) {
                 if (!repeatUntilStr) {
-                  setFormFailure('Pilih batas tanggal pengulangan ketersediaan.');
+                  setFormFailure(t('Pilih batas tanggal pengulangan ketersediaan.'));
                   return;
                 }
                 try {
@@ -235,7 +240,7 @@ export function AvailabilityView({
                     branch.timezone,
                   );
                   if (repeatUntilDate <= startAt) {
-                    setFormFailure('Batas pengulangan harus setelah tanggal mulai.');
+                    setFormFailure(t('Batas pengulangan harus setelah tanggal mulai.'));
                     return;
                   }
                   let currentStart = new Date(startAt.getTime() + 7 * 86_400_000);
@@ -246,7 +251,7 @@ export function AvailabilityView({
                     currentEnd = new Date(currentEnd.getTime() + 7 * 86_400_000);
                   }
                 } catch {
-                  setFormFailure('Format batas pengulangan tidak valid.');
+                  setFormFailure(t('Format batas pengulangan tidak valid.'));
                   return;
                 }
               }
@@ -255,12 +260,12 @@ export function AvailabilityView({
                 const count = windowsToCreate.length;
                 const accepted = await feedback.confirm({
                   tone: 'warning',
-                  title: 'Ajukan ketersediaan?',
+                  title: t('Ajukan ketersediaan?'),
                   message:
                     count > 1
-                      ? `Anda akan mengajukan ketersediaan mengajar di ${branch.name} untuk ${count} minggu berturut-turut.`
-                      : `Anda akan tersedia mengajar di ${branch.name} pada waktu yang dipilih.`,
-                  confirmLabel: 'Ajukan',
+                      ? t('Anda akan mengajukan ketersediaan mengajar di {cabang} untuk {n} minggu berturut-turut.', { cabang: branch.name, n: count })
+                      : t('Anda akan tersedia mengajar di {cabang} pada waktu yang dipilih.', { cabang: branch.name }),
+                  confirmLabel: t('Ajukan'),
                 });
                 if (!accepted) return;
                 setSubmitting(true);
@@ -270,8 +275,8 @@ export function AvailabilityView({
                   }
                   setMessage(
                     count > 1
-                      ? `Ketersediaan berhasil diajukan untuk ${count} minggu berturut-turut.`
-                      : 'Ketersediaan berhasil diajukan.',
+                      ? t('Ketersediaan berhasil diajukan untuk {n} minggu berturut-turut.', { n: count })
+                      : t('Ketersediaan berhasil diajukan.'),
                   );
                   form.reset();
                   setIsRecurring(false);
@@ -285,13 +290,13 @@ export function AvailabilityView({
             }}
           >
             <DateInput
-              label="Tanggal"
+              label={t('Tanggal')}
               name="date"
               min={localDateKey(new Date(), branch.timezone)}
               required
             />
-            <TextInput label="Mulai" name="startTime" type="time" required />
-            <TextInput label="Selesai" name="endTime" type="time" required />
+            <TextInput label={t('Mulai')} name="startTime" type="time" required />
+            <TextInput label={t('Selesai||jam')} name="endTime" type="time" required />
 
             <div className="sm:col-span-3 space-y-3 pt-1">
               <label className="inline-flex items-center gap-2 cursor-pointer select-none text-sm font-medium text-dd-ink">
@@ -302,13 +307,13 @@ export function AvailabilityView({
                   onChange={(event) => setIsRecurring(event.target.checked)}
                   className="size-4 rounded border-dd-line text-dd-forest focus:ring-dd-forest"
                 />
-                <span>Ulangi setiap minggu sampai tanggal tertentu</span>
+                <span>{t('Ulangi setiap minggu sampai tanggal tertentu')}</span>
               </label>
 
               {isRecurring && (
                 <div className="max-w-xs pl-6">
                   <DateInput
-                    label="Ulangi setiap minggu sampai"
+                    label={t('Ulangi setiap minggu sampai')}
                     name="repeatUntil"
                     min={localDateKey(new Date(Date.now() + 7 * 86_400_000), branch.timezone)}
                     required={isRecurring}
@@ -319,7 +324,7 @@ export function AvailabilityView({
 
             <div className="sm:col-span-3">
               <Button type="submit" loading={submitting}>
-                Ajukan ketersediaan
+                {t('Ajukan ketersediaan')}
               </Button>
             </div>
           </form>
@@ -334,30 +339,30 @@ export function AvailabilityView({
         items={items}
         loading={loading}
         rowKey={(item) => item.id}
-        emptyTitle="Belum ada ketersediaan"
-        emptyDescription="Ajukan jam Anda tersedia mengajar menggunakan form di atas."
+        emptyTitle={t('Belum ada ketersediaan')}
+        emptyDescription={t('Ajukan jam Anda tersedia mengajar menggunakan form di atas.')}
         columns={[
           {
             id: 'day',
-            header: 'Tanggal',
+            header: t('Tanggal'),
             cell: (item) => formatBranchDay(localDateKey(item.startAt, item.timezone), item.timezone),
           },
           {
             id: 'time',
-            header: 'Waktu',
+            header: t('Waktu'),
             cell: (item) =>
               `${formatBranchTime(item.startAt, item.timezone)}–${formatBranchTime(item.endAt, item.timezone)}`,
           },
           {
             id: 'status',
-            header: 'Status',
+            header: t('Status'),
             cell: (item) => (
               <StatusBadge tone={item.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                {statusLabels[item.status] ?? item.status}
+                {t(statusLabels[item.status] ?? item.status)}
               </StatusBadge>
             ),
           },
-          { id: 'actions', header: 'Aksi', cell: (item) => rowActions(item) },
+          { id: 'actions', header: t('Aksi'), cell: (item) => rowActions(item) },
         ]}
         mobileCard={(item) => (
           <div className="grid gap-2">
@@ -366,7 +371,7 @@ export function AvailabilityView({
                 {formatBranchDay(localDateKey(item.startAt, item.timezone), item.timezone)}
               </strong>
               <StatusBadge tone={item.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                {statusLabels[item.status] ?? item.status}
+                {t(statusLabels[item.status] ?? item.status)}
               </StatusBadge>
             </div>
             <span className="text-sm text-dd-muted">
@@ -379,29 +384,29 @@ export function AvailabilityView({
 
       <Modal
         open={Boolean(editing)}
-        title="Ubah jam ketersediaan"
-        description="Cabang tidak dapat diganti. Tarik ketersediaan ini bila ingin memindahkannya ke cabang lain."
+        title={t('Ubah jam ketersediaan')}
+        description={t('Cabang tidak dapat diganti. Tarik ketersediaan ini bila ingin memindahkannya ke cabang lain.')}
         busy={editBusy}
         onClose={() => setEditing(null)}
       >
         {editing && (
-          <form className="grid gap-4 sm:grid-cols-3" aria-label="Form ubah ketersediaan" onSubmit={saveEdit}>
+          <form className="grid gap-4 sm:grid-cols-3" aria-label={t('Form ubah ketersediaan')} onSubmit={saveEdit}>
             <DateInput
-              label="Tanggal"
+              label={t('Tanggal')}
               name="date"
               defaultValue={localDateKey(editing.startAt, editing.timezone)}
               min={localDateKey(new Date(), editing.timezone)}
               required
             />
             <TextInput
-              label="Mulai"
+              label={t('Mulai')}
               name="startTime"
               type="time"
               defaultValue={timeValue(editing.startAt, editing.timezone)}
               required
             />
             <TextInput
-              label="Selesai"
+              label={t('Selesai||jam')}
               name="endTime"
               type="time"
               defaultValue={timeValue(editing.endAt, editing.timezone)}
@@ -414,10 +419,10 @@ export function AvailabilityView({
             )}
             <div className="flex justify-end gap-3 sm:col-span-3">
               <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
-                Batal
+                {t('Batal')}
               </Button>
               <Button type="submit" loading={editBusy}>
-                Simpan perubahan
+                {t('Simpan perubahan')}
               </Button>
             </div>
           </form>

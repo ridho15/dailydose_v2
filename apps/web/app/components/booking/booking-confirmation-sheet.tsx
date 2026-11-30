@@ -24,10 +24,11 @@ import type { LedgerBalance } from '@/api-clients/ledger-client';
 import type { UlasanInstrukturClient } from '@/api-clients/ulasan-instruktur-client';
 import { UlasanInstruktur } from '../customer/ulasan-instruktur';
 import { tandaiBerandaSegar } from '@/lib/beranda-segar';
+import { localeIntl, terjemahkan, useBahasa, type Bahasa } from '../../lib/bahasa';
 
-function formatFullDate(dateStr: string, timezone: string) {
+function formatFullDate(dateStr: string, timezone: string, bahasa: Bahasa) {
   try {
-    return new Intl.DateTimeFormat('id-ID', {
+    return new Intl.DateTimeFormat(localeIntl(bahasa), {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -39,15 +40,15 @@ function formatFullDate(dateStr: string, timezone: string) {
   }
 }
 
-function formatTimeAndDuration(startAt: string, endAt: string, timezone: string) {
+function formatTimeAndDuration(startAt: string, endAt: string, timezone: string, bahasa: Bahasa) {
   try {
-    const start = new Intl.DateTimeFormat('id-ID', {
+    const start = new Intl.DateTimeFormat(localeIntl(bahasa), {
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
       timeZone: timezone,
     }).format(new Date(startAt));
-    const end = new Intl.DateTimeFormat('id-ID', {
+    const end = new Intl.DateTimeFormat(localeIntl(bahasa), {
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
@@ -57,7 +58,7 @@ function formatTimeAndDuration(startAt: string, endAt: string, timezone: string)
       0,
       Math.round((new Date(endAt).getTime() - new Date(startAt).getTime()) / 60_000),
     );
-    return `${start} - ${end} (${minutes} menit)`;
+    return `${start} - ${end} (${terjemahkan(bahasa, '{n} menit', { n: minutes })})`;
   } catch {
     return `${startAt} - ${endAt}`;
   }
@@ -97,6 +98,7 @@ export function BookingConfirmationSheet({
   studioName,
   ulasanClient,
 }: BookingConfirmationSheetProps) {
+  const { t, bahasa } = useBahasa();
   const [status, setStatus] = useState<BookingSheetStatus>('ready');
   const [selectedPkgId, setSelectedPkgId] = useState<string>('');
   const [namaTeman, setNamaTeman] = useState<string>('');
@@ -236,22 +238,24 @@ export function BookingConfirmationSheet({
                   id="booking-sheet-title"
                   className="text-2xl font-bold tracking-tight text-dd-ink"
                 >
-                  Booking berhasil
+                  {t('Booking berhasil')}
                 </h2>
                 <p className="mt-1 text-sm text-dd-muted">
-                  Booking berhasil. {slot.classType.name},{' '}
-                  {formatFullDate(slot.startAt, slot.timezone)},{' '}
-                  {formatTimeAndDuration(slot.startAt, slot.endAt, slot.timezone)} di{' '}
-                  {studioName ?? 'Studio Utama'}.
+                  {t('Booking berhasil. {kelas}, {tanggal}, {jam} di {studio}.', {
+                    kelas: slot.classType.name,
+                    tanggal: formatFullDate(slot.startAt, slot.timezone, bahasa),
+                    jam: formatTimeAndDuration(slot.startAt, slot.endAt, slot.timezone, bahasa),
+                    studio: studioName ?? t('Studio Utama'),
+                  })}
                 </p>
               </div>
 
               {/* Ringkasan Booking */}
               <div className="rounded-dd-md border border-dd-line/80 bg-dd-surface-muted/40 p-4 text-left space-y-2 text-sm">
                 <div className="flex justify-between items-center text-xs font-semibold text-dd-muted">
-                  <span>NOMOR BOOKING</span>
+                  <span>{t('NOMOR BOOKING')}</span>
                   <span className="font-mono text-dd-ink font-bold">
-                    {bookingResult?.bookingNumber ?? 'BK-CONFIRMED'}
+                    {bookingResult?.bookingNumber ?? 'BK-CONFIRMED' /* i18n-abaikan */}
                   </span>
                 </div>
                 <div className="pt-2 border-t border-dd-line/60">
@@ -259,11 +263,11 @@ export function BookingConfirmationSheet({
                     {slot.classType.name}
                   </strong>
                   <span className="block text-xs text-dd-muted mt-0.5">
-                    {formatFullDate(slot.startAt, slot.timezone)} ·{' '}
-                    {formatTimeAndDuration(slot.startAt, slot.endAt, slot.timezone)}
+                    {formatFullDate(slot.startAt, slot.timezone, bahasa)} ·{' '}
+                    {formatTimeAndDuration(slot.startAt, slot.endAt, slot.timezone, bahasa)}
                   </span>
                   <span className="block text-xs text-dd-forest font-semibold mt-1">
-                    Studio: {studioName ?? 'Studio Utama'}
+                    {t('Studio: {nama}', { nama: studioName ?? t('Studio Utama') })}
                   </span>
                 </div>
               </div>
@@ -278,14 +282,14 @@ export function BookingConfirmationSheet({
                   }
                   className="flex h-[52px] min-h-[52px] w-full items-center justify-center rounded-dd-md bg-dd-forest px-6 text-sm font-bold text-white shadow-xs transition hover:bg-dd-forest-hover"
                 >
-                  Lihat QR Pass
+                  {t('Lihat QR Pass')}
                 </Link>
                 <button
                   type="button"
                   onClick={onClose}
                   className="flex h-[44px] min-h-[44px] w-full items-center justify-center text-sm font-semibold text-dd-muted hover:text-dd-ink"
                 >
-                  Tutup
+                  {t('Tutup')}
                 </button>
               </div>
             </div>
@@ -302,10 +306,10 @@ export function BookingConfirmationSheet({
                   id="booking-sheet-title"
                   className="text-xl font-bold tracking-tight text-dd-ink"
                 >
-                  Slot kelas ini baru saja penuh
+                  {t('Slot kelas ini baru saja penuh')}
                 </h2>
                 <p className="mt-2 text-sm text-dd-brass leading-relaxed">
-                  Slot kelas ini baru saja penuh. Pilih jam lain di hari yang sama.
+                  {t('Slot kelas ini baru saja penuh. Pilih jam lain di hari yang sama.')}
                 </p>
               </div>
 
@@ -315,7 +319,7 @@ export function BookingConfirmationSheet({
                   onClick={onClose}
                   className="flex h-[52px] min-h-[52px] w-full items-center justify-center rounded-dd-md bg-dd-forest px-6 text-sm font-bold text-white shadow-xs transition hover:bg-dd-forest-hover cursor-pointer"
                 >
-                  Lihat jam lain
+                  {t('Lihat jam lain')}
                 </button>
               </div>
             </div>
@@ -332,10 +336,10 @@ export function BookingConfirmationSheet({
                   id="booking-sheet-title"
                   className="text-xl font-bold tracking-tight text-dd-ink"
                 >
-                  Verifikasi identitas diperlukan
+                  {t('Verifikasi identitas diperlukan')}
                 </h2>
                 <p className="mt-2 text-sm text-dd-muted leading-relaxed">
-                  Booking belum bisa diproses karena identitas kamu belum diverifikasi.
+                  {t('Booking belum bisa diproses karena identitas kamu belum diverifikasi.')}
                 </p>
               </div>
 
@@ -344,14 +348,14 @@ export function BookingConfirmationSheet({
                   href="/account/verification"
                   className="flex h-[52px] min-h-[52px] w-full items-center justify-center rounded-dd-md bg-dd-forest px-6 text-sm font-bold text-white shadow-xs transition hover:bg-dd-forest-hover"
                 >
-                  Isi data verifikasi
+                  {t('Isi data verifikasi')}
                 </Link>
                 <button
                   type="button"
                   onClick={onClose}
                   className="flex h-[44px] min-h-[44px] w-full items-center justify-center text-sm font-semibold text-dd-muted hover:text-dd-ink"
                 >
-                  Tutup
+                  {t('Tutup')}
                 </button>
               </div>
             </div>
@@ -363,7 +367,7 @@ export function BookingConfirmationSheet({
               {/* Header: Nama kelas 24 px & Tombol X */}
               <div className="flex items-start justify-between gap-4 pb-2 border-b border-dd-line/60">
                 <div>
-                  <span className="text-[13px] font-bold text-dd-forest">Konfirmasi Booking</span>
+                  <span className="text-[13px] font-bold text-dd-forest">{t('Konfirmasi Booking')}</span>
                   <h2
                     id="booking-sheet-title"
                     className="mt-1 text-2xl font-bold tracking-tight text-dd-ink"
@@ -376,7 +380,7 @@ export function BookingConfirmationSheet({
                   disabled={status === 'submitting'}
                   onClick={onClose}
                   className="inline-flex size-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-dd-md text-dd-muted hover:text-dd-ink disabled:opacity-30 disabled:pointer-events-none"
-                  aria-label="Tutup konfirmasi booking"
+                  aria-label={t('Tutup konfirmasi booking')}
                 >
                   <X className="size-5" />
                 </button>
@@ -387,14 +391,14 @@ export function BookingConfirmationSheet({
                 {/* 1. Tanggal lengkap dengan tahun */}
                 <div className="flex items-center gap-3">
                   <Calendar className="size-5 text-dd-forest shrink-0" aria-hidden="true" />
-                  <span className="font-medium">{formatFullDate(slot.startAt, slot.timezone)}</span>
+                  <span className="font-medium">{formatFullDate(slot.startAt, slot.timezone, bahasa)}</span>
                 </div>
 
                 {/* 2. Jam mulai sampai selesai dan durasi */}
                 <div className="flex items-center gap-3">
                   <Clock className="size-5 text-dd-forest shrink-0" aria-hidden="true" />
                   <span className="font-medium">
-                    {formatTimeAndDuration(slot.startAt, slot.endAt, slot.timezone)}
+                    {formatTimeAndDuration(slot.startAt, slot.endAt, slot.timezone, bahasa)}
                   </span>
                 </div>
 
@@ -403,29 +407,29 @@ export function BookingConfirmationSheet({
                   <User className="size-5 text-dd-forest shrink-0" aria-hidden="true" />
                   <span className="font-medium">
                     {slot.instructor?.displayName
-                      ? `Instruktur: ${slot.instructor.displayName}`
-                      : 'Instruktur: Ditentukan studio'}
+                      ? t('Instruktur: {nama}', { nama: slot.instructor.displayName })
+                      : t('Instruktur: Ditentukan studio')}
                   </span>
                 </div>
 
                 {/* 4. Nama studio */}
                 <div className="flex items-center gap-3">
                   <MapPin className="size-5 text-dd-forest shrink-0" aria-hidden="true" />
-                  <span className="font-medium">Studio: {studioName ?? 'Studio Utama'}</span>
+                  <span className="font-medium">{t('Studio: {nama}', { nama: studioName ?? t('Studio Utama') })}</span>
                 </div>
 
                 {/* 5. Sisa slot */}
                 <div className="flex items-center gap-3">
                   <Users className="size-5 text-dd-forest shrink-0" aria-hidden="true" />
                   <span className="font-medium text-dd-forest">
-                    Sisa {slot.available} slot tersedia
+                    {t('Sisa {n} slot tersedia', { n: slot.available })}
                   </span>
                 </div>
               </div>
 
               {/* Kotak #e8f0ec berisi nama paket dan sisa sesi setelah booking */}
               <div className="rounded-dd-md border border-dd-forest/20 bg-ed-tint p-4 space-y-2">
-                <span className="text-[13px] font-bold text-dd-forest">Paket yang Digunakan</span>
+                <span className="text-[13px] font-bold text-dd-forest">{t('Paket yang Digunakan')}</span>
 
                 {availablePackages.length > 1 ? (
                   <div className="space-y-2 pt-1">
@@ -453,7 +457,7 @@ export function BookingConfirmationSheet({
                           <div className="flex-1">
                             <strong className="block text-dd-ink">{pkg.packageName}</strong>
                             <span className="text-dd-muted">
-                              Sisa setelah booking: {remainingAfter} sesi
+                              {t('Sisa setelah booking: {n} sesi', { n: remainingAfter })}
                             </span>
                           </div>
                         </label>
@@ -467,19 +471,19 @@ export function BookingConfirmationSheet({
                         {currentPkg.packageName}
                       </strong>
                       <p className="mt-1 text-xs text-dd-forest font-medium">
-                        Sisa sesi setelah booking:{' '}
-                        <strong>{Math.max(0, currentPkg.available - (namaTeman.trim() ? 2 : 1))} sesi</strong> (dari{' '}
-                        {currentPkg.available} sesi aktif).
+                        {t('Sisa sesi setelah booking:')}{' '}
+                        <strong>{t('{n} sesi', { n: Math.max(0, currentPkg.available - (namaTeman.trim() ? 2 : 1)) })}</strong>{' '}
+                        {t('(dari {n} sesi aktif).', { n: currentPkg.available })}
                       </p>
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-red-800">
-                      Tidak ditemukan paket aktif yang sesuai untuk kelas ini.
+                      {t('Tidak ditemukan paket aktif yang sesuai untuk kelas ini.')}
                     </p>
                     <p className="text-xs text-dd-muted">
-                      Anda belum memiliki paket aktif untuk studio dan tipe kelas ini.
+                      {t('Anda belum memiliki paket aktif untuk studio dan tipe kelas ini.')}
                     </p>
                   </div>
                 )}
@@ -487,10 +491,10 @@ export function BookingConfirmationSheet({
                 {Boolean(currentPkg?.maksTeman) && (
                   <div className="pt-2 border-t border-dd-forest/20 space-y-1.5">
                     <label htmlFor="booking-sheet-friend-name" className="block text-base font-semibold text-dd-forest">
-                      Datang bersama teman? (opsional)
+                      {t('Datang bersama teman? (opsional)')}
                     </label>
                     <p className="m-0 text-sm text-dd-muted">
-                      Isi nama teman bila ia ikut. Kursinya dibuat sekaligus dan memakai 1 sesi paket Anda.
+                      {t('Isi nama teman bila ia ikut. Kursinya dibuat sekaligus dan memakai 1 sesi paket Anda.')}
                     </p>
                     <input
                       id="booking-sheet-friend-name"
@@ -501,7 +505,7 @@ export function BookingConfirmationSheet({
                         setNamaTeman(e.target.value);
                         setErrorMessage('');
                       }}
-                      placeholder="Nama teman"
+                      placeholder={t('Nama teman')}
                       disabled={status === 'submitting'}
                       className="w-full min-h-12 rounded-dd-md border border-dd-forest/30 bg-white px-3 py-2 text-base text-dd-ink placeholder:text-dd-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-dd-forest-dark"
                     />
@@ -522,7 +526,7 @@ export function BookingConfirmationSheet({
                 className="mb-3 rounded-dd-md border border-red-200 bg-red-50 p-3.5 text-xs text-red-900 leading-relaxed"
                 role="alert"
               >
-                {errorMessage}
+                {t(errorMessage)}
               </div>
             )}
 
@@ -538,10 +542,10 @@ export function BookingConfirmationSheet({
                   {status === 'submitting' ? (
                     <span className="inline-flex items-center gap-2">
                       <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                      <span>Memproses booking...</span>
+                      <span>{t('Memproses booking...')}</span>
                     </span>
                   ) : (
-                    'Konfirmasi booking sekarang'
+                    t('Konfirmasi booking sekarang')
                   )}
                 </button>
               ) : (
@@ -549,7 +553,7 @@ export function BookingConfirmationSheet({
                   href={"/packages?branch=" + encodeURIComponent(slot.branchId) + "&classType=" + encodeURIComponent(slot.classType.id) + "&slot=" + encodeURIComponent(slot.id)}
                   className="flex h-[52px] min-h-[52px] w-full items-center justify-center rounded-dd-md bg-dd-forest px-6 text-sm font-bold text-white shadow-xs transition hover:bg-dd-forest-hover cursor-pointer"
                 >
-                  Beli paket untuk kelas ini
+                  {t('Beli paket untuk kelas ini')}
                 </Link>
               )}
 
@@ -559,7 +563,7 @@ export function BookingConfirmationSheet({
                 onClick={onClose}
                 className="flex h-[44px] min-h-[44px] w-full items-center justify-center text-sm font-semibold text-dd-muted hover:text-dd-ink disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
               >
-                Batal
+                {t('Batal')}
               </button>
             </div>
           </div>
