@@ -69,6 +69,14 @@ describe('PayrollView', () => {
     expect((await axe(container)).violations).toHaveLength(0);
   });
 
+  it('menampilkan honor bulan itu sudah ditransfer, atau belum untuk bulan yang sudah lewat', async () => {
+    const client: PayrollClient = {
+      milikSaya: vi.fn().mockResolvedValue({ ...data, pembayaran: { jumlahRp: 400_000, dibayarPada: '2026-11-01T03:00:00.000Z' } }),
+    };
+    render(<PayrollView client={client} now={Date.parse('2026-10-28T03:00:00Z')} />);
+    expect(await screen.findByText(/Sudah ditransfer Rp 400.000 pada 1 November 2026/)).toBeInTheDocument();
+  });
+
   it('memberi pesan bila gagal dimuat', async () => {
     const client: PayrollClient = { milikSaya: vi.fn().mockRejectedValue(new Error('x')) };
     render(<PayrollView client={client} />);

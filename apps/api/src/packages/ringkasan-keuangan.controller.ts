@@ -24,6 +24,7 @@ import { RingkasanKeuanganService } from './ringkasan-keuangan.service';
 import { SettlementOwnerService } from './settlement-owner.service';
 import { TransferHonorService } from './transfer-honor.service';
 import { ModalSesiService } from './modal-sesi.service';
+import { PembayaranHonorService } from './pembayaran-honor.service';
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -35,6 +36,7 @@ export class RingkasanKeuanganController {
     private readonly settlement: SettlementOwnerService,
     private readonly transferHonor: TransferHonorService,
     private readonly modalSesi: ModalSesiService,
+    private readonly pembayaranHonor: PembayaranHonorService,
   ) {}
 
   /** Super Owner aktif untuk pilihan "Dibayar oleh" di form pengeluaran. */
@@ -103,6 +105,40 @@ export class RingkasanKeuanganController {
     @Body() body: Record<string, unknown>,
   ) {
     return this.transferHonor.simpanRekening(req.principal, instructorId, body ?? {});
+  }
+
+  /** Status pembayaran honor satu bulan per instruktur (sudah/belum ditransfer). */
+  @Get('instructor-payouts')
+  statusPembayaranHonor(@Req() req: AuthenticatedRequest, @Query('period') period?: string) {
+    return this.pembayaranHonor.status(req.principal, { period });
+  }
+
+  /** Multipart: `period` (YYYY-MM), `instructorIds` (dipisah koma), dan berkas `bukti` transfer (wajib). */
+  @Post('instructor-payouts')
+  @UseInterceptors(FileInterceptor('bukti', { limits: { fileSize: 8_000_000, files: 1 } }))
+  catatPembayaranHonor(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: { period?: string; instructorIds?: string | string[] },
+    @UploadedFile() bukti?: { buffer?: Buffer; size?: number },
+  ) {
+    return this.pembayaranHonor.catat(req.principal, body ?? {}, bukti);
+  }
+
+  @Get('instructor-payouts/:id/proof')
+  async buktiPembayaranHonor(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const file = await this.pembayaranHonor.bukti(req.principal, id);
+    response.set({
+      'Cache-Control': 'private, no-store, max-age=0',
+      'Content-Type': file.mimeType,
+      'Content-Disposition': 'inline; filename="bukti-transfer-honor"',
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return new StreamableFile(file.stream);
   }
 
   /** Payroll instruktur yang sedang masuk: kelas terverifikasi dan koreksi jam satu bulan. */

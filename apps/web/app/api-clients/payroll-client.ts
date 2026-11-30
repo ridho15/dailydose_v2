@@ -35,6 +35,8 @@ export interface PayrollSaya {
   jamTerverifikasi: number;
   kelas: BarisPayroll[];
   koreksi: KoreksiPayroll[];
+  /** Honor bulan ini sudah ditransfer (null = belum). */
+  pembayaran?: { jumlahRp: number; dibayarPada: string } | null;
 }
 
 export interface PayrollClient {

@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import type { SessionPrincipal } from '../identity/identity.service';
 import { PolicyService } from '../identity/policy.service';
 import { financeRange } from './finance-range';
 import { calculateSlotFee, presensiMilikInstruktur, sortFeesNewestFirst } from './instructor-fee-calculator';
 import { siapkanHonorBertingkat } from './tarif-bertingkat';
+import { PembayaranHonorService } from './pembayaran-honor.service';
 import { AKSI_KOREKSI_JAM } from './koreksi-jam.service';
 
 /**
@@ -58,6 +59,8 @@ export interface PayrollInstruktur {
   jamTerverifikasi: number;
   kelas: BarisPayroll[];
   koreksi: KoreksiPayroll[];
+  /** Honor bulan ini sudah ditransfer: nominal dan tanggalnya (null = belum). */
+  pembayaran: { jumlahRp: number; dibayarPada: string } | null;
 }
 
 type SlotPayroll = {
@@ -78,6 +81,7 @@ export class PayrollInstrukturService {
   constructor(
     private readonly db: PrismaService,
     private readonly policy: PolicyService,
+    @Optional() private readonly pembayaranHonor?: PembayaranHonorService,
   ) {}
 
   async milikSaya(
@@ -189,6 +193,7 @@ export class PayrollInstrukturService {
       jamTerverifikasi: terverifikasi.reduce((s, k) => s + k.jam, 0),
       kelas,
       koreksi,
+      pembayaran: (await this.pembayaranHonor?.milikSaya(principal.userId, period).catch(() => null)) ?? null,
     };
   }
 }

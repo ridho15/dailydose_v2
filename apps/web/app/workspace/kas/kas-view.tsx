@@ -19,6 +19,7 @@ import { ADMIN_PAGE_SIZE } from '../../lib/pagination';
 import { tigaBulan } from '../owner-home';
 import { SettlementOwnerSection } from './settlement-owner';
 import { TransferHonorSection } from './transfer-honor';
+import { PembayaranHonorSection } from './pembayaran-honor';
 
 const rp = (n: number) => `${n < 0 ? '−' : ''}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
 
@@ -634,6 +635,12 @@ export function KasView({
               >
             >
           }
+        />
+      )}
+      {bisaTransfer && client.statusPembayaranHonor && client.catatPembayaranHonor && (
+        <PembayaranHonorSection
+          client={client as Required<Pick<KeuanganClient, 'statusPembayaranHonor' | 'catatPembayaranHonor'>>}
+          now={now}
         />
       )}
       <Modal

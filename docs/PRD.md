@@ -171,6 +171,11 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     biasa, di atas batas memakai honor per jam kedua. Customer hadir = booking yang hadir, ditambah kursi
     teman bila member pemiliknya hadir. Tanpa batas, honor tetap rata. Berlaku di semua perhitungan honor
     (payroll instruktur, ekspor KlikBCA, ringkasan Owner, laporan keuangan, kas payroll, koreksi jam).
+24. Status pembayaran honor (30 November 2026): Super Owner/Finance mencatat transfer honor per bulan
+    untuk instruktur terpilih dengan satu bukti transfer (wajib, foto/PDF). Nominal diambil dari hitungan
+    sistem bulan itu dan disimpan; satu instruktur hanya bisa tercatat dibayar sekali per bulan. Bila honor
+    berubah setelah dibayar (koreksi jam), selisihnya ditandai. Instruktur menerima notifikasi aplikasi dan
+    WhatsApp, dan melihat status "Sudah ditransfer" di Payroll; bukti transfer hanya untuk Finance/Super Owner.
 22. Persetujuan otomatis transfer dari foto bukti (23 November 2026, keputusan pemilik setelah
     diberi tahu risikonya: foto bisa diedit). Disetujui otomatis hanya bila semua terpenuhi: transfer bank
     dengan nominal unik; foto (bukan PDF) belum pernah dipakai pesanan lain; teks foto (OCR lokal) memuat

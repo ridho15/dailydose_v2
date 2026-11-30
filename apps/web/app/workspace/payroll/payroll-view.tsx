@@ -80,7 +80,11 @@ export function PayrollView({
   now?: number;
 }) {
   const bulan = useMemo(() => tigaBulan(now), [now]);
-  const [period, setPeriod] = useState(bulan[0]!);
+  // Tautan notifikasi "Honor sudah ditransfer" membuka bulan yang dimaksud (?period=YYYY-MM).
+  const [period, setPeriod] = useState(() => {
+    const diminta = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('period');
+    return diminta && bulan.includes(diminta) ? diminta : bulan[0]!;
+  });
   const [data, setData] = useState<PayrollSaya | null>(null);
   const [gagal, setGagal] = useState(false);
   const [page, setPage] = useState(1);
@@ -156,6 +160,17 @@ export function PayrollView({
           <div className="rounded-dd-xl bg-dd-forest p-5 text-white">
             <p className="m-0 text-sm font-semibold opacity-80">Total {namaBulan(data.period)}</p>
             <p className="m-0 mt-1 text-[32px] font-semibold tabular-nums">{rp(data.totalRp)}</p>
+            {data.pembayaran ? (
+              <p className="m-0 mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                Sudah ditransfer {rp(data.pembayaran.jumlahRp)} pada{' '}
+                {new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(
+                  new Date(data.pembayaran.dibayarPada),
+                )}
+              </p>
+            ) : data.pembayaran === null && data.period < bulan[0]! ? (
+              <p className="m-0 mt-1 text-sm font-semibold opacity-80">Belum ditransfer</p>
+            ) : null}
             <dl className="m-0 mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
               <div>
                 <dt className="opacity-80">Kelas terverifikasi</dt>

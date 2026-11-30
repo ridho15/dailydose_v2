@@ -1576,3 +1576,22 @@ model TarifHonorBertingkat {
 
   @@map("tarif_honor_bertingkat")
 }
+
+/// Pembayaran honor instruktur per bulan (30 November 2026): satu baris per instruktur per periode, dengan
+/// nominal yang dibayar dan bukti transfer (satu bukti bisa untuk beberapa instruktur, `batchId` sama).
+/// Tabel tambahan tanpa relasi.
+model PembayaranHonor {
+  id          String   @id @db.Char(36)
+  batchId     String   @db.Char(36)
+  periode     String   @db.Char(7)
+  instructorId String  @db.Char(36)
+  jumlahRp    Int
+  buktiKey    String   @db.VarChar(200)
+  buktiMime   String   @db.VarChar(60)
+  dibayarOleh String?  @db.Char(36)
+  dibayarPada DateTime @default(now())
+
+  @@unique([instructorId, periode])
+  @@index([periode])
+  @@map("pembayaran_honor")
+}

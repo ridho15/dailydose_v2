@@ -564,6 +564,28 @@ CREATE TABLE `tarif_honor_bertingkat` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+`pembayaran_honor` (status pembayaran honor instruktur per bulan, 30 November 2026). Satu baris per
+instruktur per bulan: nominal yang ditransfer dan bukti transfernya (berkas di penyimpanan privat,
+`payroll-proofs/<batchId>.<ext>`; satu bukti bisa untuk beberapa instruktur). Tanpa tabel ini status
+"Sudah dibayar" tidak bisa dicatat dan instruktur tidak menerima notifikasi honor ditransfer.
+
+```sql
+CREATE TABLE `pembayaran_honor` (
+    `id` CHAR(36) NOT NULL,
+    `batchId` CHAR(36) NOT NULL,
+    `periode` CHAR(7) NOT NULL,
+    `instructorId` CHAR(36) NOT NULL,
+    `jumlahRp` INTEGER NOT NULL,
+    `buktiKey` VARCHAR(200) NOT NULL,
+    `buktiMime` VARCHAR(60) NOT NULL,
+    `dibayarOleh` CHAR(36) NULL,
+    `dibayarPada` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE INDEX `pembayaran_honor_instructorId_periode_key`(`instructorId`, `periode`),
+    INDEX `pembayaran_honor_periode_idx`(`periode`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

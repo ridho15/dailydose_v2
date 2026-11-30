@@ -37,6 +37,7 @@ import { RetentionService } from './retention.service';
 import { FinanceService } from './finance.service';
 import { SettlementOwnerService } from './settlement-owner.service';
 import { TransferHonorService } from './transfer-honor.service';
+import { PembayaranHonorService } from './pembayaran-honor.service';
 import { ModalSesiService } from './modal-sesi.service';
 
 import { PaymentExpirationWorkerService } from './payment-expiration-worker';
@@ -70,6 +71,7 @@ import { StokMinumanService } from './stok-minuman.service';
     KoreksiPembelianService,
     SettlementOwnerService,
     TransferHonorService,
+    PembayaranHonorService,
     ModalSesiService,
     PenyesuaianBuktiService,
     KoreksiJamService,

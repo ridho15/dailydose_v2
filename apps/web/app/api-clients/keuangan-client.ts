@@ -189,6 +189,26 @@ export interface TarifModalSesi {
   createdAt: string;
 }
 
+export interface StatusHonorBulan {
+  periode: string;
+  /** False: tabel pembayaran_honor belum dibuat di server. */
+  siap: boolean;
+  baris: Array<{
+    instructorId: string;
+    nama: string;
+    honorRp: number;
+    rekening: { bankName: string; akhiran: string } | null;
+    status: 'DIBAYAR' | 'BELUM';
+    pembayaran: { id: string; jumlahRp: number; dibayarPada: string; batchId: string } | null;
+    selisihRp: number;
+  }>;
+  totalHonorRp: number;
+  totalDibayarRp: number;
+}
+
+/** Alamat bukti transfer honor (dibuka di tab baru; server memeriksa izin). */
+export const alamatBuktiHonor = (id: string) => `/api/v1/instructor-payouts/${encodeURIComponent(id)}/proof`;
+
 export interface KeuanganClient {
   /** Modal per sesi per cabang dan tipe kelas (dasar laba). */
   daftarModalSesi?(): Promise<TarifModalSesi[]>;
@@ -206,6 +226,13 @@ export interface KeuanganClient {
     instructorId: string,
     rekening: Omit<RekeningInstruktur, 'email'> & { email?: string },
   ): Promise<RekeningInstruktur>;
+  /** Status pembayaran honor satu bulan (YYYY-MM) per instruktur. */
+  statusPembayaranHonor?(period: string): Promise<StatusHonorBulan>;
+  /** Catat transfer honor untuk instruktur terpilih dengan satu bukti transfer (wajib). */
+  catatPembayaranHonor?(input: { period: string; instructorIds: string[]; bukti: File }): Promise<{
+    dibayar: number;
+    totalRp: number;
+  }>;
   /** Super Owner aktif, untuk pilihan "Dibayar oleh". */
   daftarOwner?(): Promise<OwnerSingkat[]>;
   porsiOwner?(): Promise<PorsiCabang[]>;
@@ -279,6 +306,25 @@ export const browserKeuanganClient: KeuanganClient = {
       method: 'POST',
       body: JSON.stringify({}),
       label: 'Menyiapkan berkas KlikBCA…',
+    });
+  },
+  async statusPembayaranHonor(period) {
+    const hasil = await apiFetch<StatusHonorBulan>(`/instructor-payouts?period=${encodeURIComponent(period)}`, {
+      label: 'Memuat status pembayaran honor…',
+    });
+    if (!Array.isArray(hasil?.baris)) throw new Error('STATUS_HONOR_TIDAK_DIKENAL');
+    return hasil;
+  },
+  catatPembayaranHonor(input) {
+    const form = new FormData();
+    form.set('period', input.period);
+    form.set('instructorIds', input.instructorIds.join(','));
+    form.set('bukti', input.bukti);
+    return apiFetch('/instructor-payouts', {
+      method: 'POST',
+      body: form,
+      idempotent: true,
+      label: 'Mencatat transfer honor…',
     });
   },
   simpanRekeningInstruktur(instructorId, rekening) {
@@ -385,6 +431,8 @@ export function keuanganFailure(error: unknown, fallback: string): string {
   const code = data?.error?.code ?? data?.code;
   const issue = data?.issues?.[0];
   if (code === 'RECEIPT_REQUIRED') return 'Foto nota wajib dilampirkan.';
+  if (code === 'PAYOUT_REJECTED') return 'Sebagian instruktur sudah tercatat dibayar atau honornya Rp0. Muat ulang lalu pilih lagi.';
+  if (code === 'PAYOUT_UNAVAILABLE') return 'Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor belum dibuat). Hubungi pengembang.';
   if (code === 'EXPENSE_CATEGORY_FORBIDDEN') return 'Kategori Gaji karyawan hanya bisa dicatat Owner atau Super Owner.';
   if (issue?.field === 'nota' && issue.issue === 'TOO_LARGE') return 'Foto nota maksimal 8 MB.';
   if (issue?.field === 'nota' || (code === 'UPLOAD_REJECTED' && !issue))

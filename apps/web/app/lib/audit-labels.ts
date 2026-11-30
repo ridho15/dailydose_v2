@@ -55,6 +55,7 @@ const auditActionLabels: Record<string, string> = {
   'purchase.voided_partially': 'Pembelian dibatalkan sebagian',
   'purchase.transferred': 'Pembelian dipindah ke member lain',
   'purchase.terms_whatsapp_sent': 'Syarat & Ketentuan dikirim ke WhatsApp member',
+  'payroll.honor_paid': 'Transfer honor instruktur dicatat (bukti diunggah)',
   'customer_package.refunded': 'Paket member direfund',
   'class_slot.instructor_assigned': 'Instruktur kelas ditetapkan',
   'master.branch_created': 'Cabang dibuat',
