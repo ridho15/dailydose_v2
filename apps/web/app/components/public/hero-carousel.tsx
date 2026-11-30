@@ -156,7 +156,7 @@ export function HeroCarousel({ config }: { config?: HeroCarouselPayload | null }
   return (
     <section
       className="ed-scope relative isolate flex min-h-[690px] items-end overflow-hidden bg-ed-deep text-white select-none sm:min-h-[760px] lg:min-h-[min(820px,calc(100svh-86px))]"
-      aria-roledescription="carousel"
+      aria-roledescription={t('korsel')}
       aria-label={t('Kelas dan penawaran Daily Dose')}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}

@@ -2,7 +2,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BahasaProvider, bacaBahasaCookie, terjemahkan } from './bahasa';
-import { KAMUS } from './kamus';
+import fs from 'node:fs';
+import path from 'node:path';
+import { KAMUS, KAMUS_PER_AREA } from './kamus';
 import { PilihBahasa } from '../components/pilih-bahasa';
 import { LandingIntro } from '../components/public/landing/landing-intro';
 import { SignInView } from '../sign-in/sign-in-view';
@@ -87,5 +89,42 @@ describe('Bahasa tampilan', () => {
       ...(!/[一-鿿]/.test(zh) && !/^[A-Z][a-z]+$/.test(zh) ? [`${id}: zh tanpa aksara Han`] : []),
     ]);
     expect(masalah).toEqual([]);
+  });
+
+  it('setiap kunci t()/tr() di kode ada di kamus (tidak ada teks yang lupa diterjemahkan)', () => {
+    const akar = path.resolve(__dirname, '..');
+    const berkas: string[] = [];
+    const jelajah = (d: string) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) jelajah(p);
+        else if (/\.(tsx?|ts)$/.test(e.name) && !/\.test\./.test(e.name)) berkas.push(p);
+      }
+    };
+    jelajah(akar);
+    const hilang = new Set<string>();
+    for (const f of berkas) {
+      const src = fs.readFileSync(f, 'utf8');
+      if (!/useBahasa|\btr\b/.test(src)) continue;
+      for (const m of src.matchAll(/\b(?:t|tr)\(\s*'((?:[^'\\]|\\.)*)'/g)) {
+        const kunci = m[1]!.replace(/\\'/g, "'");
+        if (!KAMUS[kunci]) hilang.add(`${path.relative(akar, f)}: ${kunci}`);
+      }
+    }
+    // Contoh di komentar dokumentasi bahasa.tsx.
+    const nyata = [...hilang].filter((h) => !h.endsWith(': Teks Indonesia'));
+    expect(nyata).toEqual([]);
+  });
+
+  it('kunci yang sama di dua berkas kamus punya terjemahan yang sama', () => {
+    const lihat = new Map<string, { area: string; en: string; zh: string }>();
+    const bentrok: string[] = [];
+    for (const [area, isi] of Object.entries(KAMUS_PER_AREA))
+      for (const [kunci, e] of Object.entries(isi)) {
+        const ada = lihat.get(kunci);
+        if (ada && (ada.en !== e.en || ada.zh !== e.zh)) bentrok.push(`${kunci} (${ada.area} vs ${area})`);
+        else if (!ada) lihat.set(kunci, { area, ...e });
+      }
+    expect(bentrok).toEqual([]);
   });
 });

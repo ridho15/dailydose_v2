@@ -41,6 +41,15 @@ export function terjemahkan(bahasa: Bahasa, teks: string, variabel?: Variabel): 
   return isi(KAMUS[kunci]?.[bahasa] ?? teks, variabel);
 }
 
+/**
+ * Bahasa aktif untuk kode di luar komponen React (mis. fungsi pesan galat di `api-clients`).
+ * Diperbarui oleh BahasaProvider; bawaan bahasa Indonesia.
+ */
+let bahasaSaatIni: Bahasa = 'id';
+export const bahasaAktif = (): Bahasa => bahasaSaatIni;
+/** `t()` untuk kode non-React: menerjemahkan ke bahasa aktif saat dipanggil. */
+export const tr: Terjemah = (teks, variabel) => terjemahkan(bahasaSaatIni, teks, variabel);
+
 /** Bahasa tersimpan di cookie; null bila belum pernah memilih. */
 export function bacaBahasaCookie(cookie: string): Bahasa | null {
   const nilai = /(?:^|;\s*)dd_bahasa=(id|en|zh)(?:;|$)/.exec(cookie)?.[1];
@@ -58,6 +67,9 @@ export function BahasaProvider({ children, awal = 'id' }: { children: ReactNode;
     const tersimpan = bacaBahasaCookie(document.cookie);
     if (tersimpan && tersimpan !== bahasa) setState(tersimpan);
   }, []);
+
+  // Disetel saat render supaya `tr()` di fungsi non-React langsung memakai bahasa yang sedang tampil.
+  bahasaSaatIni = bahasa;
 
   useEffect(() => {
     document.documentElement.lang = PILIHAN_BAHASA.find((p) => p.kode === bahasa)!.htmlLang;

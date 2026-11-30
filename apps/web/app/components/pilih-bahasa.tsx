@@ -15,6 +15,7 @@ export function PilihBahasa({ className = '', gelap = false }: { className?: str
       className={`relative min-h-11 shrink-0 items-center rounded-dd-md border ${gelap ? 'border-white/40 text-white' : 'border-dd-line bg-white text-dd-ink'} ${className || 'inline-flex'}`}
     >
       <Languages className="pointer-events-none absolute left-2 size-4 sm:left-2.5" aria-hidden="true" />
+      {/* i18n-abaikan: label sengaja tiga bahasa supaya bisa ditemukan apa pun bahasa aktifnya */}
       <span className="sr-only">Bahasa / Language / 语言</span>
       <select
         value={bahasa}
