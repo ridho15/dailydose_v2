@@ -43,7 +43,7 @@ export class WaTertautService implements OnModuleInit, OnModuleDestroy {
   private readonly sambungan = new Map<string, Sambungan>();
   private berhenti = false;
 
-  constructor(private readonly db: PrismaService) {}
+  constructor(private readonly db: PrismaService) { }
 
   /** Bisa diganti di tes. */
   muat: PemuatBaileys = muatBaileys;
@@ -287,6 +287,9 @@ export class WaTertautService implements OnModuleInit, OnModuleDestroy {
         s.qr = u.qr;
         s.status = 'MENUNGGU_SCAN';
       }
+      if (u.connection === 'connecting' && s.qr) {
+        if (s.batasScan) clearTimeout(s.batasScan);
+      }
       if (u.connection === 'open') {
         s.status = 'TERSAMBUNG';
         s.qr = null;
@@ -296,11 +299,15 @@ export class WaTertautService implements OnModuleInit, OnModuleDestroy {
         void this.simpan(userId, { status: 'TERSAMBUNG', nomor, terakhirGalat: null });
       }
       if (u.connection === 'close') {
-        const kode = u.lastDisconnect?.error?.output?.statusCode;
+        if (s.batasScan) clearTimeout(s.batasScan);
+        const errObj = u.lastDisconnect?.error as any;
+        const kode = errObj?.output?.statusCode ?? errObj?.statusCode;
+        const pesanAsli = errObj?.output?.payload?.message ?? errObj?.message ?? 'koneksi ditutup';
         const keluar = kode === b.DisconnectReason.loggedOut;
         this.sambungan.delete(userId);
         if (this.berhenti) return;
         if (keluar) {
+          this.logger.warn(`WA tertaut ${userId} logged out (kode ${kode}): ${pesanAsli}`);
           void this.simpan(userId, {
             status: 'TERPUTUS',
             data: null,
@@ -308,12 +315,22 @@ export class WaTertautService implements OnModuleInit, OnModuleDestroy {
           });
           return;
         }
-        if (s.status === 'MENUNGGU_SCAN' && !tersimpan && kode !== b.DisconnectReason.restartRequired) {
-          if (s.batasScan) clearTimeout(s.batasScan);
-          void this.simpan(userId, { status: 'TERPUTUS', terakhirGalat: 'QR kedaluwarsa sebelum di-scan. Klik Sambungkan lagi.' });
+        const sedangProsesScan = s.status === 'MENUNGGU_SCAN' && !tersimpan;
+        if (sedangProsesScan && kode !== b.DisconnectReason.restartRequired) {
+          this.logger.warn(
+            `WA tertaut ${userId} gagal saat menunggu scan/pairing (kode=${kode ?? 'unknown'}): ${pesanAsli}`,
+          );
+          const ringkasGalat =
+            kode === b.DisconnectReason.timedOut
+              ? 'Waktu pairing/koneksi WhatsApp habis saat scan. Klik Sambungkan lagi.'
+              : `Koneksi WhatsApp terputus saat tautkan (${kode ?? 'unknown'}: ${String(pesanAsli).slice(0, 120)}). Klik Sambungkan lagi.`;
+          void this.simpan(userId, { status: 'TERPUTUS', terakhirGalat: ringkasGalat });
           return;
         }
-        // Putus sementara (jaringan, restart setelah scan): sambung ulang memakai kunci tersimpan.
+        // Putus sementara (jaringan, restart setelah scan / 515 restartRequired): sambung ulang memakai kunci tersimpan.
+        this.logger.warn(
+          `WA tertaut ${userId} terputus sementara (kode=${kode ?? 'unknown'}: ${pesanAsli}), menyambung ulang...`,
+        );
         setTimeout(() => {
           if (!this.berhenti && !this.sambungan.has(userId))
             void this.sambungkan(userId).catch((e) => this.logger.warn(`Sambung ulang ${userId}: ${(e as Error).message}`));
