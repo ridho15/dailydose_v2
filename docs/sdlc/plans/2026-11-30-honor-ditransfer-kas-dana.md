@@ -151,3 +151,14 @@ CREATE TABLE `pembayaran_honor_cabang` (
 | Dokumen | Versi | Penyetuju | Tanggal | Kutipan |
 | :--- | :--- | :--- | :--- | :--- |
 | Delta-PRD dan rencana ini | basis `e66e7ba8` | Pemilik produk | 30 Nov 2026 | K-1 "Per periode honor (Recommended)"; K-2 "Abaikan + peringatan (Recommended)"; K-3/K-4 "Setuju, mulai kerjakan (Recommended)" |
+
+## Gerbang tujuan tercapai (30 November 2026)
+
+```text
+Tujuan: honor ditransfer mengurangi kas payroll simpanan dan dana aktual per cabang pada bulan tanggal transfer, laba tetap
+Kriteria selesai 1-6: terpenuhi | bukti: jest (API 1494/1494), Playwright stack nyata e2e/real/honor-ditransfer.spec.ts (2x lulus), DB SELECT
+Keterlacakan: 7 butir, 7 punya tugas, 7 punya tes
+Persetujuan: pemilik produk, 30 Nov 2026, basis e66e7ba8
+Perubahan rencana: 1 (Playwright memakai executablePath /opt/pw-browsers/chromium lewat config lokal tak di-commit, karena versi browser bawaan proyek tidak terpasang); tidak mengubah tujuan
+Kesimpulan: tujuan tercapai; UAT-04 dengan data nyata dan tinjauan independen masih terbuka
+```

@@ -176,6 +176,14 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     sistem bulan itu dan disimpan; satu instruktur hanya bisa tercatat dibayar sekali per bulan. Bila honor
     berubah setelah dibayar (koreksi jam), selisihnya ditandai. Instruktur menerima notifikasi aplikasi dan
     WhatsApp, dan melihat status "Sudah ditransfer" di Payroll; bukti transfer hanya untuk Finance/Super Owner.
+25. Honor ditransfer mengurangi kas dan dana aktual (30 November 2026): transfer honor yang dicatat di
+    Status pembayaran honor wajib bertanggal (WIB, bawaan hari ini, tidak di masa depan, tidak sebelum
+    tanggal 1 bulan honor) dan disimpan beserta rincian per cabang (tabel pembayaran_honor_cabang, satu
+    transaksi). Pada bulan tanggal transfer itu, nominal per cabang mengurangi Dana aktual dan Kas payroll
+    simpanan cabang (juga saldo awal bulan berikutnya); Laba tidak berubah. Honor terhutang belum
+    ditransfer = payroll bulan itu − transfer untuk honor bulan itu, apa pun tanggal transfernya.
+    Transfer yang tercatat sebelum rincian per cabang ada tidak mengurangi apa pun dan ditampilkan
+    sebagai peringatan. Matriks verifikasi data: docs/sdlc/plans/2026-11-30-honor-ditransfer-kas-dana.md.
 22. Persetujuan otomatis transfer dari foto bukti (23 November 2026, keputusan pemilik setelah
     diberi tahu risikonya: foto bisa diedit). Disetujui otomatis hanya bila semua terpenuhi: transfer bank
     dengan nominal unik; foto (bukan PDF) belum pernah dipakai pesanan lain; teks foto (OCR lokal) memuat
