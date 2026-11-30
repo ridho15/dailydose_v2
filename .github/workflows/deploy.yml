@@ -122,13 +122,15 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE_TAG: ${{ needs.image.outputs.tag }}
+          # Image dari repo yang menjalankan deploy (ghcr.io/<pemilik repo>/...), bukan nama tetap di update.sh.
+          APP_IMAGE_REPO: ${{ needs.image.outputs.image }}
           GIT_SHA: ${{ github.sha }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          envs: GHCR_USER,GHCR_TOKEN,IMAGE_TAG,GIT_SHA
+          envs: GHCR_USER,GHCR_TOKEN,IMAGE_TAG,APP_IMAGE_REPO,GIT_SHA
           script_stop: true
           command_timeout: 20m
           script: |
@@ -147,4 +149,4 @@ jobs:
             git checkout --detach "$GIT_SHA"
 
             chmod +x update.sh
-            ./update.sh --pull --tag "$IMAGE_TAG" --sha "$GIT_SHA" --skip-git
+            APP_IMAGE_REPO="$APP_IMAGE_REPO" ./update.sh --pull --tag "$IMAGE_TAG" --sha "$GIT_SHA" --skip-git
