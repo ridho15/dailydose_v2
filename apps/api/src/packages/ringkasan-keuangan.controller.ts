@@ -113,12 +113,15 @@ export class RingkasanKeuanganController {
     return this.pembayaranHonor.status(req.principal, { period });
   }
 
-  /** Multipart: `period` (YYYY-MM), `instructorIds` (dipisah koma), dan berkas `bukti` transfer (wajib). */
+  /**
+   * Multipart: `period` (YYYY-MM), `instructorIds` (dipisah koma), `tanggalTransfer` (YYYY-MM-DD WIB,
+   * bawaan hari ini), dan berkas `bukti` transfer (wajib).
+   */
   @Post('instructor-payouts')
   @UseInterceptors(FileInterceptor('bukti', { limits: { fileSize: 8_000_000, files: 1 } }))
   catatPembayaranHonor(
     @Req() req: AuthenticatedRequest,
-    @Body() body: { period?: string; instructorIds?: string | string[] },
+    @Body() body: { period?: string; instructorIds?: string | string[]; tanggalTransfer?: string },
     @UploadedFile() bukti?: { buffer?: Buffer; size?: number },
   ) {
     return this.pembayaranHonor.catat(req.principal, body ?? {}, bukti);

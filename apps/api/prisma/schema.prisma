@@ -167,60 +167,60 @@ enum CheckInMethod {
 // ============================================================================
 
 model Cabang {
-  id                  String   @id @default(uuid()) @db.Char(36)
-  code                String   @unique @db.VarChar(32)
-  name                String   @db.VarChar(128)
-  address             String?  @db.Text
-  supportWhatsappE164 String?  @map("phone") @db.VarChar(32)
-  timezone            String   @default("Asia/Jakarta") @db.VarChar(64)
-  heroImageKey        String?  @map("hero_image_key") @db.VarChar(255)
-  galleryImageKeys    Json?    @map("gallery_image_keys")
-  latitude            Decimal? @db.Decimal(10, 7)
-  longitude           Decimal? @db.Decimal(10, 7)
-  geofenceRadiusMeters Int     @default(100)
+  id                   String    @id @default(uuid()) @db.Char(36)
+  code                 String    @unique @db.VarChar(32)
+  name                 String    @db.VarChar(128)
+  address              String?   @db.Text
+  supportWhatsappE164  String?   @map("phone") @db.VarChar(32)
+  timezone             String    @default("Asia/Jakarta") @db.VarChar(64)
+  heroImageKey         String?   @map("hero_image_key") @db.VarChar(255)
+  galleryImageKeys     Json?     @map("gallery_image_keys")
+  latitude             Decimal?  @db.Decimal(10, 7)
+  longitude            Decimal?  @db.Decimal(10, 7)
+  geofenceRadiusMeters Int       @default(100)
   /// Target omzet bulanan cabang ini, rupiah. Dipasang Super Owner di menu cabang dan berlaku
   /// terus sampai diubah. Null berarti belum dipasang, bukan nol.
-  monthlyTargetRp     Int?     @map("monthly_target_rp")
+  monthlyTargetRp      Int?      @map("monthly_target_rp")
   /// HMAC dari PIN 6 digit tablet kiosk; kosong = kiosk cabang ini terkunci. PIN asli tidak pernah disimpan.
-  kioskPinHash        String?  @map("kiosk_pin_hash") @db.VarChar(64)
-  kioskPinUpdatedAt   DateTime? @map("kiosk_pin_updated_at")
-  active              Boolean  @default(true) @map("isActive")
+  kioskPinHash         String?   @map("kiosk_pin_hash") @db.VarChar(64)
+  kioskPinUpdatedAt    DateTime? @map("kiosk_pin_updated_at")
+  active               Boolean   @default(true) @map("isActive")
   /// Diisi saat diarsipkan: disembunyikan dari daftar kerja, riwayat tetap utuh. Beda dari sekadar nonaktif.
-  archivedAt          DateTime?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  archivedAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-  studios               Studio[]
-  classSlots            SlotKelas[]
-  instructorAssignments PenugasanInstruktur[]
-  purchases             Pembelian[]
-  paymentAccounts       RekeningPembayaran[]
-  supportCases          SupportCase[]
-  ownerAssignments      OwnerCabang[]
-  minQuotaSettings      MinQuotaSetting[]
-  instructorFees        InstructorFee[]
-  projectionRates       ProjectionRate[]
-  otherCosts            OtherCost[]
-  monthlyCloses         MonthlyClose[]
-  correctionJournals    CorrectionJournal[]
+  studios                  Studio[]
+  classSlots               SlotKelas[]
+  instructorAssignments    PenugasanInstruktur[]
+  purchases                Pembelian[]
+  paymentAccounts          RekeningPembayaran[]
+  supportCases             SupportCase[]
+  ownerAssignments         OwnerCabang[]
+  minQuotaSettings         MinQuotaSetting[]
+  instructorFees           InstructorFee[]
+  projectionRates          ProjectionRate[]
+  otherCosts               OtherCost[]
+  monthlyCloses            MonthlyClose[]
+  correctionJournals       CorrectionJournal[]
   instructorAvailabilities InstructorAvailability[]
-  packages              Paket[]
-  bookings              PemesananKelas[]
-  notifications         Notification[]
+  packages                 Paket[]
+  bookings                 PemesananKelas[]
+  notifications            Notification[]
 
   @@map("cabang")
 }
 
 model Studio {
-  id                  String   @id @default(uuid()) @db.Char(36)
-  branchId            String   @db.Char(36)
-  code                String   @db.VarChar(32)
-  name                String   @db.VarChar(128)
-  description         String?  @db.Text
-  imageKey            String?  @map("image_key") @db.VarChar(255)
-  active              Boolean  @default(true) @map("isActive")
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id          String   @id @default(uuid()) @db.Char(36)
+  branchId    String   @db.Char(36)
+  code        String   @db.VarChar(32)
+  name        String   @db.VarChar(128)
+  description String?  @db.Text
+  imageKey    String?  @map("image_key") @db.VarChar(255)
+  active      Boolean  @default(true) @map("isActive")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   branch     Cabang      @relation(fields: [branchId], references: [id], onDelete: Restrict)
   rooms      Ruangan[]
@@ -250,20 +250,20 @@ model Ruangan {
 }
 
 model JenisKelas {
-  id              String        @id @default(uuid()) @db.Char(36)
-  code            String        @unique @db.VarChar(32)
-  name            String        @db.VarChar(128)
-  modality        ClassModality @default(GROUP)
-  description     String?       @db.Text
-  durationMinutes Int           @default(50)
-  defaultCapacity Int           @default(8)
-  heroImageKey    String?       @map("hero_image_key") @db.VarChar(255)
-  galleryImageKeys Json?        @map("gallery_image_keys")
-  active          Boolean       @default(true) @map("isActive")
+  id               String        @id @default(uuid()) @db.Char(36)
+  code             String        @unique @db.VarChar(32)
+  name             String        @db.VarChar(128)
+  modality         ClassModality @default(GROUP)
+  description      String?       @db.Text
+  durationMinutes  Int           @default(50)
+  defaultCapacity  Int           @default(8)
+  heroImageKey     String?       @map("hero_image_key") @db.VarChar(255)
+  galleryImageKeys Json?         @map("gallery_image_keys")
+  active           Boolean       @default(true) @map("isActive")
   /// Diisi saat diarsipkan (lihat Cabang.archivedAt).
-  archivedAt      DateTime?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  archivedAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   packages         Paket[]
   classSlots       SlotKelas[]
@@ -293,33 +293,33 @@ model User {
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
-  profile               ProfilPengguna?
-  sessions              UserSession[]
-  instructorAssignments PenugasanInstruktur[]
-  instructedClassSlots  SlotKelas[]           @relation("InstructorSlot")
-  purchases             Pembelian[]
-  customerPackages      PaketPelanggan[]
-  bookings              PemesananKelas[]
-  verifiedPurchases     Pembelian[]           @relation("PurchaseVerifier")
-  recordedAttendances   KehadiranPelanggan[]  @relation("AttendanceRecorder")
-  instructorAttendances KehadiranInstruktur[] @relation("InstructorAttendee")
-  recordedInstructorAttendances KehadiranInstruktur[] @relation("InstructorAttendanceRecorder")
-  issuedInstructorTokens InstructorCheckInToken[] @relation("InstructorTokenIssuer")
-  supportCasesAsCustomer SupportCase[]         @relation("SupportCaseCustomer")
-  assignedSupportCases  SupportCase[]          @relation("SupportCaseAssignee")
-  supportCaseNotes      SupportCaseNote[]      @relation("SupportCaseNoteAuthor")
-  ownedBranches         OwnerCabang[]
-  instructorFees        InstructorFee[]
-  createdSessionLedgers SessionLedger[]       @relation("LedgerCreator")
-  createdOtherCosts     OtherCost[]           @relation("OtherCostCreator")
-  closedMonths          MonthlyClose[]        @relation("MonthlyCloseUser")
-  requestedCorrections  CorrectionJournal[]   @relation("CorrectionRequester")
-  approvedCorrections   CorrectionJournal[]   @relation("CorrectionApprover")
-  requestedAdjustments  SessionAdjustRequest[] @relation("AdjustRequester")
-  approvedAdjustments   SessionAdjustRequest[] @relation("AdjustApprover")
-  instructorAvailabilities InstructorAvailability[]
-  sharedPackages        PaketPelangganAnggota[]
-  notifications         Notification[]
+  profile                       ProfilPengguna?
+  sessions                      UserSession[]
+  instructorAssignments         PenugasanInstruktur[]
+  instructedClassSlots          SlotKelas[]              @relation("InstructorSlot")
+  purchases                     Pembelian[]
+  customerPackages              PaketPelanggan[]
+  bookings                      PemesananKelas[]
+  verifiedPurchases             Pembelian[]              @relation("PurchaseVerifier")
+  recordedAttendances           KehadiranPelanggan[]     @relation("AttendanceRecorder")
+  instructorAttendances         KehadiranInstruktur[]    @relation("InstructorAttendee")
+  recordedInstructorAttendances KehadiranInstruktur[]    @relation("InstructorAttendanceRecorder")
+  issuedInstructorTokens        InstructorCheckInToken[] @relation("InstructorTokenIssuer")
+  supportCasesAsCustomer        SupportCase[]            @relation("SupportCaseCustomer")
+  assignedSupportCases          SupportCase[]            @relation("SupportCaseAssignee")
+  supportCaseNotes              SupportCaseNote[]        @relation("SupportCaseNoteAuthor")
+  ownedBranches                 OwnerCabang[]
+  instructorFees                InstructorFee[]
+  createdSessionLedgers         SessionLedger[]          @relation("LedgerCreator")
+  createdOtherCosts             OtherCost[]              @relation("OtherCostCreator")
+  closedMonths                  MonthlyClose[]           @relation("MonthlyCloseUser")
+  requestedCorrections          CorrectionJournal[]      @relation("CorrectionRequester")
+  approvedCorrections           CorrectionJournal[]      @relation("CorrectionApprover")
+  requestedAdjustments          SessionAdjustRequest[]   @relation("AdjustRequester")
+  approvedAdjustments           SessionAdjustRequest[]   @relation("AdjustApprover")
+  instructorAvailabilities      InstructorAvailability[]
+  sharedPackages                PaketPelangganAnggota[]
+  notifications                 Notification[]
 
   @@index([role, status])
   @@map("user")
@@ -387,23 +387,23 @@ model PenugasanInstruktur {
 // ============================================================================
 
 model Paket {
-  id           String        @id @default(uuid()) @db.Char(36)
-  branchId     String?       @db.Char(36)
-  classTypeId  String?       @db.Char(36)
-  code         String        @unique @db.VarChar(32)
-  name         String        @db.VarChar(128)
-  sessionCount Int
-  validityDays Int
-  priceRp      Int
-  description  String?       @db.Text
-  status       PackageStatus @default(ACTIVE)
-  isMultiBranch Boolean      @default(false) @map("is_multi_branch")
-  isShareable  Boolean       @default(false) @map("is_shareable")
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id            String        @id @default(uuid()) @db.Char(36)
+  branchId      String?       @db.Char(36)
+  classTypeId   String?       @db.Char(36)
+  code          String        @unique @db.VarChar(32)
+  name          String        @db.VarChar(128)
+  sessionCount  Int
+  validityDays  Int
+  priceRp       Int
+  description   String?       @db.Text
+  status        PackageStatus @default(ACTIVE)
+  isMultiBranch Boolean       @default(false) @map("is_multi_branch")
+  isShareable   Boolean       @default(false) @map("is_shareable")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
-  branch           Cabang?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  classType        JenisKelas?      @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
+  branch           Cabang?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  classType        JenisKelas?        @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
   purchases        Pembelian[]
   customerPackages PaketPelanggan[]
   promotions       PackagePromotion[]
@@ -414,32 +414,32 @@ model Paket {
 }
 
 model Pembelian {
-  id               String         @id @default(uuid()) @db.Char(36)
-  invoiceNumber    String         @unique @db.VarChar(64)
-  userId           String         @db.Char(36)
-  branchId         String         @db.Char(36)
-  packageId        String         @db.Char(36)
-  voucherId        String?        @db.Char(36)
-  subtotalRp       Int
-  discountRp       Int            @default(0)
-  uniqueCode       Int?
-  totalAmountRp    Int
-  status           PurchaseStatus @default(PENDING)
-  paymentMethod    PaymentMethod  @default(BANK_TRANSFER)
-  paymentExpiresAt DateTime?
-  paidAt           DateTime?
-  verifiedById     String?        @db.Char(36)
-  verifiedAt       DateTime?
-  rejectionReason  String?        @db.Text
+  id                  String         @id @default(uuid()) @db.Char(36)
+  invoiceNumber       String         @unique @db.VarChar(64)
+  userId              String         @db.Char(36)
+  branchId            String         @db.Char(36)
+  packageId           String         @db.Char(36)
+  voucherId           String?        @db.Char(36)
+  subtotalRp          Int
+  discountRp          Int            @default(0)
+  uniqueCode          Int?
+  totalAmountRp       Int
+  status              PurchaseStatus @default(PENDING)
+  paymentMethod       PaymentMethod  @default(BANK_TRANSFER)
+  paymentExpiresAt    DateTime?
+  paidAt              DateTime?
+  verifiedById        String?        @db.Char(36)
+  verifiedAt          DateTime?
+  rejectionReason     String?        @db.Text
   // Penjualan manual di meja: staf pencatat (tidak boleh menyetujui catatannya sendiri) dan catatannya.
-  recordedById     String?        @db.Char(36)
-  recordNote       String?        @db.VarChar(255)
+  recordedById        String?        @db.Char(36)
+  recordNote          String?        @db.VarChar(255)
   /// Promosi paket yang berlaku saat pesanan dibuat (snapshot; diskonnya sudah termasuk dalam discountRp).
-  promotionId         String?     @db.Char(36)
-  promotionName       String?     @db.VarChar(80)
-  promotionDiscountRp Int         @default(0)
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  promotionId         String?        @db.Char(36)
+  promotionName       String?        @db.VarChar(80)
+  promotionDiscountRp Int            @default(0)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
   user            User             @relation(fields: [userId], references: [id], onDelete: Restrict)
   branch          Cabang           @relation(fields: [branchId], references: [id], onDelete: Restrict)
@@ -485,7 +485,7 @@ model MutasiBank {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
-  matchedPurchase   Pembelian?         @relation(fields: [matchedPurchaseId], references: [id], onDelete: SetNull)
+  matchedPurchase Pembelian? @relation(fields: [matchedPurchaseId], references: [id], onDelete: SetNull)
 
   @@index([transactionDate, amountRp])
   @@index([status])
@@ -508,9 +508,9 @@ model PaketPelanggan {
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
 
-  purchase       Pembelian?             @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
-  user           User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
-  package        Paket                  @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  purchase       Pembelian?              @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  package        Paket                   @relation(fields: [packageId], references: [id], onDelete: Restrict)
   bookings       PemesananKelas[]
   ledgers        SessionLedger[]
   adjustRequests SessionAdjustRequest[]
@@ -585,16 +585,16 @@ model SlotKelas {
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
-  branch                Cabang           @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  studio                Studio           @relation(fields: [studioId], references: [id], onDelete: Restrict)
-  room                  Ruangan?         @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  classType             JenisKelas       @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  instructor            User?            @relation("InstructorSlot", fields: [instructorId], references: [id], onDelete: SetNull)
-  bookings              PemesananKelas[]
-  instructorAttendance  KehadiranInstruktur?
+  branch                  Cabang                   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  studio                  Studio                   @relation(fields: [studioId], references: [id], onDelete: Restrict)
+  room                    Ruangan?                 @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  classType               JenisKelas               @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
+  instructor              User?                    @relation("InstructorSlot", fields: [instructorId], references: [id], onDelete: SetNull)
+  bookings                PemesananKelas[]
+  instructorAttendance    KehadiranInstruktur?
   instructorCheckInTokens InstructorCheckInToken[]
-  rescheduleSourceSlots UbahJadwal[]     @relation("SourceSlot")
-  rescheduleTargetSlots UbahJadwal[]     @relation("TargetSlot")
+  rescheduleSourceSlots   UbahJadwal[]             @relation("SourceSlot")
+  rescheduleTargetSlots   UbahJadwal[]             @relation("TargetSlot")
 
   @@index([branchId, startAt, status])
   @@index([instructorId, startAt])
@@ -678,17 +678,17 @@ model InstructorCheckInToken {
 
 /// Presensi instruktur per kelas (satu baris per slot). Dasar validasi honor instruktur di laporan finansial.
 model KehadiranInstruktur {
-  id           String        @id @default(uuid()) @db.Char(36)
-  classSlotId  String        @unique @db.Char(36)
-  instructorId String        @db.Char(36)
-  method       CheckInMethod @default(QR_SCAN)
-  checkedInAt  DateTime      @default(now())
-  recordedById String?       @db.Char(36)
-  notes        String?       @db.VarChar(255)
-  latitude     Decimal?      @db.Decimal(10, 7)
-  longitude    Decimal?      @db.Decimal(10, 7)
-  distanceMeters Int?
-  isWithinGeofence Boolean     @default(true)
+  id               String        @id @default(uuid()) @db.Char(36)
+  classSlotId      String        @unique @db.Char(36)
+  instructorId     String        @db.Char(36)
+  method           CheckInMethod @default(QR_SCAN)
+  checkedInAt      DateTime      @default(now())
+  recordedById     String?       @db.Char(36)
+  notes            String?       @db.VarChar(255)
+  latitude         Decimal?      @db.Decimal(10, 7)
+  longitude        Decimal?      @db.Decimal(10, 7)
+  distanceMeters   Int?
+  isWithinGeofence Boolean       @default(true)
 
   classSlot  SlotKelas @relation(fields: [classSlotId], references: [id], onDelete: Cascade)
   instructor User      @relation("InstructorAttendee", fields: [instructorId], references: [id], onDelete: Cascade)
@@ -758,8 +758,8 @@ model SessionLedger {
   createdById       String?             @db.Char(36)
   createdAt         DateTime            @default(now())
 
-  customerPackage   PaketPelanggan      @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
-  createdBy         User?               @relation("LedgerCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  customerPackage PaketPelanggan @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
+  createdBy       User?          @relation("LedgerCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([customerPackageId, createdAt])
   @@map("session_ledger")
@@ -771,8 +771,8 @@ model OwnerCabang {
   branchId  String   @db.Char(36)
   createdAt DateTime @default(now())
 
-  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  branch    Cabang   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  owner  User   @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  branch Cabang @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   @@unique([ownerId, branchId])
   @@index([branchId])
@@ -832,18 +832,18 @@ model ProjectionRate {
 }
 
 model OtherCost {
-  id          String   @id @default(uuid()) @db.Char(36)
-  branchId    String   @db.Char(36)
+  id          String    @id @default(uuid()) @db.Char(36)
+  branchId    String    @db.Char(36)
   // Bulan pengeluaran (YYYY-MM), diturunkan dari `incurredOn`; baris lama hanya punya ini.
-  period      String   @db.VarChar(7)
+  period      String    @db.VarChar(7)
   // Tanggal pengeluaran; kosong pada baris lama (dihitung pada tanggal 1 bulannya).
   incurredOn  DateTime? @db.Date
-  category    String   @default("OTHER") @db.VarChar(64)
-  description String   @db.Text
+  category    String    @default("OTHER") @db.VarChar(64)
+  description String    @db.Text
   amountRp    Int
-  createdById String?  @db.Char(36)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdById String?   @db.Char(36)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   branch    Cabang @relation(fields: [branchId], references: [id], onDelete: Restrict)
   createdBy User?  @relation("OtherCostCreator", fields: [createdById], references: [id], onDelete: SetNull)
@@ -878,20 +878,20 @@ model MonthlyClose {
 }
 
 model CorrectionJournal {
-  id            String           @id @default(uuid()) @db.Char(36)
-  branchId      String           @db.Char(36)
-  period        String           @db.VarChar(7)
-  targetPeriod  String           @db.VarChar(7)
-  amountRp      Int
-  reason        String           @db.Text
-  status        CorrectionStatus @default(PENDING)
-  requestedById String           @db.Char(36)
-  approvedById  String?          @db.Char(36)
-  approvedAt    DateTime?
+  id             String           @id @default(uuid()) @db.Char(36)
+  branchId       String           @db.Char(36)
+  period         String           @db.VarChar(7)
+  targetPeriod   String           @db.VarChar(7)
+  amountRp       Int
+  reason         String           @db.Text
+  status         CorrectionStatus @default(PENDING)
+  requestedById  String           @db.Char(36)
+  approvedById   String?          @db.Char(36)
+  approvedAt     DateTime?
   // Alasan keputusan (kontrak `ReasonCommand`) dan penjaga konkurensi optimistis.
-  decisionReason String?         @db.Text
-  version       Int              @default(1)
-  createdAt     DateTime         @default(now())
+  decisionReason String?          @db.Text
+  version        Int              @default(1)
+  createdAt      DateTime         @default(now())
 
   branch      Cabang @relation(fields: [branchId], references: [id], onDelete: Restrict)
   requestedBy User   @relation("CorrectionRequester", fields: [requestedById], references: [id], onDelete: Restrict)
@@ -1276,13 +1276,13 @@ model ModalPaketTerjual {
 /// persetujuan otomatis bila foto yang sama pernah dipakai pesanan lain.
 /// Tanpa relasi Prisma; tabel lama tidak berubah.
 model BuktiSidik {
-  proofId     String   @id @db.Char(36)
-  purchaseId  String   @db.Char(36)
-  sha256      String   @db.Char(64)
+  proofId    String    @id @db.Char(36)
+  purchaseId String    @db.Char(36)
+  sha256     String    @db.Char(64)
   /// COCOK, NOMINAL_TIDAK_DITEMUKAN, WAKTU_TIDAK_TERBACA, WAKTU_DI_LUAR_JENDELA, FOTO_DIPAKAI_ULANG, BUKAN_GAMBAR, GAGAL_BACA
-  hasil       String   @db.VarChar(32)
-  waktuBukti  DateTime?
-  createdAt   DateTime @default(now())
+  hasil      String    @db.VarChar(32)
+  waktuBukti DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([sha256])
   @@index([purchaseId])
@@ -1333,26 +1333,26 @@ model PaketMasaJual {
 /// Booking kursi teman: booking ini milik member pemilik paket, tetapi yang datang temannya.
 /// Tanpa relasi Prisma; tabel lama tidak berubah.
 model BookingTeman {
-  bookingId  String   @id @db.Char(36)
-  packageId  String   @db.Char(36)
-  namaTeman  String?  @db.VarChar(128)
-  createdAt  DateTime @default(now())
+  bookingId String   @id @db.Char(36)
+  packageId String   @db.Char(36)
+  namaTeman String?  @db.VarChar(128)
+  createdAt DateTime @default(now())
 
   @@map("booking_teman")
 }
 
 /// Anggota bersama yang diizinkan menggunakan sesi dari Paket Pelanggan (Family / Shared / Duet Package).
 model PaketPelangganAnggota {
-  id                String         @id @default(uuid()) @db.Char(36)
-  customerPackageId String         @map("customer_package_id") @db.Char(36)
-  userId            String         @map("user_id") @db.Char(36)
-  relationship      String?        @db.VarChar(32)
-  addedById         String         @map("added_by_id") @db.Char(36)
-  addedByRole       String         @default("ADMIN") @map("added_by_role") @db.VarChar(20)
-  createdAt         DateTime       @default(now()) @map("created_at")
+  id                String   @id @default(uuid()) @db.Char(36)
+  customerPackageId String   @map("customer_package_id") @db.Char(36)
+  userId            String   @map("user_id") @db.Char(36)
+  relationship      String?  @db.VarChar(32)
+  addedById         String   @map("added_by_id") @db.Char(36)
+  addedByRole       String   @default("ADMIN") @map("added_by_role") @db.VarChar(20)
+  createdAt         DateTime @default(now()) @map("created_at")
 
-  customerPackage   PaketPelanggan @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
-  user              User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  customerPackage PaketPelanggan @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
+  user            User           @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@unique([customerPackageId, userId])
   @@index([userId])
@@ -1364,20 +1364,20 @@ model PaketPelangganAnggota {
 /// Pembelian yang di-void berstatus CANCELLED (status lama) sehingga keluar dari omzet; tabel ini
 /// menyimpan alasan, pelaku, nilai, dan pemilik asal/tujuan. Tanpa relasi ke tabel lama.
 model PembelianKoreksi {
-  id              String   @id @db.Char(36)
-  purchaseId      String   @db.Char(36)
-  jenis           String   @db.VarChar(16)
-  kodeAlasan      String   @db.VarChar(32)
-  alasan          String   @db.VarChar(500)
-  actorId         String   @db.Char(36)
-  dariUserId      String?  @db.Char(36)
-  keUserId        String?  @db.Char(36)
-  branchId        String   @db.Char(36)
+  id              String    @id @db.Char(36)
+  purchaseId      String    @db.Char(36)
+  jenis           String    @db.VarChar(16)
+  kodeAlasan      String    @db.VarChar(32)
+  alasan          String    @db.VarChar(500)
+  actorId         String    @db.Char(36)
+  dariUserId      String?   @db.Char(36)
+  keUserId        String?   @db.Char(36)
+  branchId        String    @db.Char(36)
   nominalRp       Int
   paidAt          DateTime?
-  sisaSesiSebelum Int      @default(0)
-  sesiTerpakai    Int      @default(0)
-  createdAt       DateTime @default(now())
+  sisaSesiSebelum Int       @default(0)
+  sesiTerpakai    Int       @default(0)
+  createdAt       DateTime  @default(now())
 
   @@index([purchaseId])
   @@index([branchId, createdAt])
@@ -1581,17 +1581,34 @@ model TarifHonorBertingkat {
 /// nominal yang dibayar dan bukti transfer (satu bukti bisa untuk beberapa instruktur, `batchId` sama).
 /// Tabel tambahan tanpa relasi.
 model PembayaranHonor {
-  id          String   @id @db.Char(36)
-  batchId     String   @db.Char(36)
-  periode     String   @db.Char(7)
-  instructorId String  @db.Char(36)
-  jumlahRp    Int
-  buktiKey    String   @db.VarChar(200)
-  buktiMime   String   @db.VarChar(60)
-  dibayarOleh String?  @db.Char(36)
-  dibayarPada DateTime @default(now())
+  id           String   @id @db.Char(36)
+  batchId      String   @db.Char(36)
+  periode      String   @db.Char(7)
+  instructorId String   @db.Char(36)
+  jumlahRp     Int
+  buktiKey     String   @db.VarChar(200)
+  buktiMime    String   @db.VarChar(60)
+  dibayarOleh  String?  @db.Char(36)
+  dibayarPada  DateTime @default(now())
 
   @@unique([instructorId, periode])
   @@index([periode])
   @@map("pembayaran_honor")
+}
+
+/// Rincian pembayaran honor per cabang (30 November 2026): mengurangi kas payroll simpanan dan dana
+/// aktual cabang pada bulan `dibayarPada` (tanggal transfer, disimpan pukul 12.00 WIB).
+model PembayaranHonorCabang {
+  id                String   @id @db.Char(36)
+  pembayaranHonorId String   @db.Char(36)
+  periode           String   @db.Char(7)
+  instructorId      String   @db.Char(36)
+  branchId          String   @db.Char(36)
+  jumlahRp          Int
+  dibayarPada       DateTime
+
+  @@unique([pembayaranHonorId, branchId], map: "pembayaran_honor_cabang_bayar_cabang_key")
+  @@index([dibayarPada, branchId])
+  @@index([periode])
+  @@map("pembayaran_honor_cabang")
 }

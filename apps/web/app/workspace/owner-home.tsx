@@ -314,11 +314,11 @@ export function OwnerHome({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <KartuAngka
-                label="Payroll instruktur (dibayar)"
+                label="Payroll instruktur bulan ini"
                 nilai={ringkasan.total.payrollRp}
                 catatan={`${
                   ringkasan.kasPayroll?.berlaku
-                    ? 'Dibayar dari kas payroll simpanan · tidak mengurangi laba'
+                    ? 'Honor kelas bulan ini · dibayar dari kas payroll simpanan saat dicatat ditransfer · tidak mengurangi laba'
                     : 'Tidak mengurangi laba'
                 } · ${ringkasan.total.kelasSelesai} kelas selesai${
                   ringkasan.total.koreksiPayrollRp
@@ -374,8 +374,8 @@ export function OwnerHome({
                 </table>
               </div>
               <p className="m-0 text-sm text-dd-muted">
-                Dana aktual = omzet + penjualan minuman − pengeluaran bulan ini (modal dan honor instruktur
-                tidak dikurangkan). Cocokkan dengan mutasi rekening cabang; bagian tunai tidak muncul di mutasi.
+                Dana aktual = omzet + penjualan minuman − pengeluaran − honor instruktur yang ditransfer bulan ini
+                (modal tidak dikurangkan). Cocokkan dengan mutasi rekening cabang; bagian tunai tidak muncul di mutasi.
               </p>
             </section>
 

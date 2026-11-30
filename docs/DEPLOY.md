@@ -586,6 +586,28 @@ CREATE TABLE `pembayaran_honor` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+`pembayaran_honor_cabang` (rincian transfer honor per cabang, 30 November 2026). Dibuat bersamaan dengan
+baris `pembayaran_honor` dalam satu transaksi. Jumlahnya mengurangi Kas payroll simpanan dan Dana aktual
+cabang pada bulan tanggal transfer; Laba tidak berubah. Tabel `pembayaran_honor` tidak diubah. Tanpa
+tabel ini ringkasan Owner tetap jalan seperti sebelumnya dan pencatatan transfer baru ditolak (503).
+Jalankan SQL ini sebelum image baru dipasang. Rollback: `DROP TABLE pembayaran_honor_cabang;`.
+
+```sql
+CREATE TABLE `pembayaran_honor_cabang` (
+    `id` CHAR(36) NOT NULL,
+    `pembayaranHonorId` CHAR(36) NOT NULL,
+    `periode` CHAR(7) NOT NULL,
+    `instructorId` CHAR(36) NOT NULL,
+    `branchId` CHAR(36) NOT NULL,
+    `jumlahRp` INTEGER NOT NULL,
+    `dibayarPada` DATETIME(3) NOT NULL,
+    UNIQUE INDEX `pembayaran_honor_cabang_bayar_cabang_key`(`pembayaranHonorId`, `branchId`),
+    INDEX `pembayaran_honor_cabang_dibayarPada_branchId_idx`(`dibayarPada`, `branchId`),
+    INDEX `pembayaran_honor_cabang_periode_idx`(`periode`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

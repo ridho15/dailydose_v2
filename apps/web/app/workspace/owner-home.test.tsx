@@ -142,6 +142,7 @@ describe('OwnerHome', () => {
           keluarPayrollRp: 1_000_000,
           keluarBalikRp: 0,
           saldoAkhirRp: 18_520_000,
+          honorTerhutangRp: 3_250_000,
         },
         {
           branchId: 'mk',
@@ -151,6 +152,7 @@ describe('OwnerHome', () => {
           keluarPayrollRp: 1_000_000,
           keluarBalikRp: 0,
           saldoAkhirRp: 22_460_000,
+          honorTerhutangRp: 0,
         },
       ],
       total: {
@@ -158,6 +160,7 @@ describe('OwnerHome', () => {
         masukRp: 42_980_000,
         keluarPayrollRp: 2_000_000,
         keluarBalikRp: 0,
+        honorTerhutangRp: 3_250_000,
         saldoAkhirRp: 40_980_000,
       },
     };
@@ -172,13 +175,20 @@ describe('OwnerHome', () => {
     const modal = (await screen.findByText('Modal paket terjual', { selector: 'p' })).parentElement!;
     expect(within(modal).getByText('Rp 73.250.000')).toBeVisible();
     expect(within(modal).getByText('877 sesi terjual x modal per sesi')).toBeVisible();
-    expect(screen.getByText(/Dibayar dari kas payroll simpanan · tidak mengurangi laba/)).toBeVisible();
+    expect(screen.getByText('Payroll instruktur bulan ini', { selector: 'p' })).toBeVisible();
+    expect(screen.queryByText('Payroll instruktur (dibayar)')).toBeNull();
+    expect(screen.getByText(/dibayar dari kas payroll simpanan saat dicatat ditransfer · tidak mengurangi laba/)).toBeVisible();
     const kas = screen.getByText('Kas payroll simpanan', { selector: 'p' }).parentElement!;
     expect(within(kas).getByText('Rp 40.980.000')).toBeVisible();
-    expect(within(kas).getByText(/Saldo awal Rp 0 · masuk Rp 42.980.000 · keluar Rp 2.000.000/)).toBeVisible();
+    expect(within(kas).getByText(/Saldo awal Rp 0 · masuk Rp 42.980.000 · honor ditransfer Rp 2.000.000/)).toBeVisible();
     const tabel = screen.getByRole('heading', { name: 'Kas payroll simpanan' }).closest('section')!;
     expect(within(tabel).getByRole('rowheader', { name: 'Muara Karang' })).toBeVisible();
     expect(within(tabel).getByText('Rp 22.460.000')).toBeVisible();
+    expect(within(tabel).getByRole('columnheader', { name: 'Honor ditransfer' })).toBeVisible();
+    expect(within(tabel).queryByRole('columnheader', { name: 'Keluar (payroll)' })).toBeNull();
+    expect(within(tabel).getByRole('columnheader', { name: 'Honor terhutang belum ditransfer' })).toBeVisible();
+    const gg = within(tabel).getByRole('rowheader', { name: 'Green Garden' }).closest('tr')!;
+    expect(within(gg).getAllByRole('cell').at(-1)).toHaveTextContent('Rp 3.250.000');
     expect(screen.queryByText(/sesi terpakai/)).toBeNull();
   });
 
@@ -246,6 +256,7 @@ describe('OwnerHome', () => {
     expect(within(baris[1]!).getByText('tunai Rp 7.500.000')).toBeInTheDocument();
     expect(within(baris[2]!).getByText('Rp 3.000.000')).toBeInTheDocument();
     expect(screen.getByText(/bagian tunai tidak muncul di mutasi/)).toBeInTheDocument();
+    expect(screen.getByText(/− honor instruktur yang ditransfer bulan ini/)).toBeInTheDocument();
   });
 
   it('memuat bulan lain saat dipilih dan menampilkan pengeluaran per kategori', async () => {

@@ -63,6 +63,13 @@ export interface BarisTransfer {
   belumTerverifikasiRp: number;
   kelasBelumTerverifikasi: number;
   rekening: RekeningInstruktur | null;
+  /**
+   * Rincian `totalRp` per cabang (kelas terverifikasi + koreksi jam cabang itu), dipakai saat transfer
+   * dicatat untuk mengurangi kas payroll dan dana aktual cabang. Koreksi tanpa cabang masuk ke cabang
+   * dengan honor terbesar; bila instruktur tidak punya cabang sama sekali, jumlah rincian bisa kurang
+   * dari `totalRp` dan pencatatan transfernya ditolak.
+   */
+  perCabang: { branchId: string; jumlahRp: number }[];
 }
 
 export interface RingkasanTransfer {
@@ -152,7 +159,7 @@ export class TransferHonorService {
       // Koreksi dibuat setelah kelasnya berlangsung, jadi tidak mungkin lebih awal dari rentang.
       this.db.auditLog.findMany({
         where: { action: AKSI_KOREKSI_JAM, createdAt: { gte: range.fromDate } },
-        select: { detail: true, targetUserId: true },
+        select: { detail: true, targetUserId: true, branchId: true },
       }),
       this.db.user.findMany({
         where: { role: 'INSTRUCTOR', status: 'ACTIVE' },
@@ -163,7 +170,14 @@ export class TransferHonorService {
 
     const honor = await siapkanHonorBertingkat(this.db, fees, slots);
     const tarif = sortFeesNewestFirst(honor.fees);
-    const per = new Map<string, Omit<BarisTransfer, 'nama' | 'rekening' | 'totalRp'>>();
+    const per = new Map<string, Omit<BarisTransfer, 'nama' | 'rekening' | 'totalRp' | 'perCabang'>>();
+    const cabangPer = new Map<string, Map<string, number>>();
+    const tanpaCabang = new Map<string, number>();
+    const tambahCabang = (instructorId: string, branchId: string, rp: number) => {
+      const m = cabangPer.get(instructorId) ?? new Map<string, number>();
+      m.set(branchId, (m.get(branchId) ?? 0) + rp);
+      cabangPer.set(instructorId, m);
+    };
     const ambil = (instructorId: string) => {
       let b = per.get(instructorId);
       if (!b) {
@@ -187,6 +201,7 @@ export class TransferHonorService {
       if (presensiMilikInstruktur(s, s.instructorId)) {
         b.terverifikasiRp += feeRp;
         b.kelasTerverifikasi += 1;
+        tambahCabang(s.instructorId, s.branchId, feeRp);
       } else {
         b.belumTerverifikasiRp += feeRp;
         b.kelasBelumTerverifikasi += 1;
@@ -199,6 +214,14 @@ export class TransferHonorService {
       const mulai = new Date(d.classStartAt);
       if (mulai < range.fromDate || mulai >= range.untilExclusive) continue;
       ambil(instructorId).koreksiRp += d.amountRp;
+      if (k.branchId) tambahCabang(instructorId, k.branchId, d.amountRp);
+      else tanpaCabang.set(instructorId, (tanpaCabang.get(instructorId) ?? 0) + d.amountRp);
+    }
+    for (const [instructorId, rp] of tanpaCabang) {
+      const m = cabangPer.get(instructorId);
+      if (!m?.size) continue;
+      const [terbesar] = [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]!;
+      m.set(terbesar, m.get(terbesar)! + rp);
     }
 
     // Instruktur aktif tetap tampil walau belum berhonor, supaya rekeningnya bisa diisi lebih dulu.
@@ -221,6 +244,10 @@ export class TransferHonorService {
           ...b,
           nama: nama.get(b.instructorId) ?? 'Instruktur',
           totalRp: b.terverifikasiRp + b.koreksiRp,
+          perCabang: [...(cabangPer.get(b.instructorId) ?? [])]
+            .filter(([, jumlahRp]) => jumlahRp !== 0)
+            .map(([branchId, jumlahRp]) => ({ branchId, jumlahRp }))
+            .sort((x, y) => x.branchId.localeCompare(y.branchId)),
           rekening: r
             ? {
                 bankName: r.bankName,

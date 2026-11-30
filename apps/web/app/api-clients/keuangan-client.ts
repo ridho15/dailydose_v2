@@ -21,7 +21,9 @@ export interface AngkaCabang {
   /** Sesi tanpa modal per sesi yang cocok (dihitung Rp0). */
   sesiTanpaModal: number;
   profitRp: number;
-  /** Omzet + penjualan minuman − pengeluaran bulan ini; dicocokkan dengan mutasi rekening. */
+  /** Honor instruktur dengan tanggal transfer di bulan ini (mengurangi dana aktual, tidak laba). */
+  honorDitransferRp?: number;
+  /** Omzet + penjualan minuman − pengeluaran − honor ditransfer bulan ini; dicocokkan dengan mutasi rekening. */
   danaAktualRp?: number;
   /** Bagian omzet yang dibayar tunai (tidak ada di mutasi rekening). */
   omsetTunaiRp?: number;
@@ -38,9 +40,12 @@ export interface KasPayrollCabang {
   branchName: string;
   saldoAwalRp: number;
   masukRp: number;
+  /** Honor yang ditransfer bulan ini (menurut tanggal transfer). */
   keluarPayrollRp: number;
   keluarBalikRp: number;
   saldoAkhirRp: number;
+  /** Honor bulan ini yang belum ditransfer; tidak ada di server lama. */
+  honorTerhutangRp?: number;
 }
 
 export interface KasPayrollSimpanan {
@@ -204,6 +209,8 @@ export interface StatusHonorBulan {
   }>;
   totalHonorRp: number;
   totalDibayarRp: number;
+  /** Transfer lama tanpa rincian per cabang: tidak mengurangi kas payroll dan dana aktual. */
+  tanpaRincian?: number;
 }
 
 /** Alamat bukti transfer honor (dibuka di tab baru; server memeriksa izin). */
@@ -229,7 +236,13 @@ export interface KeuanganClient {
   /** Status pembayaran honor satu bulan (YYYY-MM) per instruktur. */
   statusPembayaranHonor?(period: string): Promise<StatusHonorBulan>;
   /** Catat transfer honor untuk instruktur terpilih dengan satu bukti transfer (wajib). */
-  catatPembayaranHonor?(input: { period: string; instructorIds: string[]; bukti: File }): Promise<{
+  catatPembayaranHonor?(input: {
+    period: string;
+    instructorIds: string[];
+    bukti: File;
+    /** YYYY-MM-DD (WIB). */
+    tanggalTransfer: string;
+  }): Promise<{
     dibayar: number;
     totalRp: number;
   }>;
@@ -319,11 +332,13 @@ export const browserKeuanganClient: KeuanganClient = {
     const form = new FormData();
     form.set('period', input.period);
     form.set('instructorIds', input.instructorIds.join(','));
+    form.set('tanggalTransfer', input.tanggalTransfer);
     form.set('bukti', input.bukti);
     return apiFetch('/instructor-payouts', {
       method: 'POST',
       body: form,
       idempotent: true,
+      signal: AbortSignal.timeout(BATAS_WAKTU_CATAT_HONOR_MS),
       label: 'Mencatat transfer honor…',
     });
   },
@@ -417,6 +432,38 @@ export const browserKeuanganClient: KeuanganClient = {
     });
   },
 };
+
+const BATAS_WAKTU_CATAT_HONOR_MS = 60_000;
+
+/**
+ * Pesan galat pencatatan / status transfer honor: sebab dan langkah perbaikan untuk setiap
+ * kemungkinan (422 tanggal, 409 ditolak, 503 tabel, 401, 403, 404, 500, batas waktu).
+ */
+export function pembayaranHonorFailure(error: unknown, fallback: string): string {
+  if (error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError'))
+    return 'Server tidak menjawab dalam 60 detik. Muat ulang daftar untuk melihat apakah transfer sudah tercatat sebelum mencoba lagi.';
+  if (!(error instanceof ApiError))
+    return 'Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.';
+  const data = error.data as { error?: { code?: string }; code?: string; issues?: Array<{ field?: string; issue?: string }> } | null;
+  const code = data?.error?.code ?? data?.code ?? error.code;
+  const issues = data?.issues ?? [];
+  const tanggal = issues.find((i) => i.field === 'tanggalTransfer')?.issue;
+  if (tanggal === 'FUTURE') return 'Tanggal transfer tidak boleh setelah hari ini. Pilih tanggal transfer yang sebenarnya.';
+  if (tanggal === 'BEFORE_PERIOD') return 'Tanggal transfer tidak boleh sebelum tanggal 1 bulan honor. Periksa bulan honor atau tanggal transfernya.';
+  if (tanggal) return 'Tanggal transfer tidak valid. Pilih tanggal dari kalender.';
+  if (code === 'PAYOUT_REJECTED') {
+    if (issues.some((i) => i.issue === 'NO_BRANCH'))
+      return 'Honor sebagian instruktur tidak punya cabang (hanya koreksi jam tanpa kelas), jadi tidak bisa dibebankan ke kas cabang. Hapus centangnya atau minta manager mencatat koreksi pada kelas cabangnya.';
+    return 'Sebagian instruktur sudah tercatat dibayar atau honornya Rp0. Muat ulang lalu pilih lagi.';
+  }
+  if (code === 'PAYOUT_UNAVAILABLE')
+    return 'Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor atau pembayaran_honor_cabang belum dibuat). Hubungi pengembang untuk menjalankan SQL di docs/DEPLOY.md.';
+  if (error.status === 401) return 'Sesi Anda berakhir. Masuk lagi, lalu ulangi pencatatan.';
+  if (error.status === 403) return 'Akun Anda tidak berwenang mencatat transfer honor. Minta Super Owner atau Finance melakukannya.';
+  if (error.status === 404) return 'Fitur status pembayaran honor belum ada di server ini. Minta pengembang memasang versi terbaru.';
+  if (error.status >= 500) return 'Server sedang bermasalah dan transfer belum tercatat. Coba lagi beberapa menit lagi; bila berulang, hubungi pengembang.';
+  return keuanganFailure(error, fallback);
+}
 
 /** Pesan galat yang bisa dipahami staf. */
 /** Alamat untuk membuka nota satu pengeluaran (tab baru, sesi staf yang sama). */

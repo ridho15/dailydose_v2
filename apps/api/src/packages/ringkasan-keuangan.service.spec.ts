@@ -1,3 +1,4 @@
+import * as tabelOpsional from '../foundation/tabel-opsional';
 import { PolicyService } from '../identity/policy.service';
 import { RingkasanKeuanganService } from './ringkasan-keuangan.service';
 
@@ -254,15 +255,119 @@ describe('RingkasanKeuanganService.ringkasanBulanan', () => {
     expect(db.pemesananKelas.findMany).not.toHaveBeenCalled();
     const kas = hasil.kasPayroll.cabang.find((c) => c.branchId === 'gg')!;
     expect(hasil.kasPayroll.berlaku).toBe(true);
-    // Saldo awal Desember = November: masuk 500.000 − payroll 400.000.
+    // Honor belum dicatat ditransfer: kas tidak berkurang, honornya tampil sebagai terhutang.
+    // Saldo awal Desember = masuk November 500.000 − honor ditransfer November 0.
     expect(kas).toEqual({
       branchId: 'gg',
       branchName: 'Green Garden',
-      saldoAwalRp: 100_000,
+      saldoAwalRp: 500_000,
       masukRp: 500_000,
-      keluarPayrollRp: 400_000,
+      keluarPayrollRp: 0,
       keluarBalikRp: 0,
-      saldoAkhirRp: 200_000,
+      saldoAkhirRp: 1_000_000,
+      honorTerhutangRp: 400_000,
+    });
+    expect(gg.honorDitransferRp).toBe(0);
+    expect(gg.danaAktualRp).toBe(2_000_000 - gg.pengeluaranRp);
+  });
+
+  describe('honor yang dicatat ditransfer (pembayaran_honor_cabang)', () => {
+    // Honor November: GG 300.000 + MK 100.000 ditransfer 30 Nov, GG 50.000 ditransfer 1 Des 12.00 WIB.
+    // Honor Oktober GG 70.000 ditransfer 5 Nov: masuk kas November, bukan pengurang honor terhutang November.
+    const rincianUji = [
+      { pembayaranHonorId: 'p1', periode: '2026-11', branchId: 'gg', jumlahRp: 300_000, dibayarPada: new Date('2026-11-30T05:00:00Z') },
+      { pembayaranHonorId: 'p1', periode: '2026-11', branchId: 'mk', jumlahRp: 100_000, dibayarPada: new Date('2026-11-30T05:00:00Z') },
+      { pembayaranHonorId: 'p2', periode: '2026-11', branchId: 'gg', jumlahRp: 50_000, dibayarPada: new Date('2026-12-01T05:00:00Z') },
+      { pembayaranHonorId: 'p0', periode: '2026-10', branchId: 'gg', jumlahRp: 70_000, dibayarPada: new Date('2026-11-05T05:00:00Z') },
+    ];
+    const pasangRincian = (db: Record<string, unknown>, rincian: typeof rincianUji) => {
+      db.pembayaranHonorCabang = {
+        findMany: jest.fn(async ({ where }: { where: { branchId: { in: string[] }; periode?: string; dibayarPada?: { gte: Date; lt: Date } } }) =>
+          rincian.filter(
+            (r) =>
+              where.branchId.in.includes(r.branchId) &&
+              (where.periode === undefined || r.periode === where.periode) &&
+              (!where.dibayarPada || (r.dibayarPada >= where.dibayarPada.gte && r.dibayarPada < where.dibayarPada.lt)),
+          ),
+        ),
+      };
+    };
+    let spy: jest.SpyInstance;
+    beforeEach(() => {
+      spy = jest.spyOn(tabelOpsional, 'tabelOpsionalAda').mockResolvedValue(true);
+    });
+    afterEach(() => spy.mockRestore());
+
+    it('November: dana aktual dan kas payroll berkurang persis sebesar honor yang ditransfer; laba sama persis', async () => {
+      const sebelum = setup();
+      pasangRincian(sebelum.db, []);
+      const sesudah = setup();
+      pasangRincian(sesudah.db, rincianUji);
+      const a = await sebelum.service.ringkasanBulanan(superOwner, { period: '2026-11' }, NOW);
+      const b = await sesudah.service.ringkasanBulanan(superOwner, { period: '2026-11' }, NOW);
+
+      const ditransfer: Record<string, number> = { gg: 300_000 + 70_000, mk: 100_000 };
+      for (const id of ['gg', 'mk']) {
+        const x = a.cabang.find((c) => c.branchId === id)!;
+        const y = b.cabang.find((c) => c.branchId === id)!;
+        // Kontrol negatif: laba, payroll, dan modal tidak bergerak sedikit pun.
+        expect(y.profitRp).toBe(x.profitRp);
+        expect(y.payrollRp).toBe(x.payrollRp);
+        expect(y.modalSesiRp).toBe(x.modalSesiRp);
+        expect(x.honorDitransferRp).toBe(0);
+        expect(y.honorDitransferRp).toBe(ditransfer[id]);
+        expect(x.danaAktualRp - y.danaAktualRp).toBe(ditransfer[id]);
+        const kx = a.kasPayroll.cabang.find((c) => c.branchId === id)!;
+        const ky = b.kasPayroll.cabang.find((c) => c.branchId === id)!;
+        expect(kx.keluarPayrollRp).toBe(0);
+        expect(ky.keluarPayrollRp).toBe(ditransfer[id]);
+        expect(kx.saldoAkhirRp - ky.saldoAkhirRp).toBe(ditransfer[id]);
+      }
+      expect(b.total.profitRp).toBe(a.total.profitRp);
+      expect(b.total.honorDitransferRp).toBe(470_000);
+      expect(a.total.danaAktualRp - b.total.danaAktualRp).toBe(470_000);
+      expect(b.kasPayroll.total.keluarPayrollRp).toBe(470_000);
+      // Transfer 1 Des (honor November) tidak masuk November.
+      expect(b.cabang.find((c) => c.branchId === 'gg')!.honorDitransferRp).not.toBe(300_000 + 70_000 + 50_000);
+      // Terhutang November = payroll November − transfer untuk honor November (termasuk yang 1 Des); honor Oktober tidak ikut.
+      const gg = b.cabang.find((c) => c.branchId === 'gg')!;
+      const mk = b.cabang.find((c) => c.branchId === 'mk')!;
+      expect(b.kasPayroll.cabang.find((c) => c.branchId === 'gg')!.honorTerhutangRp).toBe(gg.payrollRp - 350_000);
+      expect(b.kasPayroll.cabang.find((c) => c.branchId === 'mk')!.honorTerhutangRp).toBe(mk.payrollRp - 100_000);
+    });
+
+    it('Desember: transfer bertanggal Desember masuk Desember; saldo awal memakai honor yang ditransfer November', async () => {
+      const { db, service } = setup();
+      pasangRincian(db, rincianUji);
+      const nov = await service.ringkasanBulanan(superOwner, { period: '2026-11' }, NOW);
+      const des = await service.ringkasanBulanan(superOwner, { period: '2026-12' }, NOW);
+      const kasNov = nov.kasPayroll.cabang.find((c) => c.branchId === 'gg')!;
+      const kasDes = des.kasPayroll.cabang.find((c) => c.branchId === 'gg')!;
+      expect(des.cabang.find((c) => c.branchId === 'gg')!.honorDitransferRp).toBe(50_000);
+      expect(kasDes.keluarPayrollRp).toBe(50_000);
+      expect(kasDes.saldoAwalRp).toBe(kasNov.saldoAkhirRp);
+      expect(kasDes.saldoAwalRp).toBe(kasNov.masukRp - 370_000 - kasNov.keluarBalikRp);
+    });
+
+    it('Owner satu cabang hanya menjumlah transfer cabangnya', async () => {
+      const { db, service } = setup();
+      pasangRincian(db, rincianUji);
+      db.cabang.findMany.mockResolvedValue([{ id: 'mk', name: 'Muara Karang', monthlyTargetRp: null }]);
+      const owner = { ...(superOwner as object), roles: [{ role: 'OWNER', branchId: 'mk' }], capabilities: ['finance:read'], branchIds: ['mk'] } as never;
+      const r = await service.ringkasanBulanan(owner, { period: '2026-11' }, NOW);
+      expect(r.total.honorDitransferRp).toBe(100_000);
+      const where = ((db as any).pembayaranHonorCabang.findMany.mock.calls[0][0] as { where: { branchId: { in: string[] } } }).where;
+      expect(where.branchId.in).toEqual(['mk']);
+    });
+
+    it('tabel rincian belum dibuat: angka sama seperti sebelum fitur ini', async () => {
+      spy.mockResolvedValue(false);
+      const { db, service } = setup();
+      pasangRincian(db, rincianUji);
+      const r = await service.ringkasanBulanan(superOwner, { period: '2026-11' }, NOW);
+      expect(r.total.honorDitransferRp).toBe(0);
+      expect(r.kasPayroll.total.keluarPayrollRp).toBe(0);
+      expect((db as any).pembayaranHonorCabang.findMany).not.toHaveBeenCalled();
     });
   });
 });

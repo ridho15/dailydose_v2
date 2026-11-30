@@ -226,6 +226,41 @@ describe('TransferHonorService', () => {
     expect(r.tanpaRekening).toBe(1);
   });
 
+  it('merinci honor per cabang; jumlah rincian sama persis dengan totalRp', async () => {
+    const { db, service } = setup();
+    const slotLama = await db.slotKelas.findMany();
+    db.slotKelas.findMany.mockResolvedValueOnce([
+      ...slotLama,
+      // Anna juga mengajar satu kelas di cabang mk (tarif bawaan karena tarif mk untuk Anna belum ada).
+      {
+        instructorId: 'anna',
+        branchId: 'mk',
+        classTypeId: 'grp',
+        ...jam('2026-10-10T01:00:00Z'),
+        instructorFeeRp: null,
+        isManualFee: false,
+        instructorAttendance: { id: 'a3', instructorId: 'anna' },
+      },
+    ]);
+    db.auditLog.findMany.mockResolvedValueOnce([
+      // Koreksi bercabang masuk ke cabangnya; koreksi tanpa cabang masuk ke cabang dengan honor terbesar.
+      { targetUserId: 'anna', branchId: 'mk', detail: { after: { instructorId: 'anna', classStartAt: '2026-10-10T01:00:00.000Z', amountRp: -50_000 } } },
+      { targetUserId: 'anna', branchId: null, detail: { after: { instructorId: 'anna', classStartAt: '2026-10-07T01:00:00.000Z', amountRp: 30_000 } } },
+      // Citra hanya punya koreksi tanpa cabang di luar kelasnya: tetap ke cabang kelasnya (gg).
+      { targetUserId: 'citra', branchId: null, detail: { after: { instructorId: 'citra', classStartAt: '2026-10-09T01:00:00.000Z', amountRp: 25_000 } } },
+    ] as never);
+    const r = await service.ringkasan(finance, {}, new Date('2026-10-29T03:00:00Z'));
+
+    const anna = r.baris.find((b) => b.instructorId === 'anna')!;
+    const mk = anna.perCabang.find((c) => c.branchId === 'mk')!.jumlahRp;
+    expect(anna.perCabang.find((c) => c.branchId === 'gg')!.jumlahRp).toBe(400_000 + 30_000);
+    expect(mk).toBe(anna.terverifikasiRp - 400_000 - 50_000);
+    for (const b of r.baris) expect(b.perCabang.reduce((s, c) => s + c.jumlahRp, 0)).toBe(b.totalRp);
+    expect(r.baris.find((b) => b.instructorId === 'citra')!.perCabang).toEqual([{ branchId: 'gg', jumlahRp: 175_000 + 25_000 }]);
+    // Instruktur tanpa honor tidak punya rincian.
+    expect(r.baris.find((b) => b.instructorId === 'dewi')!.perCabang).toEqual([]);
+  });
+
   it('menolak tanpa izin ekspor keuangan', async () => {
     const { service } = setup();
     const admin = { ...(finance as object), capabilities: ['expense:create'] } as never;

@@ -38,9 +38,16 @@ export interface StatusHonorBulan {
     pembayaran: { id: string; jumlahRp: number; dibayarPada: string; batchId: string } | null;
     /** Honor sekarang dikurangi yang sudah dibayar (mis. ada koreksi jam setelah transfer). */
     selisihRp: number;
+    /** Rincian honor per cabang menurut hitungan sekarang; disimpan saat transfer dicatat. */
+    perCabang: { branchId: string; jumlahRp: number }[];
   }>;
   totalHonorRp: number;
   totalDibayarRp: number;
+  /**
+   * Transfer yang dicatat sebelum rincian per cabang ada (tabel pembayaran_honor_cabang): tidak ikut
+   * mengurangi kas payroll dan dana aktual cabang.
+   */
+  tanpaRincian: number;
 }
 
 function periodeSah(periode: unknown, now: Date): string {
@@ -51,6 +58,26 @@ function periodeSah(periode: unknown, now: Date): string {
   if (p > bulanIni)
     throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [{ field: 'period', issue: 'FUTURE' }]);
   return p;
+}
+
+const tanggalWib = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(d);
+
+/**
+ * Tanggal transfer (YYYY-MM-DD, WIB): bawaan hari ini, tidak boleh di masa depan atau sebelum tanggal 1
+ * bulan honor. Disimpan sebagai pukul 12.00 WIB (05.00 UTC) supaya tanggal UTC-nya sama dengan tanggal
+ * WIB: batas bulan laporan keuangan memakai tengah malam UTC (finance-range.ts).
+ */
+export function tanggalTransferSah(nilai: unknown, periode: string, now: Date): Date {
+  const hariIni = tanggalWib(now);
+  const t = nilai === undefined || nilai === null || nilai === '' ? hariIni : typeof nilai === 'string' ? nilai.trim() : '';
+  const salah = (issue: string) =>
+    new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [{ field: 'tanggalTransfer', issue }]);
+  const d = new Date(`${t}T05:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== t)
+    throw salah('INVALID');
+  if (t > hariIni) throw salah('FUTURE');
+  if (t < `${periode}-01`) throw salah('BEFORE_PERIOD');
+  return d;
 }
 
 function rentangBulan(periode: string) {
@@ -79,12 +106,21 @@ export class PembayaranHonorService {
     return typeof this.db.pembayaranHonor?.findMany === 'function' && (await tabelOpsionalAda(this.db, 'pembayaran_honor'));
   }
 
+  /** Pencatatan baru butuh tabel rincian per cabang juga: tanpa itu kas dan dana aktual tidak berkurang. */
+  private async rincianSiap() {
+    return (
+      typeof this.db.pembayaranHonorCabang?.findMany === 'function' &&
+      (await tabelOpsionalAda(this.db, 'pembayaran_honor_cabang'))
+    );
+  }
+
   async status(principal: SessionPrincipal, input: { period?: string }, now = new Date()): Promise<StatusHonorBulan> {
     this.policy.requireCapability(principal.capabilities, CAP_TRANSFER_HONOR);
     const periode = periodeSah(input.period, now);
     const ringkasan = await this.transfer.ringkasan(principal, rentangBulan(periode), now);
-    const siap = await this.tabelSiap();
-    const dibayar = siap
+    const adaTabel = await this.tabelSiap();
+    const siap = adaTabel && (await this.rincianSiap());
+    const dibayar = adaTabel
       ? await bacaOpsional(
           'pembayaran_honor',
           () => this.db.pembayaranHonor.findMany({ where: { periode } }),
@@ -106,14 +142,30 @@ export class PembayaranHonorService {
             ? { id: d.id, jumlahRp: d.jumlahRp, dibayarPada: d.dibayarPada.toISOString(), batchId: d.batchId }
             : null,
           selisihRp: d ? b.totalRp - d.jumlahRp : 0,
+          perCabang: b.perCabang ?? [],
         };
       });
+    let tanpaRincian = 0;
+    if (siap && dibayar.length) {
+      const ada = await bacaOpsional(
+        'pembayaran_honor_cabang',
+        () =>
+          this.db.pembayaranHonorCabang.findMany({
+            where: { pembayaranHonorId: { in: dibayar.map((d) => d.id) } },
+            select: { pembayaranHonorId: true },
+          }),
+        [] as Array<{ pembayaranHonorId: string }>,
+      );
+      const punya = new Set(ada.map((r) => r.pembayaranHonorId));
+      tanpaRincian = dibayar.filter((d) => !punya.has(d.id)).length;
+    }
     return {
       periode,
       siap,
       baris,
       totalHonorRp: baris.reduce((s, b) => s + b.honorRp, 0),
       totalDibayarRp: baris.reduce((s, b) => s + (b.pembayaran?.jumlahRp ?? 0), 0),
+      tanpaRincian,
     };
   }
 
@@ -123,7 +175,7 @@ export class PembayaranHonorService {
    */
   async catat(
     principal: SessionPrincipal,
-    input: { period?: string; instructorIds?: string | string[] },
+    input: { period?: string; instructorIds?: string | string[]; tanggalTransfer?: string },
     berkas: BerkasNota,
     now = new Date(),
   ) {
@@ -134,8 +186,9 @@ export class PembayaranHonorService {
       .filter(Boolean))];
     if (ids.length === 0)
       throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [{ field: 'instructorIds', issue: 'REQUIRED' }]);
+    const dibayarPada = tanggalTransferSah(input.tanggalTransfer, periode, now);
     const bukti = periksaNota(berkas);
-    if (!(await this.tabelSiap())) throw new ApiProblem('PAYOUT_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE);
+    if (!(await this.tabelSiap()) || !(await this.rincianSiap())) throw new ApiProblem('PAYOUT_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE);
     if (!this.storage) throw new ApiProblem('STORAGE_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE, true);
 
     const status = await this.status(principal, { period: periode }, now);
@@ -145,6 +198,8 @@ export class PembayaranHonorService {
       const b = per.get(id);
       if (!b || b.honorRp <= 0) masalah.push({ field: id, issue: 'NO_HONOR' });
       else if (b.status === 'DIBAYAR') masalah.push({ field: id, issue: 'ALREADY_PAID' });
+      // Honor tanpa cabang (hanya koreksi tanpa cabang) tidak bisa dibebankan ke kas cabang mana pun.
+      else if (b.perCabang.reduce((s, c) => s + c.jumlahRp, 0) !== b.honorRp) masalah.push({ field: id, issue: 'NO_BRANCH' });
     }
     if (masalah.length) throw new ApiProblem('PAYOUT_REJECTED', HttpStatus.CONFLICT, false, masalah);
 
@@ -160,10 +215,25 @@ export class PembayaranHonorService {
       buktiKey,
       buktiMime: bukti.jenis.mime,
       dibayarOleh: principal.userId || null,
-      dibayarPada: now,
+      dibayarPada,
     }));
+    const rincian = baris.flatMap((b) =>
+      per.get(b.instructorId)!.perCabang.map((c) => ({
+        id: randomUUID(),
+        pembayaranHonorId: b.id,
+        periode,
+        instructorId: b.instructorId,
+        branchId: c.branchId,
+        jumlahRp: c.jumlahRp,
+        dibayarPada,
+      })),
+    );
     try {
-      await this.db.pembayaranHonor.createMany({ data: baris });
+      // Satu transaksi: baris pembayaran tanpa rinciannya tidak boleh tersimpan sendirian.
+      await this.db.$transaction(async (tx) => {
+        await tx.pembayaranHonor.createMany({ data: baris });
+        await tx.pembayaranHonorCabang.createMany({ data: rincian });
+      });
     } catch (error) {
       await this.storage.delete(buktiKey).catch(() => undefined);
       // Dua orang mencatat bersamaan: unique (instruktur, periode) menolak yang kedua.
@@ -175,9 +245,14 @@ export class PembayaranHonorService {
       action: 'payroll.honor_paid',
       objectType: 'PayrollBatch',
       objectId: batchId,
-      afterMasked: { periode, jumlahInstruktur: baris.length, totalRp: baris.reduce((s, b) => s + b.jumlahRp, 0) },
+      afterMasked: {
+        periode,
+        tanggalTransfer: dibayarPada.toISOString().slice(0, 10),
+        jumlahInstruktur: baris.length,
+        totalRp: baris.reduce((s, b) => s + b.jumlahRp, 0),
+      },
     });
-    for (const b of baris) await this.beritahu(b, per.get(b.instructorId)!.rekening, now);
+    for (const b of baris) await this.beritahu(b, per.get(b.instructorId)!.rekening);
     return { batchId, periode, dibayar: baris.length, totalRp: baris.reduce((s, b) => s + b.jumlahRp, 0) };
   }
 
@@ -185,7 +260,6 @@ export class PembayaranHonorService {
   private async beritahu(
     b: { instructorId: string; periode: string; jumlahRp: number; dibayarPada: Date },
     rekening: { bankName: string; akhiran: string } | null,
-    now: Date,
   ) {
     const orang = await this.db.user
       .findUnique({
@@ -193,7 +267,7 @@ export class PembayaranHonorService {
         select: { displayName: true, phone: true, instructorAssignments: { where: { active: true }, select: { branchId: true }, take: 1 } },
       })
       .catch(() => null);
-    const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(now);
+    const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(b.dibayarPada);
     const ke = rekening ? ` ke rekening ${rekening.bankName} ****${rekening.akhiran}` : '';
     const isi = `Honor mengajar bulan ${namaPeriode(b.periode)} sebesar ${rp(b.jumlahRp)} sudah ditransfer${ke} pada ${tanggal}.`;
     await this.notif

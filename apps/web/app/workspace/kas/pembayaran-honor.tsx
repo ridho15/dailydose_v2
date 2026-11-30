@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, FileText } from 'lucide-react';
 import {
   alamatBuktiHonor,
-  keuanganFailure,
+  pembayaranHonorFailure,
   type KeuanganClient,
   type StatusHonorBulan,
 } from '@/api-clients/keuangan-client';
@@ -28,6 +28,17 @@ export function pilihanBulan(now: number): string[] {
   });
 }
 
+const hariIniWib = (now: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(now);
+
+/** Galat tanggal transfer sebelum dikirim (server memeriksa aturan yang sama). */
+export function galatTanggalTransfer(tanggal: string, periode: string, hariIni: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return 'Isi tanggal transfer sesuai mutasi rekening.';
+  if (tanggal > hariIni) return 'Tanggal transfer tidak boleh setelah hari ini. Pilih tanggal transfer yang sebenarnya.';
+  if (tanggal < `${periode}-01`)
+    return `Tanggal transfer tidak boleh sebelum 1 ${namaBulan(periode)}. Periksa bulan honor atau tanggal transfernya.`;
+  return '';
+}
+
 type Client = Required<Pick<KeuanganClient, 'statusPembayaranHonor' | 'catatPembayaranHonor'>>;
 
 /**
@@ -45,6 +56,8 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
   const [pilih, setPilih] = useState<Set<string>>(new Set());
   const [buka, setBuka] = useState(false);
   const [bukti, setBukti] = useState<File | null>(null);
+  const hariIni = useMemo(() => hariIniWib(now), [now]);
+  const [tglTransfer, setTglTransfer] = useState(hariIni);
   const [sibuk, setSibuk] = useState(false);
   const [galatSimpan, setGalatSimpan] = useState('');
 
@@ -58,7 +71,7 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
       setPilih(new Set(bisaDibayar(hasil).map((b) => b.instructorId)));
     } catch (error) {
       setData(null);
-      setGagal(keuanganFailure(error, 'Status pembayaran honor belum dapat dimuat. Coba muat ulang.'));
+      setGagal(pembayaranHonorFailure(error, 'Status pembayaran honor belum dapat dimuat. Coba muat ulang.'));
     }
   }, [client, periode, bisaDibayar]);
 
@@ -70,6 +83,12 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
   const totalTerpilih = terpilih.reduce((s, b) => s + b.honorRp, 0);
 
   const simpan = async () => {
+    if (sibuk) return;
+    const galatTanggal = galatTanggalTransfer(tglTransfer, periode, hariIni);
+    if (galatTanggal) {
+      setGalatSimpan(galatTanggal);
+      return;
+    }
     if (!bukti) {
       setGalatSimpan('Unggah bukti transfer dulu (foto atau PDF, maksimal 8 MB).');
       return;
@@ -77,13 +96,20 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
     setSibuk(true);
     setGalatSimpan('');
     try {
-      const hasil = await client.catatPembayaranHonor({ period: periode, instructorIds: terpilih.map((b) => b.instructorId), bukti });
+      const hasil = await client.catatPembayaranHonor({
+        period: periode,
+        instructorIds: terpilih.map((b) => b.instructorId),
+        bukti,
+        tanggalTransfer: tglTransfer,
+      });
       setBuka(false);
       setBukti(null);
       setPesan(`${hasil.dibayar} instruktur tercatat sudah dibayar (${rp(hasil.totalRp)}) dan sudah diberi tahu.`);
       await muat();
     } catch (error) {
-      setGalatSimpan(keuanganFailure(error, 'Pembayaran belum tercatat. Coba lagi.'));
+      setGalatSimpan(pembayaranHonorFailure(error, 'Pembayaran belum tercatat. Coba lagi.'));
+      // Batas waktu: transfer mungkin sudah tercatat di server; muat ulang supaya statusnya terlihat.
+      if (error instanceof DOMException) void muat();
     } finally {
       setSibuk(false);
     }
@@ -122,7 +148,14 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
       {pesan && <Feedback kind="status" onDismiss={() => setPesan('')}>{pesan}</Feedback>}
       {data && !data.siap && (
         <Feedback kind="error">
-          Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor belum dibuat). Hubungi pengembang.
+          Pencatatan pembayaran honor belum aktif di server (tabel pembayaran_honor atau pembayaran_honor_cabang belum
+          dibuat). Hubungi pengembang untuk menjalankan SQL di docs/DEPLOY.md.
+        </Feedback>
+      )}
+      {data && (data.tanpaRincian ?? 0) > 0 && (
+        <Feedback kind="warning">
+          {data.tanpaRincian} transfer bulan ini dicatat sebelum ada rincian per cabang, jadi belum mengurangi Kas payroll
+          simpanan dan Dana aktual. Cocokkan nominalnya secara manual dengan mutasi rekening.
         </Feedback>
       )}
 
@@ -190,7 +223,14 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
             <span className="text-[15px] text-dd-muted">
               Sudah dibayar {rp(data.totalDibayarRp)} dari {rp(data.totalHonorRp)}
             </span>
-            <Button disabled={!data.siap || terpilih.length === 0} onClick={() => { setGalatSimpan(''); setBuka(true); }}>
+            <Button
+              disabled={!data.siap || terpilih.length === 0}
+              onClick={() => {
+                setGalatSimpan('');
+                setTglTransfer(hariIni);
+                setBuka(true);
+              }}
+            >
               Catat transfer ({terpilih.length})
             </Button>
           </div>
@@ -202,16 +242,32 @@ export function PembayaranHonorSection({ client, now = Date.now() }: { client: C
         onClose={() => {
           if (!sibuk) setBuka(false);
         }}
+        busy={sibuk}
         title={`Catat transfer honor ${namaBulan(periode)}`}
-        description={`${terpilih.length} instruktur, total ${rp(totalTerpilih)}. Nominal mengikuti hitungan sistem.`}
+        description={`${terpilih.length} instruktur, total ${rp(totalTerpilih)}. Nominal mengikuti hitungan sistem dan mengurangi Kas payroll simpanan serta Dana aktual cabang pada bulan tanggal transfer.`}
       >
         <div className="flex flex-col gap-4">
+          <label className="text-sm font-medium text-dd-ink">
+            Tanggal transfer (wajib, sesuai mutasi rekening)
+            <input
+              type="date"
+              required
+              aria-required="true"
+              min={`${periode}-01`}
+              max={hariIni}
+              value={tglTransfer}
+              disabled={sibuk}
+              onChange={(e) => setTglTransfer(e.target.value)}
+              className="mt-1 block min-h-11 w-full rounded-dd-md border border-dd-border-interactive bg-white px-3 text-[15px]"
+            />
+          </label>
           <label className="text-sm font-medium text-dd-ink">
             Bukti transfer (foto atau PDF, wajib)
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,application/pdf"
               aria-required="true"
+              disabled={sibuk}
               className="mt-1 block min-h-11 w-full text-[15px]"
               onChange={(e) => setBukti(e.target.files?.[0] ?? null)}
             />

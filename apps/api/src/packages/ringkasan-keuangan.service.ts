@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { idDenganNota } from './nota-pengeluaran';
 import { penjualanMinuman } from './stok-minuman.service';
 import { PrismaService } from '../database/prisma.service';
-import { bacaOpsional } from '../foundation/tabel-opsional';
+import { bacaOpsional, tabelOpsionalAda } from '../foundation/tabel-opsional';
 import type { SessionPrincipal } from '../identity/identity.service';
 import { PolicyService } from '../identity/policy.service';
 import { ApiProblem } from '../identity/security';
@@ -20,8 +20,9 @@ import { hitungModalSesi, MULAI_MODAL_PAKET, type MetodeModal } from './modal-se
  * Oktober 2026 dan sebelumnya tetap sesi terpakai x modal per sesi; pengeluaran adalah biaya lain
  * menurut tanggal pengeluarannya; laba = omzet − modal − pengeluaran. Payroll (honor kelas yang
  * di-scan QR ditambah koreksi jam) dibayar dari kas payroll simpanan dan tidak mengurangi laba.
- * Kas payroll simpanan per cabang: masuk = modal paket terjual, keluar = payroll + pembalikan modal
- * (VOID/refund), mulai November 2026.
+ * Kas payroll simpanan per cabang: masuk = modal paket terjual, keluar = honor yang sudah ditransfer
+ * (menurut tanggal transfer, tabel pembayaran_honor_cabang) + pembalikan modal (VOID/refund), mulai
+ * November 2026. Honor yang ditransfer juga mengurangi dana aktual, tidak mengurangi laba.
  * Satu-satunya perbedaan: di sini semua cabang dihitung sekaligus, bukan satu per satu, dan tarif
  * honor tiap cabang tetap dicari dari tarif cabang itu saja seperti laporan per cabang.
  */
@@ -51,8 +52,14 @@ export interface AngkaCabang {
   sesiTanpaModal: number;
   profitRp: number;
   /**
+   * Honor instruktur yang dicatat sudah ditransfer dengan tanggal transfer di bulan ini (30 November
+   * 2026), apa pun bulan honornya. Mengurangi dana aktual dan kas payroll simpanan, tidak laba.
+   */
+  honorDitransferRp: number;
+  /**
    * Dana aktual (28 November 2026): uang yang tersisa bulan ini = omzet + penjualan minuman −
-   * semua pengeluaran. Untuk dicocokkan dengan mutasi rekening dan kas tunai cabang.
+   * semua pengeluaran − honor yang ditransfer bulan ini. Untuk dicocokkan dengan mutasi rekening
+   * dan kas tunai cabang.
    */
   danaAktualRp: number;
   /** Bagian omzet yang dibayar tunai: tidak muncul di mutasi rekening. */
@@ -70,11 +77,16 @@ export interface KasPayrollCabang {
   saldoAwalRp: number;
   /** Modal paket terjual bulan ini. */
   masukRp: number;
-  /** Payroll instruktur bulan ini. */
+  /** Honor instruktur yang ditransfer bulan ini (menurut tanggal transfer). */
   keluarPayrollRp: number;
   /** Pembalikan modal karena VOID atau refund bulan ini. */
   keluarBalikRp: number;
   saldoAkhirRp: number;
+  /**
+   * Honor bulan ini yang belum ditransfer: payroll bulan ini − transfer yang dicatat untuk honor
+   * bulan ini (apa pun tanggal transfernya). Negatif bila honor turun setelah dibayar.
+   */
+  honorTerhutangRp: number;
 }
 
 export interface KasPayrollSimpanan {
@@ -174,7 +186,7 @@ export class RingkasanKeuanganService {
     const ids = cabangList.map((c) => c.id);
     const lingkup = { branchId: { in: ids } };
 
-    const [pembelian, biaya, gaji, modal, minuman] = await Promise.all([
+    const [pembelian, biaya, gaji, modal, minuman, ditransfer] = await Promise.all([
       this.db.pembelian.findMany({
         where: {
           ...lingkup,
@@ -194,8 +206,9 @@ export class RingkasanKeuanganService {
         untilExclusive: range.untilExclusive,
       }),
       penjualanMinuman(this.db, { branchIds: ids, fromDate: range.fromDate, untilExclusive: range.untilExclusive }),
+      this.honorDitransferPerCabang(ids, range),
     ]);
-    const kasPayroll = await this.kasPayroll(cabangList, period, { gaji, modal });
+    const kasPayroll = await this.kasPayroll(cabangList, period, { gaji, modal, ditransfer });
 
     const tarifBelumDipasang = gaji.tarifBelumDipasang;
     const cabang: AngkaCabang[] = cabangList.map((c) => {
@@ -217,6 +230,7 @@ export class RingkasanKeuanganService {
       const payrollRp = gaji.perCabang.get(c.id) ?? 0;
       const modalRp = modal.perCabang.get(c.id) ?? 0;
       const penjualanMinumanRp = minuman.perCabang.get(c.id) ?? 0;
+      const honorDitransferRp = ditransfer.get(c.id) ?? 0;
 
       return {
         branchId: c.id,
@@ -233,7 +247,8 @@ export class RingkasanKeuanganService {
         sesiTerpakai: modal.sesiTerpakaiPerCabang.get(c.id) ?? 0,
         sesiTanpaModal: modal.sesiTanpaModalPerCabang.get(c.id) ?? 0,
         profitRp: omsetRp + penjualanMinumanRp - modalRp - pengeluaranRp,
-        danaAktualRp: omsetRp + penjualanMinumanRp - pengeluaranRp,
+        honorDitransferRp,
+        danaAktualRp: omsetRp + penjualanMinumanRp - pengeluaranRp - honorDitransferRp,
         omsetTunaiRp,
         targetRp: c.monthlyTargetRp,
         transaksi: beli.length,
@@ -270,6 +285,7 @@ export class RingkasanKeuanganService {
         sesiTerpakai: jumlah((c) => c.sesiTerpakai),
         sesiTanpaModal: jumlah((c) => c.sesiTanpaModal),
         profitRp: jumlah((c) => c.profitRp),
+        honorDitransferRp: jumlah((c) => c.honorDitransferRp),
         danaAktualRp: jumlah((c) => c.danaAktualRp),
         omsetTunaiRp: jumlah((c) => c.omsetTunaiRp),
         targetRp: adaTarget ? jumlah((c) => c.targetRp ?? 0) : null,
@@ -329,10 +345,43 @@ export class RingkasanKeuanganService {
     return { perCabang, kelasPerCabang, koreksiPerCabang: koreksi.perCabang, tarifBelumDipasang };
   }
 
+  /** Siap dibaca bila tabel rincian transfer honor sudah dibuat; tanpa itu semua dianggap Rp0. */
+  private async rincianHonorSiap() {
+    return (
+      typeof this.db.pembayaranHonorCabang?.findMany === 'function' &&
+      (await tabelOpsionalAda(this.db, 'pembayaran_honor_cabang'))
+    );
+  }
+
+  private async jumlahRincianHonor(where: Record<string, unknown>): Promise<Map<string, number>> {
+    const per = new Map<string, number>();
+    if (!(await this.rincianHonorSiap())) return per;
+    const baris = await bacaOpsional(
+      'pembayaran_honor_cabang',
+      () => this.db.pembayaranHonorCabang.findMany({ where, select: { branchId: true, jumlahRp: true } }),
+      [] as { branchId: string; jumlahRp: number }[],
+    );
+    for (const b of baris) per.set(b.branchId, (per.get(b.branchId) ?? 0) + b.jumlahRp);
+    return per;
+  }
+
+  /** Honor yang ditransfer per cabang menurut tanggal transfer (`dibayarPada`) dalam rentang. */
+  private honorDitransferPerCabang(ids: string[], range: { fromDate: Date; untilExclusive: Date }) {
+    return this.jumlahRincianHonor({
+      branchId: { in: ids },
+      dibayarPada: { gte: range.fromDate, lt: range.untilExclusive },
+    });
+  }
+
+  /** Transfer yang dicatat untuk honor bulan `periode`, apa pun tanggal transfernya. */
+  private honorDibayarUntukPeriode(ids: string[], periode: string) {
+    return this.jumlahRincianHonor({ branchId: { in: ids }, periode });
+  }
+
   /**
    * Kas payroll simpanan per cabang untuk bulan `period`: saldo awal adalah akumulasi bulan-bulan
-   * sejak November 2026; masuk = modal paket terjual, keluar = payroll instruktur + pembalikan modal.
-   * Bulan sebelum November 2026 tidak punya kas simpanan.
+   * sejak November 2026; masuk = modal paket terjual, keluar = honor yang ditransfer (menurut
+   * tanggal transfer) + pembalikan modal. Bulan sebelum November 2026 tidak punya kas simpanan.
    */
   private async kasPayroll(
     cabangList: { id: string; name: string }[],
@@ -340,17 +389,18 @@ export class RingkasanKeuanganService {
     bulanIni: {
       gaji: { perCabang: Map<string, number> };
       modal: { modalTerjualPerCabang: Map<string, number>; modalBalikPerCabang: Map<string, number> };
+      ditransfer: Map<string, number>;
     },
   ): Promise<KasPayrollSimpanan> {
-    const nol = { saldoAwalRp: 0, masukRp: 0, keluarPayrollRp: 0, keluarBalikRp: 0, saldoAkhirRp: 0 };
+    const nol = { saldoAwalRp: 0, masukRp: 0, keluarPayrollRp: 0, keluarBalikRp: 0, saldoAkhirRp: 0, honorTerhutangRp: 0 };
     const mulai = MULAI_MODAL_PAKET.toISOString().slice(0, 7);
     if (period < mulai) return { berlaku: false, cabang: [], total: nol };
     const ids = cabangList.map((c) => c.id);
     const saldoAwal = new Map<string, number>();
     for (let bulan = mulai; bulan < period; bulan = bulanBerikut(bulan)) {
       const r = financeRange({ period: bulan });
-      const [gaji, modal] = await Promise.all([
-        this.payrollPerCabang(ids, r),
+      const [ditransfer, modal] = await Promise.all([
+        this.honorDitransferPerCabang(ids, r),
         hitungModalSesi(this.db, { branchIds: ids, fromDate: r.fromDate, untilExclusive: r.untilExclusive }),
       ]);
       for (const id of ids)
@@ -358,14 +408,15 @@ export class RingkasanKeuanganService {
           id,
           (saldoAwal.get(id) ?? 0) +
             (modal.modalTerjualPerCabang.get(id) ?? 0) -
-            (gaji.perCabang.get(id) ?? 0) -
+            (ditransfer.get(id) ?? 0) -
             (modal.modalBalikPerCabang.get(id) ?? 0),
         );
     }
+    const dibayarUntukBulanIni = await this.honorDibayarUntukPeriode(ids, period);
     const cabang = cabangList.map((c) => {
       const saldoAwalRp = saldoAwal.get(c.id) ?? 0;
       const masukRp = bulanIni.modal.modalTerjualPerCabang.get(c.id) ?? 0;
-      const keluarPayrollRp = bulanIni.gaji.perCabang.get(c.id) ?? 0;
+      const keluarPayrollRp = bulanIni.ditransfer.get(c.id) ?? 0;
       const keluarBalikRp = bulanIni.modal.modalBalikPerCabang.get(c.id) ?? 0;
       return {
         branchId: c.id,
@@ -375,6 +426,7 @@ export class RingkasanKeuanganService {
         keluarPayrollRp,
         keluarBalikRp,
         saldoAkhirRp: saldoAwalRp + masukRp - keluarPayrollRp - keluarBalikRp,
+        honorTerhutangRp: (bulanIni.gaji.perCabang.get(c.id) ?? 0) - (dibayarUntukBulanIni.get(c.id) ?? 0),
       };
     });
     const jumlah = (f: (c: KasPayrollCabang) => number) => cabang.reduce((s, c) => s + f(c), 0);
@@ -387,6 +439,7 @@ export class RingkasanKeuanganService {
         keluarPayrollRp: jumlah((c) => c.keluarPayrollRp),
         keluarBalikRp: jumlah((c) => c.keluarBalikRp),
         saldoAkhirRp: jumlah((c) => c.saldoAkhirRp),
+        honorTerhutangRp: jumlah((c) => c.honorTerhutangRp),
       },
     };
   }
