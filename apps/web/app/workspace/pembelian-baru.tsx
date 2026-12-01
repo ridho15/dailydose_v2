@@ -24,7 +24,7 @@ export function pesanSyarat(p: Pick<PembelianBaru, 'namaMember' | 'namaPaket' | 
     masaBerlakuHari: p.masaBerlakuHari,
     perpanjangan: p.perpanjangan,
     hariPerpanjangan: p.perpanjangan ? p.masaBerlakuHari : null,
-  });
+  }, 'id');
   return [
     `Halo ${p.namaMember}, terima kasih telah membeli paket ${p.namaPaket} di Daily Dose Pilates.`,
     '',

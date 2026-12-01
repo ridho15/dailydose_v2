@@ -198,6 +198,10 @@ export const KAMUS_PUBLIK: Record<string, EntriKamus> = {
   },
   'Hubungi Kami': { en: 'Contact Us', zh: '联系我们' },
   '1. Definisi': { en: '1. Definitions', zh: '1. 定义' },
+  'Terjemahan ini disediakan untuk kemudahan. Bila ada perbedaan makna, versi bahasa Indonesia yang berlaku.': {
+    en: 'This translation is provided for convenience. If the meaning differs, the Indonesian version prevails.',
+    zh: '本译文仅为方便阅读而提供。如含义有差异，以印度尼西亚语版本为准。',
+  },
   '"Studio" adalah Daily Dose Pilates beserta seluruh cabangnya, manajemen, dan staf yang bertindak atas nama Studio.': {
     en: '"Studio" means Daily Dose Pilates and all of its branches, management, and staff acting on behalf of the Studio.',
     zh: '"门店"指 Daily Dose Pilates 及其所有分店、管理层以及代表门店行事的员工。',

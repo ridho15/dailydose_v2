@@ -6,7 +6,7 @@ import { ApiError, apiFetch } from '../../lib/api-client';
 import { AmbilSelfie } from '../../components/ambil-selfie';
 import { Button } from '../../components/actions';
 import { CheckboxInput, TextInput } from '../../components/forms';
-import { PASAL_SYARAT, VERSI_SYARAT } from '../../lib/syarat-ketentuan';
+import { CATATAN_TERJEMAHAN_SYARAT, PASAL_SYARAT, VERSI_SYARAT } from '../../lib/syarat-ketentuan';
 import { useTrackedRouter } from '../../components/app-loading';
 import { useSessionContext } from '../../session-context';
 import { Skeleton } from '../../ui';
@@ -61,7 +61,7 @@ function pesanGalat(error: unknown) {
  * check-in. Setelah lengkap, member kembali ke berandanya.
  */
 export function LengkapiAkunView({ client = browserClient }: { client?: LengkapiAkunClient }) {
-  const { t } = useBahasa();
+  const { t, bahasa } = useBahasa();
   const context = useSessionContext();
   const router = useTrackedRouter();
   const session = context?.session;
@@ -150,14 +150,14 @@ export function LengkapiAkunView({ client = browserClient }: { client?: Lengkapi
             <summary className="flex min-h-11 cursor-pointer items-center px-3 text-[15px] font-semibold text-dd-forest">
               {t('Baca selengkapnya ({n} pasal)', { n: PASAL_SYARAT.length })}
             </summary>
-            {/* Isi pasal adalah teks hukum resmi berbahasa Indonesia (sama dengan /terms); sengaja tidak diterjemahkan. i18n-abaikan */}
             <div className="max-h-80 space-y-4 overflow-y-auto border-t border-dd-line p-3 text-sm text-dd-muted">
+              {bahasa !== 'id' && <p className="m-0 text-[13px] italic">{t(CATATAN_TERJEMAHAN_SYARAT)}</p>}
               {PASAL_SYARAT.map((p) => (
                 <section key={p.id}>
-                  <h3 className="m-0 text-sm font-semibold text-dd-ink">{p.judul}</h3>
+                  <h3 className="m-0 text-sm font-semibold text-dd-ink">{t(p.judul)}</h3>
                   <ol className="m-0 mt-1 list-decimal space-y-1 pl-5">
                     {p.butir.map((b) => (
-                      <li key={b}>{b}</li>
+                      <li key={b}>{t(b)}</li>
                     ))}
                   </ol>
                 </section>

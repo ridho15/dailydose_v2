@@ -5,13 +5,13 @@ import { PublicFooter } from '../components/public/public-footer';
 import { PublicHeader } from '../components/public/public-header';
 import { PublicPageHero } from '../components/public/public-page';
 import { useBahasa } from '../lib/bahasa';
-import { BERLAKU_SEJAK, PASAL_SYARAT, VERSI_SYARAT } from '../lib/syarat-ketentuan';
+import { BERLAKU_SEJAK, CATATAN_TERJEMAHAN_SYARAT, PASAL_SYARAT, VERSI_SYARAT } from '../lib/syarat-ketentuan';
 
 /** Pasal yang paling sering ditanyakan; ditebalkan di daftar isi supaya mudah ditemukan. */
 const PENTING = new Set(['masa-berlaku', 'perpanjangan', 'hak-studio', 'pembatalan', 'refund']);
 
 export function TermsView() {
-  const { t } = useBahasa();
+  const { t, bahasa } = useBahasa();
   return (
     <div className="ed-scope min-w-0 overflow-x-clip bg-ed-cream text-ed-ink">
       <a className="skip-link" href="#terms-main">
@@ -31,6 +31,7 @@ export function TermsView() {
               <p className="m-0 text-sm text-ed-muted">
                 {t('Versi {versi} · berlaku sejak {tanggal}', { versi: VERSI_SYARAT, tanggal: t(BERLAKU_SEJAK) })}
               </p>
+              {bahasa !== 'id' && <p className="m-0 text-sm italic text-ed-muted">{t(CATATAN_TERJEMAHAN_SYARAT)}</p>}
 
               <div className="border border-ed-line bg-white p-5 text-[15px] leading-[1.7] text-ed-ink">
                 <p className="m-0 font-semibold">{t('Yang paling penting:')}</p>

@@ -69,11 +69,18 @@ Bukti saat penutupan:
 - Isi yang ditulis staf atau member: konten CMS (slide, halaman publik), catatan, alasan, isi chat, nama
   paket, kelas, dan cabang. Juga template WhatsApp/email yang sudah diubah staf: penerima EN/中文 mendapat
   teks bawaan yang diterjemahkan, sedangkan penerima bahasa Indonesia mendapat versi staf.
-- Teks pasal hukum di halaman lengkapi data, dan pesan WhatsApp siap kirim ke studio (dibaca staf).
+- Pesan WhatsApp siap kirim ke studio (dibaca staf), dan pesan WhatsApp S&K yang disalin staf untuk member
+  (selalu bahasa Indonesia, tidak ikut bahasa tampilan staf).
 - Alasan dan log audit yang tersimpan, kode alasan seperti `DUPLICATE_PURCHASE`, judul metadata halaman,
   dan nama merek.
 - Format uang tetap `Rp1.200.000` di semua bahasa. Jam di pengingat kelas tetap format 07.00.
 - 14 template email yang tidak pernah dikirim sistem tetap bahasa Indonesia.
+
+## Syarat & Ketentuan (1 Desember 2026)
+
+Ke-16 pasal tampil dalam EN dan 中文 di `/terms` dan di layar persetujuan akun. Di atas pasal ada catatan:
+terjemahan disediakan untuk kemudahan, dan bila ada perbedaan makna yang berlaku versi bahasa Indonesia
+(UU 24/2009). Persetujuan member tetap dicatat terhadap versi `VERSI_SYARAT` yang sama.
 
 ## Batasan
 

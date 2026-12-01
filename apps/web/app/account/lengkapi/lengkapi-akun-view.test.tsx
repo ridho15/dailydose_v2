@@ -4,6 +4,7 @@ import { axe } from 'vitest-axe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../lib/api-client';
 import { LengkapiAkunView } from './lengkapi-akun-view';
+import { BahasaProvider } from '../../lib/bahasa';
 
 const replace = vi.fn();
 let session: Record<string, unknown> | null = null;
@@ -123,5 +124,23 @@ describe('LengkapiAkunView', () => {
     session = { displayName: 'Ayu', phoneRequired: false, identityVerificationStatus: 'APPROVED' };
     rerender(<LengkapiAkunView client={klien()} />);
     expect(replace).toHaveBeenCalledWith('/account');
+  });
+
+  it('pasal syarat ikut bahasa tampilan, dengan catatan bahwa versi Indonesia yang berlaku', async () => {
+    session = { displayName: 'Ayu', termsRequired: true, phoneRequired: false, identityVerificationStatus: 'VERIFIED' };
+    document.cookie = 'dd_bahasa=en; Path=/';
+    try {
+      render(
+        <BahasaProvider>
+          <LengkapiAkunView client={klien()} />
+        </BahasaProvider>,
+      );
+      expect(await screen.findByRole('heading', { name: '1. Definitions', hidden: true })).toBeInTheDocument();
+      expect(screen.getByText('Payments are final and non-refundable.')).toBeInTheDocument();
+      expect(screen.getByText(/the Indonesian version prevails/)).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: '1. Definisi', hidden: true })).toBeNull();
+    } finally {
+      document.cookie = 'dd_bahasa=; Path=/; Max-Age=0';
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { tr } from './bahasa';
+import { bahasaAktif, terjemahkan, type Bahasa, type Terjemah } from './bahasa';
 
 /**
  * Syarat & Ketentuan Daily Dose Pilates: satu sumber teks untuk halaman /terms, layar persetujuan
@@ -8,6 +8,9 @@ import { tr } from './bahasa';
  */
 export const VERSI_SYARAT = '2026-11-25';
 export const BERLAKU_SEJAK = '25 November 2026';
+/** Ditampilkan di atas pasal bila bahasa tampilan bukan Indonesia (UU 24/2009: perjanjian wajib berbahasa Indonesia). */
+export const CATATAN_TERJEMAHAN_SYARAT =
+  'Terjemahan ini disediakan untuk kemudahan. Bila ada perbedaan makna, versi bahasa Indonesia yang berlaku.';
 
 export interface PasalSyarat {
   id: string;
@@ -204,26 +207,31 @@ export const PASAL_SYARAT: readonly PasalSyarat[] = [
   },
 ];
 
-/** Poin yang wajib dibaca sebelum membeli; ditampilkan di checkout di atas centang persetujuan. */
+/**
+ * Poin yang wajib dibaca sebelum membeli; ditampilkan di checkout di atas centang persetujuan.
+ * `bahasa` bawaan = bahasa tampilan; pesan WhatsApp S&K ke member memakai 'id' supaya tidak campur bahasa.
+ */
 export function ringkasanPembelian(
   input: { masaBerlakuHari?: number | null; perpanjangan?: boolean; hariPerpanjangan?: number | null } = {},
+  bahasa: Bahasa = bahasaAktif(),
 ): string[] {
+  const t: Terjemah = (teks, variabel) => terjemahkan(bahasa, teks, variabel);
   if (input.perpanjangan) {
     const tambah = input.hariPerpanjangan
-      ? tr('{hari} hari', { hari: input.hariPerpanjangan })
-      : tr('sesuai paket perpanjangan yang dibeli');
+      ? t('{hari} hari', { hari: input.hariPerpanjangan })
+      : t('sesuai paket perpanjangan yang dibeli');
     return [
-      tr('Perpanjangan menambah masa berlaku {tambah} dari tanggal berakhir saat ini, tanpa menambah sesi, setelah pembayaran disetujui.', { tambah }),
-      tr('Setiap paket maksimal 3 kali perpanjangan (termasuk yang masih menunggu). Setelah itu tidak bisa diperpanjang lagi dan sisa sesi hangus saat masa berlaku habis.'),
-      tr('Untuk paket yang sudah berakhir, masa berlaku baru dihitung dari hari pembayaran disetujui.'),
-      tr('Pembayaran perpanjangan final dan tidak dapat dikembalikan.'),
+      t('Perpanjangan menambah masa berlaku {tambah} dari tanggal berakhir saat ini, tanpa menambah sesi, setelah pembayaran disetujui.', { tambah }),
+      t('Setiap paket maksimal 3 kali perpanjangan (termasuk yang masih menunggu). Setelah itu tidak bisa diperpanjang lagi dan sisa sesi hangus saat masa berlaku habis.'),
+      t('Untuk paket yang sudah berakhir, masa berlaku baru dihitung dari hari pembayaran disetujui.'),
+      t('Pembayaran perpanjangan final dan tidak dapat dikembalikan.'),
     ];
   }
-  const hari = input.masaBerlakuHari ? tr('{hari} hari', { hari: input.masaBerlakuHari }) : tr('sesuai paket yang dibeli');
+  const hari = input.masaBerlakuHari ? t('{hari} hari', { hari: input.masaBerlakuHari }) : t('sesuai paket yang dibeli');
   return [
-    tr('Masa berlaku paket ini {hari} sejak aktif. Setelah lewat, sisa sesi hangus otomatis dan tidak bisa diuangkan.', { hari }),
-    tr('Perpanjangan masa berlaku berbayar, lamanya sesuai paket perpanjangan yang dibeli, dan maksimal 3 kali per paket.'),
-    tr('Batal, ganti jadwal, atau pindah sesi paling lambat 12 jam sebelum kelas dan tergantung kondisi di lapangan. Lewat dari itu, atau tidak hadir, sesi tetap terpotong.'),
-    tr('Bayar dalam 24 jam. Pembayaran final dan tidak dapat dikembalikan. Studio berhak memotong, membekukan, atau membatalkan paket sesuai Syarat & Ketentuan.'),
+    t('Masa berlaku paket ini {hari} sejak aktif. Setelah lewat, sisa sesi hangus otomatis dan tidak bisa diuangkan.', { hari }),
+    t('Perpanjangan masa berlaku berbayar, lamanya sesuai paket perpanjangan yang dibeli, dan maksimal 3 kali per paket.'),
+    t('Batal, ganti jadwal, atau pindah sesi paling lambat 12 jam sebelum kelas dan tergantung kondisi di lapangan. Lewat dari itu, atau tidak hadir, sesi tetap terpotong.'),
+    t('Bayar dalam 24 jam. Pembayaran final dan tidak dapat dikembalikan. Studio berhak memotong, membekukan, atau membatalkan paket sesuai Syarat & Ketentuan.'),
   ];
 }

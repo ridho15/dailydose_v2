@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { BahasaProvider, bahasaAktif } from '../lib/bahasa';
 import type { PembelianBaru, PembelianBaruClient } from '../api-clients/pembelian-baru-client';
 import { PembelianBaruCard, pesanSyarat, TAUTAN_SYARAT } from './pembelian-baru';
 
@@ -31,6 +32,28 @@ describe('pesanSyarat', () => {
     expect(teks).toContain('Masa berlaku paket ini 60 hari');
     expect(teks).toContain('12 jam sebelum kelas');
     expect(teks).toContain(TAUTAN_SYARAT);
+  });
+
+  it('tetap seluruhnya bahasa Indonesia walau tampilan staf berbahasa Inggris', () => {
+    document.cookie = 'dd_bahasa=en; Path=/';
+    const { unmount } = render(
+      <BahasaProvider>
+        <span />
+      </BahasaProvider>,
+    );
+    expect(bahasaAktif()).toBe('en');
+    const teks = pesanSyarat(beli());
+    expect(teks).toContain('Masa berlaku paket ini 60 hari');
+    expect(teks).not.toMatch(/valid|Payments|hours before/i);
+    unmount();
+    document.cookie = 'dd_bahasa=; Path=/; Max-Age=0';
+    // Kembalikan bahasa aktif modul ke Indonesia untuk tes berikutnya.
+    render(
+      <BahasaProvider>
+        <span />
+      </BahasaProvider>,
+    ).unmount();
+    expect(bahasaAktif()).toBe('id');
   });
 });
 
