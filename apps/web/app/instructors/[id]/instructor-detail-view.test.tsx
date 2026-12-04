@@ -96,15 +96,10 @@ describe('InstructorDetailView CRUD Actions', () => {
     await userEvent.clear(phoneInput);
     await userEvent.type(phoneInput, '+628999888777');
 
-    // Submit drawer form
+    // Submit drawer form langsung tanpa pop-up konfirmasi ganda
     const submitBtn = screen.getByRole('button', { name: 'Simpan Perubahan' });
     await userEvent.click(submitBtn);
-
-    // Confirm dialog
-    expect(await screen.findByText('Simpan perubahan profil instruktur?')).toBeVisible();
-    const confirmButtons = screen.getAllByRole('button', { name: 'Simpan Perubahan' });
-    const modalConfirmBtn = confirmButtons[confirmButtons.length - 1]!;
-    await userEvent.click(modalConfirmBtn);
+    expect(screen.queryByText('Simpan perubahan profil instruktur?')).toBeNull();
 
     await waitFor(() => {
       expect(instructorClient.updateProfile).toHaveBeenCalledWith(

@@ -496,16 +496,9 @@ function CreateAssignmentDrawer({
         onChange={() => setDirty(true)}
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!selectedUser || !effectiveBranchId) return;
+          if (busy || !selectedUser || !effectiveBranchId) return;
           const data = new FormData(event.currentTarget);
           const assignmentType = String(data.get('assignmentType')) as AssignmentType;
-          const confirmed =
-            (await feedback?.confirm({
-              title: t('Buat penugasan?'),
-              message: t('{nama} akan memperoleh penugasan {tipe} pada {cabang}.', { nama: selectedUser.label, tipe: t(typeLabel[assignmentType]), cabang: targetBranchName }),
-              confirmLabel: t('Buat penugasan'),
-            })) ?? true;
-          if (!confirmed) return;
           setBusy(true);
           try {
             await client.create({
@@ -643,7 +636,7 @@ function EndAssignmentDialog({
         }}
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!item) return;
+          if (busy || !item) return;
           const data = new FormData(event.currentTarget);
           const rawReason = String(data.get('reason') ?? '');
           const trimmedReason = rawReason.trim();
@@ -653,14 +646,6 @@ function EndAssignmentDialog({
             return;
           }
 
-          const confirmed =
-            (await feedback?.confirm({
-              tone: 'danger',
-              title: t('Konfirmasi akhir penugasan'),
-              message: t('Penugasan {nama} pada {cabang} akan diakhiri dan dicatat dalam audit.', { nama: item.user.displayName, cabang: item.branch.name }),
-              confirmLabel: t('Akhiri penugasan'),
-            })) ?? true;
-          if (!confirmed) return;
           setBusy(true);
           setDialogError(null);
           try {

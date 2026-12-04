@@ -409,14 +409,7 @@ export function VouchersView() {
           onChange={() => setCreateDirty(true)}
           onSubmit={async (event) => {
             event.preventDefault();
-            const accepted = await feedback.confirm({
-              tone: 'warning',
-              title: t('Buat voucher baru?'),
-              message:
-                t('Voucher disimpan sebagai draft. Cakupan cabang, class type, dan paket akan menentukan siapa yang dapat menggunakannya.'),
-              confirmLabel: t('Buat voucher'),
-            });
-            if (!accepted) return;
+            if (busy) return;
             setBusy(true);
             try {
               await browserVoucherClient.create({
@@ -723,6 +716,7 @@ function EditVoucherModal({
         onChange={() => setDirty(true)}
         onSubmit={async (event) => {
           event.preventDefault();
+          if (busy) return;
           const data = new FormData(event.currentTarget);
           const name = String(data.get('name') || '').trim();
           const description = String(data.get('description') || '').trim() || null;
@@ -737,14 +731,6 @@ function EditVoucherModal({
             ? Number(data.get('perCustomerUsageLimit'))
             : null;
           const reason = String(data.get('reason') || '').trim();
-
-          const accepted = await feedback.confirm({
-            tone: 'warning',
-            title: t('Simpan perubahan voucher?'),
-            message: t('Parameter baru untuk voucher {code} akan langsung berlaku untuk transaksi checkout berikutnya.', { code: voucher.code }),
-            confirmLabel: t('Simpan perubahan'),
-          });
-          if (!accepted) return;
 
           setBusy(true);
           setError('');

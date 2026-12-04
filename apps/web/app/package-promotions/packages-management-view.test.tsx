@@ -184,10 +184,6 @@ describe('PackagesManagementView duplicate feature', () => {
     const submitBtn = screen.getByRole('button', { name: 'Simpan perubahan' });
     await user.click(submitBtn);
 
-    // Confirm dialog button is the last one in DOM
-    const confirmBtns = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(confirmBtns[confirmBtns.length - 1]!);
-
     await waitFor(() => {
       expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
         'pkg-1',
@@ -219,8 +215,6 @@ describe('PackagesManagementView duplicate feature', () => {
     await user.type(teman, '2');
     await user.type(screen.getByLabelText('Alasan perubahan (Audit Log)'), 'Paket bisa bertiga');
     await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
-    const konfirmasi = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(konfirmasi[konfirmasi.length - 1]!);
     await waitFor(() =>
       expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
         'pkg-1',
@@ -259,8 +253,6 @@ describe('PackagesManagementView duplicate feature', () => {
     expect(screen.getByText('Paket ini hanya bisa dipakai di kelas yang diajar instruktur terpilih.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Alasan perubahan (Audit Log)'), 'Paket khusus Rina');
     await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
-    const konfirmasi = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(konfirmasi[konfirmasi.length - 1]!);
     await waitFor(() =>
       expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
         'pkg-1',
@@ -311,8 +303,6 @@ describe('PackagesManagementView duplicate feature', () => {
     expect(screen.getByText('Kosongkan bila paket bisa dipakai di kelas instruktur mana pun.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Alasan perubahan (Audit Log)'), 'Buka untuk semua instruktur');
     await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
-    const konfirmasi = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(konfirmasi[konfirmasi.length - 1]!);
     await waitFor(() =>
       expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
         'pkg-1',
@@ -432,8 +422,6 @@ describe('PackagesManagementView duplicate feature', () => {
 
     await user.type(screen.getByLabelText('Alasan perubahan (Audit Log)'), 'Uji error asli dari API');
     await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
-    const confirmBtns = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(confirmBtns[confirmBtns.length - 1]!);
 
     expect(await screen.findByText('Tanggal berakhir tidak boleh lebih awal dari tanggal mulai.')).toBeInTheDocument();
     expect(promotionFailure).toHaveBeenCalled();

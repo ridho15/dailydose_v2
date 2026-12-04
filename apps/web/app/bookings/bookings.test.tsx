@@ -152,7 +152,6 @@ describe('BookingView', () => {
     expect(screen.getByText(/Saldo tersedia berubah dari 8 menjadi 7/)).toBeInTheDocument();
     expect((await axe(view.container)).violations).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Konfirmasi booking satu sesi' }));
-    await user.click(screen.getByRole('button', { name: 'Buat booking' }));
     expect(await screen.findByText(/Booking dibuat/)).toBeInTheDocument();
     expect(bookingClient.create).toHaveBeenCalledWith(
       expect.objectContaining({ source: 'ADMIN_ASSISTED', customerUserId: customerId }),
@@ -210,10 +209,8 @@ describe('BookingView', () => {
     const user = userEvent.setup();
     await selectBooking(user);
     await user.click(screen.getByRole('button', { name: 'Konfirmasi booking satu sesi' }));
-    await user.click(screen.getByRole('button', { name: 'Buat booking' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Kapasitas kelas sudah penuh.');
     await user.click(screen.getByRole('button', { name: 'Konfirmasi booking satu sesi' }));
-    await user.click(screen.getByRole('button', { name: 'Buat booking' }));
     expect(await screen.findByText(/tidak ada reservasi ganda/)).toBeInTheDocument();
     expect(create.mock.calls[0]?.[1]).toBe(create.mock.calls[1]?.[1]);
   });

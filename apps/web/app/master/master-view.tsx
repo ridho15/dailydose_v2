@@ -1372,13 +1372,7 @@ export function MasterView({
               }
               onClick={() =>
                 void (async () => {
-                  if (!editingClassType) return;
-                  const confirmed = await feedback.confirm({
-                    title: t('Simpan perubahan tipe kelas?'),
-                    message: t('Nama {kode} akan diperbarui tanpa mengubah kode atau cabang.', { kode: editingClassType.code }),
-                    confirmLabel: t('Simpan perubahan'),
-                  });
-                  if (!confirmed) return;
+                  if (loading || !editingClassType) return;
                   await run(async () => {
                     await client.updateClassType(editingClassType.id, {
                       name: classTypeName.trim(),

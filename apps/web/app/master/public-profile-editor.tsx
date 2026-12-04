@@ -191,17 +191,11 @@ export function PublicProfileEditor({
             onChange={() => setDirty(true)}
             onSubmit={async (event) => {
               event.preventDefault();
+              if (saving) return;
               const form = event.currentTarget;
               const formData = new FormData(form);
               const body = profilePayload(selected.kind, formData);
               const reason = String(formData.get('reason'));
-              const accepted = await feedback.confirm({
-                tone: 'warning',
-                title: t('Simpan profil publik?'),
-                message: t('Konten yang dipublikasikan akan digunakan pada halaman pelanggan.'),
-                confirmLabel: t('Simpan perubahan'),
-              });
-              if (!accepted) return;
               setSaving(true);
               try {
                 await request(

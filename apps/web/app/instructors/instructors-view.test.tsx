@@ -140,15 +140,10 @@ describe('InstructorsView CRUD Actions', () => {
       await userEvent.click(branchCheckbox);
     }
 
-    // Submit
+    // Submit langsung tanpa pop-up konfirmasi ganda
     const submitBtn = screen.getByRole('button', { name: 'Simpan Instruktur' });
     await userEvent.click(submitBtn);
-
-    // Confirmation dialog appears
-    expect(await screen.findByText('Daftarkan instruktur baru?')).toBeVisible();
-    const confirmButtons = screen.getAllByRole('button', { name: 'Daftarkan Instruktur' });
-    const modalConfirmBtn = confirmButtons[confirmButtons.length - 1]!;
-    await userEvent.click(modalConfirmBtn);
+    expect(screen.queryByText('Daftarkan instruktur baru?')).toBeNull();
 
     await waitFor(() => {
       expect(instructorClient.create).toHaveBeenCalledWith({
