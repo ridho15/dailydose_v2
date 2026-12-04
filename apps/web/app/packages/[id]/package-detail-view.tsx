@@ -96,6 +96,16 @@ export function PackageDetailView({
               </>
             }
           />
+          {item.instructors?.length ? (
+            <section className="ed-wrap pt-8" aria-label={t('Khusus instruktur')}>
+              <div className="border border-ed-line bg-ed-tint p-5">
+                <p className="ed-eyebrow text-ed-green">{t('Khusus instruktur')}</p>
+                <p className="mt-1 text-sm text-ed-ink">
+                  {t('Paket ini hanya bisa dipakai di kelas yang diajar {nama}.', { nama: item.instructors.join(', ') })}
+                </p>
+              </div>
+            </section>
+          ) : null}
           {item.promotion && (
             <section className="ed-wrap pt-8" aria-label={t('Promo paket aktif')}>
               <div className="flex flex-col gap-4 rounded-none border border-ed-line bg-ed-tint p-6 sm:flex-row sm:items-center sm:justify-between">

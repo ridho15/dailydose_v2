@@ -3828,4 +3828,9 @@ export const KAMUS_PUBLIK: Record<string, EntriKamus> = {
     zh: '超级店主可打开现金日记账或门店菜单，按基点输入各门店的利润分成比例（门店所有店主合计须恰好为 100% 即 10,000 基点）。更改将自动记录在审计日志中。',
   },
   'Keuangan & Sistem': { en: 'Finance & System', zh: '财务与系统' },
+  'Khusus kelas {nama}': { en: 'Only for classes by {nama}', zh: '仅限 {nama} 的课程' },
+  'Paket ini hanya bisa dipakai di kelas yang diajar {nama}.': { en: 'This package can only be used in classes taught by {nama}.', zh: '此配套仅可用于 {nama} 授课的课程。' },
+  'Paket khusus instruktur dipakai di kelas instruktur lain': { en: 'An instructor-only package was used for another instructor’s class', zh: '指定教练配套被用于其他教练的课程' },
+  'Paket yang hanya berlaku untuk kelas Instruktur A dipakai untuk memesan kelas yang diajar Instruktur B': { en: 'A package valid only for Instructor A’s classes was used to book a class taught by Instructor B', zh: '仅适用于教练 A 课程的配套被用于预订教练 B 授课的课程' },
+  'Pilih kelas yang diajar instruktur yang tercantum di paket, atau minta Super Owner mengubah daftar instruktur paket di Kelola Paket.': { en: 'Choose a class taught by an instructor listed on the package, or ask the Super Owner to change the package’s instructor list in Manage Packages.', zh: '请选择配套所列教练授课的课程，或请 Super Owner 在配套管理中修改配套的教练名单。' },
 };

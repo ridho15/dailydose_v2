@@ -22,6 +22,8 @@ import { formatRupiah } from '../lib/formatters';
 import { ADMIN_PAGE_SIZE, pageOffset } from '../lib/pagination';
 import { BarAksiMassal, DialogMaksTemanMassal, type PaketTerpilih } from './maks-teman-massal';
 import { useBahasa, localeIntl, tr } from '../lib/bahasa';
+import { type SearchSelectOption } from '../components/forms';
+import { PilihInstrukturPaket, instrukturKePilihan } from './pilih-instruktur-paket';
 
 const stateLabels = {
   ACTIVE: 'Aktif',
@@ -49,6 +51,7 @@ export type PackageFormValues = {
   bawaTeman?: boolean;
   maksTeman?: number;
   perpanjanganMasaAktif?: boolean;
+  instruktur?: SearchSelectOption[];
   reason?: string;
 };
 
@@ -266,6 +269,7 @@ export function PackagesManagementView() {
       bawaTeman: Boolean(source.bawaTeman),
       maksTeman: jumlahTeman(source),
       perpanjanganMasaAktif: Boolean(source.perpanjanganMasaAktif),
+      instruktur: instrukturKePilihan(source.allowedInstructors),
       isShareable: Boolean(source.isShareable),
       selectedBranches: branchIds,
       selectedClassTypes: classTypeIds,
@@ -473,7 +477,13 @@ export function PackagesManagementView() {
                     <strong>{item.name}</strong>
                     {item.isShareable && <Badge tone="success">{t('Duet / Family')}</Badge>}
                     {item.perpanjanganMasaAktif && <Badge tone="warning">{t('Perpanjangan masa aktif')}</Badge>}
+                    {(item.allowedInstructors?.length ?? 0) > 0 && <Badge tone="info">{t('Khusus instruktur')}</Badge>}
                   </div>
+                  {(item.allowedInstructors?.length ?? 0) > 0 && (
+                    <p className="text-xs text-dd-muted">
+                      {t('Hanya kelas {nama}', { nama: item.allowedInstructors!.map((i) => i.displayName).join(', ') })}
+                    </p>
+                  )}
                   <p className="text-xs text-dd-muted">
                     {item.perpanjanganMasaAktif
                       ? t('Tanpa sesi · tambah masa aktif {nilai} hari', { nilai: item.durationDays > 0 ? item.durationDays : 30 })
@@ -896,6 +906,7 @@ function PackageCreateForm({
     initialValues?.selectedClassTypes ?? [],
   );
   const [businessKey, setBusinessKey] = useState(initialValues?.businessKey ?? '');
+  const [instruktur, setInstruktur] = useState<SearchSelectOption[]>(initialValues?.instruktur ?? []);
 
   useEffect(() => {
     if (initialValues?.businessKey !== undefined) {
@@ -953,6 +964,7 @@ function PackageCreateForm({
           effectiveUntil: data.get('effectiveUntil') || null,
           maksTeman: Number(data.get('maksTeman') || 0),
           perpanjanganMasaAktif: perpanjangan,
+          allowedInstructorIds: instruktur.map((i) => i.id),
           reason: String(data.get('reason')),
         });
       }}
@@ -1177,6 +1189,13 @@ function PackageCreateForm({
         />
       </div>
       <MaksTemanInput defaultValue={initialValues ? jumlahTeman(initialValues) : 0} />
+      <PilihInstrukturPaket
+        value={instruktur}
+        onChange={(next) => {
+          setInstruktur(next);
+          onDirty();
+        }}
+      />
       <TextInput
         name="reason"
         label={t('Alasan')}
@@ -1213,6 +1232,8 @@ export async function simpanPerubahanPaket(
     maksTeman: number;
     isShareable: boolean;
     perpanjanganMasaAktif: boolean;
+    /** undefined = daftar instruktur paket tidak diubah. */
+    allowedInstructorIds?: string[];
     reason: string;
   },
 ) {
@@ -1239,6 +1260,7 @@ export async function simpanPerubahanPaket(
       : {}),
     maksTeman: ubah.maksTeman,
     perpanjanganMasaAktif: ubah.perpanjanganMasaAktif,
+    ...(ubah.allowedInstructorIds ? { allowedInstructorIds: ubah.allowedInstructorIds } : {}),
     reason: ubah.reason,
   });
 }
@@ -1388,11 +1410,13 @@ export function EditPackageModal({
   const [error, setError] = useState('');
   const [isShareable, setIsShareable] = useState(Boolean(pkg?.isShareable));
   const [perpanjangan, setPerpanjangan] = useState(Boolean(pkg?.perpanjanganMasaAktif));
+  const [instruktur, setInstruktur] = useState<SearchSelectOption[]>(instrukturKePilihan(pkg?.allowedInstructors));
 
   useEffect(() => {
     if (pkg) {
       setIsShareable(Boolean(pkg.isShareable));
       setPerpanjangan(Boolean(pkg.perpanjanganMasaAktif));
+      setInstruktur(instrukturKePilihan(pkg.allowedInstructors));
     }
   }, [pkg]);
 
@@ -1480,6 +1504,7 @@ export function EditPackageModal({
               maksTeman,
               isShareable,
               perpanjanganMasaAktif: perpanjangan,
+              allowedInstructorIds: instruktur.map((i) => i.id),
               reason,
             });
             feedback.showToast({
@@ -1615,6 +1640,13 @@ export function EditPackageModal({
         </div>
 
         <MaksTemanInput defaultValue={jumlahTeman(pkg)} />
+        <PilihInstrukturPaket
+          value={instruktur}
+          onChange={(next) => {
+            setInstruktur(next);
+            setDirty(true);
+          }}
+        />
         <TextInput
           name="reason"
           label={t('Alasan perubahan (Audit Log)')}

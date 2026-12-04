@@ -73,6 +73,8 @@ export interface PublicPackageSummary {
   /** Paket 0 sesi yang menambah masa aktif satu paket member yang masih aktif. */
   perpanjanganMasaAktif?: boolean;
   extensionDays?: number | null;
+  /** Paket khusus instruktur: nama instruktur yang kelasnya bisa dipakai. Kosong = semua. */
+  instructors?: string[];
 }
 
 export interface PublicScheduleSummary {

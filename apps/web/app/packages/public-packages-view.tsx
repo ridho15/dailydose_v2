@@ -1016,6 +1016,12 @@ function PackageCard({
           )}
         </dl>
 
+        {item.instructors?.length ? (
+          <p className="mt-3 rounded-dd-sm bg-dd-forest/5 px-2.5 py-2 text-xs font-medium text-dd-forest">
+            {t('Khusus kelas {nama}', { nama: item.instructors.join(', ') })}
+          </p>
+        ) : null}
+
         <p className="mt-3 flex items-center gap-1.5 text-xs text-dd-muted">
           <CalendarDays className="size-3.5 text-dd-forest shrink-0" aria-hidden="true" />
           <span>

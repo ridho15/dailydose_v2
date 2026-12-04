@@ -919,4 +919,5 @@ export const KAMUS_MEMBER_KELAS: Record<string, EntriKamus> = {
     en: 'Check-in was rejected because you\'re outside the studio branch\'s set radius. You must be at the branch to check in.',
     zh: '您不在门店分店的指定范围内，签到被拒绝。请到分店现场签到。',
   },
+  'Paket ini khusus untuk kelas instruktur tertentu, dan kelas ini diajar instruktur lain. Pilih kelas instruktur yang tercantum di paket Anda.': { en: 'This package is only for certain instructors’ classes, and this class is taught by another instructor. Choose a class by an instructor listed on your package.', zh: '此配套仅限特定教练的课程，而此课程由其他教练授课。请选择您配套所列教练的课程。' },
 };

@@ -1098,4 +1098,11 @@ export const KAMUS_STAF_MASTER: Record<string, EntriKamus> = {
   'Efektif berakhir': { en: 'Effective end', zh: '生效结束时间' },
   'Tuliskan alasan pengakhiran penugasan secara jelas...': { en: 'Write the reason for ending the assignment clearly...', zh: '请清楚填写结束分配的原因...' },
   'Tanggal tidak tersedia': { en: 'Date not available', zh: '日期不可用' },
+  'Khusus instruktur': { en: 'Instructor-only', zh: '指定教练专用' },
+  'Paket ini hanya bisa dipakai di kelas yang diajar instruktur terpilih.': { en: 'This package can only be used in classes taught by the selected instructors.', zh: '此配套仅可用于所选教练授课的课程。' },
+  'Kosongkan bila paket bisa dipakai di kelas instruktur mana pun.': { en: 'Leave empty if the package can be used in any instructor’s class.', zh: '如配套可用于任何教练的课程，请留空。' },
+  'Cari dan pilih instruktur': { en: 'Search and choose instructors', zh: '搜索并选择教练' },
+  'Hanya kelas {nama}': { en: 'Only classes by {nama}', zh: '仅限 {nama} 的课程' },
+  'Semua instruktur': { en: 'All instructors', zh: '所有教练' },
+  'Paket khusus instruktur belum bisa disimpan karena tabelnya belum dibuat di server. Minta developer menjalankan SQL paket_instruktur di docs/DEPLOY.md, atau kosongkan pilihan instruktur.': { en: 'The instructor-only package can’t be saved yet because its table hasn’t been created on the server. Ask the developer to run the paket_instruktur SQL in docs/DEPLOY.md, or clear the instructor selection.', zh: '指定教练配套暂时无法保存，因为服务器上尚未创建相应的数据表。请让开发人员运行 docs/DEPLOY.md 中的 paket_instruktur SQL，或清空教练选择。' },
 };

@@ -216,6 +216,14 @@ export function PackagePromotionDetailView({ id }: { id: string }) {
                   : t('{jumlah} teman (pemilik datang {orang} orang; tiap kursi teman memotong 1 sesi)', { jumlah: jumlahTeman(pkg), orang: jumlahTeman(pkg) + 1 })
               }
             />
+            <PackageInfo
+              label={t('Khusus instruktur')}
+              value={
+                pkg.allowedInstructors?.length
+                  ? pkg.allowedInstructors.map((i) => i.displayName).join(', ')
+                  : t('Semua instruktur')
+              }
+            />
           </dl>
           <p className="mt-4 text-xs leading-5 text-dd-muted">
             {t('Business key adalah identitas global. Ketersediaan paket ditentukan oleh cakupan Studio/Cabang dan tipe kelas yang eksplisit.')}

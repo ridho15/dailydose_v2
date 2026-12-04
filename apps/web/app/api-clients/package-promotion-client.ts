@@ -40,6 +40,8 @@ export type InternalPackageRecord = {
   maksTeman?: number;
   /** Paket 0 sesi yang menambah masa aktif satu paket member yang masih aktif. */
   perpanjanganMasaAktif?: boolean;
+  /** Paket khusus instruktur; kosong = berlaku untuk semua instruktur. */
+  allowedInstructors?: Array<{ id: string; displayName: string }>;
   isShareable?: boolean;
   livePromotion?: boolean;
   _count?: { purchases: number; customerPackages: number };
@@ -319,6 +321,8 @@ const promotionMessages: Record<string, string> = {
     'Paket perpanjangan masa aktif belum bisa disimpan karena tabelnya belum dibuat di server. Minta developer menjalankan SQL paket_perpanjangan dan perpanjangan_paket di docs/DEPLOY.md.',
   CONCURRENCY_CONFLICT:
     'Terjadi konflik konkurensi pada transaksi. Silakan coba kembali.',
+  PACKAGE_INSTRUCTOR_UNAVAILABLE:
+    'Paket khusus instruktur belum bisa disimpan karena tabelnya belum dibuat di server. Minta developer menjalankan SQL paket_instruktur di docs/DEPLOY.md, atau kosongkan pilihan instruktur.',
 };
 
 /** Pesan Indonesia untuk kegagalan promo; membaca kode dari respons problem-details. */

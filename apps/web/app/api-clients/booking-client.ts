@@ -1289,6 +1289,7 @@ const messages: Record<string, string> = {
   PACKAGE_NOT_ACTIVE: 'Paket ini sedang tidak aktif (dibekukan atau sudah tidak berlaku).',
   PACKAGE_CLASS_TYPE_MISMATCH: 'Paket yang Anda pilih tidak sesuai dengan jenis kelas ini. Silakan pilih kelas dengan tipe yang cocok.',
   PACKAGE_BRANCH_MISMATCH: 'Paket ini hanya berlaku untuk cabang studio tertentu. Silakan pilih jadwal di cabang yang sesuai.',
+  PACKAGE_INSTRUCTOR_MISMATCH: 'Paket ini khusus untuk kelas instruktur tertentu, dan kelas ini diajar instruktur lain. Pilih kelas instruktur yang tercantum di paket Anda.',
   PACKAGE_EXHAUSTED: 'Sisa sesi paket Anda sudah habis. Silakan beli paket baru untuk melanjutkan booking.',
   DUPLICATE_BOOKING: 'Anda sudah memiliki booking aktif untuk kelas ini.',
   CANCELLATION_CUTOFF_PASSED:

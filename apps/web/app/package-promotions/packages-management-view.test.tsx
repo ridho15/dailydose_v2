@@ -64,6 +64,11 @@ vi.mock('../session-context', () => ({
   promotionFailure: vi.fn((_, fallback) => Promise.resolve(fallback)),
 }));
 
+const mockInstrukturList = vi.fn();
+vi.mock('../instructors/instructor-client', () => ({
+  instructorClient: { list: (...args: unknown[]) => mockInstrukturList(...args) },
+}));
+
 vi.mock('@/api-clients/master-client', () => ({
   browserMasterClient: {
     listClassTypes: vi.fn(),
@@ -220,6 +225,46 @@ describe('PackagesManagementView duplicate feature', () => {
       expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
         'pkg-1',
         expect.objectContaining({ maksTeman: 2 }),
+      ),
+    );
+  });
+
+  it('paket khusus instruktur: memilih instruktur lewat pencarian lalu mengirim allowedInstructorIds', async () => {
+    (browserPackagePromotionClient.updatePackage as unknown as { mockResolvedValue(v: unknown): void }).mockResolvedValue({
+      id: 'pkg-1',
+      version: 1,
+    });
+    mockInstrukturList.mockResolvedValue({
+      items: [
+        { id: 'ins-rina', displayName: 'Rina Instruktur', status: 'ACTIVE', assignments: [{ id: 'a1', branch: { id: 'b1', code: 'KJ', name: 'Kebon Jeruk' } }] },
+        { id: 'ins-lama', displayName: 'Instruktur Nonaktif', status: 'INACTIVE', assignments: [] },
+      ],
+      summary: { total: 2 },
+      page: { hasMore: false, nextCursor: null },
+    });
+    const user = userEvent.setup();
+    render(
+      <AppFeedbackProvider>
+        <PackagesManagementView />
+      </AppFeedbackProvider>,
+    );
+    expect((await screen.findAllByText('10x Group Reformer'))[0]).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: /Pilihan tindakan untuk 10x Group Reformer/i })[0]!);
+    await user.click((await screen.findAllByRole('menuitem', { name: /Edit/i }))[0]!);
+    await user.click(await screen.findByRole('combobox', { name: 'Khusus instruktur' }));
+    await user.type(screen.getByRole('combobox', { name: 'Khusus instruktur' }), 'Rina');
+    await user.click(await screen.findByRole('option', { name: /Rina Instruktur/ }));
+    expect(screen.queryByRole('option', { name: /Instruktur Nonaktif/ })).not.toBeInTheDocument();
+    expect(mockInstrukturList).toHaveBeenCalledWith(expect.objectContaining({ q: 'Rina' }));
+    expect(screen.getByText('Paket ini hanya bisa dipakai di kelas yang diajar instruktur terpilih.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Alasan perubahan (Audit Log)'), 'Paket khusus Rina');
+    await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
+    const konfirmasi = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
+    await user.click(konfirmasi[konfirmasi.length - 1]!);
+    await waitFor(() =>
+      expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
+        'pkg-1',
+        expect.objectContaining({ allowedInstructorIds: ['ins-rina'] }),
       ),
     );
   });

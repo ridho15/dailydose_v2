@@ -11,6 +11,7 @@ import { PolicyService } from '../identity/policy.service';
 import { ApiProblem, ENTITY_ID_REGEX } from '../identity/security';
 import { HITUNG_TERISI, terisi } from '../classes/terisi';
 import { paketBerlakuDi } from './cabang-paket';
+import { instrukturDitolak, instrukturPaket, pastikanInstrukturPaket } from '../packages/instruktur-paket';
 import { NotificationWriterService } from '../notifications/notification-writer.service';
 import { tutupUbahJadwalUsang } from './tutup-ubah-jadwal-usang';
 import { bahasaPengguna, tanggalServer, terjemahkanServer, teks } from '../bahasa/bahasa';
@@ -155,7 +156,10 @@ export class ReschedulesService {
       },
     });
 
-    const targets = availableSlots.map((slot) => {
+    // Paket khusus instruktur: kelas tujuan hanya kelas instruktur yang terdaftar di paketnya.
+    const paketId = booking.customerPackage?.packageId;
+    const instrukturBoleh = paketId ? (await instrukturPaket(this.db, [paketId])).get(paketId) : undefined;
+    const targets = availableSlots.filter((slot) => !instrukturDitolak(instrukturBoleh, slot.instructorId)).map((slot) => {
       // Kursi terisi dari booking nyata; kolom bookedCount bisa melenceng (sinkronisasi V1).
       const remaining = Math.max(0, slot.capacity - terisi(slot));
       const duplicate = customerBookings.some((b) => b.classSlotId === slot.id);
@@ -361,6 +365,7 @@ export class ReschedulesService {
         });
         if (!targetSlot) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
         validasiTujuan(booking, targetSlot, now);
+        await pastikanInstrukturPaket(tx, booking.customerPackage?.packageId, targetSlot.instructorId);
 
         const duplicate = await tx.pemesananKelas.findFirst({
           where: {
@@ -585,10 +590,14 @@ export class ReschedulesService {
               endAt: true,
               branchId: true,
               classTypeId: true,
+              instructorId: true,
             },
           });
           // Diperiksa ulang saat diputuskan: kelas tujuan bisa sudah batal/lewat sejak diajukan.
-          if (targetSlot) validasiTujuan(reschedule.booking, targetSlot, new Date(), false);
+          if (targetSlot) {
+            validasiTujuan(reschedule.booking, targetSlot, new Date(), false);
+            await pastikanInstrukturPaket(tx, reschedule.booking.customerPackage?.packageId, targetSlot.instructorId);
+          }
 
           // Hitung riil booking aktif di target slot agar tidak ada selisih kuota
           const activeBookingsOnTarget =

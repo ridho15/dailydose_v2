@@ -239,6 +239,14 @@ export const HELP_ERROR_CATALOG: HelpErrorCodeItem[] = [
     resolution: 'Pilih tipe kelas yang cocok dengan jenis paket yang Anda miliki.',
   },
   {
+    code: 'PACKAGE_INSTRUCTOR_MISMATCH',
+    httpStatus: 409,
+    audience: 'customer',
+    meaning: 'Paket khusus instruktur dipakai di kelas instruktur lain',
+    commonCause: 'Paket yang hanya berlaku untuk kelas Instruktur A dipakai untuk memesan kelas yang diajar Instruktur B',
+    resolution: 'Pilih kelas yang diajar instruktur yang tercantum di paket, atau minta Super Owner mengubah daftar instruktur paket di Kelola Paket.',
+  },
+  {
     code: 'CHECK_IN_TOO_EARLY',
     httpStatus: 409,
     audience: 'all',

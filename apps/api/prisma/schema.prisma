@@ -1435,6 +1435,19 @@ model PaketPerpanjangan {
   @@map("paket_perpanjangan")
 }
 
+/// Paket khusus instruktur: paket hanya bisa dipakai di kelas instruktur yang terdaftar di sini.
+/// Paket tanpa baris berlaku untuk semua instruktur. Tanpa relasi Prisma; tabel lama tidak berubah.
+model PaketInstruktur {
+  packageId    String   @db.Char(36)
+  instructorId String   @db.Char(36)
+  updatedById  String?  @db.Char(36)
+  createdAt    DateTime @default(now())
+
+  @@id([packageId, instructorId])
+  @@index([instructorId])
+  @@map("paket_instruktur")
+}
+
 /// Satu pembelian paket perpanjangan dan Paket Pelanggan yang diperpanjang. Dibuat saat pesanan dibuat
 /// (appliedAt kosong), diterapkan sekali saat pembelian lunas, dan ditarik kembali (rolledBackAt) bila
 /// pembeliannya dibatalkan Super Owner. Tanpa relasi ke tabel lama.

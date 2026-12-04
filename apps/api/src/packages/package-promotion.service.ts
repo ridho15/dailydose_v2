@@ -7,6 +7,7 @@ import { optionalReason } from '../foundation/reason';
 import type { SessionPrincipal } from '../identity/identity.service';
 import { ApiProblem, ENTITY_ID_REGEX } from '../identity/security';
 import { masaJualPaket } from './masa-jual';
+import { instrukturPaketDenganNama } from './instruktur-paket';
 import { maksTemanPaket } from './bawa-teman';
 import { paketPerpanjanganIds } from './perpanjangan-masa-aktif';
 import { statusEfektif } from './katalog-paket.service';
@@ -206,7 +207,7 @@ export class PackagePromotionService {
     });
     const usage = await this.usageCounts(rows.map((row) => row.id));
     const promotions = rows.map((row) => this.view(row, pkg.priceRp, usage.get(row.id) ?? 0));
-    const [teman, perpanjangan, aktivitas] = await Promise.all([
+    const [teman, perpanjangan, aktivitas, instruktur] = await Promise.all([
       maksTemanPaket(this.db, [packageId]),
       paketPerpanjanganIds(this.db, [packageId]),
       typeof this.db.auditLog?.findMany === 'function'
@@ -217,6 +218,7 @@ export class PackagePromotionService {
             select: { id: true, action: true, createdAt: true, reason: true, detail: true, correlationId: true },
           })
         : Promise.resolve([]),
+      instrukturPaketDenganNama(this.db, [packageId]),
     ]);
     const maksTeman = teman.get(packageId) ?? 0;
     const branchScopes = (pkg as any).isMultiBranch
@@ -245,6 +247,7 @@ export class PackagePromotionService {
       bawaTeman: maksTeman > 0,
       maksTeman,
       perpanjanganMasaAktif: perpanjangan.has(packageId),
+      allowedInstructors: instruktur.get(packageId) ?? [],
       effectiveUntil: masa?.berakhir?.toISOString() ?? null,
       branchScopes,
       classTypeScopes: pkg.classType ? [{ classType: pkg.classType }] : [],

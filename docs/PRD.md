@@ -201,6 +201,13 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     sesinya berakhir paling lama AUTH_STAFF_SESSION_SECONDS (bawaan 12 jam) sejak login walau browser
     tetap terbuka. Token akses 15 menit diperpanjang di latar belakang. Logout mencabut seluruh sesi
     perangkat itu walau token akses sudah habis.
+30. Paket khusus instruktur (4 Desember 2026): Super Owner bisa membatasi paket supaya hanya bisa
+    dipakai di kelas yang diajar instruktur tertentu (satu atau lebih). Kosong berarti semua instruktur
+    (perilaku lama). Aturan dicek server di booking member, booking staf, walk-in, pindah jam, dan ubah
+    jadwal (kode PACKAGE_INSTRUCTOR_MISMATCH); kelas tanpa instruktur tidak bisa dipakai paket khusus.
+    Booking yang sudah ada tidak dibatalkan bila daftar instruktur paket diubah atau instruktur kelas
+    diganti. Nama instruktur tampil di katalog dan detail paket publik supaya member tahu sebelum membeli.
+    Data di tabel baru `paket_instruktur` tanpa relasi.
 29. Bahasa tampilan (30 November 2026): Indonesia (bawaan), Inggris, dan Mandarin (aksara sederhana).
     Tombol bahasa selalu terlihat di header dan halaman login, bisa diganti kapan saja, pilihan
     disimpan 1 tahun di browser dan, untuk akun yang login, di akun (tabel `preferensi_bahasa`) supaya

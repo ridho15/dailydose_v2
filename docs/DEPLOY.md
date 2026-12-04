@@ -707,6 +707,24 @@ CREATE TABLE `preferensi_bahasa` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+Paket khusus instruktur (4 Desember 2026): Super Owner bisa membatasi paket supaya hanya bisa dipakai di kelas
+yang diajar instruktur tertentu (Kelola Paket > Tambah/Ubah paket > "Khusus instruktur"). Satu baris per pasangan
+paket-instruktur; paket tanpa baris berlaku untuk semua instruktur, jadi semua paket lama tidak berubah. Dicek saat
+booking member, booking oleh staf, walk-in, pindah jam, dan ubah jadwal. Selama tabel ini belum dibuat, semua paket
+berlaku untuk semua instruktur dan memilih instruktur di form paket ditolak dengan pesan yang jelas.
+
+```sql
+CREATE TABLE `paket_instruktur` (
+    `packageId` CHAR(36) NOT NULL,
+    `instructorId` CHAR(36) NOT NULL,
+    `updatedById` CHAR(36) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `paket_instruktur_instructorId_idx`(`instructorId`),
+    PRIMARY KEY (`packageId`, `instructorId`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

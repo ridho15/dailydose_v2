@@ -627,6 +627,8 @@ export const EXTENSION_ERROR_LABELS: Record<string, string> = {
     'Perpanjangan masa aktif sedang belum bisa diproses. Hubungi studio lewat WhatsApp.',
   PACKAGE_EXTENSION_NOT_FOR_WALK_IN:
     'Paket perpanjangan masa aktif tidak berisi sesi, jadi tidak bisa dipakai untuk walk-in. Jual lewat menu Jual paket.',
+  PACKAGE_INSTRUCTOR_MISMATCH:
+    'Paket ini khusus untuk kelas instruktur tertentu, dan kelas ini diajar instruktur lain. Pilih paket lain atau kelas instruktur yang tercantum di paket.',
   PURCHASE_IS_EXTENSION:
     'Pembelian perpanjangan masa aktif tidak bisa dipindahkan ke member lain. Batalkan pembelian ini bila salah input.',
 };

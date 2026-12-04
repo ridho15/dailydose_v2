@@ -9,6 +9,7 @@ import { ApiProblem, newId } from '../identity/security';
 import { PackageAccessService } from './package-access.service';
 import { bacaOpsional, tabelOpsionalAda } from '../foundation/tabel-opsional';
 import { maksTemanPaket } from './bawa-teman';
+import { bacaInstrukturPaket, instrukturPaketDenganNama, simpanInstrukturPaket } from './instruktur-paket';
 import { bacaMasaJual, masaJualPaket, sedangDijual, simpanMasaJual, type MasaJual } from './masa-jual';
 import { whereDaftarPaket } from './filter-paket';
 import {
@@ -233,6 +234,7 @@ export class PackageCatalogService {
     const teman = await maksTemanPaket(this.db, pageItems.map((item) => item.id));
     const masaJual = await masaJualPaket(this.db, pageItems.map((item) => item.id));
     const perpanjangan = await paketPerpanjanganIds(this.db, pageItems.map((item) => item.id));
+    const instruktur = await instrukturPaketDenganNama(this.db, pageItems.map((item) => item.id));
 
     return {
       items: pageItems.map((item) => ({
@@ -241,6 +243,7 @@ export class PackageCatalogService {
         bawaTeman: (teman.get(item.id) ?? 0) > 0,
         maksTeman: teman.get(item.id) ?? 0,
         perpanjanganMasaAktif: perpanjangan.has(item.id),
+        allowedInstructors: instruktur.get(item.id) ?? [],
       })),
       summary: {
         ACTIVE: activeCount,
@@ -273,6 +276,7 @@ export class PackageCatalogService {
     cekAngkaPaket({ priceRp, validityDays });
     const perpanjanganDiminta = bacaTandaPerpanjangan(input) === true;
     cekSesiPaketPerpanjangan(perpanjanganDiminta, sessionCount);
+    const instrukturDiminta = bacaInstrukturPaket(input);
 
     const isMultiBranch = Boolean(
       input.isMultiBranch === true ||
@@ -328,6 +332,9 @@ export class PackageCatalogService {
           principal.userId,
         );
 
+        await simpanInstrukturPaket(tx, created.id, instrukturDiminta, principal.userId);
+        const instrukturTersimpan = (await instrukturPaketDenganNama(tx, [created.id])).get(created.id) ?? [];
+
         this.auditService.record({
           action: 'PACKAGE_CREATED',
           resourceType: 'Package',
@@ -346,6 +353,7 @@ export class PackageCatalogService {
             bawaTeman: (bawaTemanTersimpan ?? 0) > 0,
             maksTeman: bawaTemanTersimpan ?? 0,
             perpanjanganMasaAktif: perpanjanganTersimpan === true,
+            allowedInstructors: instrukturTersimpan,
           } as unknown as Prisma.InputJsonValue,
         };
       },
@@ -428,6 +436,8 @@ export class PackageCatalogService {
         const bawaTemanTersimpan = await simpanBawaTeman(tx, id, bacaMaksTeman(body), principal.userId);
         await simpanMasaJual(tx, id, bacaMasaJual(body), principal.userId);
         await simpanTandaPerpanjangan(tx, id, tandaDiminta, principal.userId);
+        await simpanInstrukturPaket(tx, id, bacaInstrukturPaket(body), principal.userId);
+        const instrukturSekarang = (await instrukturPaketDenganNama(tx, [id])).get(id) ?? [];
         const masaSekarang = (await masaJualPaket(tx, [id])).get(id);
         const temanSekarang = bawaTemanTersimpan ?? (await maksTemanPaket(tx, [id])).get(id) ?? 0;
 
@@ -446,6 +456,7 @@ export class PackageCatalogService {
             bawaTeman: temanSekarang > 0,
             maksTeman: temanSekarang,
             perpanjanganMasaAktif: perpanjanganAkhir,
+            allowedInstructors: instrukturSekarang,
           } as unknown as Prisma.InputJsonValue,
         };
       },

@@ -6,6 +6,7 @@ import { assertPublicUuid } from './public-query.validation';
 import { PackagePricingService } from '../packages/kalkulasi-harga-paket.service';
 import { branchPublicLocation } from '../master/branch-location';
 import { masaJualPaket, sedangDijual } from '../packages/masa-jual';
+import { instrukturPaketDenganNama } from '../packages/instruktur-paket';
 import {
   MAKS_PERPANJANGAN,
   adalahPaketPerpanjangan,
@@ -114,6 +115,8 @@ export class PublicPackageQueryService {
       packages.map((pkg) => pkg.id),
     );
     const perpanjangan = await paketPerpanjanganIds(this.db, packages.map((pkg) => pkg.id));
+    // Paket khusus instruktur: nama instrukturnya tampil di katalog supaya member tahu sebelum membeli.
+    const instruktur = await instrukturPaketDenganNama(this.db, packages.map((pkg) => pkg.id));
     const items = packages.map((pkg: any) => {
       const classTypes =
         pkg.classTypeScopes?.map((s: any) => s.classType) ||
@@ -131,6 +134,7 @@ export class PublicPackageQueryService {
         branch,
         perpanjanganMasaAktif: perpanjangan.has(pkg.id),
         extensionDays: perpanjangan.has(pkg.id) ? hariPerpanjangan(pkg) : null,
+        instructors: (instruktur.get(pkg.id) ?? []).map((i) => i.displayName),
       };
     });
 
@@ -208,10 +212,13 @@ export class PublicPackageQueryService {
       },
     };
 
+    const instruktur = (await instrukturPaketDenganNama(this.db, [item.id])).get(item.id) ?? [];
     const schedules = await this.db.slotKelas.findMany({
       where: {
         branchId: branch.id,
         ...(item.classTypeId ? { classTypeId: item.classTypeId } : {}),
+        // Contoh jadwal hanya kelas yang bisa dipakai paket ini.
+        ...(instruktur.length ? { instructorId: { in: instruktur.map((i) => i.id) } } : {}),
         status: { in: ['PUBLISHED', 'CONFIRMED'] },
         startAt: { gt: now },
       },
@@ -248,6 +255,7 @@ export class PublicPackageQueryService {
       effectiveUntil: null,
       perpanjanganMasaAktif: perpanjangan,
       extensionDays,
+      instructors: instruktur.map((i) => i.displayName),
       publicProfile: {
         summary: perpanjangan
           ? `Tambah masa aktif ${extensionDays} hari untuk satu paket`

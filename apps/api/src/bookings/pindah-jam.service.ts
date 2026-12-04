@@ -10,6 +10,7 @@ import { ApiProblem } from '../identity/security';
 import { tanggalWib } from '../packages/instructor-fee-calculator';
 import { JENIS_BUKTI, kunciBukti } from '../packages/penyesuaian-bukti.service';
 import { paketBerlakuDi } from './cabang-paket';
+import { instrukturDitolak, instrukturPaket, pastikanInstrukturPaket } from '../packages/instruktur-paket';
 import { buktiWajibAda, periksaBuktiPengajuan, simpanBuktiPengajuan, type BerkasUnggahan } from './bukti-pengajuan';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -68,10 +69,13 @@ export class PindahJamService {
       orderBy: { startAt: 'asc' },
       take: 50,
     });
+    const paketId = booking.customerPackage?.packageId;
+    const instrukturBoleh = paketId ? (await instrukturPaket(this.db, [paketId])).get(paketId) : undefined;
     return {
       items: slots
         .filter((s) => this.boleh(principal, s.branchId))
         .filter((s) => !booking.customerPackage || paketBerlakuDi(booking.customerPackage as never, s.branchId))
+        .filter((s) => !instrukturDitolak(instrukturBoleh, s.instructorId))
         .map((s) => {
           const sudahBooking = s.bookings.some((b) => b.userId === booking.userId);
           return {
@@ -129,6 +133,7 @@ export class PindahJamService {
               throw new ApiProblem('PACKAGE_BRANCH_MISMATCH', HttpStatus.CONFLICT);
             if (cp.package?.classTypeId && cp.package.classTypeId !== target.classTypeId)
               throw new ApiProblem('PACKAGE_CLASS_TYPE_MISMATCH', HttpStatus.CONFLICT);
+            await pastikanInstrukturPaket(tx, cp.packageId, target.instructorId);
           }
 
           const [a, b] = [booking.classSlotId, target.id].sort();

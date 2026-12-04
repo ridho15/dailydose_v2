@@ -14,6 +14,7 @@ import { ApiProblem, ENTITY_ID_REGEX } from '../identity/security';
 import { cabangPublik } from '../foundation/tampilan-publik';
 import { paketBerlakuDi } from './cabang-paket';
 import { alasanPaketDitolak } from './kelayakan-paket';
+import { instrukturPaket, pastikanInstrukturPaket } from '../packages/instruktur-paket';
 import { bookingTeman, maksTemanPaket } from '../packages/bawa-teman';
 import { adalahPaketPerpanjangan } from '../packages/perpanjangan-masa-aktif';
 import { catatModalPaket } from '../packages/modal-sesi.service';
@@ -506,7 +507,9 @@ export class BookingsService {
     });
 
     // Aturan yang sama dengan create: pembelian, status, masa berlaku saat kelas mulai, cabang, tipe kelas.
-    const matchingPackages = packages.filter((pkg) => !alasanPaketDitolak(pkg, slot));
+    // Ditambah paket khusus instruktur: hanya kelas instruktur yang terdaftar di paketnya.
+    const instruktur = await instrukturPaket(this.db, packages.map((pkg) => pkg.packageId));
+    const matchingPackages = packages.filter((pkg) => !alasanPaketDitolak(pkg, slot, instruktur.get(pkg.packageId)));
     const reserved = await this.reservedByPackage(matchingPackages.map((pkg) => pkg.id));
 
     const items = await Promise.all(
@@ -979,7 +982,8 @@ export class BookingsService {
 
         // Satu aturan bersama (pembelian, status, masa berlaku saat kelas mulai, cabang, tipe kelas).
         // Ini juga berlaku untuk booking mundur oleh Admin/Super Owner.
-        const ditolak = alasanPaketDitolak(customerPackage, slot);
+        const instrukturDiizinkan = (await instrukturPaket(tx, [customerPackage.packageId])).get(customerPackage.packageId);
+        const ditolak = alasanPaketDitolak(customerPackage, slot, instrukturDiizinkan);
         if (ditolak) throw new ApiProblem(ditolak, HttpStatus.CONFLICT);
 
         // Periksa sisa sesi dikurangi booking aktif (Rule #1 & #2: sesi fisik belum dipotong)
@@ -1340,6 +1344,7 @@ export class BookingsService {
         if (pkg.classTypeId && pkg.classTypeId !== slot.classTypeId) {
           throw new ApiProblem('PACKAGE_CLASS_TYPE_MISMATCH', HttpStatus.UNPROCESSABLE_ENTITY);
         }
+        await pastikanInstrukturPaket(tx, pkg.id, slot.instructorId);
         // Paket perpanjangan masa aktif (0 sesi) tidak bisa membayar kursi kelas; dijual lewat Jual paket.
         if (await adalahPaketPerpanjangan(tx, pkg.id)) {
           throw new ApiProblem('PACKAGE_EXTENSION_NOT_FOR_WALK_IN', HttpStatus.UNPROCESSABLE_ENTITY);

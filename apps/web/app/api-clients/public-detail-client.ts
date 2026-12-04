@@ -39,6 +39,8 @@ export interface GeneratedPublicPackageDetail {
   sessionCount: number;
   perpanjanganMasaAktif?: boolean;
   extensionDays?: number | null;
+  /** Paket khusus instruktur: nama instruktur yang kelasnya bisa dipakai. Kosong = semua. */
+  instructors?: string[];
   validityDays?: number;
   durationDays?: number;
   branch: PublicBranch;

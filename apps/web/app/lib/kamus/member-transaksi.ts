@@ -820,4 +820,5 @@ export const KAMUS_MEMBER_TRANSAKSI: Record<string, EntriKamus> = {
   'Anda tidak memiliki izin mencatat penjualan di cabang ini.': { en: 'You don’t have permission to record sales at this branch.', zh: '您无权在此分店记录销售。' },
   'Pilih paket member yang ingin diperpanjang terlebih dahulu.': { en: 'Choose the member package to extend first.', zh: '请先选择要延期的会员套餐。' },
   'Penjualan belum dapat dicatat. Periksa koneksi lalu coba lagi.': { en: 'The sale couldn’t be recorded. Check your connection and try again.', zh: '销售未能记录。请检查网络后重试。' },
+  'Paket ini khusus untuk kelas instruktur tertentu, dan kelas ini diajar instruktur lain. Pilih paket lain atau kelas instruktur yang tercantum di paket.': { en: 'This package is only for certain instructors’ classes, and this class is taught by another instructor. Choose another package or a class by an instructor listed on the package.', zh: '此配套仅限特定教练的课程，而此课程由其他教练授课。请选择其他配套，或选择配套所列教练的课程。' },
 };
