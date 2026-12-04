@@ -1,8 +1,7 @@
-const rupiah = new Intl.NumberFormat('id-ID', {
-  style: 'currency',
-  currency: 'IDR',
-  maximumFractionDigits: 0,
-});
+'use client';
+
+import { formatRupiah } from '../../lib/formatters';
+import { useBahasa } from '../../lib/bahasa';
 
 export type PublicPromotionPrice = {
   label: string;
@@ -26,35 +25,36 @@ export function PackagePrice({
   sessionCount?: number;
   compact?: boolean;
 }) {
+  const { t } = useBahasa();
   const promoted = Boolean(promotion && effectivePriceRp < priceRp);
   return (
     <div className={compact ? 'grid gap-0.5 text-right' : 'grid gap-1'}>
       {promoted && (
         <div className={`flex flex-wrap items-center gap-2 ${compact ? 'justify-end' : ''}`}>
           <del
-            className="text-sm font-medium text-dd-muted"
-            aria-label={`Harga normal ${rupiah.format(priceRp)}`}
+            className="text-sm font-medium text-ed-muted"
+            aria-label={t('Harga normal {harga}', { harga: formatRupiah(priceRp) })}
           >
-            {rupiah.format(priceRp)}
+            {formatRupiah(priceRp)}
           </del>
-          <span className="rounded-full bg-dd-brass-soft px-2.5 py-1 text-[11px] font-bold text-dd-brass-dark">
+          <span className="rounded-none border border-ed-green/30 bg-ed-mist px-2 py-0.5 text-[13px] font-bold text-ed-green">
             {promotion?.label}
           </span>
         </div>
       )}
       <strong
-        className={compact ? 'text-base text-dd-forest' : 'text-3xl tracking-tight text-dd-forest'}
+        className={compact ? 'font-sans text-base text-ed-green font-bold' : 'font-sans text-3xl sm:text-4xl tracking-tight text-ed-green font-bold'}
       >
-        {rupiah.format(effectivePriceRp)}
+        {formatRupiah(effectivePriceRp)}
       </strong>
       {promoted && !compact && (
-        <span className="text-xs font-semibold text-dd-brass-dark">
-          Hemat {rupiah.format(promotion?.discountRp ?? 0)}
+        <span className="text-xs font-semibold text-ed-green">
+          {t('Hemat {harga}', { harga: formatRupiah(promotion?.discountRp ?? 0) })}
         </span>
       )}
-      {sessionCount && !compact && (
-        <span className="text-sm text-dd-muted">
-          {rupiah.format(Math.round(effectivePriceRp / sessionCount))} per sesi
+      {sessionCount !== undefined && sessionCount > 0 && !compact && (
+        <span className="text-sm text-ed-muted">
+          {t('{harga} per sesi', { harga: formatRupiah(Math.round(effectivePriceRp / sessionCount)) })}
         </span>
       )}
     </div>

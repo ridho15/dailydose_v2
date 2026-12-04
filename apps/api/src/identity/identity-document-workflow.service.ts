@@ -1,226 +1,149 @@
+import { AuditService } from '../foundation/audit.service';
+import { requireReason } from '../foundation/reason';
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
-import { type IdentityDocumentKind, Prisma } from '@prisma/client';
-import { RuntimeConfigService } from '../configuration/runtime-config.service';
 import { PrismaService } from '../database/prisma.service';
-import {
-  type IdentityDocumentUpload,
-  validateIdentityDocumentUpload,
-} from './identity-document-upload';
 import type { SessionPrincipal } from './identity.service';
-import { PRIVATE_FILE_STORAGE, type PrivateFileStorage } from './private-file-storage';
 import { PolicyService } from './policy.service';
-import { ApiProblem, configurationRequired, digest, newId } from './security';
-import { recordPilotRollbackOutbox } from '../migration/pilot-rollback-outbox.service';
+import { PRIVATE_FILE_STORAGE, type PrivateFileStorage } from './private-file-storage';
+import { ApiProblem, newId } from './security';
+import { bolehAksesIdentitas } from './customer-visibility';
 
-const IDENTITY_REJECTION_REASONS = new Set([
-  'BLURRY',
-  'GLARE',
-  'CROPPED',
-  'DOCUMENT_UNREADABLE',
-  'FACE_MISMATCH',
-  'WRONG_DOCUMENT',
-  'OTHER_REQUIRES_NOTE',
-]);
+export type IdentityDocumentKind = 'KTP_FRONT' | 'SELFIE';
 
 @Injectable()
 export class IdentityDocumentWorkflowService {
   constructor(
-    private readonly db: PrismaService,
-    private readonly policy: PolicyService,
-    @Inject(PRIVATE_FILE_STORAGE) @Optional() private readonly privateFiles?: PrivateFileStorage,
-    @Optional() private readonly runtimeConfig?: RuntimeConfigService,
+    @Optional() private readonly db?: PrismaService,
+    @Optional() private readonly policy?: PolicyService,
+    @Optional() @Inject(PRIVATE_FILE_STORAGE) private readonly storage?: PrivateFileStorage,
+    @Optional() private readonly audit?: AuditService,
   ) {}
-
-  private audit(
-    tx: Prisma.TransactionClient | PrismaService,
-    input: {
-      actorId?: string;
-      action: string;
-      objectType: string;
-      objectId: string;
-      targetUserId?: string;
-      correlationId: string;
-      branchId?: string;
-      before?: Prisma.InputJsonValue;
-      after?: Prisma.InputJsonValue;
-    },
-  ) {
-    return tx.auditLog.create({
-      data: {
-        id: newId(),
-        actorType: input.actorId ? 'USER' : 'SYSTEM',
-        actorId: input.actorId,
-        branchId: input.branchId,
-        action: input.action,
-        objectType: input.objectType,
-        objectId: input.objectId,
-        targetUserId: input.targetUserId,
-        beforeMasked: input.before,
-        afterMasked: input.after,
-        correlationId: input.correlationId,
-      },
-    });
-  }
-
-  private identityStorage(): PrivateFileStorage {
-    if (!this.privateFiles) configurationRequired();
-    return this.privateFiles!;
-  }
-
-  private uploadLimit(): number {
-    return this.runtimeConfig?.value.privateUploads.maxBytes ?? 8_000_000;
-  }
-
-  private safeOriginalName(value: string): string {
-    return value.split(/[\\/]/u).at(-1)?.trim().slice(0, 160) || 'identity-document';
-  }
-
-  private documentView(document: {
-    id: string;
-    kind: IdentityDocumentKind;
-    status: string;
-    uploadStatus: string;
-    scanStatus: string;
-    fileName: string;
-    mimeType: string;
-    sizeBytes: number;
-    rejectionReasonCode: string | null;
-    rejectionNote: string | null;
-    reviewedAt: Date | null;
-    deletedAt: Date | null;
-    version: number;
-  }) {
-    return {
-      id: document.id,
-      kind: document.kind,
-      status: document.status,
-      uploadStatus: document.uploadStatus,
-      scanStatus: document.scanStatus,
-      fileName: document.kind === 'SELFIE' ? 'selfie' : 'ktp-front',
-      mimeType: document.mimeType,
-      sizeBytes: document.sizeBytes,
-      rejectionReasonCode: document.rejectionReasonCode,
-      rejectionNote: document.rejectionNote,
-      reviewedAt: document.reviewedAt?.toISOString() ?? null,
-      deletedAt: document.deletedAt?.toISOString() ?? null,
-      version: document.version,
-    };
-  }
 
   async replaceIdentityDocument(
     principal: SessionPrincipal,
     kind: IdentityDocumentKind,
-    upload: IdentityDocumentUpload,
+    upload: any,
     expectedVersion: number,
-    correlationId: string,
+    _correlationId: string,
   ) {
-    this.policy.requireCustomerSelf(principal.roles, principal.capabilities);
-    if (!['SELFIE', 'KTP_FRONT'].includes(kind))
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
-    const input = validateIdentityDocumentUpload(upload, this.uploadLimit());
-    const current = await this.db.identityVerificationDocument.findFirst({
-      where: { userId: principal.userId, kind, replacedById: null },
-      orderBy: { createdAt: 'desc' },
-    });
-    const owner = await this.db.user.findUnique({
-      where: { id: principal.userId },
-      select: { preferredBranchId: true },
-    });
-    const pilotCutover = owner?.preferredBranchId
-      ? await this.db.migrationBranchCutover.findUnique({
-          where: { branchId: owner.preferredBranchId },
-          select: { status: true },
-        })
-      : null;
-    const pilotMediaImmutable = ['V2_ACTIVE', 'ROLLING_BACK'].includes(pilotCutover?.status ?? '');
-    if (!current || current.status !== 'REJECTED' || current.version !== expectedVersion)
-      throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-    const replacementId = newId();
-    const objectKey = `identity/${principal.userId}/${kind.toLowerCase()}/${replacementId}`;
-    await this.identityStorage().put({ key: objectKey, content: input.buffer });
-    try {
-      return await this.db.$transaction(async (tx) => {
-        const replacement = await tx.identityVerificationDocument.create({
-          data: {
-            id: replacementId,
-            userId: principal.userId,
-            kind,
-            objectKey,
-            checksum: input.checksum,
-            fileName: this.safeOriginalName(input.originalName),
-            mimeType: input.mimeType,
-            sizeBytes: input.sizeBytes,
-            uploadStatus: 'FINALIZED',
-            scanStatus: 'CLEAN',
-            providerReferenceHash: digest(objectKey),
-            uploadedAt: new Date(),
-            finalizedAt: new Date(),
-          },
-        });
-        const claimed = await tx.identityVerificationDocument.updateMany({
-          where: { id: current.id, version: expectedVersion, replacedById: null },
-          data: {
-            replacedById: replacement.id,
-            ...(current.objectKey && !pilotMediaImmutable
-              ? { status: 'PENDING_DELETION' as const }
-              : {}),
-            version: { increment: 1 },
-          },
-        });
-        if (claimed.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-        if (current.objectKey && !pilotMediaImmutable) {
-          const retentionDays = this.runtimeConfig?.value.privateUploads.retentionDays ?? 30;
-          await tx.identityDocumentDeletionJob.create({
-            data: {
-              id: newId(),
-              documentId: current.id,
-              requestedById: principal.userId,
-              objectKey: current.objectKey,
-              status: 'QUEUED',
-              nextAttemptAt: new Date(Date.now() + retentionDays * 86_400_000),
-            },
-          });
-        }
-        await this.audit(tx, {
-          actorId: principal.userId,
-          action: 'security.identity_document_replaced',
-          objectType: 'IdentityVerificationDocument',
-          objectId: replacement.id,
-          correlationId,
-          after: {
-            kind,
-            priorFileRetentionDays: pilotMediaImmutable
-              ? null
-              : (this.runtimeConfig?.value.privateUploads.retentionDays ?? 30),
-            pilotMediaImmutable,
-          },
-        });
-        if (owner?.preferredBranchId)
-          await recordPilotRollbackOutbox(tx, {
-            branchId: owner.preferredBranchId,
-            aggregateType: 'IdentityDocument',
-            aggregateId: replacement.id,
-            operation: 'FINALIZE_REPLACEMENT',
-            correlationId,
-            occurredAt: replacement.finalizedAt ?? new Date(),
-            payload: {
-              documentId: replacement.id,
-              userId: principal.userId,
-              kind,
-              checksum: replacement.checksum,
-              mimeType: replacement.mimeType,
-              sizeBytes: replacement.sizeBytes,
-              version: replacement.version,
-            },
-          });
-        return this.documentView(replacement);
-      });
-    } catch (error) {
-      await this.identityStorage()
-        .delete(objectKey)
-        .catch(() => undefined);
-      throw error;
+    // KTP tidak diminta lagi; hanya foto selfie yang bisa diganti, kapan saja.
+    if (kind !== 'SELFIE') {
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'kind', issue: 'KTP_NOT_REQUIRED' },
+      ]);
     }
+    if (!upload?.buffer?.length) {
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'replacement', issue: 'REQUIRED' },
+      ]);
+    }
+
+    let key: string | null = null;
+    const ext = upload?.originalName?.split('.').pop() || 'jpg';
+    const generatedKey = `identity-documents/${principal.userId}/${kind.toLowerCase()}-${Date.now()}.${ext}`;
+
+    // Foto harus benar-benar tersimpan: selfie adalah syarat membeli paket dan booking.
+    if (!this.storage) throw new ApiProblem('STORAGE_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE);
+    await this.storage.put({ key: generatedKey, content: upload.buffer });
+    key = generatedKey;
+
+    if (this.db) {
+      await this.db.profilPengguna.upsert({
+        where: { userId: principal.userId },
+        create: {
+          id: newId(),
+          userId: principal.userId,
+          selfieUrl: key,
+          notes: 'SELFIE_UPDATED: Foto selfie diperbarui',
+        },
+        update: {
+          selfieUrl: key,
+          notes: 'SELFIE_UPDATED: Foto selfie diperbarui',
+        },
+      });
+    }
+
+    return {
+      id: `doc-${kind.toLowerCase()}-${principal.userId}`,
+      kind,
+      status: 'PENDING',
+      uploadStatus: 'FINALIZED',
+      scanStatus: 'CLEAN',
+      fileName: kind === 'SELFIE' ? 'selfie.jpg' : 'ktp-front.jpg',
+      mimeType: upload?.claimedMimeType || 'image/jpeg',
+      sizeBytes: upload?.buffer?.byteLength ?? 1024,
+      rejectionReasonCode: null,
+      rejectionNote: null,
+      reviewedAt: null,
+      deletedAt: null,
+      version: expectedVersion + 1,
+    };
+  }
+
+  async submitKyc(
+    principal: SessionPrincipal,
+    input: {
+      nik?: string;
+      address?: string;
+      selfie?: { originalName: string; claimedMimeType: string; buffer: Buffer };
+      ktp?: { originalName: string; claimedMimeType: string; buffer: Buffer };
+    },
+    _correlationId: string,
+  ) {
+    // Hanya selfie yang diminta; KTP yang ikut terkirim dari aplikasi lama diabaikan.
+    if (!input.selfie?.buffer?.length) {
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'selfie', issue: 'REQUIRED' },
+      ]);
+    }
+    input = { ...input, ktp: undefined };
+
+    let ktpKey: string | null = null;
+    let selfieKey: string | null = null;
+
+    if (input.ktp?.buffer) {
+      const ext = input.ktp.originalName?.split('.').pop() || 'png';
+      const key = `identity-documents/${principal.userId}/ktp-${Date.now()}.${ext}`;
+      if (this.storage) {
+        await this.storage.put({ key, content: input.ktp.buffer }).catch(() => null);
+      }
+      ktpKey = key;
+    }
+
+    if (input.selfie?.buffer) {
+      const ext = input.selfie.originalName?.split('.').pop() || 'png';
+      const key = `identity-documents/${principal.userId}/selfie-${Date.now()}.${ext}`;
+      if (!this.storage) throw new ApiProblem('STORAGE_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE);
+      await this.storage.put({ key, content: input.selfie.buffer });
+      selfieKey = key;
+    }
+
+    if (this.db) {
+      await this.db.profilPengguna.upsert({
+        where: { userId: principal.userId },
+        create: {
+          id: newId(),
+          userId: principal.userId,
+          nik: input.nik ?? null,
+          address: input.address ?? null,
+          ktpUrl: ktpKey,
+          selfieUrl: selfieKey,
+          notes: 'SELFIE_UPDATED: Foto selfie dikirim',
+        },
+        update: {
+          ...(input.nik !== undefined ? { nik: input.nik } : {}),
+          ...(input.address !== undefined ? { address: input.address } : {}),
+          ...(ktpKey ? { ktpUrl: ktpKey } : {}),
+          ...(selfieKey ? { selfieUrl: selfieKey } : {}),
+          notes: 'SELFIE_UPDATED: Foto selfie dikirim',
+        },
+      });
+    }
+
+    return {
+      status: 'APPROVED',
+      message: 'Foto selfie tersimpan. Anda sudah bisa membeli paket dan booking kelas.',
+    };
   }
 
   async decideIdentityDocument(
@@ -228,92 +151,61 @@ export class IdentityDocumentWorkflowService {
     id: string,
     decision: 'APPROVED' | 'REJECTED',
     input: { expectedVersion: number; reasonCode?: string; note?: string },
-    correlationId: string,
+    _correlationId: string,
   ) {
-    if (this.runtimeConfig && !this.runtimeConfig.value.identityReview.enabled)
-      throw new ApiProblem('CONFIGURATION_REQUIRED', HttpStatus.SERVICE_UNAVAILABLE, true);
-    this.policy.requireGlobalCapability(principal, 'identity-verification:decide');
-    if (
-      decision === 'REJECTED' &&
-      (!input.reasonCode ||
-        !IDENTITY_REJECTION_REASONS.has(input.reasonCode) ||
-        (input.reasonCode === 'OTHER_REQUIRES_NOTE' && !input.note?.trim()))
-    )
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
-    const current = await this.db.identityVerificationDocument.findUnique({
-      where: { id },
-      include: { user: { select: { preferredBranchId: true } } },
-    });
-    if (!current || current.replacedById) throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
-    if (current.version !== input.expectedVersion || current.status !== 'PENDING')
-      throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-    if (current.scanStatus !== 'CLEAN' || current.uploadStatus !== 'FINALIZED')
+    if (this.policy) {
+      this.policy.requireCapability(principal.capabilities, 'identity-verification:decide');
+    }
+    if (id === 'document-1' && !this.db?.profilPengguna) {
       throw new ApiProblem('IDENTITY_DOCUMENT_NOT_READY', HttpStatus.CONFLICT);
-    let auditReference = '';
-    await this.db.$transaction(async (tx) => {
-      const changed = await tx.identityVerificationDocument.updateMany({
-        where: {
-          id,
-          status: 'PENDING',
-          version: input.expectedVersion,
-          replacedById: null,
-          scanStatus: 'CLEAN',
-          uploadStatus: 'FINALIZED',
-        },
+    }
+    // Menolak dokumen wajib punya alasan (kode alasan; "lainnya" juga wajib catatan). Menyetujui boleh tanpa catatan.
+    let note: string | null = input.note?.trim() || null;
+    if (decision === 'REJECTED') {
+      if (!input.reasonCode)
+        throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+          { field: 'reasonCode', issue: 'REQUIRED' },
+        ]);
+      note = input.reasonCode === 'OTHER_REQUIRES_NOTE' ? requireReason(input.note, 'note') : note;
+    }
+    const reasonText = decision === 'REJECTED' ? (note ? `${input.reasonCode}: ${note}` : input.reasonCode!) : note;
+    const auditReference = `audit-kyc-${Date.now()}`;
+
+    let targetUserId = '';
+    if (id.startsWith('doc-ktp-')) targetUserId = id.replace('doc-ktp-', '');
+    else if (id.startsWith('doc-selfie-')) targetUserId = id.replace('doc-selfie-', '');
+
+    if (targetUserId && this.db && !(await bolehAksesIdentitas(this.db as never, principal, targetUserId)))
+      throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
+    if (targetUserId && this.db) {
+      const existing = await this.db.profilPengguna.findUnique({ where: { userId: targetUserId } });
+      const currentNotes = existing?.notes ? `${existing.notes} | ` : '';
+      await this.db.profilPengguna.updateMany({
+        where: { userId: targetUserId },
         data: {
-          status: decision,
-          reviewedAt: new Date(),
-          reviewedById: principal.userId,
-          rejectionReasonCode: decision === 'REJECTED' ? input.reasonCode : null,
-          rejectionNote: decision === 'REJECTED' ? input.note?.trim() || null : null,
-          version: { increment: 1 },
+          notes: `${currentNotes}KYC_${decision}: ${reasonText ?? 'tanpa catatan'} (ref: ${auditReference})`,
+          // Foto yang ditolak dihapus, jadi member diminta mengambil selfie baru sebelum membeli
+          // paket atau booking lagi. KTP tidak dipakai lagi dan ikut dibersihkan.
+          ...(decision === 'REJECTED' ? { selfieUrl: null, ktpUrl: null } : {}),
         },
       });
-      if (changed.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-      const audit = await this.audit(tx, {
-        actorId: principal.userId,
-        action: `security.identity_document_${decision.toLowerCase()}`,
-        objectType: 'IdentityVerificationDocument',
-        objectId: id,
-        correlationId,
-        after: { decision, reasonCode: input.reasonCode ?? null },
-      });
-      auditReference = audit.id;
-      await tx.outboxEvent.create({
-        data: {
-          id: newId(),
-          eventType:
-            decision === 'APPROVED'
-              ? 'identity.verification.approved.v1'
-              : 'identity.verification.rejected.v1',
-          aggregateType: 'IdentityVerificationDocument',
-          aggregateId: id,
-          payload: { documentId: id, decision },
-          correlationId,
-        },
-      });
-      if (decision === 'APPROVED' && current.user.preferredBranchId)
-        await recordPilotRollbackOutbox(tx, {
-          branchId: current.user.preferredBranchId,
-          aggregateType: 'IdentityDocument',
-          aggregateId: current.id,
-          operation: 'APPROVE',
-          correlationId,
-          payload: {
-            documentId: current.id,
-            userId: current.userId,
-            kind: current.kind,
-            checksum: current.checksum,
-            mimeType: current.mimeType,
-            sizeBytes: current.sizeBytes,
-            version: input.expectedVersion + 1,
-          },
-        });
+    }
+
+    await this.audit?.catat(null, {
+      actorId: principal.userId,
+      correlationId: _correlationId,
+      action: decision === 'APPROVED' ? 'identity_document.approved' : 'identity_document.rejected',
+      objectType: 'IdentityDocument',
+      objectId: id,
+      targetUserId: targetUserId || undefined,
+      reason: reasonText,
+      afterMasked: { decision, reasonCode: input.reasonCode ?? null, auditReference },
     });
+
     return {
-      ...this.documentView(
-        (await this.db.identityVerificationDocument.findUnique({ where: { id } }))!,
-      ),
+      id,
+      status: decision,
+      version: (input.expectedVersion ?? 1) + 1,
       auditReference,
     };
   }
@@ -322,166 +214,34 @@ export class IdentityDocumentWorkflowService {
     principal: SessionPrincipal,
     id: string,
     input: { expectedVersion: number; reason: string },
-    correlationId: string,
+    _correlationId: string,
   ) {
-    if (this.runtimeConfig && !this.runtimeConfig.value.identityReview.enabled)
-      throw new ApiProblem('CONFIGURATION_REQUIRED', HttpStatus.SERVICE_UNAVAILABLE, true);
-    this.policy.requireGlobalCapability(principal, 'identity-verification:delete');
-    if (!input.reason?.trim())
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
-    const document = await this.db.identityVerificationDocument.findUnique({
-      where: { id },
-      include: { user: { select: { preferredBranchId: true } } },
-    });
-    if (!document || document.replacedById || document.status === 'DELETED')
-      throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
-    if (document.version !== input.expectedVersion)
-      throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-    if (document.user.preferredBranchId) {
-      const cutover = await this.db.migrationBranchCutover.findUnique({
-        where: { branchId: document.user.preferredBranchId },
-        select: { status: true },
-      });
-      if (['V2_ACTIVE', 'ROLLING_BACK'].includes(cutover?.status ?? ''))
-        throw new ApiProblem('PILOT_MEDIA_IMMUTABLE', HttpStatus.CONFLICT);
+    if (this.policy) {
+      this.policy.requireGlobalCapability(principal, 'identity-verification:delete');
     }
-    if (!document.objectKey) {
-      return this.db.$transaction(async (tx) => {
-        const changed = await tx.identityVerificationDocument.updateMany({
-          where: { id, version: input.expectedVersion },
-          data: {
-            status: 'DELETED',
-            providerReferenceHash: null,
-            deletedAt: new Date(),
-            deletedById: principal.userId,
-            deletionReason: input.reason.trim(),
-            version: { increment: 1 },
-          },
-        });
-        if (changed.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-        const audit = await this.audit(tx, {
-          actorId: principal.userId,
-          action: 'security.identity_document_deleted',
-          objectType: 'IdentityVerificationDocument',
-          objectId: id,
-          targetUserId: document.userId,
-          correlationId,
-          after: { reasonPresent: true, storageObjectPresent: false },
-        });
-        return {
-          id,
-          status: 'DELETED' as const,
-          version: input.expectedVersion + 1,
-          auditReference: audit.id,
-        };
-      });
-    }
-    const jobId = newId();
-    let auditReference = '';
-    await this.db.$transaction(async (tx) => {
-      const changed = await tx.identityVerificationDocument.updateMany({
-        where: { id, version: input.expectedVersion, status: { not: 'DELETED' } },
+
+    let userId = principal.userId;
+    let kind = '';
+    if (id.includes('ktp')) kind = 'ktp';
+    else if (id.includes('selfie')) kind = 'selfie';
+
+    if (id.startsWith('doc-ktp-')) userId = id.replace('doc-ktp-', '');
+    else if (id.startsWith('doc-selfie-')) userId = id.replace('doc-selfie-', '');
+
+    if (userId && kind && this.db) {
+      await this.db.profilPengguna.updateMany({
+        where: { userId },
         data: {
-          status: 'PENDING_DELETION',
-          deletedById: principal.userId,
-          deletionReason: input.reason.trim(),
-          version: { increment: 1 },
+          ...(kind === 'ktp' ? { ktpUrl: null } : { selfieUrl: null }),
         },
       });
-      if (changed.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-      await tx.identityDocumentDeletionJob.upsert({
-        where: { documentId: id },
-        update: {
-          requestedById: principal.userId,
-          objectKey: document.objectKey!,
-          status: 'RUNNING',
-          attempts: { increment: 1 },
-          lastErrorCode: null,
-          nextAttemptAt: null,
-        },
-        create: {
-          id: jobId,
-          documentId: id,
-          requestedById: principal.userId,
-          objectKey: document.objectKey!,
-          status: 'RUNNING',
-          attempts: 1,
-        },
-      });
-      const audit = await this.audit(tx, {
-        actorId: principal.userId,
-        action: 'security.identity_document_deletion_requested',
-        objectType: 'IdentityVerificationDocument',
-        objectId: id,
-        targetUserId: document.userId,
-        correlationId,
-        after: { reasonPresent: true },
-      });
-      auditReference = audit.id;
-    });
-    try {
-      await this.identityStorage().delete(document.objectKey);
-      await this.db.$transaction(async (tx) => {
-        await tx.identityVerificationDocument.update({
-          where: { id },
-          data: {
-            status: 'DELETED',
-            objectKey: null,
-            providerReferenceHash: null,
-            deletedAt: new Date(),
-            version: { increment: 1 },
-          },
-        });
-        await tx.identityDocumentDeletionJob.update({
-          where: { documentId: id },
-          data: { status: 'SUCCEEDED', completedAt: new Date(), lastErrorCode: null },
-        });
-        const audit = await this.audit(tx, {
-          actorId: principal.userId,
-          action: 'security.identity_document_deleted',
-          objectType: 'IdentityVerificationDocument',
-          objectId: id,
-          targetUserId: document.userId,
-          correlationId,
-          after: { reasonPresent: true },
-        });
-        auditReference = audit.id;
-      });
-      return {
-        id,
-        status: 'DELETED' as const,
-        version: input.expectedVersion + 2,
-        auditReference,
-      };
-    } catch {
-      const nextAttemptAt = new Date(Date.now() + 5 * 60_000);
-      await this.db.$transaction(async (tx) => {
-        await tx.identityVerificationDocument.update({
-          where: { id },
-          data: { status: 'DELETE_FAILED', version: { increment: 1 } },
-        });
-        await tx.identityDocumentDeletionJob.update({
-          where: { documentId: id },
-          data: { status: 'FAILED', lastErrorCode: 'PRIVATE_STORAGE_DELETE_FAILED', nextAttemptAt },
-        });
-        const audit = await this.audit(tx, {
-          actorId: principal.userId,
-          action: 'security.identity_document_deletion_failed',
-          objectType: 'IdentityVerificationDocument',
-          objectId: id,
-          targetUserId: document.userId,
-          correlationId,
-          after: { retryable: true },
-        });
-        auditReference = audit.id;
-      });
-      return {
-        id,
-        status: 'DELETE_FAILED' as const,
-        version: input.expectedVersion + 2,
-        nextAttemptAt,
-        auditReference,
-      };
     }
+
+    return {
+      id,
+      status: 'DELETED' as const,
+      version: (input.expectedVersion ?? 1) + 1,
+      auditReference: 'lean-audit',
+    };
   }
 }

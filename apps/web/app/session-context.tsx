@@ -1,19 +1,30 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   browserSessionClient,
+  clearSessionHint,
+  hasSessionHint,
   sessionFailure,
+  setSessionHint,
   type SessionClient,
   type SessionStatus,
   type WebSession,
-} from './session-client';
+} from '@/api-clients/session-client';
 import { Feedback, Skeleton } from './ui';
-import { isPublicExperiencePath } from './session-audience';
+import {
+  internalStaffRoles,
+  isCheckinStaffOnlySession,
+  HALAMAN_PETUGAS_CHECKIN,
+  isCustomerOnlySession,
+  isInstructorOnlySession,
+  isPublicExperiencePath,
+} from '@/lib/session-audience';
 import { useOptionalAppFeedback } from './components/app-feedback';
 import { useTrackedRouter } from './components/app-loading';
 import { ActionGroup, Button, ButtonLink } from './components/actions';
+import { tr } from './lib/bahasa';
 
 const ACTIVE_BRANCH_KEY = 'dd_active_branch';
 const anonymousEntryPaths = new Set([
@@ -26,39 +37,93 @@ const anonymousEntryPaths = new Set([
 
 const routeCapabilities: Array<[string, string[]]> = [
   ['/account/verification', ['customer:self']],
+  ['/account/lengkapi', ['customer:self']],
   ['/account/profile', []],
   ['/account/settings', []],
   ['/account/security', []],
+  ['/account/teman', ['customer:self']],
   ['/account', ['customer:self']],
   ['/identity-verifications', ['identity-verification:read']],
   ['/audit', ['audit:read']],
-  ['/migrations', ['migration:read']],
   ['/users/roles-permissions', ['user:admin']],
   ['/users', ['user:read']],
   ['/customers', ['customer:read']],
   ['/instructors', ['assignment:read']],
   ['/notification-management', ['notification:manage']],
+  ['/notifications', []],
   ['/public-content-management', ['public-content:read']],
-  ['/support-cases', ['support:read']],
   ['/assignments', ['assignment:read']],
   ['/master', ['master:read']],
   ['/checkout', ['customer:self']],
   ['/orders', ['customer:self']],
   ['/account/packages', ['customer:self']],
   ['/workspace/payments', ['payment:review', 'purchase:review']],
+  // Refund paket: Admin, Manager, Super Owner (customer-package:manage) dan Owner (finance:read).
+  ['/workspace/refunds', ['customer-package:manage', 'finance:read']],
+  ['/workspace/reminders', ['automation:read']],
   ['/workspace/bookings', ['booking:read', 'reschedule:read']],
   ['/workspace/branches', ['master:read', 'master:manage']],
-  ['/workspace/packages', ['package-promotion:read', 'package-promotion:manage']],
+  ['/workspace/branch-performance', ['finance:read']],
+  ['/workspace/packages', ['package-promotion:read', 'package-promotion:manage', 'master:manage']],
   ['/workspace/vouchers', ['voucher:read', 'voucher:manage']],
   ['/purchases', ['package:read', 'payment:review', 'purchase:review']],
   ['/finance', ['finance:reconcile']],
+  ['/ledger/adjustments', ['ledger:adjust:read']],
   ['/ledger', ['ledger:read']],
+  ['/workspace/paket-member', ['ledger:read']],
   ['/health', ['operations:read']],
+  ['/workspace/classes/riwayat', ['class-slot:manage']],
+  ['/workspace/classes/salin', ['class-slot:manage']],
+  ['/workspace/classes/rutin', ['class-slot:manage']],
   ['/workspace/classes', ['class-slot:read']],
+  ['/workspace/check-in', ['attendance:manage', 'attendance:desk']],
+  ['/workspace/petugas-checkin', ['checkin-staff:manage']],
+  ['/workspace/renewal', ['package:read']],
+  ['/workspace/perpanjangan', ['package:read']],
+  ['/workspace/pembatalan', ['booking:late-cancel:decide', 'ledger:adjust:decide']],
+  ['/workspace/kas', ['expense:create', 'finance:read']],
+  ['/workspace/stok-minuman', ['inventory:read', 'inventory:record', 'inventory:manage']],
+  ['/workspace/koreksi-jam', ['instructor:hours:adjust']],
+  ['/workspace/ulasan', ['instructor-review:read']],
+  ['/workspace/laporan-member', ['member-report:manage']],
+  ['/workspace/availability', ['availability:self:read']],
+  ['/workspace/payroll', ['attendance:self']],
   ['/operations', ['operations:read']],
   ['/bookings', ['booking:self:read']],
-  ['/check-in-scanner', ['attendance:manage']],
+  ['/help', []],
+  ['/workspace/guide', []],
 ];
+
+const protectedPathPrefixes = [
+  '/workspace',
+  '/account',
+  '/checkout',
+  '/orders',
+  '/bookings',
+  '/ledger',
+  '/notifications',
+  '/notification-management',
+  '/assignments',
+  '/master',
+  '/purchases',
+  '/finance',
+  '/health',
+  '/operations',
+  '/public-content-management',
+  '/package-promotions',
+  '/identity-verifications',
+  '/users',
+  '/audit',
+  '/vouchers',
+  '/customers',
+  '/instructors',
+];
+
+export function isRecognizedProtectedPath(pathname: string): boolean {
+  return protectedPathPrefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 interface SessionContextValue {
   status: SessionStatus;
@@ -79,15 +144,14 @@ export function safeReturnTo(value: string | null): string {
   try {
     const url = new URL(value, 'http://local.invalid');
     if (url.origin !== 'http://local.invalid') return '/workspace';
-    if (
-      [
-        '/sign-in',
-        '/register',
-        '/activate-account',
-        '/forgot-password',
-        '/reset-password',
-      ].includes(url.pathname)
-    )
+    const forbidden = [
+      '/sign-in',
+      '/register',
+      '/activate-account',
+      '/forgot-password',
+      '/reset-password',
+    ];
+    if (forbidden.some((prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`)))
       return '/workspace';
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
@@ -95,34 +159,27 @@ export function safeReturnTo(value: string | null): string {
   }
 }
 
-const internalRoles = new Set([
-  'INSTRUCTOR',
-  'ADMIN',
-  'MANAGER',
-  'OWNER',
-  'SUPER_OWNER',
-  'FINANCE',
-  'OPS',
-]);
+/** Halaman persetujuan Syarat & Ketentuan, nomor WhatsApp, dan selfie (akun Google dan member lama). */
+export const LENGKAPI_AKUN = '/account/lengkapi';
 
 export function defaultSessionDestination(session: WebSession): string {
   if (session.passwordChangeRequired) return '/account/security?required=true';
-  if (session.roles.some((role) => internalRoles.has(role))) return '/workspace';
-  if (session.roles.includes('CUSTOMER'))
-    return session.identityVerificationStatus === 'APPROVED'
-      ? '/classes#schedule'
-      : '/account/verification';
+  if ((session.phoneRequired || session.termsRequired) && isCustomerOnlySession(session)) return LENGKAPI_AKUN;
+  if (isCheckinStaffOnlySession(session)) return '/workspace/check-in';
+  if (isInstructorOnlySession(session)) return '/workspace';
+  if (session.roles.some((role) => internalStaffRoles.has(role))) return '/workspace';
+  if (session.roles.some((role) => role === 'CUSTOMER'))
+    return '/account';
   return '/workspace';
 }
 
 export function forbiddenSessionDestination(session: WebSession, pathname: string): string {
-  const customerOnly =
-    session.roles.includes('CUSTOMER') && !session.roles.some((role) => internalRoles.has(role));
+  const customerOnly = isCustomerOnlySession(session);
   if (customerOnly && pathname.startsWith('/workspace/bookings'))
     return `/bookings${pathname.slice('/workspace/bookings'.length)}`;
   if (!customerOnly && (pathname === '/bookings' || pathname.startsWith('/bookings/')))
     return `/workspace/bookings${pathname.slice('/bookings'.length)}`;
-  if (pathname === '/account/verification' && session.roles.some((role) => internalRoles.has(role)))
+  if (pathname === '/account/verification' && session.roles.some((role) => internalStaffRoles.has(role)))
     return session.capabilities.includes('identity-verification:read')
       ? '/identity-verifications'
       : '/workspace';
@@ -133,34 +190,23 @@ export function canAccessSessionPath(session: WebSession, value: string): boolea
   const path = new URL(value, 'http://local.invalid').pathname;
   if (isPublicExperiencePath(path)) return true;
   if (session.passwordChangeRequired) return path === '/account/security';
-  const customerOnly =
-    session.roles.includes('CUSTOMER') && !session.roles.some((role) => internalRoles.has(role));
+  // Petugas Check-in hanya layar check-in (server juga menolak rute lain).
+  if (isCheckinStaffOnlySession(session))
+    return HALAMAN_PETUGAS_CHECKIN.some((p) => path === p || path.startsWith(`${p}/`));
+  const customerOnly = isCustomerOnlySession(session);
+  // Nomor WhatsApp dulu; halaman publik tetap bisa dibuka.
+  // Persetujuan Syarat & Ketentuan versi terbaru juga diminta di halaman yang sama.
+  if (customerOnly && (session.phoneRequired || session.termsRequired)) return path === LENGKAPI_AKUN;
   if (!customerOnly && (path === '/bookings' || path.startsWith('/bookings/'))) return false;
   if (customerOnly && (path === '/workspace/bookings' || path.startsWith('/workspace/bookings/')))
     return false;
   if (customerOnly && path === '/ledger') return false;
   if (path === '/account/verification' && !customerOnly) return false;
-  if (
-    customerOnly &&
-    session.identityVerificationStatus !== 'APPROVED' &&
-    (path === '/bookings' ||
-      path.startsWith('/bookings/') ||
-      path === '/checkout' ||
-      path.startsWith('/checkout/') ||
-      path === '/orders' ||
-      path.startsWith('/orders/') ||
-      path === '/purchases' ||
-      path.startsWith('/purchases/'))
-  )
-    return false;
-  if (path === '/workspace') return session.roles.some((role) => internalRoles.has(role));
+  if (path === '/workspace')
+    return session.roles.some((role) => internalStaffRoles.has(role));
   const rule = routeCapabilities.find(([route]) => path === route || path.startsWith(`${route}/`));
   if (!rule) return false;
-  const required = rule[1];
-  return (
-    required.length === 0 ||
-    required.some((capability) => session.capabilities.includes(capability))
-  );
+  return rule[1].length === 0 || rule[1].some((cap) => session.capabilities.includes(cap));
 }
 
 export function resolveSessionDestination(
@@ -183,6 +229,8 @@ export function SessionProvider({
   client?: SessionClient;
 }) {
   const [status, setStatus] = useState<SessionStatus>('loading');
+  const statusRef = useRef<SessionStatus>(status);
+  statusRef.current = status;
   const [session, setSession] = useState<WebSession | null>(null);
   const [activeBranchId, setBranch] = useState('');
   const pathname = usePathname();
@@ -215,7 +263,11 @@ export function SessionProvider({
         }
         setSession(current);
         const stored = sessionStorage.getItem(ACTIVE_BRANCH_KEY) ?? '';
-        setBranch(current.branches.some(({ id }) => id === stored) ? stored : '');
+        const defaultBranch =
+          current.branches.length === 1 || isInstructorOnlySession(current)
+            ? (current.branches[0]?.id ?? '')
+            : '';
+        setBranch(current.branches.some(({ id }) => id === stored) ? stored : defaultBranch);
         if (stored && !current.branches.some(({ id }) => id === stored))
           sessionStorage.removeItem(ACTIVE_BRANCH_KEY);
         setStatus('authenticated');
@@ -236,6 +288,16 @@ export function SessionProvider({
       setStatus('unauthenticated');
       return;
     }
+    if (statusRef.current === 'unauthenticated' && isPublicExperiencePath(pathname)) {
+      return;
+    }
+    // Pengunjung anonim di halaman publik tidak perlu memanggil /me (hasilnya pasti 401 dan memenuhi konsol).
+    // Tanda sesi diset saat masuk dan setelah /me berhasil; halaman terlindungi tetap selalu memeriksa server.
+    if (isPublicExperiencePath(pathname) && !hasSessionHint()) {
+      setSession(null);
+      setStatus('unauthenticated');
+      return;
+    }
     void refresh();
   }, [pathname, refresh]);
 
@@ -253,6 +315,7 @@ export function SessionProvider({
 
   useEffect(() => {
     const revoked = () => {
+      clearSessionHint();
       setSession(null);
       setBranch('');
       sessionStorage.removeItem(ACTIVE_BRANCH_KEY);
@@ -265,6 +328,7 @@ export function SessionProvider({
   useEffect(() => {
     if (isPublicExperiencePath(pathname) || status === 'loading' || status === 'dependency-error')
       return;
+    if (!isRecognizedProtectedPath(pathname)) return;
     if (status !== 'authenticated') {
       const returnTo = encodeURIComponent(
         `${pathname}${window.location.search}${window.location.hash}`,
@@ -274,6 +338,7 @@ export function SessionProvider({
   }, [pathname, router, status]);
 
   const logout = useCallback(async () => {
+    clearSessionHint();
     try {
       await client.logout();
     } catch {
@@ -294,6 +359,7 @@ export function SessionProvider({
 
   const completeSignIn = useCallback(
     async (returnTo: string) => {
+      setSessionHint();
       const current = await refresh();
       if (!current) return false;
       router.replace(resolveSessionDestination(current, returnTo));
@@ -307,7 +373,11 @@ export function SessionProvider({
       status,
       session,
       activeBranchId,
-      activeBranch: session?.branches.find(({ id }) => id === activeBranchId) ?? null,
+      activeBranch:
+        session?.branches.find(({ id }) => id === activeBranchId) ??
+        ((isInstructorOnlySession(session) || session?.branches.length === 1)
+          ? (session?.branches[0] ?? null)
+          : null),
       setActiveBranchId,
       hasCapability: (...required) =>
         required.some((capability) => session?.capabilities.includes(capability)),
@@ -327,45 +397,54 @@ export function SessionProvider({
   const staffVerificationRedirect = Boolean(
     session &&
     pathname === '/account/verification' &&
-    session.roles.some((role) => internalRoles.has(role)),
+    session.roles.some((role) => internalStaffRoles.has(role)),
   );
 
   useEffect(() => {
     if (status === 'authenticated' && session && !publicRoute && !allowed) router.replace(fallback);
   }, [allowed, fallback, publicRoute, router, session, status]);
 
+  const isProtected = isRecognizedProtectedPath(pathname);
+  // Provider ini membungkus BahasaProvider, jadi teksnya memakai `tr()` (bahasa yang terakhir tampil).
+
   return (
     <SessionContext.Provider value={value}>
-      {!publicRoute && status === 'loading' ? (
-        <main className="content session-state">
-          <Skeleton label="Memuat sesi" />
+      {isProtected && status === 'loading' ? (
+        <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+          <Skeleton label={tr('Memuat sesi')} />
         </main>
-      ) : !publicRoute && status === 'dependency-error' ? (
-        <main className="content session-state space-y-4">
-          <Feedback kind="error">Konteks sesi tidak dapat dimuat.</Feedback>
+      ) : isProtected && status === 'dependency-error' ? (
+        <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-10 sm:px-6">
+          <Feedback kind="error">
+            {tr(
+              'Konteks sesi tidak dapat dimuat. Layanan sedang mengalami gangguan sementara atau pembaruan sistem.',
+            )}
+          </Feedback>
           <ActionGroup>
-            <Button onClick={() => void refresh()}>Coba lagi</Button>
+            <Button id="retry-session-load-btn" onClick={() => void refresh()}>
+              {tr('Coba lagi')}
+            </Button>
             <ButtonLink variant="secondary" href="/">
-              Kunjungi situs utama
+              {tr('Kunjungi situs utama')}
             </ButtonLink>
           </ActionGroup>
         </main>
       ) : !publicRoute && status === 'authenticated' && !allowed ? (
-        <main className="content session-state space-y-4">
+        <main className="mx-auto w-full max-w-3xl space-y-4 px-4 py-10 sm:px-6">
           <Feedback kind={staffVerificationRedirect ? 'info' : 'error'}>
             {staffVerificationRedirect
-              ? 'Halaman verifikasi akun hanya untuk customer. Anda sedang diarahkan ke antrean reviewer.'
-              : 'Anda tidak memiliki akses ke area ini.'}
+              ? tr('Halaman verifikasi akun hanya untuk customer. Anda sedang diarahkan ke antrean reviewer.')
+              : tr('Anda tidak memiliki akses ke area ini.')}
           </Feedback>
           <ActionGroup>
             <ButtonLink href={fallback}>
-              {staffVerificationRedirect ? 'Buka antrean verifikasi' : 'Kembali ke ringkasan'}
+              {staffVerificationRedirect ? tr('Buka antrean verifikasi') : tr('Kembali ke ringkasan')}
             </ButtonLink>
           </ActionGroup>
         </main>
-      ) : !publicRoute && status !== 'authenticated' ? (
-        <main className="content session-state">
-          <Skeleton label="Mengarahkan ke halaman masuk" />
+      ) : isProtected && status !== 'authenticated' ? (
+        <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+          <Skeleton label={tr('Mengarahkan ke halaman masuk')} />
         </main>
       ) : (
         children

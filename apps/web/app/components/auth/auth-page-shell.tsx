@@ -1,6 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { BrandMark } from '../public/brand-mark';
+import { useBahasa } from '../../lib/bahasa';
 
 export function AuthPageShell({
   eyebrow,
@@ -9,7 +11,8 @@ export function AuthPageShell({
   children,
   compactMobileVisual = false,
   visualSrc = '/images/public/landing/studio-showcase.png',
-  loginLabel = 'Kembali masuk',
+  loginLabel = 'Masuk',
+  loginHref = '/sign-in',
 }: {
   eyebrow: string;
   title: string;
@@ -18,51 +21,106 @@ export function AuthPageShell({
   compactMobileVisual?: boolean;
   visualSrc?: string;
   loginLabel?: string;
+  loginHref?: string;
 }) {
+  const { t } = useBahasa();
   return (
     <main
-      className={`auth-page-shell grid min-h-svh w-full min-w-0 max-w-full grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)] bg-dd-cream max-[800px]:grid-cols-[minmax(0,1fr)] ${compactMobileVisual ? 'auth-page-shell--compact-mobile' : ''}`}
+      className="ed-scope grid min-h-svh w-full grid-cols-1 lg:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.15fr)] bg-ed-cream text-ed-ink"
+      id="main-content"
     >
-      <section className="auth-visual-panel sticky top-0 isolate h-svh min-h-svh min-w-0 self-start overflow-hidden max-[800px]:relative max-[800px]:h-auto max-[800px]:min-h-[280px]">
-        <div className="absolute inset-0 -z-10">
+      <a
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-ed-forest focus:text-white focus:text-[13px] focus:font-bold focus: focus: focus:shadow-lg focus:outline-none focus:rounded-none"
+        href="#auth-form"
+      >
+        {t('Langsung ke formulir')}
+      </a>
+      {/* Left Visual Panel */}
+      <section
+        className={`auth-visual-panel relative isolate flex flex-col justify-between overflow-hidden p-6 sm:p-12 lg:min-h-svh lg:sticky lg:top-0 lg:self-start border-r border-ed-line ${
+          compactMobileVisual
+            ? 'h-[140px] min-h-[140px] max-h-[140px] p-4 border-r-0 border-b lg:h-auto lg:min-h-svh lg:max-h-none lg:p-12 lg:border-r lg:border-b-0'
+            : 'hidden lg:flex'
+        }`}
+      >
+        <div className="absolute inset-0 -z-10 overflow-hidden">
           <Image
-            className="auth-visual-image object-cover"
+            className="object-cover object-center"
             src={visualSrc}
-            alt=""
+            alt={t('Suasana studio Daily Dose')}
             fill
             priority
-            sizes="(max-width: 800px) 100vw, 40vw"
+            sizes="(max-width: 800px) 100vw, 45vw"
           />
-          <div className="auth-visual-overlay absolute inset-0" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ed-deep/95 via-ed-forest/80 to-ed-forest/50" />
         </div>
-        <div className="auth-visual-copy absolute inset-x-8 bottom-10 text-white">
-          <p className="text-xs font-bold tracking-[0.14em] uppercase">Daily Dose Pilates</p>
-          <p className="auth-visual-tagline max-w-md font-sans text-[clamp(2.3rem,4vw,4.5rem)] leading-none">
-            Bergerak tenang, terhubung dengan aman.
-          </p>
-          <div className="auth-trust-row" aria-label="Keunggulan keamanan">
-            <span>Privat</span>
-            <span>Terverifikasi</span>
-            <span>Terlindungi</span>
+
+        {/* Top Brand Tag */}
+        <div className="flex items-center gap-2 text-white/90">
+          <span className="text-[13px] font-bold text-ed-mint">
+            {/* i18n-abaikan: nama merek */}
+            Daily Dose Pilates Studio
+          </span>
+        </div>
+
+        {/* Bottom Editorial Copy (hidden on compact mobile) */}
+        <div className={`space-y-4 text-white max-w-lg ${compactMobileVisual ? 'max-[800px]:hidden' : ''}`}>
+          <div className="space-y-2">
+            <p className="ed-eyebrow text-ed-mint tracking-[0.18em]">
+              {t('Bergerak lebih baik, hidup lebih baik')}
+            </p>
+            <h2 className="ed-display text-3xl xl:text-4xl font-normal leading-[1.05] tracking-[-0.04em] text-ed-cream">
+              {t('Bergerak dengan ringan,')}{' '}
+              <span className="ed-serif italic text-ed-mint">{t('bernapas dengan penuh kesadaran.')}</span>
+            </h2>
+            <p className="text-sm leading-relaxed text-ed-cream/80 max-w-md">
+              {t(
+                'Kelas kecil, instruktur yang penuh perhatian, dan studio yang tenang, dirancang sesuai yang dirasakan tubuh Anda.',
+              )}
+            </p>
+          </div>
+
+          <div
+            className="flex items-center gap-4 text-xs font-medium text-ed-cream/75 pt-3 border-t border-white/10"
+            aria-label={t('Tentang studio')}
+          >
+            <span>{t('Privat & semi-privat')}</span>
+            <span>•</span>
+            <span>{t('Instruktur bersertifikat')}</span>
           </div>
         </div>
       </section>
-      <section className="grid min-w-0 place-items-center p-[clamp(24px,6vw,80px)]">
-        <div className="w-full min-w-0 max-w-[560px] rounded-dd-lg border border-dd-line bg-white/80 p-[clamp(24px,5vw,48px)] shadow-dd-card">
-          <div className="mb-10 flex min-w-0 flex-wrap items-center justify-between gap-5">
-            <BrandMark className="w-32 sm:w-40" priority />
+
+      {/* Right Form Panel */}
+      <section className="flex flex-col items-center justify-center w-full min-w-0 p-3 sm:p-8 lg:p-14">
+        <div
+          id="auth-form"
+          className="w-full max-w-[560px] min-w-0 rounded-none border border-ed-line bg-white p-4 sm:p-8 lg:p-10 shadow-none"
+        >
+          {/* Header Bar */}
+          <div className="mb-6 sm:mb-8 flex items-center justify-between gap-2 sm:gap-3 border-b border-ed-line pb-4 sm:pb-5">
+            <BrandMark className="w-28 sm:w-36 shrink-0" priority />
             <Link
-              className="inline-flex min-h-11 items-center rounded-dd-sm px-2 text-sm font-bold text-dd-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dd-forest"
-              href="/sign-in"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 sm:gap-2 rounded-none px-2.5 sm:px-3 text-[13px] font-bold text-ed-forest hover:bg-ed-tint transition-colors no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ed-forest"
+              href={loginHref}
             >
-              {loginLabel}
+              <span>{t(loginLabel)}</span>
+              <ArrowRight className="size-3.5 shrink-0" />
             </Link>
           </div>
-          <p className="text-xs font-bold tracking-[0.12em] text-dd-forest uppercase">{eyebrow}</p>
-          <h1 className="mt-2 font-sans text-[clamp(2.4rem,5vw,3.8rem)] leading-none font-semibold">
-            {title}
-          </h1>
-          <p className="mt-4 leading-7 text-dd-muted">{description}</p>
+
+          {/* Form Eyebrow & Title */}
+          <div className="space-y-2">
+            <p className="ed-eyebrow text-ed-green">
+              {t(eyebrow)}
+            </p>
+            <h1 className="ed-display text-2xl sm:text-3xl font-normal tracking-[-0.04em] text-ed-ink">
+              {t(title)}
+            </h1>
+            <p className="text-sm leading-relaxed text-ed-muted">{t(description)}</p>
+          </div>
+
+          {/* Form Content */}
           <div className="mt-8">{children}</div>
         </div>
       </section>

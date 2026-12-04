@@ -1,21 +1,47 @@
 import 'reflect-metadata';
+import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+
+try {
+  const envPath = resolve(process.cwd(), '../../.env');
+  const directEnvPath = resolve(process.cwd(), '.env');
+  if (typeof process.loadEnvFile === 'function') {
+    if (existsSync(envPath)) process.loadEnvFile(envPath);
+    else if (existsSync(directEnvPath)) process.loadEnvFile(directEnvPath);
+  }
+} catch {
+  // Ignore when env is already provided by container/process
+}
+
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { CorrelationInterceptor } from './platform/correlation.interceptor';
+import { SaringRahasiaInterceptor } from './platform/saring-rahasia.interceptor';
 import { ProblemDetailsFilter } from './platform/problem-details.filter';
 import type { NextFunction, Request, Response } from 'express';
-import { raw } from 'express';
+import { json, raw, urlencoded } from 'express';
+
+const HRG_VERIFY_PATH = '/api/v1/integrations/hr-group/verify-credentials';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    bodyParser: false,
+  });
   app.use(
     '/api/v1/uploads/payment-proofs/:id/content',
     raw({ type: 'application/octet-stream', limit: '12mb' }),
   );
+  // Credential bridge Akun HR Group: tanda tangan HMAC dihitung atas badan mentah, jadi jangan diurai di sini.
+  app.use(HRG_VERIFY_PATH, raw({ type: () => true, limit: '16kb' }));
+  app.use(json({ limit: '10mb' }));
+  app.use(urlencoded({ extended: true, limit: '10mb' }));
   app.use((request: Request, response: Response, next: NextFunction) => {
     if (
       !['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
-      process.env.NODE_ENV === 'production'
+      process.env.NODE_ENV === 'production' &&
+      // Panggilan server-ke-server dari Akun HR Group (tanpa Origin); diamankan HMAC di controllernya.
+      request.path !== HRG_VERIFY_PATH
     ) {
       const configured = process.env.PUBLIC_WEB_BASE_URL?.trim();
       const expectedOrigin = configured ? new URL(configured).origin : null;
@@ -31,8 +57,9 @@ async function bootstrap(): Promise<void> {
     next();
   });
   app.setGlobalPrefix('api/v1');
-  app.useGlobalInterceptors(new CorrelationInterceptor());
+  app.useGlobalInterceptors(new CorrelationInterceptor(), new SaringRahasiaInterceptor());
   app.useGlobalFilters(new ProblemDetailsFilter());
+  app.enableShutdownHooks();
   await app.listen(Number(process.env.PORT ?? 3001));
 }
 void bootstrap();

@@ -1,484 +1,121 @@
-generator client {
-  provider = "prisma-client-js"
-}
-
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
-enum UserStatus {
-  PENDING_ACTIVATION
-  ACTIVE
-  INACTIVE
+generator client {
+  provider = "prisma-client-js"
 }
 
-enum IdentityProvider {
-  GOOGLE
-  WHATSAPP_PHONE
-  EMAIL_PASSWORD
-}
+// ============================================================================
+// ENUMS
+// ============================================================================
 
-enum PasswordActionKind {
-  ACTIVATION
-  RESET
-  SETUP
-}
-
-enum AssignmentType {
-  OWNER
-  INSTRUCTOR
-}
-
-enum ApplicationRole {
-  CUSTOMER
-  INSTRUCTOR
-  ADMIN
-  MANAGER
-  OWNER
+enum Role {
   SUPER_OWNER
+  OWNER
+  MANAGER
   FINANCE
-  OPS
+  ADMIN
+  INSTRUCTOR
+  CUSTOMER
+  SUPERADMIN
+  COACH
+  MEMBER
 }
 
-enum AccessRoleScope {
-  GLOBAL
-  BRANCH
-}
-
-enum CapabilityOverrideEffect {
-  GRANT
-  DENY
-}
-
-enum SessionChannel {
-  WEB
-  MOBILE
-}
-
-enum ChallengeKind {
-  OTP
-  RECOVERY
-}
-
-enum ChallengeStatus {
-  PENDING
-  VERIFIED
-  EXPIRED
-  LOCKED
-}
-
-enum InvitationStatus {
-  PENDING
-  ACCEPTED
-  EXPIRED
-  REVOKED
-}
-
-enum OutboxStatus {
-  PENDING
-  PUBLISHED
-  FAILED
-}
-
-enum NotificationCategory {
-  VERIFICATION
-  PAYMENT
-  PACKAGE
-  BOOKING
-  RESCHEDULE
-  CLASS
-  ATTENDANCE
-  ADJUSTMENT
-  OPERATIONS
-  APPROVAL
-  SYSTEM
-}
-
-enum NotificationTone {
-  SUCCESS
-  INFO
-  WARNING
-  DANGER
-}
-
-enum NotificationProjectionStatus {
-  SUCCEEDED
-  SKIPPED
-  FAILED
-}
-
-enum NotificationChannel {
-  IN_APP
-  EMAIL
-}
-
-enum NotificationDeliveryStatus {
-  PENDING
-  SENDING
-  ACCEPTED_BY_SMTP
-  FAILED_RETRYABLE
-  FAILED_TERMINAL
-  EXPIRED
-  FALLBACK_IN_APP
-}
-
-enum IdempotencyStatus {
-  IN_PROGRESS
-  COMPLETED
-  FAILED
-}
-
-enum PackageStatus {
+enum UserStatus {
   ACTIVE
   INACTIVE
+  SUSPENDED
 }
 
-enum VoucherStatus {
-  DRAFT
-  ACTIVE
-  PAUSED
-  EXPIRED
-  EXHAUSTED
-  ARCHIVED
-}
-
-enum VoucherDiscountType {
-  PERCENTAGE
-  FIXED_AMOUNT
-}
-
-enum PackagePromotionStatus {
-  DRAFT
-  ACTIVE
-  PAUSED
-  ARCHIVED
-}
-
-enum PaymentProofUploadStatus {
-  ISSUED
-  UPLOADED
-  FINALIZED
-  FAILED
-}
-
-enum PaymentProofScanStatus {
-  PENDING
-  CLEAN
-  REJECTED
-  INFECTED
-  ERROR
-}
-
-enum IdentityDocumentKind {
-  SELFIE
-  KTP_FRONT
-}
-
-enum IdentityVerificationStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  PENDING_DELETION
-  DELETE_FAILED
-  DELETED
-}
-
-enum IdentityDocumentDeletionStatus {
-  QUEUED
-  RUNNING
-  SUCCEEDED
-  FAILED
-}
-
-enum IdentityDocumentViewPurpose {
-  SELF_VIEW
-  REVIEW
-}
-
-enum PurchaseStatus {
-  AWAITING_PAYMENT
-  PENDING
-  ACTION_REQUIRED
-  APPROVED
-  REJECTED
-  EXPIRED
-}
-
-enum PurchaseTimelineEventType {
-  ORDER_CREATED
-  PAYMENT_DEADLINE_SET
-  PROOF_SUBMITTED
-  PROOF_SCAN_COMPLETED
-  ACTION_REQUIRED
-  PAYMENT_APPROVED
-  PAYMENT_REJECTED
-  ORDER_EXPIRED
-  PACKAGE_ACTIVATED
-}
-
-enum LedgerEntryType {
+enum SessionMutationType {
   PURCHASE
-  MIGRATION_OPENING
   ATTEND
-  REVERSAL
+  REFUND_AUTOCANCEL
   ADJUST_MANUAL
 }
 
-enum CustomerPackageStatus {
-  ACTIVE
-  INACTIVE
-}
-
-enum SessionReservationStatus {
-  ACTIVE
-  RELEASED
-  CONSUMED
-}
-
-enum SessionAdjustmentStatus {
+enum AdjustRequestStatus {
   PENDING
-  POSTED
+  APPROVED
   REJECTED
 }
 
-enum SessionAdjustmentReasonCode {
-  MIGRATION_CORRECTION
-  ATTENDANCE_CORRECTION
-  PACKAGE_COMPENSATION
-  SUPPORT_RECONCILIATION
+enum CloseStatus {
+  OPEN
+  LOCKED
 }
 
-enum SessionAdjustmentDecisionCode {
-  CORRECTION_VERIFIED
-  INVALID_EVIDENCE
-  DUPLICATE_REQUEST
-  OUT_OF_SCOPE
+enum CorrectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
-enum ClassSlotStatus {
-  DRAFT
-  PUBLISHED
-  CONFIRMED
-  AUTO_CANCELLED
-  CANCELLED
-  COMPLETED
+enum BankMutationStatus {
+  UNMATCHED
+  MATCHED
+  MANUAL_REVIEW
 }
 
 enum ClassModality {
   GROUP
   PRIVATE
-  HYBRID
-  UNKNOWN_LEGACY
+  DUET
+  SEMI_PRIVATE
 }
 
-enum ClassSlotCancellationReasonCode {
-  STUDIO_UNAVAILABLE
-  INSTRUCTOR_UNAVAILABLE
-  SAFETY_ISSUE
-  OTHER_REVIEW_REQUIRED
+enum PackageStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
 }
 
-enum QuotaEvaluationJobStatus {
-  QUEUED
-  RUNNING
-  RETRYING
-  SUCCEEDED
-  FAILED
-  DEAD_LETTER
-}
-
-enum BookingStatus {
-  BOOKED
-  RESCHEDULE_PENDING
+enum PurchaseStatus {
+  PENDING
+  WAITING_VERIFICATION
+  PAID
   CANCELLED
-  ATTENDED
-  NO_SHOW
-}
-
-enum BookingAttendanceOutcomeCode {
-  ATTENDED
-  EXCUSED
-  NO_SHOW
-  UNKNOWN_HISTORICAL
-}
-
-enum PurchaseSnapshotCompleteness {
-  COMPLETE_BREAKDOWN
-  LEGACY_FINAL_AMOUNT_ONLY
-}
-
-enum LegacyFinancialEntryType {
-  INCOME
-  EXPENSE
-}
-
-enum OtherCostStatus {
-  ACTIVE
-  REVERSED
-}
-
-enum FinancePeriodStatus {
-  OPEN
-  CLOSING
-  CLOSED
-}
-
-enum FinanceCorrectionStatus {
-  PENDING
-  APPROVED
-  POSTED
   REJECTED
 }
 
-enum MigrationLegacyPayloadKind {
-  ACTIVITY_LOG
-  NOTIFICATION
-}
-
-enum BookingSource {
-  SELF
-  ADMIN_ASSISTED
-}
-
-enum BookingCancellationReasonCode {
-  PERSONAL_UNAVAILABLE
-  CUSTOMER_SCHEDULE_CONFLICT
-  WRONG_CLASS_SELECTED
-  OTHER
-}
-
-enum CheckInTokenStatus {
+enum CustomerPackageStatus {
   ACTIVE
-  USED
-  REVOKED
+  DEPLETED
+  EXPIRED
+  FROZEN
 }
 
-enum AttendanceSource {
-  QR
-  MIGRATION
-  MANUAL_BACKFILL
+enum PromotionDiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
 }
 
-enum RescheduleStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
-enum RescheduleRequestReasonCode {
-  CUSTOMER_SCHEDULE_CONFLICT
-  WRONG_CLASS_SELECTED
-  PERSONAL_UNAVAILABLE
-}
-
-enum RescheduleDecisionReasonCode {
-  ELIGIBILITY_VERIFIED
-  TARGET_UNAVAILABLE
-  OUTSIDE_POLICY
-  OUT_OF_SCOPE
-}
-
-enum MigrationBatchStatus {
-  PENDING
-  RUNNING
-  COMPLETED
-  FAILED
-  ROLLED_BACK
-}
-
-enum MigrationRejectStatus {
-  OPEN
-  RESOLVED
-  WAIVED
-}
-
-enum MigrationControlStatus {
-  PENDING
-  MATCH
-  MISMATCH
-}
-
-enum MigrationDeltaOperation {
-  INSERT
-  UPDATE
-  SOFT_DELETE
-  DELETE
-}
-
-enum MigrationDeltaStatus {
-  CAPTURED
-  VERIFIED
-  APPLIED
-  BLOCKED
-  FAILED
-}
-
-enum MigrationCheckpointKind {
-  CAPTURE
-  VERIFY
-  APPLY
-  DRAIN
-}
-
-enum BranchCutoverStatus {
-  V1_ACTIVE
-  FREEZING
-  DRAINING
-  V2_ACTIVE
-  ROLLING_BACK
-  ROLLED_BACK
-}
-
-enum PilotOutboxStatus {
-  PENDING
-  APPLIED_TO_V1
-  FAILED
-  CANCELLED
-}
-
-enum PilotMediaAliasStatus {
-  PREPARED
+enum PromotionStatus {
   ACTIVE
-  FAILED
+  PAUSED
+  ARCHIVED
 }
 
-enum DeferredMediaStatus {
-  DEFERRED
-}
-
-enum MigrationResolutionStatus {
-  OPEN
-  APPROVED
-  REJECTED
-  APPLIED
-}
-
-enum Weekday {
-  MONDAY
-  TUESDAY
-  WEDNESDAY
-  THURSDAY
-  FRIDAY
-  SATURDAY
-  SUNDAY
-}
-
-enum MediaVisibility {
-  PRIVATE
-  AUTHORIZED
-  PUBLIC
-}
-
-enum ContactAliasKind {
-  PHONE
-  EMAIL
-}
-
-enum ManagedContentStatus {
+enum NotificationTemplateStatus {
   DRAFT
   PUBLISHED
   ARCHIVED
+}
+
+enum PublicContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SupportCasePriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
 }
 
 enum SupportCaseStatus {
@@ -489,2262 +126,1588 @@ enum SupportCaseStatus {
   CLOSED
 }
 
-enum SupportCasePriority {
-  LOW
-  NORMAL
-  HIGH
-  URGENT
+enum ClassSlotStatus {
+  DRAFT
+  PUBLISHED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
 }
 
-model User {
-  id                                 String                              @id @db.Char(36)
-  displayName                        String
-  email                              String?                             @unique
-  phoneE164                          String?                             @unique
-  preferredBranchId                  String?                             @db.Char(36)
-  status                             UserStatus                          @default(ACTIVE)
-  version                            Int                                 @default(0)
-  createdAt                          DateTime                            @default(now())
-  updatedAt                          DateTime                            @updatedAt
-  identities                         Identity[]
-  assignments                        Assignment[]
-  roles                              UserRole[]
-  sessions                           UserSession[]
-  challenges                         AuthChallenge[]
-  passwordCredential                 PasswordCredential?
-  passwordActions                    PasswordActionToken[]
-  createdInvitations                 UserInvitation[]                    @relation("InvitationCreator")
-  activationInvitation               UserInvitation?                     @relation("InvitationTarget")
-  paymentProofs                      PaymentProof[]
-  purchases                          Purchase[]
-  voucherRedemptions                 VoucherRedemption[]
-  createdVouchers                    Voucher[]                           @relation("VoucherCreator")
-  createdPackagePromotions           PackagePromotion[]                  @relation("PackagePromotionCreator")
-  decidedPurchases                   Purchase[]                          @relation("PurchaseDecisionActor")
-  customerPackages                   CustomerPackage[]
-  requestedAdjustments               SessionAdjustment[]                 @relation("AdjustmentRequester")
-  decidedAdjustments                 SessionAdjustment[]                 @relation("AdjustmentDecider")
-  instructorAvailabilities           InstructorAvailability[]
-  instructedClassSlots               ClassSlot[]                         @relation("ClassSlotInstructor")
-  customerBookings                   Booking[]                           @relation("BookingCustomer")
-  createdBookings                    Booking[]                           @relation("BookingActor")
-  cancelledBookings                  Booking[]                           @relation("BookingCanceller")
-  requestedReschedules               Reschedule[]                        @relation("RescheduleRequester")
-  decidedReschedules                 Reschedule[]                        @relation("RescheduleDecider")
-  issuedCheckInTokens                CheckInToken[]                      @relation("CheckInTokenIssuer")
-  recordedAttendances                CustomerAttendance[]                @relation("AttendanceRecorder")
-  instructorCheckInTokens            InstructorCheckInToken[]            @relation("InstructorTokenOwner")
-  issuedInstructorCheckInTokens      InstructorCheckInToken[]            @relation("InstructorTokenIssuer")
-  instructorAttendances              InstructorAttendance[]              @relation("InstructorAttendanceOwner")
-  instructorHourLogs                 InstructorHourLog[]                 @relation("InstructorHourLogOwner")
-  identityDocuments                  IdentityVerificationDocument[]      @relation("IdentityDocumentOwner")
-  reviewedIdentityDocuments          IdentityVerificationDocument[]      @relation("IdentityDocumentReviewer")
-  deletedIdentityDocuments           IdentityVerificationDocument[]      @relation("IdentityDocumentDeleter")
-  identityDocumentViewAuthorizations IdentityDocumentViewAuthorization[] @relation("IdentityDocumentViewer")
-  paymentProofViewAuthorizations     PaymentProofViewAuthorization[]     @relation("PaymentProofViewer")
-  requestedIdentityDocumentDeletions IdentityDocumentDeletionJob[]       @relation("IdentityDocumentDeletionRequester")
-  preferredBranch                    Branch?                             @relation("PreferredBranchCustomers", fields: [preferredBranchId], references: [id], onDelete: SetNull)
-  notifications                      UserNotification[]
-  notificationOccurrences            NotificationOccurrence[]
-  accessRoleAssignments              AccessRoleAssignment[]
-  capabilityOverrides                UserCapabilityOverride[]            @relation("CapabilityOverrideTarget")
-  createdCapabilityOverrides         UserCapabilityOverride[]            @relation("CapabilityOverrideCreator")
-  revokedCapabilityOverrides         UserCapabilityOverride[]            @relation("CapabilityOverrideRevoker")
-  profile                            UserProfile?
-  recurringSchedules                 CustomerRecurringSchedule[]
-  bookingFeedbacks                   BookingFeedback[]
-  authoredJournalEntries             JournalEntry[]                      @relation("JournalEntryActor")
-  authoredLegacyFinancialEntries     LegacyFinancialEntry[]              @relation("LegacyFinancialEntryActor")
-  createdOtherCosts                  OtherCost[]                         @relation("OtherCostCreator")
-  closedFinancePeriods               FinancePeriod[]                     @relation("FinancePeriodCloser")
-  requestedFinanceCorrections        FinanceCorrection[]                 @relation("FinanceCorrectionRequester")
-  decidedFinanceCorrections          FinanceCorrection[]                 @relation("FinanceCorrectionDecider")
-  mediaAssets                        MediaAsset[]
-  contactAliases                     UserContactAlias[]
-  customerClassEnrollments           CustomerClassEnrollment[]
-  customerVoucherEntitlements        CustomerVoucherEntitlement[]
-  historical                         Boolean                             @default(false)
-  sourceDeletedAt                    DateTime?
-  createdNotificationTemplates       NotificationTemplate[]              @relation("NotificationTemplateCreator")
-  createdPublicContents              PublicContentEntry[]                @relation("PublicContentCreator")
-  customerSupportCases               SupportCase[]                       @relation("SupportCaseCustomer")
-  assignedSupportCases               SupportCase[]                       @relation("SupportCaseAssignee")
-  supportNotes                       SupportCaseNote[]                   @relation("SupportNoteAuthor")
-
-  @@index([preferredBranchId])
+enum BookingStatus {
+  BOOKED
+  ATTENDED
+  CANCELLED
+  NO_SHOW
 }
 
-model IdentityVerificationDocument {
-  id                    String                              @id @db.Char(36)
-  userId                String                              @db.Char(36)
-  kind                  IdentityDocumentKind
-  status                IdentityVerificationStatus          @default(PENDING)
-  objectKey             String?                             @unique
-  checksum              String
-  fileName              String
-  mimeType              String
-  sizeBytes             Int
-  uploadStatus          PaymentProofUploadStatus            @default(ISSUED)
-  scanStatus            PaymentProofScanStatus              @default(PENDING)
-  providerReferenceHash String?
-  issuedAt              DateTime                            @default(now())
-  uploadedAt            DateTime?
-  finalizedAt           DateTime?
-  reviewedAt            DateTime?
-  reviewedById          String?                             @db.Char(36)
-  rejectionReasonCode   String?
-  rejectionNote         String?                             @db.Text
-  replacedById          String?                             @db.Char(36)
-  deletedAt             DateTime?
-  deletedById           String?                             @db.Char(36)
-  deletionReason        String?                             @db.Text
-  version               Int                                 @default(0)
-  createdAt             DateTime                            @default(now())
-  updatedAt             DateTime                            @updatedAt
-  user                  User                                @relation("IdentityDocumentOwner", fields: [userId], references: [id], onDelete: Restrict)
-  reviewedBy            User?                               @relation("IdentityDocumentReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
-  deletedBy             User?                               @relation("IdentityDocumentDeleter", fields: [deletedById], references: [id], onDelete: Restrict)
-  replacedBy            IdentityVerificationDocument?       @relation("IdentityDocumentReplacement", fields: [replacedById], references: [id], onDelete: Restrict)
-  replaces              IdentityVerificationDocument[]      @relation("IdentityDocumentReplacement")
-  viewAuthorizations    IdentityDocumentViewAuthorization[]
-  deletionJob           IdentityDocumentDeletionJob?
-
-  @@index([userId, kind, createdAt])
-  @@index([status, kind, createdAt])
+enum PaymentMethod {
+  BANK_TRANSFER
+  QRIS
+  CASH
+  CARD
+  MANUAL_STAFF
 }
 
-model IdentityDocumentViewAuthorization {
-  id         String                       @id @db.Char(36)
-  documentId String                       @db.Char(36)
-  viewerId   String                       @db.Char(36)
-  purpose    IdentityDocumentViewPurpose  @default(REVIEW)
-  expiresAt  DateTime
-  consumedAt DateTime?
-  createdAt  DateTime                     @default(now())
-  document   IdentityVerificationDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  viewer     User                         @relation("IdentityDocumentViewer", fields: [viewerId], references: [id], onDelete: Restrict)
-
-  @@index([viewerId, expiresAt])
-  @@index([documentId, expiresAt])
+enum RescheduleStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
 }
 
-model IdentityDocumentDeletionJob {
-  id            String                         @id @db.Char(36)
-  documentId    String                         @unique @db.Char(36)
-  requestedById String                         @db.Char(36)
-  objectKey     String
-  status        IdentityDocumentDeletionStatus @default(QUEUED)
-  attempts      Int                            @default(0)
-  lastErrorCode String?
-  nextAttemptAt DateTime?
-  completedAt   DateTime?
-  createdAt     DateTime                       @default(now())
-  updatedAt     DateTime                       @updatedAt
-  document      IdentityVerificationDocument   @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  requestedBy   User                           @relation("IdentityDocumentDeletionRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-
-  @@index([status, nextAttemptAt])
+enum CheckInMethod {
+  QR_SCAN
+  MANUAL_FRONTDESK
+  WEB_LINK
 }
 
-model Identity {
-  id          String           @id @db.Char(36)
-  userId      String           @db.Char(36)
-  provider    IdentityProvider
-  subjectHash String
-  verifiedAt  DateTime?
-  createdAt   DateTime         @default(now())
-  user        User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+// ============================================================================
+// PILAR 1: FASILITAS & MULTI-CABANG
+// ============================================================================
 
-  @@unique([provider, subjectHash])
-  @@index([userId])
-}
+model Cabang {
+  id                   String    @id @default(uuid()) @db.Char(36)
+  code                 String    @unique @db.VarChar(32)
+  name                 String    @db.VarChar(128)
+  address              String?   @db.Text
+  supportWhatsappE164  String?   @map("phone") @db.VarChar(32)
+  timezone             String    @default("Asia/Jakarta") @db.VarChar(64)
+  heroImageKey         String?   @map("hero_image_key") @db.VarChar(255)
+  galleryImageKeys     Json?     @map("gallery_image_keys")
+  latitude             Decimal?  @db.Decimal(10, 7)
+  longitude            Decimal?  @db.Decimal(10, 7)
+  geofenceRadiusMeters Int       @default(100)
+  /// Target omzet bulanan cabang ini, rupiah. Dipasang Super Owner di menu cabang dan berlaku
+  /// terus sampai diubah. Null berarti belum dipasang, bukan nol.
+  monthlyTargetRp      Int?      @map("monthly_target_rp")
+  /// HMAC dari PIN 6 digit tablet kiosk; kosong = kiosk cabang ini terkunci. PIN asli tidak pernah disimpan.
+  kioskPinHash         String?   @map("kiosk_pin_hash") @db.VarChar(64)
+  kioskPinUpdatedAt    DateTime? @map("kiosk_pin_updated_at")
+  active               Boolean   @default(true) @map("isActive")
+  /// Diisi saat diarsipkan: disembunyikan dari daftar kerja, riwayat tetap utuh. Beda dari sekadar nonaktif.
+  archivedAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-model Branch {
-  id                       String                         @id @db.Char(36)
-  code                     String                         @unique
-  name                     String
-  timezone                 String
-  supportWhatsappE164      String?
-  active                   Boolean                        @default(true)
-  version                  Int                            @default(0)
-  createdAt                DateTime                       @default(now())
-  updatedAt                DateTime                       @updatedAt
-  assignments              Assignment[]
-  userRoles                UserRole[]
-  configurations           EffectiveConfiguration[]
-  classTypes               ClassType[]
-  classTypeScopes          ClassTypeBranchScope[]
-  classTypeConfigurations  ClassTypeBranchConfiguration[]
-  packages                 Package[]
-  packageScopes            PackageBranchScope[]
-  paymentAccounts          PaymentAccount[]
-  customerPackages         CustomerPackage[]
-  paymentProofs            PaymentProof[]
-  purchases                Purchase[]
-  vouchers                 Voucher[]
-  instructorAvailabilities InstructorAvailability[]
-  classSlots               ClassSlot[]
-  instructorHourLogs       InstructorHourLog[]
-  bookings                 Booking[]
-  reschedules              Reschedule[]
-  customerAttendances      CustomerAttendance[]
-  instructorAttendances    InstructorAttendance[]
-  financeCloseSnapshots    FinanceCloseSnapshot[]
-  preferredByUsers         User[]                         @relation("PreferredBranchCustomers")
-  userNotifications        UserNotification[]
-  publicProfile            BranchPublicProfile?
-  accessRoleAssignments    AccessRoleAssignment[]
-  capabilityOverrides      UserCapabilityOverride[]
   studios                  Studio[]
-  openingHours             BranchOpeningHour[]
-  recurringSchedules       CustomerRecurringSchedule[]
-  accountingAccounts       AccountingAccount[]
-  journalEntries           JournalEntry[]
-  legacyFinancialEntries   LegacyFinancialEntry[]
-  otherCosts               OtherCost[]
-  financePeriods           FinancePeriod[]
-  financeCorrections       FinanceCorrection[]
-  mediaAssets              MediaAsset[]
-  migrationCutover         MigrationBranchCutover?
-  migrationDeltaEvents     MigrationDeltaEvent[]
-  pilotRollbackOutbox      MigrationPilotOutbox[]
-  pilotMediaAliases        MigrationPilotMediaAlias[]
-  publicContents           PublicContentEntry[]
+  classSlots               SlotKelas[]
+  instructorAssignments    PenugasanInstruktur[]
+  purchases                Pembelian[]
+  paymentAccounts          RekeningPembayaran[]
   supportCases             SupportCase[]
-  historical               Boolean                        @default(false)
-  sourceDeletedAt          DateTime?
-}
-
-model BranchPublicProfile {
-  branchId           String   @id @db.Char(36)
-  slug               String   @unique
-  area               String
-  city               String
-  address            String
-  operationalEmail   String?
-  mapUrl             String?  @db.VarChar(1024)
-  latitude           Float?
-  longitude          Float?
-  openingHours       Json
-  description        String   @db.Text
-  arrivalInformation String?  @db.Text
-  parkingInformation String?  @db.Text
-  amenities          Json
-  heroImageKey       String
-  galleryImageKeys   Json
-  version            Int      @default(0)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-  branch             Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
-
-  @@index([city, area])
-}
-
-model PublicClassProfile {
-  code            String   @id
-  slug            String   @unique
-  summary         String
-  description     String   @db.Text
-  level           String
-  durationMinutes Int
-  equipment       Json
-  benefits        Json
-  heroImageKey    String
-  active          Boolean  @default(true)
-  version         Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-}
-
-model ClassType {
-  id                       String                         @id @db.Char(36)
-  branchId                 String?                        @db.Char(36)
-  code                     String                         @unique
-  name                     String
-  description              String?                        @db.Text
-  modality                 ClassModality                  @default(UNKNOWN_LEGACY)
-  equipment                Json?
-  defaultDurationMinutes   Int                            @default(60)
-  defaultMinimumQuota      Int                            @default(1)
-  defaultCapacity          Int                            @default(1)
-  active                   Boolean                        @default(true)
-  version                  Int                            @default(0)
-  createdAt                DateTime                       @default(now())
-  updatedAt                DateTime                       @updatedAt
-  branch                   Branch?                        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  branchScopes             ClassTypeBranchScope[]
-  branchConfigurations     ClassTypeBranchConfiguration[]
-  configurations           EffectiveConfiguration[]
-  packages                 Package[]
-  purchases                Purchase[]
-  packageScopes            PackageClassTypeScope[]
-  voucherScopes            Voucher[]
-  customerPackages         CustomerPackage[]
-  classSlots               ClassSlot[]
-  instructorHourLogs       InstructorHourLog[]
-  recurringSchedules       CustomerRecurringSchedule[]
-  customerClassEnrollments CustomerClassEnrollment[]
-  historical               Boolean                        @default(false)
-  sourceDeletedAt          DateTime?
-  sourceMetadata           Json?
-
-  @@index([branchId, active])
-}
-
-model ClassTypeBranchScope {
-  id              String    @id @default(uuid()) @db.Char(36)
-  classTypeId     String    @db.Char(36)
-  branchId        String    @db.Char(36)
-  active          Boolean   @default(true)
-  historical      Boolean   @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  classType       ClassType @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  branch          Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
-
-  @@unique([classTypeId, branchId])
-  @@index([branchId, active])
-}
-
-model ClassTypeBranchConfiguration {
-  id              String    @id @default(uuid()) @db.Char(36)
-  classTypeId     String    @db.Char(36)
-  branchId        String    @db.Char(36)
-  minimumQuota    Int?
-  capacity        Int?
-  honorRp         Int?
-  feeRp           Int?
-  effectiveFrom   DateTime  @db.Date
-  effectiveUntil  DateTime? @db.Date
-  historical      Boolean   @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  classType       ClassType @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  branch          Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
-
-  @@unique([classTypeId, branchId, effectiveFrom], map: "CTBranchConfig_type_branch_from_key")
-  @@index([branchId, effectiveFrom, effectiveUntil], map: "CTBranchConfig_branch_from_until_idx")
-}
-
-model CustomerClassEnrollment {
-  id              String    @id @default(uuid()) @db.Char(36)
-  customerUserId  String    @db.Char(36)
-  classTypeId     String    @db.Char(36)
-  statusCode      String    @db.VarChar(64)
-  paidAt          DateTime?
-  sessionCount    Int       @default(0)
-  historical      Boolean   @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  customer        User      @relation(fields: [customerUserId], references: [id], onDelete: Restrict)
-  classType       ClassType @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-
-  @@index([customerUserId, statusCode])
-  @@index([classTypeId, statusCode])
-}
-
-model Assignment {
-  id                       String                   @id @db.Char(36)
-  userId                   String                   @db.Char(36)
-  branchId                 String                   @db.Char(36)
-  type                     AssignmentType
-  activeFrom               DateTime                 @db.Date
-  activeUntil              DateTime?                @db.Date
-  version                  Int                      @default(0)
-  user                     User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  branch                   Branch                   @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  projectedRole            UserRole?                @relation("AssignmentRoleProjection")
+  ownerAssignments         OwnerCabang[]
+  minQuotaSettings         MinQuotaSetting[]
+  instructorFees           InstructorFee[]
+  projectionRates          ProjectionRate[]
+  otherCosts               OtherCost[]
+  monthlyCloses            MonthlyClose[]
+  correctionJournals       CorrectionJournal[]
   instructorAvailabilities InstructorAvailability[]
-
-  @@index([userId, activeFrom, activeUntil])
-  @@index([branchId, type, activeFrom, activeUntil])
-}
-
-model InstructorAvailability {
-  id                 String     @id @db.Char(36)
-  instructorUserId   String     @db.Char(36)
-  branchId           String     @db.Char(36)
-  sourceAssignmentId String     @db.Char(36)
-  startAt            DateTime
-  endAt              DateTime
-  timezone           String
-  version            Int        @default(0)
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
-  instructor         User       @relation(fields: [instructorUserId], references: [id], onDelete: Restrict)
-  branch             Branch     @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  sourceAssignment   Assignment @relation(fields: [sourceAssignmentId], references: [id], onDelete: Restrict)
-
-  @@index([instructorUserId, startAt, id])
-  @@index([branchId, startAt, endAt])
-}
-
-model ClassSlot {
-  id                      String                           @id @db.Char(36)
-  branchId                String                           @db.Char(36)
-  classTypeId             String                           @db.Char(36)
-  studioId                String                           @db.Char(36)
-  roomId                  String?                          @db.Char(36)
-  instructorUserId        String?                          @db.Char(36)
-  startAt                 DateTime
-  endAt                   DateTime
-  timezone                String
-  minimumQuota            Int
-  capacity                Int
-  bookedCount             Int                              @default(0)
-  status                  ClassSlotStatus                  @default(DRAFT)
-  cancellationReasonCode  ClassSlotCancellationReasonCode?
-  version                 Int                              @default(0)
-  createdAt               DateTime                         @default(now())
-  updatedAt               DateTime                         @updatedAt
-  branch                  Branch                           @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  classType               ClassType                        @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  studio                  Studio                           @relation(fields: [studioId], references: [id], onDelete: Restrict)
-  room                    Room?                            @relation(fields: [roomId], references: [id], onDelete: Restrict)
-  instructor              User?                            @relation("ClassSlotInstructor", fields: [instructorUserId], references: [id], onDelete: Restrict)
-  reservations            SessionReservation[]
-  bookings                Booking[]
-  customerAttendances     CustomerAttendance[]
-  instructorCheckInTokens InstructorCheckInToken[]
-  instructorAttendances   InstructorAttendance[]
-  instructorHourLog       InstructorHourLog?
-  continuationPurchases   Purchase[]                       @relation("PurchaseContinuationSlot")
-  sourceReschedules       Reschedule[]                     @relation("RescheduleSourceSlot")
-  targetReschedules       Reschedule[]                     @relation("RescheduleTargetSlot")
-  quotaEvaluationJob      QuotaEvaluationJob?
-  historical              Boolean                          @default(false)
-  sourceDeletedAt         DateTime?
-  sourceMetadata          Json?
-
-  @@index([branchId, startAt, id])
-  @@index([studioId, startAt, id])
-  @@index([roomId, startAt, id])
-  @@index([instructorUserId, startAt, endAt])
-  @@index([status, startAt])
-}
-
-model QuotaEvaluationJob {
-  id             String                   @id @db.Char(36)
-  classSlotId    String                   @unique @db.Char(36)
-  evaluationKey  String                   @unique
-  dueAt          DateTime
-  status         QuotaEvaluationJobStatus @default(QUEUED)
-  leaseOwner     String?
-  leaseExpiresAt DateTime?
-  attempts       Int                      @default(0)
-  maxAttempts    Int
-  nextAttemptAt  DateTime
-  lastErrorCode  String?
-  result         Json?
-  version        Int                      @default(0)
-  createdAt      DateTime                 @default(now())
-  updatedAt      DateTime                 @updatedAt
-  classSlot      ClassSlot                @relation(fields: [classSlotId], references: [id], onDelete: Restrict)
-
-  @@index([status, dueAt, nextAttemptAt])
-  @@index([leaseExpiresAt])
-}
-
-model UserRole {
-  id                 String          @id @default(uuid()) @db.Char(36)
-  userId             String          @db.Char(36)
-  role               ApplicationRole
-  branchId           String?         @db.Char(36)
-  activeFrom         DateTime
-  activeUntil        DateTime?
-  sourceAssignmentId String?         @unique @db.Char(36)
-  createdAt          DateTime        @default(now())
-  user               User            @relation(fields: [userId], references: [id], onDelete: Restrict)
-  branch             Branch?         @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  sourceAssignment   Assignment?     @relation("AssignmentRoleProjection", fields: [sourceAssignmentId], references: [id], onDelete: Restrict)
-
-  @@index([userId, activeFrom, activeUntil])
-  @@index([branchId, role, activeFrom, activeUntil])
-}
-
-model CapabilityDefinition {
-  key              String                   @id @db.VarChar(96)
-  label            String                   @db.VarChar(160)
-  description      String                   @db.VarChar(500)
-  category         String                   @db.VarChar(64)
-  sensitive        Boolean                  @default(false)
-  active           Boolean                  @default(true)
-  systemOnly       Boolean                  @default(false)
-  globalOnly       Boolean                  @default(false)
-  createdAt        DateTime                 @default(now())
-  updatedAt        DateTime                 @default(now()) @updatedAt
-  roleCapabilities RoleCapability[]
-  userOverrides    UserCapabilityOverride[]
-}
-
-model RoleDefinition {
-  id           String                 @id @db.Char(36)
-  code         String                 @unique @db.VarChar(64)
-  displayName  String                 @db.VarChar(160)
-  description  String                 @db.VarChar(500)
-  scope        AccessRoleScope
-  systemRole   ApplicationRole?       @unique
-  system       Boolean                @default(false)
-  protected    Boolean                @default(false)
-  active       Boolean                @default(true)
-  version      Int                    @default(0)
-  createdAt    DateTime               @default(now())
-  updatedAt    DateTime               @default(now()) @updatedAt
-  capabilities RoleCapability[]
-  assignments  AccessRoleAssignment[]
-
-  @@index([active, scope, code])
-}
-
-model RoleCapability {
-  roleId        String               @db.Char(36)
-  capabilityKey String               @db.VarChar(96)
-  createdAt     DateTime             @default(now())
-  role          RoleDefinition       @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  capability    CapabilityDefinition @relation(fields: [capabilityKey], references: [key], onDelete: Restrict)
-
-  @@id([roleId, capabilityKey])
-  @@index([capabilityKey])
-}
-
-model AccessRoleAssignment {
-  id          String         @id @default(uuid()) @db.Char(36)
-  userId      String         @db.Char(36)
-  roleId      String         @db.Char(36)
-  branchId    String?        @db.Char(36)
-  activeFrom  DateTime
-  activeUntil DateTime?
-  createdAt   DateTime       @default(now())
-  user        User           @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  role        RoleDefinition @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  branch      Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@index([userId, activeFrom, activeUntil])
-  @@index([roleId, branchId, activeFrom, activeUntil])
-  @@index([branchId])
-}
-
-model UserCapabilityOverride {
-  id            String                   @id @default(uuid()) @db.Char(36)
-  userId        String                   @db.Char(36)
-  capabilityKey String                   @db.VarChar(96)
-  branchId      String?                  @db.Char(36)
-  effect        CapabilityOverrideEffect
-  reasonCode    String                   @db.VarChar(64)
-  note          String?                  @db.VarChar(500)
-  createdById   String                   @db.Char(36)
-  revokedAt     DateTime?
-  revokedById   String?                  @db.Char(36)
-  revokeReason  String?                  @db.VarChar(64)
-  version       Int                      @default(0)
-  createdAt     DateTime                 @default(now())
-  updatedAt     DateTime                 @default(now()) @updatedAt
-  user          User                     @relation("CapabilityOverrideTarget", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  capability    CapabilityDefinition     @relation(fields: [capabilityKey], references: [key], onDelete: Restrict, onUpdate: Restrict)
-  branch        Branch?                  @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  createdBy     User                     @relation("CapabilityOverrideCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  revokedBy     User?                    @relation("CapabilityOverrideRevoker", fields: [revokedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@index([userId, revokedAt, capabilityKey])
-  @@index([branchId, capabilityKey, revokedAt])
-  @@index([createdById])
-  @@index([revokedById])
-}
-
-model UserSession {
-  id               String         @id @default(uuid()) @db.Char(36)
-  userId           String         @db.Char(36)
-  channel          SessionChannel
-  tokenFamilyHash  String
-  accessTokenHash  String         @unique
-  refreshTokenHash String?        @unique
-  expiresAt        DateTime
-  refreshExpiresAt DateTime?
-  revokedAt        DateTime?
-  revocationReason String?
-  createdAt        DateTime       @default(now())
-  rotatedAt        DateTime?
-  user             User           @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  @@index([userId, expiresAt, revokedAt])
-  @@index([tokenFamilyHash, revokedAt])
-}
-
-model AuthChallenge {
-  id          String          @id @default(uuid()) @db.Char(36)
-  userId      String?         @db.Char(36)
-  kind        ChallengeKind
-  purpose     String
-  subjectHash String
-  proofHash   String
-  status      ChallengeStatus @default(PENDING)
-  attempts    Int             @default(0)
-  maxAttempts Int
-  expiresAt   DateTime
-  verifiedAt  DateTime?
-  createdAt   DateTime        @default(now())
-  user        User?           @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  @@index([kind, subjectHash, createdAt])
-  @@index([status, expiresAt])
-}
-
-model UserInvitation {
-  id               String                @id @default(uuid()) @db.Char(36)
-  invitedById      String                @db.Char(36)
-  userId           String?               @unique @db.Char(36)
-  identityProvider IdentityProvider      @default(GOOGLE)
-  subjectHash      String
-  emailHash        String?
-  displayName      String?
-  roles            Json
-  branchIds        Json
-  status           InvitationStatus      @default(PENDING)
-  expiresAt        DateTime
-  acceptedAt       DateTime?
-  createdAt        DateTime              @default(now())
-  invitedBy        User                  @relation("InvitationCreator", fields: [invitedById], references: [id], onDelete: Restrict)
-  user             User?                 @relation("InvitationTarget", fields: [userId], references: [id], onDelete: Restrict)
-  passwordActions  PasswordActionToken[]
-
-  @@index([identityProvider, subjectHash, status, expiresAt])
-  @@index([emailHash, status, expiresAt])
-  @@index([invitedById, createdAt])
-}
-
-model PasswordCredential {
-  id                 String    @id @default(uuid()) @db.Char(36)
-  userId             String    @unique @db.Char(36)
-  emailHash          String    @unique
-  passwordHash       String
-  verifiedAt         DateTime?
-  passwordChangedAt  DateTime
-  mustChangePassword Boolean   @default(false)
-  version            Int       @default(0)
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-  user               User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-}
-
-model PasswordActionToken {
-  id           String             @id @default(uuid()) @db.Char(36)
-  kind         PasswordActionKind
-  tokenHash    String             @unique
-  emailHash    String
-  userId       String?            @db.Char(36)
-  invitationId String?            @db.Char(36)
-  expiresAt    DateTime
-  consumedAt   DateTime?
-  createdAt    DateTime           @default(now())
-  user         User?              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  invitation   UserInvitation?    @relation(fields: [invitationId], references: [id], onDelete: Restrict)
-
-  @@index([emailHash, kind, expiresAt])
-  @@index([userId, kind, expiresAt])
-}
-
-model RateLimitCounter {
-  id          String   @id @default(uuid()) @db.Char(36)
-  scope       String
-  subjectHash String
-  windowStart DateTime
-  attempts    Int      @default(1)
-  expiresAt   DateTime
-
-  @@unique([scope, subjectHash, windowStart])
-  @@index([expiresAt])
-}
-
-model AuditLog {
-  id              String                  @id @db.Char(36)
-  occurredAt      DateTime                @default(now())
-  actorType       String
-  actorId         String?                 @db.Char(36)
-  branchId        String?                 @db.Char(36)
-  action          String
-  objectType      String
-  objectId        String
-  targetUserId    String?                 @db.Char(36)
-  beforeMasked    Json?
-  afterMasked     Json?
-  correlationId   String
-  sourceSystem    String?                 @db.VarChar(32)
-  sourceTable     String?                 @db.VarChar(64)
-  sourceId        String?                 @db.VarChar(191)
-  historical      Boolean                 @default(false)
-  sourceDeletedAt DateTime?
-  legacyPayload   MigrationLegacyPayload?
-
-  @@index([branchId, occurredAt])
-  @@index([objectType, objectId, occurredAt])
-  @@index([targetUserId, occurredAt])
-  @@index([sourceSystem, sourceTable, sourceId])
-}
-
-enum AuditExportStatus {
-  QUEUED
-  RUNNING
-  READY
-  FAILED
-  EXPIRED
-}
-
-enum AuditExportFormat {
-  CSV
-  JSONL
-}
-
-model AuditExport {
-  id                 String            @id @db.Char(36)
-  requestedById      String            @db.Char(36)
-  idempotencyKeyHash String
-  requestHash        String
-  branchIds          Json
-  from               DateTime
-  until              DateTime
-  actorId            String?           @db.Char(36)
-  objectType         String?
-  format             AuditExportFormat
-  reasonPresent      Boolean           @default(true)
-  status             AuditExportStatus @default(QUEUED)
-  rowCount           Int               @default(0)
-  content            String?           @db.LongText
-  failureCode        String?
-  downloadTokenHash  String?
-  downloadExpiresAt  DateTime?
-  requestedAt        DateTime          @default(now())
-  completedAt        DateTime?
-  expiresAt          DateTime
-  version            Int               @default(0)
-
-  @@unique([requestedById, idempotencyKeyHash])
-  @@index([requestedById, requestedAt])
-  @@index([status, requestedAt])
-  @@index([expiresAt])
-}
-
-model IdempotencyRecord {
-  id              String            @id @db.Char(36)
-  scope           String
-  keyHash         String
-  requestHash     String
-  status          IdempotencyStatus @default(IN_PROGRESS)
-  responseStatus  Int?
-  responseBody    Json?
-  responseHeaders Json?
-  createdAt       DateTime          @default(now())
-  completedAt     DateTime?
-  leaseExpiresAt  DateTime
-  expiresAt       DateTime
-
-  @@unique([scope, keyHash])
-  @@index([expiresAt])
-  @@index([status, leaseExpiresAt])
-}
-
-model OutboxEvent {
-  id                      String                   @id @db.Char(36)
-  eventType               String
-  aggregateType           String
-  aggregateId             String
-  payload                 Json
-  correlationId           String
-  status                  OutboxStatus             @default(PENDING)
-  occurredAt              DateTime                 @default(now())
-  publishedAt             DateTime?
-  attempts                Int                      @default(0)
-  notificationProjection  NotificationProjection?
-  userNotifications       UserNotification[]
-  notificationOccurrences NotificationOccurrence[]
-
-  @@index([status, occurredAt])
-  @@index([aggregateType, aggregateId])
-}
-
-model NotificationOccurrence {
-  id                 String                     @id @db.Char(36)
-  occurrenceKey      String                     @unique
-  sourceEventId      String?                    @db.Char(36)
-  userId             String?                    @db.Char(36)
-  branchId           String?                    @db.Char(36)
-  channel            NotificationChannel        @default(EMAIL)
-  eventType          String
-  templateKey        String
-  templateVersion    Int                        @default(1)
-  recipientHash      String
-  recipientMasked    String
-  envelopeEncrypted  String?                    @db.LongText
-  status             NotificationDeliveryStatus @default(PENDING)
-  attemptCount       Int                        @default(0)
-  rateLimitWaitCount Int                        @default(0)
-  maxAttempts        Int                        @default(5)
-  nextAttemptAt      DateTime                   @default(now())
-  leaseExpiresAt     DateTime?
-  lastErrorCode      String?
-  correlationId      String
-  expiresAt          DateTime?
-  acceptedAt         DateTime?
-  fallbackCreatedAt  DateTime?
-  createdAt          DateTime                   @default(now())
-  updatedAt          DateTime                   @updatedAt
-  sourceEvent        OutboxEvent?               @relation(fields: [sourceEventId], references: [id], onDelete: SetNull)
-  user               User?                      @relation(fields: [userId], references: [id], onDelete: SetNull)
-  attempts           NotificationAttempt[]
-
-  @@index([status, nextAttemptAt])
-  @@index([userId, createdAt])
-  @@index([sourceEventId])
-  @@index([branchId, createdAt])
-}
-
-model NotificationAttempt {
-  id            String                     @id @db.Char(36)
-  occurrenceId  String                     @db.Char(36)
-  attemptNumber Int
-  status        NotificationDeliveryStatus
-  providerCode  String?
-  errorCode     String?
-  startedAt     DateTime                   @default(now())
-  completedAt   DateTime?
-  occurrence    NotificationOccurrence     @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
-
-  @@unique([occurrenceId, attemptNumber])
-  @@index([status, startedAt])
-}
-
-model NotificationProjection {
-  id            String                       @id @db.Char(36)
-  sourceEventId String                       @unique @db.Char(36)
-  status        NotificationProjectionStatus
-  errorCode     String?
-  projectedAt   DateTime                     @default(now())
-  sourceEvent   OutboxEvent                  @relation(fields: [sourceEventId], references: [id], onDelete: Cascade)
-
-  @@index([status, projectedAt])
-}
-
-model UserNotification {
-  id             String                  @id @db.Char(36)
-  userId         String                  @db.Char(36)
-  branchId       String?                 @db.Char(36)
-  sourceEventId  String?                 @db.Char(36)
-  eventKey       String
-  category       NotificationCategory
-  tone           NotificationTone
-  title          String
-  message        String
-  href           String?
-  metadataMasked Json?
-  readAt         DateTime?
-  expiresAt      DateTime?
-  createdAt      DateTime                @default(now())
-  user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  branch         Branch?                 @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  sourceEvent    OutboxEvent?            @relation(fields: [sourceEventId], references: [id], onDelete: SetNull)
-  legacyPayload  MigrationLegacyPayload?
-
-  @@unique([userId, eventKey])
-  @@index([userId, readAt, createdAt])
-  @@index([userId, expiresAt])
-  @@index([branchId, createdAt])
-}
-
-model NotificationTemplate {
-  id          String               @id @default(uuid()) @db.Char(36)
-  templateKey String               @db.VarChar(96)
-  channel     NotificationChannel
-  version     Int
-  eventType   String               @db.VarChar(128)
-  audience    Json
-  subject     String?              @db.VarChar(200)
-  title       String               @db.VarChar(200)
-  body        String               @db.Text
-  status      ManagedContentStatus @default(DRAFT)
-  createdById String               @db.Char(36)
-  publishedAt DateTime?
-  archivedAt  DateTime?
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  createdBy   User                 @relation("NotificationTemplateCreator", fields: [createdById], references: [id], onDelete: Restrict)
-
-  @@unique([templateKey, channel, version])
-  @@index([eventType, status])
-  @@index([channel, status])
-}
-
-model PublicContentEntry {
-  id          String               @id @default(uuid()) @db.Char(36)
-  contentKey  String               @db.VarChar(96)
-  branchId    String?              @db.Char(36)
-  /// Stable non-null scope used to make global content versioning race-safe on MySQL.
-  scopeKey    String               @db.VarChar(64)
-  kind        String               @db.VarChar(64)
-  locale      String               @default("id-ID") @db.VarChar(16)
-  version     Int
-  payload     Json
-  status      ManagedContentStatus @default(DRAFT)
-  createdById String               @db.Char(36)
-  publishedAt DateTime?
-  archivedAt  DateTime?
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  branch      Branch?              @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  createdBy   User                 @relation("PublicContentCreator", fields: [createdById], references: [id], onDelete: Restrict)
-
-  @@unique([contentKey, scopeKey, locale, version])
-  @@index([branchId, kind, status])
-  @@index([contentKey, status])
-}
-
-model SupportCase {
-  id             String              @id @default(uuid()) @db.Char(36)
-  customerUserId String              @db.Char(36)
-  branchId       String?             @db.Char(36)
-  assignedUserId String?             @db.Char(36)
-  subject        String              @db.VarChar(200)
-  status         SupportCaseStatus   @default(OPEN)
-  priority       SupportCasePriority @default(NORMAL)
-  tags           Json
-  version        Int                 @default(0)
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
-  resolvedAt     DateTime?
-  customer       User                @relation("SupportCaseCustomer", fields: [customerUserId], references: [id], onDelete: Restrict)
-  branch         Branch?             @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  assignedUser   User?               @relation("SupportCaseAssignee", fields: [assignedUserId], references: [id], onDelete: Restrict)
-  notes          SupportCaseNote[]
-
-  @@index([branchId, status, priority, updatedAt])
-  @@index([customerUserId, updatedAt])
-  @@index([assignedUserId, status])
-}
-
-model SupportCaseNote {
-  id          String      @id @default(uuid()) @db.Char(36)
-  caseId      String      @db.Char(36)
-  authorId    String      @db.Char(36)
-  body        String      @db.Text
-  internal    Boolean     @default(true)
-  createdAt   DateTime    @default(now())
-  supportCase SupportCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
-  author      User        @relation("SupportNoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-
-  @@index([caseId, createdAt])
-  @@index([authorId, createdAt])
-}
-
-model Package {
-  id               String                  @id @db.Char(36)
-  /// Compatibility projection only. Availability is authoritative in branchScopes.
-  branchId         String?                 @db.Char(36)
-  /// Compatibility projection only. Eligibility is authoritative in classTypeScopes.
-  classTypeId      String?                 @db.Char(36)
-  businessKey      String
-  name             String
-  sessionCount     Int
-  durationDays     Int
-  priceRp          Int
-  effectiveFrom    DateTime                @db.Date
-  effectiveUntil   DateTime?               @db.Date
-  status           PackageStatus           @default(ACTIVE)
-  version          Int                     @default(0)
-  createdAt        DateTime                @default(now())
-  updatedAt        DateTime                @updatedAt
-  branch           Branch?                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  classType        ClassType?              @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  revisions        PackageRevision[]
-  branchScopes     PackageBranchScope[]
-  classTypeScopes  PackageClassTypeScope[]
-  proofs           PaymentProof[]
-  purchases        Purchase[]
-  customerPackages CustomerPackage[]
-  publicProfile    PackagePublicProfile?
-  voucherScopes    VoucherPackageScope[]
-  promotions       PackagePromotion[]
-  historical       Boolean                 @default(false)
-  sourceDeletedAt  DateTime?
-  sourceMetadata   Json?
-
-  @@index([branchId, status, effectiveFrom, effectiveUntil])
-  @@index([classTypeId, businessKey, effectiveFrom])
-}
-
-model PackageRevision {
-  id               String    @id @default(uuid()) @db.Char(36)
-  packageId        String    @db.Char(36)
-  revisionNumber   Int
-  sessionCount     Int
-  durationDays     Int
-  priceRp          Int
-  promoteCode      String?   @db.VarChar(64)
-  discountRp       Int?
-  manyTimesAllowed Boolean   @default(false)
-  visible          Boolean   @default(true)
-  effectiveFrom    DateTime  @db.Date
-  effectiveUntil   DateTime? @db.Date
-  historical       Boolean   @default(false)
-  sourceDeletedAt  DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  package          Package   @relation(fields: [packageId], references: [id], onDelete: Restrict)
-
-  @@unique([packageId, revisionNumber])
-  @@index([packageId, effectiveFrom, effectiveUntil])
-}
-
-model PackageBranchScope {
-  id              String    @id @default(uuid()) @db.Char(36)
-  packageId       String    @db.Char(36)
-  branchId        String    @db.Char(36)
-  active          Boolean   @default(true)
-  historical      Boolean   @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  package         Package   @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  branch          Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
-
-  @@unique([packageId, branchId])
-  @@index([branchId, active])
-}
-
-model PackageClassTypeScope {
-  id              String    @id @default(uuid()) @db.Char(36)
-  packageId       String    @db.Char(36)
-  classTypeId     String    @db.Char(36)
-  active          Boolean   @default(true)
-  historical      Boolean   @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  package         Package   @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  classType       ClassType @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-
-  @@unique([packageId, classTypeId])
-  @@index([classTypeId, active])
-}
-
-model PackagePublicProfile {
-  packageId     String   @id @db.Char(36)
-  summary       String
-  description   String   @db.Text
-  highlights    Json
-  usageGuidance String   @db.Text
-  terms         Json
-  version       Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  package       Package  @relation(fields: [packageId], references: [id], onDelete: Restrict)
-}
-
-model PaymentProof {
-  id                    String                          @id @db.Char(36)
-  userId                String                          @db.Char(36)
-  branchId              String                          @db.Char(36)
-  packageId             String?                         @db.Char(36)
-  objectKey             String                          @unique
-  checksum              String
-  fileName              String
-  mimeType              String
-  sizeBytes             Int
-  uploadStatus          PaymentProofUploadStatus        @default(ISSUED)
-  scanStatus            PaymentProofScanStatus          @default(PENDING)
-  providerReferenceHash String?
-  issuedAt              DateTime                        @default(now())
-  uploadedAt            DateTime?
-  finalizedAt           DateTime?
-  replacedById          String?                         @db.Char(36)
-  version               Int                             @default(0)
-  user                  User                            @relation(fields: [userId], references: [id], onDelete: Restrict)
-  branch                Branch                          @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  package               Package?                        @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  purchase              Purchase?
-  replacedBy            PaymentProof?                   @relation("PaymentProofReplacement", fields: [replacedById], references: [id], onDelete: Restrict)
-  replaces              PaymentProof[]                  @relation("PaymentProofReplacement")
-  viewAuthorizations    PaymentProofViewAuthorization[]
-
-  @@index([userId, branchId, scanStatus])
-}
-
-model PaymentProofViewAuthorization {
-  id         String       @id @db.Char(36)
-  proofId    String       @db.Char(36)
-  viewerId   String       @db.Char(36)
-  purpose    String       @default("REVIEW") @db.VarChar(24)
-  expiresAt  DateTime
-  consumedAt DateTime?
-  createdAt  DateTime     @default(now())
-  proof      PaymentProof @relation(fields: [proofId], references: [id], onDelete: Restrict)
-  viewer     User         @relation("PaymentProofViewer", fields: [viewerId], references: [id], onDelete: Restrict)
-
-  @@index([viewerId, expiresAt])
-  @@index([proofId, expiresAt])
-}
-
-model PaymentAccount {
-  id                     String                         @id @db.Char(36)
-  branchId               String                         @db.Char(36)
-  activeBranchKey        String?                        @unique @db.Char(36)
-  bankCode               String
-  bankName               String
-  accountNumberEncrypted String                         @db.Text
-  accountNumberLast4     String                         @db.VarChar(4)
-  accountHolderName      String
-  paymentWindowHours     Int                            @default(24)
-  active                 Boolean                        @default(true)
-  version                Int                            @default(0)
-  createdAt              DateTime                       @default(now())
-  updatedAt              DateTime                       @updatedAt
-  branch                 Branch                         @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  purchases              Purchase[]
-  uniqueCodeReservations PaymentUniqueCodeReservation[]
-
-  @@index([branchId, active])
-}
-
-model Purchase {
-  id                                    String                        @id @db.Char(36)
-  userId                                String                        @db.Char(36)
-  branchId                              String                        @db.Char(36)
-  packageId                             String                        @db.Char(36)
-  classTypeId                           String                        @db.Char(36)
-  voucherId                             String?                       @db.Char(36)
-  packagePromotionId                    String?                       @db.Char(36)
-  packagePromotionNameSnapshot          String?                       @db.VarChar(160)
-  packagePromotionDiscountTypeSnapshot  VoucherDiscountType?
-  packagePromotionDiscountValueSnapshot Int?
-  packagePromotionDiscountRpSnapshot    Int?
-  promotionalPriceRpSnapshot            Int?
-  voucherCodeSnapshot                   String?                       @db.VarChar(64)
-  voucherDiscountTypeSnapshot           VoucherDiscountType?
-  voucherDiscountValueSnapshot          Int?
-  voucherDiscountRpSnapshot             Int?
-  priceAfterDiscountRpSnapshot          Int?
-  paymentProofId                        String?                       @unique @db.Char(36)
-  paymentAccountId                      String?                       @db.Char(36)
-  paymentBankNameSnapshot               String?
-  paymentAccountNumberSnapshotEncrypted String?                       @db.Text
-  paymentAccountLast4Snapshot           String?                       @db.VarChar(4)
-  paymentAccountHolderSnapshot          String?
-  paymentExpiresAt                      DateTime?
-  continuationClassSlotId               String?                       @db.Char(36)
-  packageNameSnapshot                   String
-  priceRpSnapshot                       Int
-  catalogAmountRpSnapshot               Int?
-  discountAmountRpSnapshot              Int?
-  finalAmountBeforeUniqueCodeRpSnapshot Int?
-  paymentUniqueCode                     Int?
-  payableAmountRpSnapshot               Int?
-  amountPaidRpSnapshot                  Int?
-  paymentMethodCode                     String?                       @db.VarChar(64)
-  sourceStatusCode                      String?                       @db.VarChar(64)
-  sourceActiveFlag                      Boolean?
-  snapshotCompleteness                  PurchaseSnapshotCompleteness  @default(COMPLETE_BREAKDOWN)
-  sessionCountSnapshot                  Int
-  durationDaysSnapshot                  Int
-  status                                PurchaseStatus                @default(PENDING)
-  idempotencyKeyHash                    String
-  submittedAt                           DateTime                      @default(now())
-  decidedAt                             DateTime?
-  decidedById                           String?                       @db.Char(36)
-  decisionReasonCode                    String?
-  timelineComplete                      Boolean                       @default(false)
-  version                               Int                           @default(0)
-  user                                  User                          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  branch                                Branch                        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  package                               Package                       @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  classType                             ClassType                     @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  voucher                               Voucher?                      @relation(fields: [voucherId], references: [id], onDelete: Restrict)
-  packagePromotion                      PackagePromotion?             @relation(fields: [packagePromotionId], references: [id], onDelete: Restrict)
-  paymentProof                          PaymentProof?                 @relation(fields: [paymentProofId], references: [id], onDelete: Restrict)
-  paymentAccount                        PaymentAccount?               @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
-  continuationClassSlot                 ClassSlot?                    @relation("PurchaseContinuationSlot", fields: [continuationClassSlotId], references: [id], onDelete: Restrict)
-  decidedBy                             User?                         @relation("PurchaseDecisionActor", fields: [decidedById], references: [id], onDelete: Restrict)
-  customerPackage                       CustomerPackage?
-  paymentUniqueCodeReservation          PaymentUniqueCodeReservation?
-  timelineEvents                        PurchaseTimelineEvent[]
-  voucherRedemption                     VoucherRedemption?
-  journalEntries                        JournalEntry[]
-  legacyFinancialEntries                LegacyFinancialEntry[]
-  customerVoucherEntitlements           CustomerVoucherEntitlement[]
-  historical                            Boolean                       @default(false)
-  sourceDeletedAt                       DateTime?
-  sourceMetadata                        Json?
-
-  @@unique([userId, idempotencyKeyHash])
-  @@index([userId, submittedAt])
-  @@index([branchId, status])
-  @@index([classTypeId])
-  @@index([paymentAccountId, status, paymentExpiresAt])
-  @@index([packagePromotionId, submittedAt])
-}
-
-model PackagePromotion {
-  id            String                 @id @db.Char(36)
-  packageId     String                 @db.Char(36)
-  name          String                 @db.VarChar(160)
-  label         String                 @db.VarChar(80)
-  status        PackagePromotionStatus @default(DRAFT)
-  discountType  VoucherDiscountType
-  discountValue Int
-  activeFrom    DateTime
-  activeUntil   DateTime
-  version       Int                    @default(0)
-  createdById   String                 @db.Char(36)
-  createdAt     DateTime               @default(now())
-  updatedAt     DateTime               @updatedAt
-  package       Package                @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  createdBy     User                   @relation("PackagePromotionCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  purchases     Purchase[]
-
-  @@index([packageId, status, activeFrom, activeUntil])
-  @@index([status, activeFrom, activeUntil])
-}
-
-model Voucher {
-  id                            String                       @id @db.Char(36)
-  code                          String                       @unique @db.VarChar(64)
-  name                          String                       @db.VarChar(160)
-  description                   String?                      @db.Text
-  status                        VoucherStatus                @default(DRAFT)
-  discountType                  VoucherDiscountType
-  discountValue                 Int
-  maxDiscountRp                 Int?
-  minimumPurchaseRp             Int                          @default(0)
-  activeFrom                    DateTime
-  activeUntil                   DateTime?
-  totalUsageLimit               Int?
-  perCustomerUsageLimit         Int?
-  legacyEntitlementDurationDays Int?
-  branchId                      String?                      @db.Char(36)
-  classTypeId                   String?                      @db.Char(36)
-  version                       Int                          @default(0)
-  createdById                   String                       @db.Char(36)
-  createdAt                     DateTime                     @default(now())
-  updatedAt                     DateTime                     @updatedAt
-  branch                        Branch?                      @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  classType                     ClassType?                   @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  createdBy                     User                         @relation("VoucherCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  packages                      VoucherPackageScope[]
-  redemptions                   VoucherRedemption[]
-  purchases                     Purchase[]
-  historical                    Boolean                      @default(false)
-  sourceDeletedAt               DateTime?
-  sourceMetadata                Json?
-  codeAliases                   VoucherCodeAlias[]
-  customerEntitlements          CustomerVoucherEntitlement[]
-
-  @@index([status, activeFrom, activeUntil])
-  @@index([branchId, status])
-  @@index([classTypeId, status])
-}
-
-model VoucherCodeAlias {
-  id              String    @id @db.Char(36)
-  voucherId       String    @db.Char(36)
-  code            String    @db.VarChar(64)
-  canonical       Boolean   @default(false)
-  historical      Boolean   @default(true)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime  @default(now())
-  voucher         Voucher   @relation(fields: [voucherId], references: [id], onDelete: Restrict)
-
-  @@unique([voucherId, code])
-  @@index([code])
-}
-
-model VoucherPackageScope {
-  id        String  @id @db.Char(36)
-  voucherId String  @db.Char(36)
-  packageId String  @db.Char(36)
-  voucher   Voucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
-  package   Package @relation(fields: [packageId], references: [id], onDelete: Restrict)
-
-  @@unique([voucherId, packageId])
-  @@index([packageId])
-}
-
-model VoucherRedemption {
-  id                   String                       @id @db.Char(36)
-  voucherId            String                       @db.Char(36)
-  purchaseId           String                       @unique @db.Char(36)
-  customerUserId       String                       @db.Char(36)
-  discountRp           Int
-  snapshotCompleteness PurchaseSnapshotCompleteness @default(COMPLETE_BREAKDOWN)
-  redeemedAt           DateTime                     @default(now())
-  releasedAt           DateTime?
-  voucher              Voucher                      @relation(fields: [voucherId], references: [id], onDelete: Restrict)
-  purchase             Purchase                     @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
-  customer             User                         @relation(fields: [customerUserId], references: [id], onDelete: Restrict)
-
-  @@unique([voucherId, customerUserId, purchaseId])
-  @@index([voucherId, redeemedAt])
-  @@index([customerUserId, voucherId, redeemedAt])
-}
-
-model CustomerVoucherEntitlement {
-  id               String    @id @db.Char(36)
-  voucherId        String    @db.Char(36)
-  customerUserId   String    @db.Char(36)
-  purchaseId       String?   @db.Char(36)
-  sourceStatusCode String    @db.VarChar(64)
-  active           Boolean   @default(true)
-  expiresAt        DateTime?
-  usedAt           DateTime?
-  historical       Boolean   @default(false)
-  sourceDeletedAt  DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  voucher          Voucher   @relation(fields: [voucherId], references: [id], onDelete: Restrict)
-  customer         User      @relation(fields: [customerUserId], references: [id], onDelete: Restrict)
-  purchase         Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
-
-  @@index([customerUserId, active, expiresAt])
-  @@index([voucherId, active, expiresAt])
-  @@index([purchaseId])
-}
-
-model PurchaseTimelineEvent {
-  id         String                    @id @db.Char(36)
-  purchaseId String                    @db.Char(36)
-  eventType  PurchaseTimelineEventType
-  reasonCode String?                   @db.VarChar(64)
-  sourceKey  String                    @unique @db.VarChar(191)
-  derived    Boolean                   @default(false)
-  occurredAt DateTime
-  createdAt  DateTime                  @default(now())
-  purchase   Purchase                  @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
-
-  @@index([purchaseId, occurredAt, id])
-}
-
-model PaymentUniqueCodeReservation {
-  id               String         @id @db.Char(36)
-  paymentAccountId String         @db.Char(36)
-  purchaseId       String         @unique @db.Char(36)
-  code             Int
-  expiresAt        DateTime
-  createdAt        DateTime       @default(now())
-  paymentAccount   PaymentAccount @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
-  purchase         Purchase       @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
-
-  @@unique([paymentAccountId, code])
-  @@index([expiresAt])
-}
-
-model CustomerPackage {
-  id                   String                @id @db.Char(36)
-  purchaseId           String                @unique @db.Char(36)
-  customerUserId       String                @db.Char(36)
-  branchId             String                @db.Char(36)
-  packageId            String                @db.Char(36)
-  classTypeId          String                @db.Char(36)
-  activationDate       DateTime              @db.Date
-  expiryAt             DateTime
-  salePriceRp          Int
-  sessionCountSnapshot Int
-  durationDaysSnapshot Int
-  projectionRateRp     Int
-  status               CustomerPackageStatus @default(ACTIVE)
-  version              Int                   @default(0)
-  createdAt            DateTime              @default(now())
-  purchase             Purchase              @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
-  customer             User                  @relation(fields: [customerUserId], references: [id], onDelete: Restrict)
-  branch               Branch                @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  package              Package               @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  classType            ClassType             @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  ledgerEntries        LedgerEntry[]
-  reservations         SessionReservation[]
-  adjustments          SessionAdjustment[]
-  bookings             Booking[]
-  historical           Boolean               @default(false)
-  sourceDeletedAt      DateTime?
-  sourceBalance        Int?
-
-  @@index([customerUserId, branchId, expiryAt])
-}
-
-model SessionReservation {
-  id                String                   @id @db.Char(36)
-  customerPackageId String                   @db.Char(36)
-  classSlotId       String?                  @db.Char(36)
-  referenceHash     String
-  quantity          Int                      @default(1)
-  status            SessionReservationStatus @default(ACTIVE)
-  createdAt         DateTime                 @default(now())
-  releasedAt        DateTime?
-  consumedAt        DateTime?
-  customerPackage   CustomerPackage          @relation(fields: [customerPackageId], references: [id], onDelete: Restrict)
-  classSlot         ClassSlot?               @relation(fields: [classSlotId], references: [id], onDelete: Restrict)
-  booking           Booking?
-
-  @@unique([customerPackageId, referenceHash])
-  @@index([customerPackageId, status, createdAt])
-  @@index([classSlotId, status])
-}
-
-model Booking {
-  id                     String                         @id @db.Char(36)
-  branchId               String                         @db.Char(36)
-  classSlotId            String                         @db.Char(36)
-  customerUserId         String                         @db.Char(36)
-  customerPackageId      String                         @db.Char(36)
-  reservationId          String                         @unique @db.Char(36)
-  createdById            String                         @db.Char(36)
-  source                 BookingSource
-  status                 BookingStatus                  @default(BOOKED)
-  reservedQuantity       Int                            @default(1)
-  version                Int                            @default(0)
-  cancellationReasonCode BookingCancellationReasonCode?
-  cancelledAt            DateTime?
-  cancelledById          String?                        @db.Char(36)
-  createdAt              DateTime                       @default(now())
-  updatedAt              DateTime                       @updatedAt
-  branch                 Branch                         @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  classSlot              ClassSlot                      @relation(fields: [classSlotId], references: [id], onDelete: Restrict)
-  customer               User                           @relation("BookingCustomer", fields: [customerUserId], references: [id], onDelete: Restrict)
-  customerPackage        CustomerPackage                @relation(fields: [customerPackageId], references: [id], onDelete: Restrict)
-  reservation            SessionReservation             @relation(fields: [reservationId], references: [id], onDelete: Restrict)
-  createdBy              User                           @relation("BookingActor", fields: [createdById], references: [id], onDelete: Restrict)
-  cancelledBy            User?                          @relation("BookingCanceller", fields: [cancelledById], references: [id], onDelete: Restrict)
-  reschedules            Reschedule[]
-  checkInTokens          CheckInToken[]
-  attendance             CustomerAttendance?
-  feedback               BookingFeedback?
-  attendanceOutcome      BookingAttendanceOutcome?
-  historical             Boolean                        @default(false)
-  sourceDeletedAt        DateTime?
-  sourceMetadata         Json?
-
-  @@index([branchId, createdAt, id])
-  @@index([customerUserId, createdAt, id])
-  @@index([classSlotId, status])
-}
-
-model BookingAttendanceOutcome {
-  id               String                       @id @default(uuid()) @db.Char(36)
-  bookingId        String                       @unique @db.Char(36)
-  outcome          BookingAttendanceOutcomeCode
-  sourceStatusCode String?                      @db.VarChar(64)
-  note             String?                      @db.Text
-  occurredAt       DateTime?
-  historical       Boolean                      @default(false)
-  sourceDeletedAt  DateTime?
-  createdAt        DateTime                     @default(now())
-  updatedAt        DateTime                     @updatedAt
-  booking          Booking                      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-
-  @@index([outcome, occurredAt])
-}
-
-model CheckInToken {
-  id                 String              @id @db.Char(36)
-  bookingId          String              @db.Char(36)
-  issuedById         String              @db.Char(36)
-  tokenHash          String              @unique
-  activeBookingKey   String?             @unique @db.Char(36)
-  idempotencyKeyHash String
-  requestHash        String
-  purpose            String              @default("CUSTOMER_CHECK_IN")
-  notBeforeAt        DateTime
-  expiresAt          DateTime
-  status             CheckInTokenStatus  @default(ACTIVE)
-  usedAt             DateTime?
-  revokedAt          DateTime?
-  version            Int                 @default(0)
-  createdAt          DateTime            @default(now())
-  booking            Booking             @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  issuedBy           User                @relation("CheckInTokenIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
-  attendance         CustomerAttendance?
-
-  @@unique([issuedById, idempotencyKeyHash])
-  @@index([bookingId, status, expiresAt])
-  @@index([expiresAt, status])
-}
-
-model CustomerAttendance {
-  id           String           @id @db.Char(36)
-  bookingId    String           @unique @db.Char(36)
-  tokenId      String?          @unique @db.Char(36)
-  branchId     String           @db.Char(36)
-  classSlotId  String           @db.Char(36)
-  recordedById String           @db.Char(36)
-  source       AttendanceSource @default(QR)
-  checkedInAt  DateTime
-  auditLogId   String           @db.Char(36)
-  createdAt    DateTime         @default(now())
-  booking      Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  token        CheckInToken?    @relation(fields: [tokenId], references: [id], onDelete: Restrict)
-  branch       Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  classSlot    ClassSlot        @relation(fields: [classSlotId], references: [id], onDelete: Restrict)
-  recordedBy   User             @relation("AttendanceRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
-
-  @@index([branchId, checkedInAt])
-  @@index([classSlotId, checkedInAt])
-}
-
-model InstructorCheckInToken {
-  id                 String                @id @db.Char(36)
-  classSlotId        String                @db.Char(36)
-  instructorUserId   String                @db.Char(36)
-  issuedById         String                @db.Char(36)
-  tokenHash          String                @unique
-  activeClassSlotKey String?               @unique @db.Char(36)
-  idempotencyKeyHash String
-  requestHash        String
-  notBeforeAt        DateTime
-  expiresAt          DateTime
-  status             CheckInTokenStatus    @default(ACTIVE)
-  usedAt             DateTime?
-  revokedAt          DateTime?
-  version            Int                   @default(0)
-  createdAt          DateTime              @default(now())
-  classSlot          ClassSlot             @relation(fields: [classSlotId], references: [id], onDelete: Restrict)
-  instructor         User                  @relation("InstructorTokenOwner", fields: [instructorUserId], references: [id], onDelete: Restrict)
-  issuedBy           User                  @relation("InstructorTokenIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
-  attendance         InstructorAttendance?
-
-  @@unique([instructorUserId, idempotencyKeyHash])
-  @@index([classSlotId, status, expiresAt])
-  @@index([expiresAt, status])
-}
-
-model InstructorAttendance {
-  id               String                 @id @db.Char(36)
-  classSlotId      String                 @unique @db.Char(36)
-  instructorUserId String                 @db.Char(36)
-  tokenId          String                 @unique @db.Char(36)
-  branchId         String                 @db.Char(36)
-  checkedInAt      DateTime
-  auditLogId       String                 @db.Char(36)
-  createdAt        DateTime               @default(now())
-  classSlot        ClassSlot              @relation(fields: [classSlotId], references: [id], onDelete: Restrict)
-  instructor       User                   @relation("InstructorAttendanceOwner", fields: [instructorUserId], references: [id], onDelete: Restrict)
-  token            InstructorCheckInToken @relation(fields: [tokenId], references: [id], onDelete: Restrict)
-  branch           Branch                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
-
-  @@index([instructorUserId, checkedInAt])
-  @@index([branchId, checkedInAt])
-}
-
-model InstructorHourLog {
-  id                       String                 @id @default(uuid()) @db.Char(36)
-  classSlotId              String                 @unique @db.Char(36)
-  instructorUserId         String                 @db.Char(36)
-  branchId                 String                 @db.Char(36)
-  classTypeId              String                 @db.Char(36)
-  effectiveConfigurationId String                 @db.Char(36)
-  matchedUnits             Int                    @default(1)
-  feeRpSnapshot            Int
-  amountRp                 Int
-  period                   String                 @db.Char(7)
-  occurredAt               DateTime
-  historical               Boolean                @default(false)
-  sourceDeletedAt          DateTime?
-  sourceMetadata           Json?
-  createdAt                DateTime               @default(now())
-  classSlot                ClassSlot              @relation(fields: [classSlotId], references: [id], onDelete: Restrict)
-  instructor               User                   @relation("InstructorHourLogOwner", fields: [instructorUserId], references: [id], onDelete: Restrict)
-  branch                   Branch                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  classType                ClassType              @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  effectiveConfiguration   EffectiveConfiguration @relation(fields: [effectiveConfigurationId], references: [id], onDelete: Restrict)
-
-  @@index([branchId, period, occurredAt])
-  @@index([instructorUserId, occurredAt])
-  @@index([classTypeId, occurredAt])
-}
-
-model Reschedule {
-  id                  String                        @id @db.Char(36)
-  branchId            String                        @db.Char(36)
-  bookingId           String                        @db.Char(36)
-  sourceClassSlotId   String                        @db.Char(36)
-  targetClassSlotId   String                        @db.Char(36)
-  requestedById       String                        @db.Char(36)
-  decidedById         String?                       @db.Char(36)
-  requestReasonCode   RescheduleRequestReasonCode
-  decisionReasonCode  RescheduleDecisionReasonCode?
-  status              RescheduleStatus              @default(PENDING)
-  entitlementCutoffAt DateTime
-  entitledAtRequest   Boolean                       @default(true)
-  decidedAt           DateTime?
-  version             Int                           @default(0)
-  requestedAt         DateTime                      @default(now())
-  updatedAt           DateTime                      @updatedAt
-  branch              Branch                        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  booking             Booking                       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  sourceClassSlot     ClassSlot                     @relation("RescheduleSourceSlot", fields: [sourceClassSlotId], references: [id], onDelete: Restrict)
-  targetClassSlot     ClassSlot                     @relation("RescheduleTargetSlot", fields: [targetClassSlotId], references: [id], onDelete: Restrict)
-  requestedBy         User                          @relation("RescheduleRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  decidedBy           User?                         @relation("RescheduleDecider", fields: [decidedById], references: [id], onDelete: Restrict)
-
-  @@index([branchId, status, requestedAt, id])
-  @@index([bookingId, requestedAt])
-}
-
-model LedgerEntry {
-  id                  String             @id @db.Char(36)
-  customerPackageId   String             @db.Char(36)
-  type                LedgerEntryType
-  quantity            Int
-  referenceType       String
-  referenceId         String
-  occurredAt          DateTime           @default(now())
-  sessionAdjustmentId String?            @unique @db.Char(36)
-  customerPackage     CustomerPackage    @relation(fields: [customerPackageId], references: [id], onDelete: Restrict)
-  sessionAdjustment   SessionAdjustment? @relation(fields: [sessionAdjustmentId], references: [id], onDelete: Restrict)
-
-  @@unique([type, referenceType, referenceId])
-  @@index([customerPackageId, occurredAt])
-}
-
-model SessionAdjustment {
-  id                     String                         @id @db.Char(36)
-  customerPackageId      String                         @db.Char(36)
-  quantity               Int
-  ledgerBalanceAtRequest Int?
-  reservedAtRequest      Int?
-  reasonCode             SessionAdjustmentReasonCode
-  requestedById          String                         @db.Char(36)
-  decidedById            String?                        @db.Char(36)
-  decisionCode           SessionAdjustmentDecisionCode?
-  decisionNote           String?                        @db.VarChar(500)
-  status                 SessionAdjustmentStatus        @default(PENDING)
-  decidedAt              DateTime?
-  version                Int                            @default(0)
-  createdAt              DateTime                       @default(now())
-  updatedAt              DateTime                       @updatedAt
-  customerPackage        CustomerPackage                @relation(fields: [customerPackageId], references: [id], onDelete: Restrict)
-  requestedBy            User                           @relation("AdjustmentRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  decidedBy              User?                          @relation("AdjustmentDecider", fields: [decidedById], references: [id], onDelete: Restrict)
-  ledgerEntry            LedgerEntry?
-
-  @@index([customerPackageId, createdAt])
-  @@index([status, createdAt])
-}
-
-model EffectiveConfiguration {
-  id                 String              @id @db.Char(36)
-  kind               String
-  businessKey        String
-  branchId           String?             @db.Char(36)
-  classTypeId        String?             @db.Char(36)
-  value              Json
-  effectiveFrom      DateTime            @db.Date
-  effectiveUntil     DateTime?           @db.Date
-  version            Int                 @default(0)
-  approvedEvidence   String?
-  createdAt          DateTime            @default(now())
-  branch             Branch?             @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  classType          ClassType?          @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
-  instructorHourLogs InstructorHourLog[]
-
-  @@index([kind, businessKey, effectiveFrom, effectiveUntil])
-  @@index([branchId, kind, effectiveFrom])
-}
-
-model MigrationBatch {
-  id                      String                            @id @default(uuid()) @db.Char(36)
-  sourceSystem            String                            @db.VarChar(32)
-  sourceSnapshotAt        DateTime
-  sourceChecksum          String                            @db.Char(64)
-  storageManifestChecksum String?                           @db.Char(64)
-  mappingVersion          String                            @db.VarChar(64)
-  phase                   String                            @db.VarChar(64)
-  status                  MigrationBatchStatus              @default(PENDING)
-  delta                   Boolean                           @default(false)
-  parentBatchId           String?                           @db.Char(36)
-  startedAt               DateTime?
-  completedAt             DateTime?
-  failureCode             String?                           @db.VarChar(64)
-  createdAt               DateTime                          @default(now())
-  updatedAt               DateTime                          @updatedAt
-  parentBatch             MigrationBatch?                   @relation("MigrationBatchDelta", fields: [parentBatchId], references: [id], onDelete: Restrict)
-  deltaBatches            MigrationBatch[]                  @relation("MigrationBatchDelta")
-  sourceKeys              MigrationSourceKey[]
-  rejects                 MigrationReject[]
-  controlTotals           MigrationControlTotal[]
-  resolutions             MigrationResolution[]
-  deltaEvents             MigrationDeltaEvent[]
-  deferredMediaReferences MigrationDeferredMediaReference[]
-
-  @@unique([sourceSystem, sourceChecksum, mappingVersion, phase])
-  @@index([status, createdAt])
-  @@index([parentBatchId, createdAt])
-}
-
-model MigrationDeferredMediaReference {
-  id                 String              @id @db.Char(36)
-  batchId            String              @db.Char(36)
-  sourceSystem       String              @db.VarChar(32)
-  sourceTable        String              @db.VarChar(64)
-  sourceId           String              @db.VarChar(191)
-  sourceField        String              @db.VarChar(64)
-  mediaKind          String              @db.VarChar(32)
-  referenceEncrypted String              @db.Text
-  referenceHash      String              @db.Char(64)
-  status             DeferredMediaStatus @default(DEFERRED)
-  historical         Boolean             @default(true)
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  batch              MigrationBatch      @relation(fields: [batchId], references: [id], onDelete: Restrict, map: "DeferredMedia_batch_fkey")
-
-  @@unique([sourceSystem, sourceTable, sourceId, sourceField], map: "DeferredMedia_source_key")
-  @@index([batchId, status, mediaKind], map: "DeferredMedia_batch_status_kind_idx")
-  @@index([referenceHash], map: "DeferredMedia_reference_hash_idx")
-}
-
-model MigrationSourceKey {
-  id             String         @id @default(uuid()) @db.Char(36)
-  batchId        String         @db.Char(36)
-  sourceSystem   String         @db.VarChar(32)
-  sourceTable    String         @db.VarChar(64)
-  sourceId       String         @db.VarChar(191)
-  targetType     String         @db.VarChar(64)
-  targetId       String         @db.VarChar(191)
-  recordChecksum String         @db.Char(64)
-  mappingVersion String         @db.VarChar(64)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  batch          MigrationBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
-
-  @@unique([sourceSystem, sourceTable, sourceId, targetType])
-  @@index([targetType, targetId])
-  @@index([batchId, sourceTable])
-}
-
-model MigrationReject {
-  id             String                @id @default(uuid()) @db.Char(36)
-  batchId        String                @db.Char(36)
-  sourceTable    String                @db.VarChar(64)
-  sourceId       String                @db.VarChar(191)
-  reasonCode     String                @db.VarChar(64)
-  fieldCode      String?               @db.VarChar(64)
-  recordChecksum String?               @db.Char(64)
-  status         MigrationRejectStatus @default(OPEN)
-  resolutionId   String?               @unique @db.Char(36)
-  createdAt      DateTime              @default(now())
-  resolvedAt     DateTime?
-  batch          MigrationBatch        @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  resolution     MigrationResolution?  @relation(fields: [resolutionId], references: [id], onDelete: Restrict)
-
-  @@unique([batchId, sourceTable, sourceId, reasonCode])
-  @@index([status, reasonCode, createdAt])
-}
-
-model MigrationControlTotal {
-  id            String                 @id @default(uuid()) @db.Char(36)
-  batchId       String                 @db.Char(36)
-  controlKey    String                 @db.VarChar(128)
-  dimensionHash String                 @db.Char(64)
-  dimensions    Json
-  expectedValue Decimal                @db.Decimal(30, 0)
-  actualValue   Decimal?               @db.Decimal(30, 0)
-  status        MigrationControlStatus @default(PENDING)
-  checkedAt     DateTime?
-  createdAt     DateTime               @default(now())
-  updatedAt     DateTime               @updatedAt
-  batch         MigrationBatch         @relation(fields: [batchId], references: [id], onDelete: Restrict)
-
-  @@unique([batchId, controlKey, dimensionHash])
-  @@index([status, controlKey])
-}
-
-model MigrationResolution {
-  id                  String                    @id @default(uuid()) @db.Char(36)
-  batchId             String                    @db.Char(36)
-  resolutionKey       String                    @db.VarChar(191)
-  reasonCode          String                    @db.VarChar(64)
-  proposal            Json?
-  decision            Json?
-  decisionRequestHash String?                   @db.Char(64)
-  status              MigrationResolutionStatus @default(OPEN)
-  decidedById         String?                   @db.Char(36)
-  decisionReason      String?                   @db.VarChar(500)
-  decidedAt           DateTime?
-  appliedAt           DateTime?
-  createdAt           DateTime                  @default(now())
-  updatedAt           DateTime                  @updatedAt
-  batch               MigrationBatch            @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  reject              MigrationReject?
-
-  @@unique([batchId, resolutionKey])
-  @@index([status, reasonCode, createdAt])
-}
-
-model MigrationDeltaEvent {
-  id                String                  @id @default(uuid()) @db.Char(36)
-  batchId           String?                 @db.Char(36)
-  eventKey          String                  @unique @db.VarChar(191)
-  sourceSystem      String                  @db.VarChar(32)
-  sourceTable       String                  @db.VarChar(64)
-  sourceId          String                  @db.VarChar(191)
-  operation         MigrationDeltaOperation
-  gtid              String                  @db.VarChar(191)
-  transactionOrder  BigInt
-  eventOrder        Int
-  binlogFile        String?                 @db.VarChar(191)
-  binlogPosition    BigInt?
-  sourceBranchId    String?                 @db.VarChar(191)
-  branchId          String?                 @db.Char(36)
-  beforeChecksum    String?                 @db.Char(64)
-  afterChecksum     String?                 @db.Char(64)
-  payloadCiphertext String                  @db.LongText
-  payloadIv         String                  @db.VarChar(32)
-  payloadAuthTag    String                  @db.VarChar(32)
-  payloadKeyVersion String                  @db.VarChar(32)
-  status            MigrationDeltaStatus    @default(CAPTURED)
-  correlationId     String                  @db.VarChar(191)
-  sourceOccurredAt  DateTime
-  capturedAt        DateTime                @default(now())
-  verifiedAt        DateTime?
-  appliedAt         DateTime?
-  failureCode       String?                 @db.VarChar(64)
-  createdAt         DateTime                @default(now())
-  updatedAt         DateTime                @updatedAt
-  batch             MigrationBatch?         @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  branch            Branch?                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
-
-  @@unique([sourceSystem, gtid, eventOrder])
-  @@index([status, transactionOrder, eventOrder])
-  @@index([sourceTable, sourceId, transactionOrder])
-  @@index([branchId, status, transactionOrder])
-}
-
-model MigrationGtidCheckpoint {
-  id                String                  @id @default(uuid()) @db.Char(36)
-  sourceSystem      String                  @db.VarChar(32)
-  kind              MigrationCheckpointKind
-  gtidSet           String                  @db.LongText
-  lastGtid          String?                 @db.VarChar(191)
-  transactionOrder  BigInt                  @default(0)
-  binlogFile        String?                 @db.VarChar(191)
-  binlogPosition    BigInt?
-  capturedThroughAt DateTime?
-  updatedBy         String                  @db.VarChar(191)
-  createdAt         DateTime                @default(now())
-  updatedAt         DateTime                @updatedAt
-
-  @@unique([sourceSystem, kind])
-}
-
-model MigrationBranchCutover {
-  id                  String              @id @default(uuid()) @db.Char(36)
-  branchId            String              @unique @db.Char(36)
-  sourceBranchId      String              @unique @db.VarChar(191)
-  status              BranchCutoverStatus @default(V1_ACTIVE)
-  snapshotGtid        String?             @db.VarChar(191)
-  highWaterGtid       String?             @db.VarChar(191)
-  highWaterOrder      BigInt?
-  v1WritesFrozenAt    DateTime?
-  deltaDrainedAt      DateTime?
-  v2ActivatedAt       DateTime?
-  rollbackStartedAt   DateTime?
-  rollbackCompletedAt DateTime?
-  version             Int                 @default(0)
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
-  branch              Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
-
-  @@index([status, updatedAt])
-}
-
-model MigrationPilotOutbox {
-  id                String            @id @default(uuid()) @db.Char(36)
-  sequence          BigInt            @unique @default(autoincrement())
-  eventKey          String            @unique @db.VarChar(191)
-  branchId          String            @db.Char(36)
-  aggregateType     String            @db.VarChar(64)
-  aggregateId       String            @db.VarChar(191)
-  operation         String            @db.VarChar(64)
-  payloadCiphertext String            @db.LongText
-  payloadIv         String            @db.VarChar(32)
-  payloadAuthTag    String            @db.VarChar(32)
-  payloadKeyVersion String            @db.VarChar(32)
-  payloadChecksum   String            @db.Char(64)
-  status            PilotOutboxStatus @default(PENDING)
-  attempts          Int               @default(0)
-  failureCode       String?           @db.VarChar(64)
-  correlationId     String            @db.VarChar(191)
-  occurredAt        DateTime
-  appliedToV1At     DateTime?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  branch            Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
-
-  @@index([branchId, status, occurredAt])
-  @@index([branchId, status, sequence])
-  @@index([aggregateType, aggregateId, occurredAt])
-}
-
-model MigrationPilotMediaAlias {
-  id             String                @id @default(uuid()) @db.Char(36)
-  eventKey       String                @unique @db.VarChar(191)
-  branchId       String                @db.Char(36)
-  targetType     String                @db.VarChar(64)
-  targetId       String                @db.VarChar(191)
-  mediaKind      String                @db.VarChar(32)
-  aliasReference String                @unique @db.VarChar(191)
-  checksum       String                @db.Char(64)
-  mimeType       String                @db.VarChar(128)
-  sizeBytes      Int
-  status         PilotMediaAliasStatus @default(PREPARED)
-  attempts       Int                   @default(0)
-  failureCode    String?               @db.VarChar(64)
-  activatedAt    DateTime?
-  createdAt      DateTime              @default(now())
-  updatedAt      DateTime              @updatedAt
-  branch         Branch                @relation(fields: [branchId], references: [id], onDelete: Restrict)
-
-  @@index([branchId, status, createdAt])
-  @@index([targetType, targetId])
-}
-
-model UserProfile {
-  userId             String    @id @db.Char(36)
-  address            String?   @db.Text
-  genderCode         String?   @db.VarChar(32)
-  countryCode        String?   @db.Char(2)
-  birthDate          DateTime? @db.Date
-  nikEncrypted       String?   @db.Text
-  nikHash            String?   @db.Char(64)
-  barcode            String?   @db.VarChar(191)
-  historicalMetadata Json?
-  historical         Boolean   @default(false)
-  sourceDeletedAt    DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-  user               User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  @@index([nikHash])
-  @@index([barcode])
-}
-
-model UserContactAlias {
-  id              String           @id @default(uuid()) @db.Char(36)
-  userId          String           @db.Char(36)
-  kind            ContactAliasKind
-  normalizedHash  String           @db.Char(64)
-  valueEncrypted  String           @db.Text
-  canonical       Boolean          @default(false)
-  verifiedAt      DateTime?
-  historical      Boolean          @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  user            User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  @@unique([userId, kind, normalizedHash])
-  @@index([kind, normalizedHash])
+  packages                 Paket[]
+  bookings                 PemesananKelas[]
+  notifications            Notification[]
+
+  @@map("cabang")
 }
 
 model Studio {
-  id               String      @id @default(uuid()) @db.Char(36)
-  branchId         String      @db.Char(36)
-  code             String      @db.VarChar(64)
-  name             String      @db.VarChar(160)
-  equipmentText    String?     @db.Text
-  contactPhoneE164 String?     @db.VarChar(32)
-  active           Boolean     @default(true)
-  historical       Boolean     @default(false)
-  sourceDeletedAt  DateTime?
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
-  branch           Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  rooms            Room[]
-  classSlots       ClassSlot[]
+  id          String   @id @default(uuid()) @db.Char(36)
+  branchId    String   @db.Char(36)
+  code        String   @db.VarChar(32)
+  name        String   @db.VarChar(128)
+  description String?  @db.Text
+  imageKey    String?  @map("image_key") @db.VarChar(255)
+  active      Boolean  @default(true) @map("isActive")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branch     Cabang      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  rooms      Ruangan[]
+  classSlots SlotKelas[]
 
   @@unique([branchId, code])
   @@index([branchId, active])
+  @@map("studio")
 }
 
-model Room {
-  id              String      @id @default(uuid()) @db.Char(36)
-  studioId        String      @db.Char(36)
-  code            String      @db.VarChar(64)
-  name            String      @db.VarChar(160)
-  capacity        Int?
-  active          Boolean     @default(true)
-  historical      Boolean     @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-  studio          Studio      @relation(fields: [studioId], references: [id], onDelete: Restrict)
-  classSlots      ClassSlot[]
+model Ruangan {
+  id          String   @id @default(uuid()) @db.Char(36)
+  studioId    String   @db.Char(36)
+  code        String   @db.VarChar(32)
+  name        String   @db.VarChar(128)
+  capacityBed Int      @default(1)
+  active      Boolean  @default(true) @map("isActive")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  studio     Studio      @relation(fields: [studioId], references: [id], onDelete: Restrict)
+  classSlots SlotKelas[]
 
   @@unique([studioId, code])
   @@index([studioId, active])
+  @@map("ruangan")
 }
 
-model BranchOpeningHour {
-  id              String    @id @default(uuid()) @db.Char(36)
-  branchId        String    @db.Char(36)
-  weekday         Weekday
-  opensAtMinute   Int?
-  closesAtMinute  Int?
-  closed          Boolean   @default(false)
-  effectiveFrom   DateTime  @db.Date
-  effectiveUntil  DateTime? @db.Date
-  historical      Boolean   @default(false)
-  sourceDeletedAt DateTime?
-  branch          Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+model JenisKelas {
+  id               String        @id @default(uuid()) @db.Char(36)
+  code             String        @unique @db.VarChar(32)
+  name             String        @db.VarChar(128)
+  modality         ClassModality @default(GROUP)
+  description      String?       @db.Text
+  durationMinutes  Int           @default(50)
+  defaultCapacity  Int           @default(8)
+  heroImageKey     String?       @map("hero_image_key") @db.VarChar(255)
+  galleryImageKeys Json?         @map("gallery_image_keys")
+  active           Boolean       @default(true) @map("isActive")
+  /// Diisi saat diarsipkan (lihat Cabang.archivedAt).
+  archivedAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
-  @@unique([branchId, weekday, effectiveFrom])
-  @@index([branchId, effectiveFrom, effectiveUntil])
+  packages         Paket[]
+  classSlots       SlotKelas[]
+  minQuotaSettings MinQuotaSetting[]
+  instructorFees   InstructorFee[]
+  projectionRates  ProjectionRate[]
+
+  @@map("jenis_kelas")
 }
 
-model CustomerRecurringSchedule {
-  id              String     @id @default(uuid()) @db.Char(36)
-  customerUserId  String     @db.Char(36)
-  branchId        String?    @db.Char(36)
-  classTypeId     String?    @db.Char(36)
-  weekday         Weekday
-  startMinute     Int
-  timezone        String     @db.VarChar(64)
-  note            String?    @db.Text
-  active          Boolean    @default(true)
-  historical      Boolean    @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  customer        User       @relation(fields: [customerUserId], references: [id], onDelete: Restrict)
-  branch          Branch?    @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  classType       ClassType? @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
+// ============================================================================
+// PILAR 2: PENGGUNA & PERAN
+// ============================================================================
 
-  @@index([customerUserId, active])
-  @@index([branchId, weekday, startMinute])
+model User {
+  id                String     @id @default(uuid()) @db.Char(36)
+  email             String?    @unique @db.VarChar(191)
+  phone             String?    @unique @db.VarChar(32)
+  username          String?    @unique @db.VarChar(64)
+  displayName       String     @map("name") @db.VarChar(128)
+  passwordHash      String?    @db.VarChar(255)
+  role              Role       @default(CUSTOMER)
+  status            UserStatus @default(ACTIVE)
+  rememberToken     String?    @map("remember_token") @db.VarChar(100)
+  preferredBranchId String?    @db.Char(36)
+  stoppedAt         DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  profile                       ProfilPengguna?
+  sessions                      UserSession[]
+  instructorAssignments         PenugasanInstruktur[]
+  instructedClassSlots          SlotKelas[]              @relation("InstructorSlot")
+  purchases                     Pembelian[]
+  customerPackages              PaketPelanggan[]
+  bookings                      PemesananKelas[]
+  verifiedPurchases             Pembelian[]              @relation("PurchaseVerifier")
+  recordedAttendances           KehadiranPelanggan[]     @relation("AttendanceRecorder")
+  instructorAttendances         KehadiranInstruktur[]    @relation("InstructorAttendee")
+  recordedInstructorAttendances KehadiranInstruktur[]    @relation("InstructorAttendanceRecorder")
+  issuedInstructorTokens        InstructorCheckInToken[] @relation("InstructorTokenIssuer")
+  supportCasesAsCustomer        SupportCase[]            @relation("SupportCaseCustomer")
+  assignedSupportCases          SupportCase[]            @relation("SupportCaseAssignee")
+  supportCaseNotes              SupportCaseNote[]        @relation("SupportCaseNoteAuthor")
+  ownedBranches                 OwnerCabang[]
+  instructorFees                InstructorFee[]
+  createdSessionLedgers         SessionLedger[]          @relation("LedgerCreator")
+  createdOtherCosts             OtherCost[]              @relation("OtherCostCreator")
+  closedMonths                  MonthlyClose[]           @relation("MonthlyCloseUser")
+  requestedCorrections          CorrectionJournal[]      @relation("CorrectionRequester")
+  approvedCorrections           CorrectionJournal[]      @relation("CorrectionApprover")
+  requestedAdjustments          SessionAdjustRequest[]   @relation("AdjustRequester")
+  approvedAdjustments           SessionAdjustRequest[]   @relation("AdjustApprover")
+  instructorAvailabilities      InstructorAvailability[]
+  sharedPackages                PaketPelangganAnggota[]
+  notifications                 Notification[]
+
+  @@index([role, status])
+  @@map("user")
 }
 
-model BookingFeedback {
-  id              String    @id @default(uuid()) @db.Char(36)
-  bookingId       String    @unique @db.Char(36)
-  customerUserId  String    @db.Char(36)
-  rating          Int?
-  feedback        String?   @db.Text
-  historical      Boolean   @default(false)
-  sourceDeletedAt DateTime?
-  submittedAt     DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  booking         Booking   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  customer        User      @relation(fields: [customerUserId], references: [id], onDelete: Restrict)
+model UserSession {
+  id               String    @id @default(uuid()) @db.Char(36)
+  userId           String    @db.Char(36)
+  channel          String    @default("WEB") @db.VarChar(16)
+  tokenFamilyHash  String    @db.VarChar(64)
+  accessTokenHash  String    @unique @db.VarChar(64)
+  refreshTokenHash String    @unique @db.VarChar(64)
+  expiresAt        DateTime
+  refreshExpiresAt DateTime
+  revokedAt        DateTime?
+  revocationReason String?   @db.VarChar(64)
+  rotatedAt        DateTime?
+  createdAt        DateTime  @default(now())
 
-  @@index([customerUserId, submittedAt])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_session")
 }
 
-model AccountingAccount {
-  id              String              @id @default(uuid()) @db.Char(36)
-  branchId        String?             @db.Char(36)
-  parentId        String?             @db.Char(36)
-  code            String              @db.VarChar(64)
-  name            String              @db.VarChar(191)
-  accountType     String              @db.VarChar(64)
-  active          Boolean             @default(true)
-  historical      Boolean             @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
-  branch          Branch?             @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  parent          AccountingAccount?  @relation("AccountingAccountTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children        AccountingAccount[] @relation("AccountingAccountTree")
-  journalEntries  JournalEntry[]
+model ProfilPengguna {
+  id                    String    @id @default(uuid()) @db.Char(36)
+  userId                String    @unique @db.Char(36)
+  fullName              String?   @db.VarChar(128)
+  gender                String?   @db.VarChar(16)
+  birthDate             DateTime? @db.Date
+  avatarUrl             String?   @db.Text
+  ktpUrl                String?   @map("ktp_url") @db.Text
+  selfieUrl             String?   @map("selfie_url") @db.Text
+  nik                   String?   @db.VarChar(32)
+  address               String?   @db.Text
+  emergencyContactName  String?   @db.VarChar(128)
+  emergencyContactPhone String?   @db.VarChar(32)
+  notes                 String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
-  @@unique([branchId, code])
-  @@index([parentId])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profil_pengguna")
 }
 
-model JournalEntry {
+model PenugasanInstruktur {
+  id        String   @id @default(uuid()) @db.Char(36)
+  coachId   String   @db.Char(36)
+  branchId  String   @db.Char(36)
+  active    Boolean  @default(true) @map("isActive")
+  createdAt DateTime @default(now())
+
+  coach  User   @relation(fields: [coachId], references: [id], onDelete: Restrict)
+  branch Cabang @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([coachId, branchId])
+  @@index([branchId, active])
+  @@map("penugasan_instruktur")
+}
+
+// ============================================================================
+// PILAR 3: PAKET SESI & PENJUALAN (BILLING)
+// ============================================================================
+
+model Paket {
+  id            String        @id @default(uuid()) @db.Char(36)
+  branchId      String?       @db.Char(36)
+  classTypeId   String?       @db.Char(36)
+  code          String        @unique @db.VarChar(32)
+  name          String        @db.VarChar(128)
+  sessionCount  Int
+  validityDays  Int
+  priceRp       Int
+  description   String?       @db.Text
+  status        PackageStatus @default(ACTIVE)
+  isMultiBranch Boolean       @default(false) @map("is_multi_branch")
+  isShareable   Boolean       @default(false) @map("is_shareable")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  branch           Cabang?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  classType        JenisKelas?        @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
+  purchases        Pembelian[]
+  customerPackages PaketPelanggan[]
+  promotions       PackagePromotion[]
+
+  @@index([status, classTypeId])
+  @@index([branchId])
+  @@map("paket")
+}
+
+model Pembelian {
+  id                  String         @id @default(uuid()) @db.Char(36)
+  invoiceNumber       String         @unique @db.VarChar(64)
+  userId              String         @db.Char(36)
+  branchId            String         @db.Char(36)
+  packageId           String         @db.Char(36)
+  voucherId           String?        @db.Char(36)
+  subtotalRp          Int
+  discountRp          Int            @default(0)
+  uniqueCode          Int?
+  totalAmountRp       Int
+  status              PurchaseStatus @default(PENDING)
+  paymentMethod       PaymentMethod  @default(BANK_TRANSFER)
+  paymentExpiresAt    DateTime?
+  paidAt              DateTime?
+  verifiedById        String?        @db.Char(36)
+  verifiedAt          DateTime?
+  rejectionReason     String?        @db.Text
+  // Penjualan manual di meja: staf pencatat (tidak boleh menyetujui catatannya sendiri) dan catatannya.
+  recordedById        String?        @db.Char(36)
+  recordNote          String?        @db.VarChar(255)
+  /// Promosi paket yang berlaku saat pesanan dibuat (snapshot; diskonnya sudah termasuk dalam discountRp).
+  promotionId         String?        @db.Char(36)
+  promotionName       String?        @db.VarChar(80)
+  promotionDiscountRp Int            @default(0)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  branch          Cabang           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  package         Paket            @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  voucher         Voucher?         @relation(fields: [voucherId], references: [id], onDelete: SetNull)
+  verifiedBy      User?            @relation("PurchaseVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  paymentProof    BuktiPembayaran?
+  customerPackage PaketPelanggan?
+  bankMutations   MutasiBank[]
+
+  @@index([userId, status])
+  @@index([branchId, status, createdAt])
+  @@index([promotionId])
+  @@map("pembelian")
+}
+
+model BuktiPembayaran {
+  id            String   @id @default(uuid()) @db.Char(36)
+  purchaseId    String   @unique @db.Char(36)
+  fileUrl       String   @db.Text
+  bankName      String?  @db.VarChar(64)
+  accountHolder String?  @db.VarChar(128)
+  notes         String?  @db.Text
+  uploadedAt    DateTime @default(now())
+
+  purchase Pembelian @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@map("bukti_pembayaran")
+}
+
+model MutasiBank {
   id                String             @id @default(uuid()) @db.Char(36)
-  branchId          String?            @db.Char(36)
-  accountId         String             @db.Char(36)
-  purchaseId        String?            @db.Char(36)
-  actorUserId       String?            @db.Char(36)
-  parentId          String?            @db.Char(36)
-  referenceNumber   String?            @db.VarChar(191)
-  description       String?            @db.Text
-  debitRp           Int                @default(0)
-  creditRp          Int                @default(0)
-  occurredAt        DateTime
-  statusCode        String             @db.VarChar(64)
-  attachmentKey     String?            @db.VarChar(512)
-  historical        Boolean            @default(false)
-  sourceDeletedAt   DateTime?
-  sourceMetadata    Json?
+  bankName          String             @db.VarChar(64)
+  accountNumber     String?            @db.VarChar(64)
+  transactionDate   DateTime
+  amountRp          Int
+  description       String             @db.Text
+  referenceNumber   String?            @unique @db.VarChar(128)
+  status            BankMutationStatus @default(UNMATCHED)
+  matchedPurchaseId String?            @db.Char(36)
+  matchedAt         DateTime?
+  notes             String?            @db.Text
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
-  branch            Branch?            @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  account           AccountingAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  purchase          Purchase?          @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
-  actor             User?              @relation("JournalEntryActor", fields: [actorUserId], references: [id], onDelete: Restrict)
-  parent            JournalEntry?      @relation("JournalEntryTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children          JournalEntry[]     @relation("JournalEntryTree")
-  financeCorrection FinanceCorrection?
 
-  @@index([branchId, occurredAt])
-  @@index([accountId, occurredAt])
-  @@index([purchaseId])
-  @@index([parentId])
+  matchedPurchase Pembelian? @relation(fields: [matchedPurchaseId], references: [id], onDelete: SetNull)
+
+  @@index([transactionDate, amountRp])
+  @@index([status])
+  @@map("mutasi_bank")
+}
+
+model PaketPelanggan {
+  id                String                @id @default(uuid()) @db.Char(36)
+  purchaseId        String?               @unique @db.Char(36)
+  userId            String                @db.Char(36)
+  packageId         String                @db.Char(36)
+  totalSessions     Int
+  remainingSessions Int
+  usedSessions      Int                   @default(0)
+  validFrom         DateTime              @default(now())
+  validUntil        DateTime
+  status            CustomerPackageStatus @default(ACTIVE)
+  /// Saat paket dibekukan staf; dipakai menambah masa berlaku ketika dibuka kembali.
+  frozenAt          DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  purchase       Pembelian?              @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  package        Paket                   @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  bookings       PemesananKelas[]
+  ledgers        SessionLedger[]
+  adjustRequests SessionAdjustRequest[]
+  sharedMembers  PaketPelangganAnggota[]
+
+  @@index([userId, status, validUntil])
+  @@map("paket_pelanggan")
+}
+
+model RekeningPembayaran {
+  id            String   @id @default(uuid()) @db.Char(36)
+  branchId      String?  @db.Char(36)
+  bankName      String   @db.VarChar(64)
+  accountNumber String   @db.VarChar(64)
+  accountHolder String   @db.VarChar(128)
+  active        Boolean  @default(true) @map("isActive")
+  createdAt     DateTime @default(now())
+
+  branch Cabang? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@map("rekening_pembayaran")
+}
+
+model Voucher {
+  id            String    @id @default(uuid()) @db.Char(36)
+  code          String    @unique @db.VarChar(32)
+  name          String    @db.VarChar(128)
+  discountType  String    @default("NOMINAL")
+  discountValue Int
+  imageKey      String?   @map("image_key") @db.VarChar(255)
+  description   String?   @db.Text
+  minSpendRp    Int       @default(0)
+  maxDiscountRp Int?
+  quota         Int       @default(100)
+  usedCount     Int       @default(0)
+  validUntil    DateTime?
+  active        Boolean   @default(true) @map("isActive")
+  /// Diisi saat diarsipkan; Jeda hanya `active=false`, arsip permanen dan tersembunyi.
+  archivedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  purchases Pembelian[]
+
+  @@map("voucher")
+}
+
+// ============================================================================
+// PILAR 4: JADWAL & PEMESANAN KELAS (BOOKINGS)
+// ============================================================================
+
+model SlotKelas {
+  id                 String          @id @default(uuid()) @db.Char(36)
+  branchId           String          @db.Char(36)
+  studioId           String          @db.Char(36)
+  roomId             String?         @db.Char(36)
+  classTypeId        String          @db.Char(36)
+  instructorId       String?         @db.Char(36)
+  startAt            DateTime
+  endAt              DateTime
+  capacity           Int
+  bookedCount        Int             @default(0)
+  minQuota           Int?
+  bookingCutoffHours Int?
+  status             ClassSlotStatus @default(PUBLISHED)
+  notes              String?         @db.Text
+  cancellationReason String?         @db.Text
+  instructorFeeRp    Int?
+  isManualFee        Boolean         @default(false)
+  // Kunci optimistik untuk perubahan definisi/status kelas oleh staf (instruktur, jadwal, publikasi,
+  // pembatalan, penyelesaian). `bookedCount` berubah lewat booking dan sengaja TIDAK menaikkan versi.
+  version            Int             @default(1)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  branch                  Cabang                   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  studio                  Studio                   @relation(fields: [studioId], references: [id], onDelete: Restrict)
+  room                    Ruangan?                 @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  classType               JenisKelas               @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
+  instructor              User?                    @relation("InstructorSlot", fields: [instructorId], references: [id], onDelete: SetNull)
+  bookings                PemesananKelas[]
+  instructorAttendance    KehadiranInstruktur?
+  instructorCheckInTokens InstructorCheckInToken[]
+  rescheduleSourceSlots   UbahJadwal[]             @relation("SourceSlot")
+  rescheduleTargetSlots   UbahJadwal[]             @relation("TargetSlot")
+
+  @@index([branchId, startAt, status])
+  @@index([instructorId, startAt])
+  @@map("slot_kelas")
+}
+
+model PemesananKelas {
+  id                 String        @id @default(uuid()) @db.Char(36)
+  bookingNumber      String        @unique @db.VarChar(64)
+  classSlotId        String        @db.Char(36)
+  branchId           String?       @db.Char(36)
+  userId             String        @db.Char(36)
+  customerPackageId  String        @db.Char(36)
+  status             BookingStatus @default(BOOKED)
+  source             String        @default("SELF") @db.VarChar(20)
+  bookedAt           DateTime      @default(now())
+  cancelledAt        DateTime?
+  cancellationReason String?       @db.Text
+  // Pengguna yang membatalkan (pelanggan sendiri atau staf); jejak karena audit belum permanen.
+  cancelledById      String?       @db.Char(36)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  classSlot       SlotKelas              @relation(fields: [classSlotId], references: [id], onDelete: Restrict)
+  branch          Cabang?                @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  customerPackage PaketPelanggan         @relation(fields: [customerPackageId], references: [id], onDelete: Restrict)
+  attendance      KehadiranPelanggan?
+  checkInTokens   CheckInToken[]
+  reschedules     UbahJadwal[]
+  adjustRequests  SessionAdjustRequest[]
+
+  @@index([userId, status])
+  @@index([classSlotId, status])
+  @@index([branchId, status])
+  @@index([branchId, bookedAt(sort: Desc), id(sort: Desc)])
+  @@index([bookedAt(sort: Desc), id(sort: Desc)])
+  @@map("pemesanan_kelas")
+}
+
+model UbahJadwal {
+  id            String           @id @default(uuid()) @db.Char(36)
+  bookingId     String           @db.Char(36)
+  sourceSlotId  String           @db.Char(36)
+  targetSlotId  String           @db.Char(36)
+  requestedById String           @db.Char(36)
+  status        RescheduleStatus @default(APPROVED)
+  reason        String?          @db.Text
+  requestedAt   DateTime         @default(now())
+
+  booking    PemesananKelas @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  sourceSlot SlotKelas      @relation("SourceSlot", fields: [sourceSlotId], references: [id], onDelete: Restrict)
+  targetSlot SlotKelas      @relation("TargetSlot", fields: [targetSlotId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@index([status])
+  @@map("ubah_jadwal")
+}
+
+// ============================================================================
+// PILAR 5: PRESENSI & OPERASIONAL HARIAN
+// ============================================================================
+
+/// Token QR presensi instruktur: terikat ke kelas (bukan booking), sehingga kelas tanpa booking pun
+/// dapat memakainya. Disimpan sebagai hash; diterbitkan staf studio dan dipindai instruktur pemilik kelas.
+model InstructorCheckInToken {
+  id          String    @id @default(uuid()) @db.Char(36)
+  classSlotId String    @db.Char(36)
+  token       String    @unique @db.VarChar(128)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  issuedById  String?   @db.Char(36)
+  createdAt   DateTime  @default(now())
+
+  classSlot SlotKelas @relation(fields: [classSlotId], references: [id], onDelete: Cascade)
+  issuedBy  User?     @relation("InstructorTokenIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
+
+  @@index([classSlotId, expiresAt])
+  @@map("instructor_check_in_token")
+}
+
+/// Presensi instruktur per kelas (satu baris per slot). Dasar validasi honor instruktur di laporan finansial.
+model KehadiranInstruktur {
+  id               String        @id @default(uuid()) @db.Char(36)
+  classSlotId      String        @unique @db.Char(36)
+  instructorId     String        @db.Char(36)
+  method           CheckInMethod @default(QR_SCAN)
+  checkedInAt      DateTime      @default(now())
+  recordedById     String?       @db.Char(36)
+  notes            String?       @db.VarChar(255)
+  latitude         Decimal?      @db.Decimal(10, 7)
+  longitude        Decimal?      @db.Decimal(10, 7)
+  distanceMeters   Int?
+  isWithinGeofence Boolean       @default(true)
+
+  classSlot  SlotKelas @relation(fields: [classSlotId], references: [id], onDelete: Cascade)
+  instructor User      @relation("InstructorAttendee", fields: [instructorId], references: [id], onDelete: Cascade)
+  recordedBy User?     @relation("InstructorAttendanceRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([instructorId, checkedInAt])
+  @@map("kehadiran_instruktur")
+}
+
+model KehadiranPelanggan {
+  id           String        @id @default(uuid()) @db.Char(36)
+  bookingId    String        @unique @db.Char(36)
+  method       CheckInMethod @default(QR_SCAN)
+  checkedInAt  DateTime      @default(now())
+  recordedById String?       @db.Char(36)
+  notes        String?       @db.Text
+
+  booking    PemesananKelas @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  recordedBy User?          @relation("AttendanceRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([checkedInAt])
+  @@map("kehadiran_pelanggan")
+}
+
+model CheckInToken {
+  id        String   @id @default(uuid()) @db.Char(36)
+  bookingId String   @db.Char(36)
+  token     String   @unique @db.VarChar(128)
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  booking PemesananKelas @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, expiresAt, isUsed])
+  @@map("check_in_token")
+}
+
+model PasswordActionToken {
+  id           String    @id @default(uuid()) @db.Char(36)
+  kind         String    @db.VarChar(32)
+  tokenHash    String    @unique @db.VarChar(191)
+  emailHash    String    @db.VarChar(191)
+  userId       String?   @db.Char(36)
+  invitationId String?   @db.Char(36)
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([emailHash])
+  @@index([userId])
+  @@map("password_action_token")
+}
+
+// ============================================================================
+// PILAR 6: SPESIFIKASI V1.0 (MUTASI LEDGER, OTORISASI & MODUL KEUANGAN)
+// ============================================================================
+
+model SessionLedger {
+  id                String              @id @default(uuid()) @db.Char(36)
+  customerPackageId String              @db.Char(36)
+  type              SessionMutationType
+  amount            Int
+  balanceAfter      Int
+  referenceId       String?             @db.VarChar(64)
+  notes             String?             @db.Text
+  createdById       String?             @db.Char(36)
+  createdAt         DateTime            @default(now())
+
+  customerPackage PaketPelanggan @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
+  createdBy       User?          @relation("LedgerCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([customerPackageId, createdAt])
+  @@map("session_ledger")
+}
+
+model OwnerCabang {
+  id        String   @id @default(uuid()) @db.Char(36)
+  ownerId   String   @db.Char(36)
+  branchId  String   @db.Char(36)
+  createdAt DateTime @default(now())
+
+  owner  User   @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  branch Cabang @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([ownerId, branchId])
+  @@index([branchId])
+  @@map("owner_cabang")
+}
+
+model MinQuotaSetting {
+  id          String   @id @default(uuid()) @db.Char(36)
+  branchId    String   @db.Char(36)
+  classTypeId String   @db.Char(36)
+  minQuota    Int      @default(1)
+  cutoffHours Int      @default(24)
+  active      Boolean  @default(true) @map("isActive")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branch    Cabang     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  classType JenisKelas @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, classTypeId])
+  @@map("min_quota_setting")
+}
+
+model InstructorFee {
+  id            String   @id @default(uuid()) @db.Char(36)
+  instructorId  String   @db.Char(36)
+  branchId      String   @db.Char(36)
+  classTypeId   String   @db.Char(36)
+  feePerJamRp   Int
+  effectiveDate DateTime @db.Date
+  createdAt     DateTime @default(now())
+
+  instructor User       @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+  branch     Cabang     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  classType  JenisKelas @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
+
+  @@index([instructorId, branchId, classTypeId, effectiveDate])
+  @@map("instructor_fee")
+}
+
+// WARISAN: fitur proyeksi biaya instruktur dihapus (2026-10-25). Tabel dipertahankan tanpa dikelola dari
+// aplikasi agar tidak ada perubahan skema yang destruktif; barisnya dibersihkan otomatis saat cabang atau
+// tipe kelas induknya dihapus (LifecycleService, LEGACY_TABLES).
+model ProjectionRate {
+  id            String   @id @default(uuid()) @db.Char(36)
+  branchId      String   @db.Char(36)
+  classTypeId   String   @db.Char(36)
+  ratePerSesiRp Int
+  effectiveDate DateTime @db.Date
+  createdAt     DateTime @default(now())
+
+  branch    Cabang     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  classType JenisKelas @relation(fields: [classTypeId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, classTypeId, effectiveDate])
+  @@map("projection_rate")
 }
 
 model OtherCost {
-  id               String          @id @default(uuid()) @db.Char(36)
-  branchId         String          @db.Char(36)
-  period           String          @db.Char(7)
-  description      String          @db.VarChar(300)
-  categoryCode     String          @default("LEGACY_UNCLASSIFIED") @db.VarChar(64)
-  occurredOn       DateTime        @db.Date
-  reason           String          @db.VarChar(500)
-  amountRp         Int
-  evidenceUploadId String?         @db.Char(36)
-  status           OtherCostStatus @default(ACTIVE)
-  createdById      String          @db.Char(36)
-  version          Int             @default(0)
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  branch           Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  createdBy        User            @relation("OtherCostCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  id          String    @id @default(uuid()) @db.Char(36)
+  branchId    String    @db.Char(36)
+  // Bulan pengeluaran (YYYY-MM), diturunkan dari `incurredOn`; baris lama hanya punya ini.
+  period      String    @db.VarChar(7)
+  // Tanggal pengeluaran; kosong pada baris lama (dihitung pada tanggal 1 bulannya).
+  incurredOn  DateTime? @db.Date
+  category    String    @default("OTHER") @db.VarChar(64)
+  description String    @db.Text
+  amountRp    Int
+  createdById String?   @db.Char(36)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  @@index([branchId, period, createdAt, id])
-  @@index([branchId, occurredOn, status], map: "OtherCost_branchId_occurredOn_status_idx")
-  @@index([status, period])
+  branch    Cabang @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  createdBy User?  @relation("OtherCostCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([branchId, period])
+  @@index([branchId, incurredOn])
+  @@map("other_cost")
 }
 
-model FinancePeriod {
+model MonthlyClose {
+  id               String      @id @default(uuid()) @db.Char(36)
+  branchId         String      @db.Char(36)
+  period           String      @db.VarChar(7)
+  omsetRp          Int         @default(0)
+  // Riwayat tutup buku sebelum proyeksi dihapus; tutup buku baru menyimpan 0.
+  costProjectionRp Int         @default(0)
+  costRealtimeRp   Int         @default(0)
+  otherCostRp      Int         @default(0)
+  profitRp         Int         @default(0)
+  status           CloseStatus @default(OPEN)
+  controlHash      String?     @db.VarChar(128)
+  closedById       String?     @db.Char(36)
+  closedAt         DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  branch   Cabang @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  closedBy User?  @relation("MonthlyCloseUser", fields: [closedById], references: [id], onDelete: SetNull)
+
+  @@unique([branchId, period])
+  @@map("monthly_close")
+}
+
+model CorrectionJournal {
+  id             String           @id @default(uuid()) @db.Char(36)
+  branchId       String           @db.Char(36)
+  period         String           @db.VarChar(7)
+  targetPeriod   String           @db.VarChar(7)
+  amountRp       Int
+  reason         String           @db.Text
+  status         CorrectionStatus @default(PENDING)
+  requestedById  String           @db.Char(36)
+  approvedById   String?          @db.Char(36)
+  approvedAt     DateTime?
+  // Alasan keputusan (kontrak `ReasonCommand`) dan penjaga konkurensi optimistis.
+  decisionReason String?          @db.Text
+  version        Int              @default(1)
+  createdAt      DateTime         @default(now())
+
+  branch      Cabang @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  requestedBy User   @relation("CorrectionRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  User?  @relation("CorrectionApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([branchId, period])
+  @@map("correction_journal")
+}
+
+model SessionAdjustRequest {
+  id                String              @id @default(uuid()) @db.Char(36)
+  customerPackageId String              @db.Char(36)
+  bookingId         String?             @db.Char(36)
+  reason            String              @db.Text
+  sessionCount      Int                 @default(1)
+  status            AdjustRequestStatus @default(PENDING)
+  requestedById     String              @db.Char(36)
+  approvedById      String?             @db.Char(36)
+  decisionReason    String?             @db.Text
+  // Kode terkontrol untuk kontrak /session-adjustments; `reason`/`decisionReason` tetap teks bebas.
+  reasonCode        String?             @db.VarChar(40)
+  decisionCode      String?             @db.VarChar(40)
+  decisionNote      String?             @db.Text
+  // Penjaga konkurensi optimistis: dinaikkan tiap keputusan, dicocokkan dengan expectedVersion.
+  version           Int                 @default(1)
+  createdAt         DateTime            @default(now())
+  decidedAt         DateTime?
+
+  customerPackage PaketPelanggan  @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
+  booking         PemesananKelas? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  requestedBy     User            @relation("AdjustRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy      User?           @relation("AdjustApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([customerPackageId, status])
+  @@map("session_adjust_request")
+}
+
+model InstructorAvailability {
+  id           String   @id @default(uuid()) @db.Char(36)
+  instructorId String   @db.Char(36)
+  branchId     String   @db.Char(36)
+  date         DateTime @db.Date
+  startTime    String   @db.VarChar(8)
+  endTime      String   @db.VarChar(8)
+  createdAt    DateTime @default(now())
+
+  instructor User   @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  branch     Cabang @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([instructorId, date])
+  @@map("instructor_availability")
+}
+
+model ReminderLog {
+  id             String   @id @default(uuid()) @db.Char(36)
+  recipientPhone String   @db.VarChar(32)
+  recipientType  String   @db.VarChar(16)
+  reminderType   String   @db.VarChar(64)
+  payload        Json?
+  status         String   @default("SENT") @db.VarChar(16)
+  sentAt         DateTime @default(now())
+
+  @@index([recipientPhone, reminderType, sentAt])
+  @@map("reminder_log")
+}
+
+model LaravelMigration {
+  id        Int    @id @default(autoincrement()) @db.UnsignedInt
+  migration String @db.VarChar(255)
+  batch     Int
+
+  @@map("migrations")
+}
+
+/// Jejak audit perubahan akun dan akses staf. Sengaja tanpa relasi FK agar riwayat tetap ada
+/// walau pengguna dihapus; `detail` tidak boleh memuat kata sandi atau data pribadi sensitif.
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Char(36)
+  action        String   @db.VarChar(80)
+  actorId       String?  @db.Char(36)
+  targetUserId  String?  @db.Char(36)
+  branchId      String?  @db.Char(36)
+  correlationId String?  @db.VarChar(64)
+  reason        String?  @db.Text
+  detail        Json?
+  // Objek yang diubah (mis. "Branch", "Package"), selain `targetUserId` untuk aksi atas akun pengguna.
+  objectType    String?  @db.VarChar(40)
+  objectId      String?  @db.VarChar(64)
+  createdAt     DateTime @default(now())
+
+  @@index([targetUserId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@index([objectType, objectId, createdAt])
+  @@map("audit_log")
+}
+
+/// Kasus bantuan pelanggan yang ditangani staf. `version` dipakai klaim optimistik saat ubah.
+model SupportCase {
+  id             String              @id @default(uuid()) @db.Char(36)
+  subject        String              @db.VarChar(200)
+  customerId     String              @db.Char(36)
+  branchId       String?             @db.Char(36)
+  priority       SupportCasePriority @default(NORMAL)
+  status         SupportCaseStatus   @default(OPEN)
+  tags           Json
+  assignedUserId String?             @db.Char(36)
+  createdById    String?             @db.Char(36)
+  version        Int                 @default(1)
+  resolvedAt     DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  customer     User              @relation("SupportCaseCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  branch       Cabang?           @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  assignedUser User?             @relation("SupportCaseAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  notes        SupportCaseNote[]
+
+  @@index([branchId, status, createdAt])
+  @@index([customerId])
+  @@index([assignedUserId, status])
+  @@map("support_case")
+}
+
+/// Catatan pada kasus bantuan. Saat ini seluruhnya internal (tidak terlihat pelanggan).
+model SupportCaseNote {
+  id        String   @id @default(uuid()) @db.Char(36)
+  caseId    String   @db.Char(36)
+  body      String   @db.Text
+  internal  Boolean  @default(true)
+  authorId  String?  @db.Char(36)
+  createdAt DateTime @default(now())
+
+  supportCase SupportCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author      User?       @relation("SupportCaseNoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([caseId, createdAt])
+  @@map("support_case_note")
+}
+
+/// Konten situs publik yang dikelola staf (mis. slider beranda). Versi baru selalu DRAFT; terbit
+/// mengarsipkan versi terbit sebelumnya untuk kunci + cakupan + bahasa yang sama.
+model PublicContent {
+  id          String              @id @default(uuid()) @db.Char(36)
+  contentKey  String              @db.VarChar(64)
+  scopeKey    String              @db.VarChar(40)
+  branchId    String?             @db.Char(36)
+  kind        String              @db.VarChar(32)
+  locale      String              @default("id-ID") @db.VarChar(10)
+  version     Int
+  status      PublicContentStatus @default(DRAFT)
+  payload     Json
+  createdById String?             @db.Char(36)
+  publishedAt DateTime?
+  archivedAt  DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@unique([contentKey, scopeKey, locale, version])
+  @@index([kind, status, scopeKey])
+  @@map("public_content")
+}
+
+/// Notifikasi in-app untuk pengguna (member, instruktur, staf, owner).
+model Notification {
+  id             String    @id @default(uuid()) @db.Char(36)
+  userId         String    @db.Char(36)
+  branchId       String?   @db.Char(36)
+  eventKey       String    @db.VarChar(128)
+  category       String    @db.VarChar(32)
+  tone           String    @default("INFO") @db.VarChar(16)
+  title          String    @db.VarChar(191)
+  message        String    @db.Text
+  href           String?   @db.VarChar(255)
+  metadataMasked Json?
+  readAt         DateTime?
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch Cabang? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, eventKey])
+  @@index([userId, readAt, createdAt])
+  @@index([branchId, createdAt])
+  @@map("notification")
+}
+
+/// Template pesan notifikasi yang dikelola staf. Versi terbit dipakai saat pesan dikirim; bila tidak ada
+/// versi terbit, pengirim memakai teks bawaan dari registry template.
+model NotificationTemplate {
+  id          String                     @id @default(uuid()) @db.Char(36)
+  templateKey String                     @db.VarChar(64)
+  channel     String                     @db.VarChar(16)
+  version     Int
+  eventType   String                     @db.VarChar(64)
+  audience    Json?
+  subject     String?                    @db.VarChar(200)
+  title       String                     @db.VarChar(200)
+  body        String                     @db.Text
+  status      NotificationTemplateStatus @default(DRAFT)
+  createdById String?                    @db.Char(36)
+  publishedAt DateTime?
+  archivedAt  DateTime?
+  createdAt   DateTime                   @default(now())
+  updatedAt   DateTime                   @updatedAt
+
+  @@unique([templateKey, channel, version])
+  @@index([templateKey, channel, status])
+  @@map("notification_template")
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  SENDING
+  ACCEPTED_BY_SMTP
+  FAILED_RETRYABLE
+  FAILED_TERMINAL
+  EXPIRED
+  FALLBACK_IN_APP
+}
+
+/// Antrean email transaksional. `envelope` (penerima + variabel, termasuk tautan sekali pakai) disimpan
+/// terenkripsi AES-256-GCM; kolom lain tidak memuat alamat maupun token. `occurrenceKey` unik agar
+/// peristiwa yang sama tidak dikirim dua kali.
+model EmailDelivery {
+  id                 String              @id @default(uuid()) @db.Char(36)
+  occurrenceKey      String              @unique @db.VarChar(64)
+  eventType          String              @db.VarChar(96)
+  templateKey        String              @db.VarChar(64)
+  recipientMasked    String              @db.VarChar(120)
+  envelope           String              @db.Text
+  status             EmailDeliveryStatus @default(PENDING)
+  attemptCount       Int                 @default(0)
+  maxAttempts        Int                 @default(5)
+  rateLimitWaitCount Int                 @default(0)
+  nextAttemptAt      DateTime?
+  lastErrorCode      String?             @db.VarChar(48)
+  lastAttemptAt      DateTime?
+  acceptedAt         DateTime?
+  expiresAt          DateTime?
+  correlationId      String              @db.VarChar(96)
+  userId             String?             @db.Char(36)
+  branchId           String?             @db.Char(36)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([createdAt, id])
+  @@map("email_delivery")
+}
+
+/// Promosi harga sebuah paket dalam rentang waktu. Hanya satu promosi ACTIVE yang boleh berlaku pada
+/// satu paket di waktu yang sama; `version` dipakai klaim optimistik saat ubah atau ganti status.
+model PackagePromotion {
   id            String                @id @default(uuid()) @db.Char(36)
-  branchId      String                @db.Char(36)
-  period        String                @db.Char(7)
-  status        FinancePeriodStatus   @default(OPEN)
-  controlHash   String                @db.Char(64)
-  closedAt      DateTime?
-  closedById    String?               @db.Char(36)
-  version       Int                   @default(0)
+  packageId     String                @db.Char(36)
+  name          String                @db.VarChar(80)
+  label         String                @db.VarChar(40)
+  discountType  PromotionDiscountType
+  discountValue Int
+  activeFrom    DateTime
+  activeUntil   DateTime
+  status        PromotionStatus       @default(ACTIVE)
+  version       Int                   @default(1)
+  createdById   String?               @db.Char(36)
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
-  branch        Branch                @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  closedBy      User?                 @relation("FinancePeriodCloser", fields: [closedById], references: [id], onDelete: Restrict)
-  closeSnapshot FinanceCloseSnapshot?
 
-  @@unique([branchId, period])
-  @@index([status, period])
+  package Paket @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  @@index([packageId, status, activeFrom, activeUntil])
+  @@map("package_promotion")
 }
 
-model FinanceCloseSnapshot {
-  id                         String        @id @default(uuid()) @db.Char(36)
-  financePeriodId            String        @unique @db.Char(36)
-  branchId                   String        @db.Char(36)
-  period                     String        @db.Char(7)
-  grossSalesRp               Int
-  packagePromotionDiscountRp Int
-  voucherDiscountRp          Int
-  revenueRp                  Int
-  projectionRp               Int
-  instructorRealtimeRp       Int
-  otherCostRp                Int
-  correctionRp               Int
-  profitRp                   Int
-  sourceCutoffAt             DateTime
-  sourceVersion              String        @db.VarChar(64)
-  controlHash                String        @db.Char(64)
-  createdAt                  DateTime      @default(now())
-  financePeriod              FinancePeriod @relation(fields: [financePeriodId], references: [id], onDelete: Restrict)
-  branch                     Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+/// Ulasan member untuk instruktur kelas yang ia hadiri (bintang 1-5 dan komentar opsional).
+/// Internal saja, tidak tampil di situs publik. Satu baris per booking. `rating` kosong berarti member
+/// melewati ulasan untuk kelas itu, supaya tidak ditanya lagi.
+/// Sengaja tanpa relasi Prisma agar tabel lain tidak berubah sama sekali; id diisi dari booking.
+model UlasanInstruktur {
+  id           String   @id @default(uuid()) @db.Char(36)
+  bookingId    String   @unique @db.Char(36)
+  userId       String   @db.Char(36)
+  classSlotId  String   @db.Char(36)
+  instructorId String   @db.Char(36)
+  branchId     String   @db.Char(36)
+  rating       Int?     @db.TinyInt
+  comment      String?  @db.Text
+  createdAt    DateTime @default(now())
 
-  @@unique([branchId, period])
-  @@index([sourceCutoffAt])
+  @@index([userId, createdAt])
+  @@index([instructorId, createdAt])
+  @@index([branchId, createdAt])
+  @@map("ulasan_instruktur")
 }
 
-model FinanceCorrection {
-  id               String                  @id @default(uuid()) @db.Char(36)
-  branchId         String                  @db.Char(36)
-  currentPeriod    String                  @db.Char(7)
-  referencePeriod  String                  @db.Char(7)
-  amountRp         Int
-  reason           String                  @db.VarChar(500)
-  requestedById    String                  @db.Char(36)
-  decidedById      String?                 @db.Char(36)
-  decisionReason   String?                 @db.VarChar(500)
-  status           FinanceCorrectionStatus @default(PENDING)
-  decidedAt        DateTime?
-  postedAt         DateTime?
-  postingJournalId String?                 @unique @db.Char(36)
-  version          Int                     @default(0)
-  createdAt        DateTime                @default(now())
-  updatedAt        DateTime                @updatedAt
-  branch           Branch                  @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  requestedBy      User                    @relation("FinanceCorrectionRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  decidedBy        User?                   @relation("FinanceCorrectionDecider", fields: [decidedById], references: [id], onDelete: Restrict)
-  postingJournal   JournalEntry?           @relation(fields: [postingJournalId], references: [id], onDelete: Restrict)
+/// Porsi laba cabang untuk tiap Super Owner, dipakai settlement akhir bulan di Jurnal kas.
+/// Basis poin: 10000 = 100%. Porsi satu cabang berjumlah 100%. Tanpa relasi Prisma agar tabel lain
+/// tidak berubah.
+model PorsiOwnerCabang {
+  id          String   @id @default(uuid()) @db.Char(36)
+  branchId    String   @db.Char(36)
+  ownerId     String   @db.Char(36)
+  porsiBp     Int
+  updatedById String?  @db.Char(36)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  @@index([branchId, currentPeriod, status])
-  @@index([requestedById, createdAt])
+  @@unique([branchId, ownerId])
+  @@map("porsi_owner_cabang")
 }
 
-model LegacyFinancialEntry {
-  id              String                   @id @default(uuid()) @db.Char(36)
-  branchId        String?                  @db.Char(36)
-  purchaseId      String?                  @db.Char(36)
-  actorUserId     String?                  @db.Char(36)
-  parentId        String?                  @db.Char(36)
-  type            LegacyFinancialEntryType
-  amountRp        Int
-  occurredAt      DateTime
-  description     String?                  @db.Text
-  sourceTypeCode  String                   @db.VarChar(64)
-  historical      Boolean                  @default(false)
-  sourceDeletedAt DateTime?
-  sourceMetadata  Json?
-  createdAt       DateTime                 @default(now())
-  updatedAt       DateTime                 @updatedAt
-  branch          Branch?                  @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  purchase        Purchase?                @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
-  actor           User?                    @relation("LegacyFinancialEntryActor", fields: [actorUserId], references: [id], onDelete: Restrict)
-  parent          LegacyFinancialEntry?    @relation("LegacyFinancialEntryTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children        LegacyFinancialEntry[]   @relation("LegacyFinancialEntryTree")
+/// Pengeluaran cabang yang dibayar dengan uang pribadi Super Owner; diganti (reimburse) saat
+/// settlement. Pengeluaran tanpa baris di sini dibayar dari kas cabang.
+model PembayarPengeluaran {
+  id            String   @id @default(uuid()) @db.Char(36)
+  otherCostId   String   @unique @db.Char(36)
+  dibayarOlehId String   @db.Char(36)
+  createdAt     DateTime @default(now())
 
-  @@index([branchId, occurredAt])
+  @@index([dibayarOlehId])
+  @@map("pembayar_pengeluaran")
+}
+
+/// Rekening tujuan transfer honor instruktur, untuk berkas KlikBCA Bisnis Multi Payroll.
+/// Satu rekening per instruktur. Tanpa relasi Prisma; tabel lama tidak berubah.
+model RekeningInstruktur {
+  instructorId  String   @id @db.Char(36)
+  bankName      String   @db.VarChar(64)
+  /// SWIFT bank tujuan; CENAIDJA berarti sesama BCA, selain itu transfer LLG.
+  swiftCode     String   @db.VarChar(11)
+  accountNumber String   @db.VarChar(34)
+  accountName   String   @db.VarChar(70)
+  /// Notifikasi transfer berhasil dari BCA (opsional).
+  email         String?  @db.VarChar(191)
+  updatedById   String?  @db.Char(36)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("rekening_instruktur")
+}
+
+/// Modal per sesi untuk menghitung profit: sesi paket yang dibeli member x modal per sesi tipe
+/// kelasnya di cabang itu. Terpisah dari fee instruktur (yang dibayar per kelas ter-scan QR).
+/// classTypeId kosong = berlaku untuk semua tipe kelas di cabang itu (dipakai paket umum).
+/// Tanpa relasi Prisma; tabel lama tidak berubah.
+model ModalSesi {
+  id             String   @id @default(uuid()) @db.Char(36)
+  branchId       String   @db.Char(36)
+  classTypeId    String?  @db.Char(36)
+  modalPerSesiRp Int
+  effectiveDate  DateTime @db.Date
+  createdById    String?  @db.Char(36)
+  createdAt      DateTime @default(now())
+
+  @@index([branchId, classTypeId, effectiveDate])
+  @@map("modal_sesi")
+}
+
+/// Snapshot modal satu pembelian paket yang lunas (aturan laba mulai November 2026): sesi paket x
+/// modal per sesi yang berlaku pada tanggal lunas, dibekukan supaya perubahan Modal per Sesi di
+/// kemudian hari tidak mengubah laba bulan yang sudah lewat. Satu baris per pembelian.
+/// Tanpa relasi Prisma; tabel lama tidak berubah.
+model ModalPaketTerjual {
+  purchaseId     String   @id @db.Char(36)
+  branchId       String   @db.Char(36)
+  classTypeId    String?  @db.Char(36)
+  sesi           Int
+  modalPerSesiRp Int
+  modalTotalRp   Int
+  /// Versi tarif modal_sesi yang dipakai; kosong bila belum ada tarif (modal Rp0).
+  modalSesiId    String?  @db.Char(36)
+  paidAt         DateTime
+  createdAt      DateTime @default(now())
+
+  @@index([branchId, paidAt])
+  @@map("modal_paket_terjual")
+}
+
+/// Sidik jari (SHA-256) berkas bukti transfer dan hasil cek otomatisnya. Dipakai menolak
+/// persetujuan otomatis bila foto yang sama pernah dipakai pesanan lain.
+/// Tanpa relasi Prisma; tabel lama tidak berubah.
+model BuktiSidik {
+  proofId    String    @id @db.Char(36)
+  purchaseId String    @db.Char(36)
+  sha256     String    @db.Char(64)
+  /// COCOK, NOMINAL_TIDAK_DITEMUKAN, WAKTU_TIDAK_TERBACA, WAKTU_DI_LUAR_JENDELA, FOTO_DIPAKAI_ULANG, BUKAN_GAMBAR, GAGAL_BACA
+  hasil      String    @db.VarChar(32)
+  waktuBukti DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([sha256])
   @@index([purchaseId])
-  @@index([parentId])
-  @@index([type, occurredAt])
+  @@map("bukti_sidik")
 }
 
-model MigrationLegacyPayload {
-  id                 String                     @id @default(uuid()) @db.Char(36)
-  kind               MigrationLegacyPayloadKind
-  auditLogId         String?                    @unique @db.Char(36)
-  userNotificationId String?                    @unique @db.Char(36)
-  payloadEncrypted   String                     @db.LongText
-  payloadChecksum    String                     @db.Char(64)
-  encryptionVersion  String                     @db.VarChar(32)
-  createdAt          DateTime                   @default(now())
-  auditLog           AuditLog?                  @relation(fields: [auditLogId], references: [id], onDelete: Restrict)
-  userNotification   UserNotification?          @relation(fields: [userNotificationId], references: [id], onDelete: Restrict)
+/// Kapasitas kelas per cabang dan tipe kelas dari Data Master (Kuota & Kapasitas). Bila ada,
+/// dipakai untuk kelas baru dan kelas mendatang menggantikan kapasitas bawaan tipe kelas.
+/// Tanpa relasi Prisma; tabel lama tidak berubah.
+model KapasitasKelasCabang {
+  id          String   @id @default(uuid()) @db.Char(36)
+  branchId    String   @db.Char(36)
+  classTypeId String   @db.Char(36)
+  capacity    Int
+  updatedById String?  @db.Char(36)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  @@index([kind, createdAt])
+  @@unique([branchId, classTypeId])
+  @@map("kapasitas_kelas_cabang")
 }
 
-model MediaAsset {
-  id              String                 @id @default(uuid()) @db.Char(36)
-  ownerUserId     String?                @db.Char(36)
-  branchId        String?                @db.Char(36)
-  entityType      String                 @db.VarChar(64)
-  entityId        String                 @db.VarChar(191)
-  purposeCode     String                 @db.VarChar(64)
-  objectKey       String                 @unique @db.VarChar(512)
-  checksum        String                 @db.Char(64)
-  mimeType        String                 @db.VarChar(191)
-  sizeBytes       Int
-  scanStatus      PaymentProofScanStatus @default(PENDING)
-  visibility      MediaVisibility        @default(AUTHORIZED)
-  historical      Boolean                @default(false)
-  sourceDeletedAt DateTime?
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
-  owner           User?                  @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
-  branch          Branch?                @relation(fields: [branchId], references: [id], onDelete: Restrict)
+/// Paket yang boleh membawa teman: pemilik paket boleh menempati kursi tambahan di kelas yang sama
+/// untuk temannya (bukan member), maksimal `maksTeman` kursi per kelas. Tanpa relasi Prisma.
+model PaketBawaTeman {
+  packageId   String   @id @db.Char(36)
+  maksTeman   Int      @default(1)
+  updatedById String?  @db.Char(36)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  @@index([entityType, entityId, purposeCode])
-  @@index([checksum])
+  @@map("paket_bawa_teman")
+}
+
+/// Masa jual paket (tanggal mulai dan berakhir dijual di katalog), terpisah dari tabel `paket`.
+/// Tanpa baris berarti dijual sejak dibuat dan tanpa tanggal berakhir.
+model PaketMasaJual {
+  packageId   String    @id @db.Char(36)
+  mulai       DateTime? @db.Date
+  berakhir    DateTime? @db.Date
+  updatedById String?   @db.Char(36)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("paket_masa_jual")
+}
+
+/// Booking kursi teman: booking ini milik member pemilik paket, tetapi yang datang temannya.
+/// Tanpa relasi Prisma; tabel lama tidak berubah.
+model BookingTeman {
+  bookingId String   @id @db.Char(36)
+  packageId String   @db.Char(36)
+  namaTeman String?  @db.VarChar(128)
+  createdAt DateTime @default(now())
+
+  @@map("booking_teman")
+}
+
+/// Anggota bersama yang diizinkan menggunakan sesi dari Paket Pelanggan (Family / Shared / Duet Package).
+model PaketPelangganAnggota {
+  id                String   @id @default(uuid()) @db.Char(36)
+  customerPackageId String   @map("customer_package_id") @db.Char(36)
+  userId            String   @map("user_id") @db.Char(36)
+  relationship      String?  @db.VarChar(32)
+  addedById         String   @map("added_by_id") @db.Char(36)
+  addedByRole       String   @default("ADMIN") @map("added_by_role") @db.VarChar(20)
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  customerPackage PaketPelanggan @relation(fields: [customerPackageId], references: [id], onDelete: Cascade)
+  user            User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([customerPackageId, userId])
+  @@index([userId])
+  @@index([customerPackageId])
+  @@map("paket_pelanggan_anggota")
+}
+
+/// Koreksi pembelian oleh Super Owner (November 2026): pembatalan (void) dan pindah ke member lain.
+/// Pembelian yang di-void berstatus CANCELLED (status lama) sehingga keluar dari omzet; tabel ini
+/// menyimpan alasan, pelaku, nilai, dan pemilik asal/tujuan. Tanpa relasi ke tabel lama.
+model PembelianKoreksi {
+  id              String    @id @db.Char(36)
+  purchaseId      String    @db.Char(36)
+  jenis           String    @db.VarChar(16)
+  kodeAlasan      String    @db.VarChar(32)
+  alasan          String    @db.VarChar(500)
+  actorId         String    @db.Char(36)
+  dariUserId      String?   @db.Char(36)
+  keUserId        String?   @db.Char(36)
+  branchId        String    @db.Char(36)
+  nominalRp       Int
+  paidAt          DateTime?
+  sisaSesiSebelum Int       @default(0)
+  sesiTerpakai    Int       @default(0)
+  createdAt       DateTime  @default(now())
+
+  @@index([purchaseId])
+  @@index([branchId, createdAt])
+  @@map("pembelian_koreksi")
+}
+
+/// Refund paket member (November 2026): sisa sesi dikembalikan dalam rupiah, prorata harga final
+/// yang dibayar. Paketnya dinolkan; pembelian asal tidak diubah. Tanpa relasi ke tabel lama.
+model RefundPaket {
+  id                String   @id @db.Char(36)
+  customerPackageId String   @db.Char(36)
+  purchaseId        String?  @db.Char(36)
+  userId            String   @db.Char(36)
+  branchId          String   @db.Char(36)
+  namaPaket         String   @db.VarChar(191)
+  hargaDibayarRp    Int
+  totalSesi         Int
+  sisaSesi          Int
+  nominalRefundRp   Int
+  bankName          String   @db.VarChar(64)
+  nomorRekening     String   @db.VarChar(40)
+  namaRekening      String   @db.VarChar(128)
+  buktiExt          String?  @db.VarChar(8)
+  alasan            String   @db.VarChar(500)
+  bookingDibatalkan Int      @default(0)
+  actorId           String   @db.Char(36)
+  createdAt         DateTime @default(now())
+
+  @@index([customerPackageId])
+  @@index([branchId, createdAt])
+  @@map("refund_paket")
+}
+
+/// Tautan Akun HR Group (SSO, `sub` OIDC) ke user lokal (November 2026). Tanpa relasi ke tabel lama;
+/// kode tetap jalan bila tabelnya belum dibuat (lihat foundation/tabel-opsional.ts).
+model AkunGrupTautan {
+  id        String   @id @db.Char(36)
+  hrgSub    String   @unique @db.VarChar(64)
+  userId    String   @db.Char(36)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("akun_grup_tautan")
+}
+
+/// Paket "Perpanjangan masa aktif" (November 2026): paket 0 sesi yang, setelah lunas, menambah masa
+/// berlaku satu Paket Pelanggan milik member yang sama. Baris di sini menandai Paket mana yang berjenis
+/// perpanjangan. Tanpa relasi ke tabel lama; kode tetap jalan bila tabelnya belum dibuat.
+model PaketPerpanjangan {
+  packageId   String   @id @db.Char(36)
+  updatedById String?  @db.Char(36)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("paket_perpanjangan")
+}
+
+/// Paket khusus instruktur: paket hanya bisa dipakai di kelas instruktur yang terdaftar di sini.
+/// Paket tanpa baris berlaku untuk semua instruktur. Tanpa relasi Prisma; tabel lama tidak berubah.
+model PaketInstruktur {
+  packageId    String   @db.Char(36)
+  instructorId String   @db.Char(36)
+  updatedById  String?  @db.Char(36)
+  createdAt    DateTime @default(now())
+
+  @@id([packageId, instructorId])
+  @@index([instructorId])
+  @@map("paket_instruktur")
+}
+
+/// Satu pembelian paket perpanjangan dan Paket Pelanggan yang diperpanjang. Dibuat saat pesanan dibuat
+/// (appliedAt kosong), diterapkan sekali saat pembelian lunas, dan ditarik kembali (rolledBackAt) bila
+/// pembeliannya dibatalkan Super Owner. Tanpa relasi ke tabel lama.
+model PerpanjanganPaket {
+  id                      String    @id @db.Char(36)
+  purchaseId              String    @unique @db.Char(36)
+  targetCustomerPackageId String    @db.Char(36)
+  userId                  String    @db.Char(36)
+  hari                    Int
+  validUntilBefore        DateTime?
+  validUntilAfter         DateTime?
+  appliedAt               DateTime?
+  rolledBackAt            DateTime?
+  createdById             String    @db.Char(36)
+  createdAt               DateTime  @default(now())
+
+  @@index([targetCustomerPackageId])
+  @@index([userId])
+  @@map("perpanjangan_paket")
+}
+
+/// Petugas check-in (sales/OB, 25 November 2026): akun staf yang HANYA boleh memindai QR dan mencatat
+/// kehadiran manual di satu cabang. Akunnya tersimpan sebagai `user.role = ADMIN`; baris di sini yang
+/// membatasinya menjadi peran CHECKIN_STAFF. Tanpa relasi, sesuai aturan tabel baru.
+model PetugasCheckin {
+  userId      String   @id @db.Char(36)
+  branchId    String   @db.Char(36)
+  createdById String?  @db.Char(36)
+  createdAt   DateTime @default(now())
+
+  @@index([branchId])
+  @@map("petugas_checkin")
+}
+
+/// Master barang minuman (stok minuman, 25 November 2026). Berlaku untuk semua cabang; stoknya per cabang
+/// dihitung dari `mutasi_stok_minuman`. Tanpa relasi, sesuai aturan tabel baru.
+model BarangMinuman {
+  id          String   @id @db.Char(36)
+  nama        String   @db.VarChar(80)
+  satuan      String   @db.VarChar(20)
+  /// Harga jual bawaan per satuan; boleh diubah saat mencatat penjualan.
+  hargaJualRp Int?
+  aktif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("barang_minuman")
+}
+
+/// Barang minuman masuk dan keluar per cabang. MASUK otomatis membuat pengeluaran kas (`other_cost`,
+/// kategori MINUMAN); DIJUAL menjadi pemasukan penjualan minuman di laporan laba; DIPAKAI_OWNER tanpa nilai.
+model MutasiStokMinuman {
+  id            String   @id @db.Char(36)
+  barangId      String   @db.Char(36)
+  branchId      String   @db.Char(36)
+  /// MASUK, DIJUAL, DIPAKAI_OWNER
+  jenis         String   @db.VarChar(20)
+  jumlah        Int
+  hargaSatuanRp Int      @default(0)
+  totalRp       Int      @default(0)
+  tanggal       DateTime @db.Date
+  catatan       String?  @db.VarChar(200)
+  otherCostId   String?  @db.Char(36)
+  createdById   String?  @db.Char(36)
+  createdAt     DateTime @default(now())
+
+  @@index([branchId, barangId])
+  @@index([branchId, tanggal])
+  @@index([jenis, tanggal])
+  @@map("mutasi_stok_minuman")
+}
+
+/// Bukti persetujuan Syarat & Ketentuan (25 November 2026). Tabel tambahan tanpa relasi; dibuat lewat SQL di docs/DEPLOY.md.
+model PersetujuanSyarat {
+  id          String   @id @db.Char(36)
+  userId      String   @db.Char(36)
+  /// DAFTAR (akun), PEMBELIAN (member checkout), PEMBELIAN_STAF (penjualan dicatat staf)
+  jenis       String   @db.VarChar(20)
+  versi       String   @db.VarChar(20)
+  purchaseId  String?  @db.Char(36)
+  dicatatOleh String?  @db.Char(36)
+  userAgent   String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, jenis, versi])
+  @@index([purchaseId])
+  @@map("persetujuan_syarat")
+}
+
+/// Penanda nota pengeluaran (26 November 2026). Berkasnya di penyimpanan privat; tabel tambahan tanpa relasi.
+model NotaPengeluaran {
+  otherCostId  String   @id @db.Char(36)
+  storageKey   String   @db.VarChar(200)
+  mimeType     String   @db.VarChar(60)
+  ukuranByte   Int
+  diunggahOleh String?  @db.Char(36)
+  createdAt    DateTime @default(now())
+
+  @@map("nota_pengeluaran")
+}
+
+/// Pesan Syarat & Ketentuan lewat WhatsApp untuk pembelian baru (28 November 2026). Tabel tambahan tanpa relasi.
+model SyaratTerkirimWa {
+  purchaseId  String   @id @db.Char(36)
+  branchId    String   @db.Char(36)
+  dikirimOleh String?  @db.Char(36)
+  dikirimPada DateTime @default(now())
+
+  @@index([branchId])
+  @@map("syarat_terkirim_wa")
+}
+
+/// WhatsApp admin yang ditautkan lewat QR (28 November 2026): pesan otomatis ke member cabangnya dikirim
+/// dari nomor admin itu. `data` berisi kunci sesi WhatsApp yang dienkripsi (AES-256-GCM, kunci WA_SESSION_KEY).
+/// Tabel tambahan tanpa relasi.
+model WaTertautSesi {
+  userId        String    @id @db.Char(36)
+  branchId      String?   @db.Char(36)
+  nomor         String?   @db.VarChar(32)
+  status        String    @db.VarChar(20)
+  data          String?   @db.LongText
+  terakhirAktif DateTime?
+  terakhirGalat String?   @db.VarChar(300)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([branchId, status])
+  @@map("wa_tertaut_sesi")
+}
+
+/// Honor instruktur bertingkat menurut jumlah peserta hadir (28-30 November 2026). Menempel ke satu versi
+/// tarif `instructor_fee`: peserta hadir <= batasPeserta memakai `instructor_fee.feePerJamRp`, di atasnya
+/// memakai feePerJamAtasRp. Tabel tambahan tanpa relasi.
+model TarifHonorBertingkat {
+  feeId           String   @id @db.Char(36)
+  batasPeserta    Int
+  feePerJamAtasRp Int
+  createdAt       DateTime @default(now())
+
+  @@map("tarif_honor_bertingkat")
+}
+
+/// Pembayaran honor instruktur per bulan (30 November 2026): satu baris per instruktur per periode, dengan
+/// nominal yang dibayar dan bukti transfer (satu bukti bisa untuk beberapa instruktur, `batchId` sama).
+/// Tabel tambahan tanpa relasi.
+model PembayaranHonor {
+  id           String   @id @db.Char(36)
+  batchId      String   @db.Char(36)
+  periode      String   @db.Char(7)
+  instructorId String   @db.Char(36)
+  jumlahRp     Int
+  buktiKey     String   @db.VarChar(200)
+  buktiMime    String   @db.VarChar(60)
+  dibayarOleh  String?  @db.Char(36)
+  dibayarPada  DateTime @default(now())
+
+  @@unique([instructorId, periode])
+  @@index([periode])
+  @@map("pembayaran_honor")
+}
+
+/// Rincian pembayaran honor per cabang (30 November 2026): mengurangi kas payroll simpanan dan dana
+/// aktual cabang pada bulan `dibayarPada` (tanggal transfer, disimpan pukul 12.00 WIB).
+model PembayaranHonorCabang {
+  id                String   @id @db.Char(36)
+  pembayaranHonorId String   @db.Char(36)
+  periode           String   @db.Char(7)
+  instructorId      String   @db.Char(36)
+  branchId          String   @db.Char(36)
+  jumlahRp          Int
+  dibayarPada       DateTime
+
+  @@unique([pembayaranHonorId, branchId], map: "pembayaran_honor_cabang_bayar_cabang_key")
+  @@index([dibayarPada, branchId])
+  @@index([periode])
+  @@map("pembayaran_honor_cabang")
+}
+
+/// Fitur teman member (30 November 2026). Semua tabel tanpa relasi Prisma; dibuat lewat SQL di
+/// docs/DEPLOY.md. `tampil` = "Tampilkan saya ke member lain" (opt-in, bawaan mati).
+model SosialMember {
+  userId     String   @id @db.Char(36)
+  tampil     Boolean  @default(false)
+  diubahPada DateTime @default(now()) @updatedAt
+
+  @@map("sosial_member")
+}
+
+/// Ajakan berteman / pertemanan. status: PENDING | ACCEPTED | DECLINED. Penolakan tidak diberitahukan:
+/// pengajak tetap melihat "Menunggu" dan ajakan ulang diabaikan 30 hari sejak `dijawabPada`.
+model Pertemanan {
+  id             String    @id @db.Char(36)
+  pengajakId     String    @db.Char(36)
+  diajakId       String    @db.Char(36)
+  status         String    @db.VarChar(16)
+  /// Cabang dan kelas tempat keduanya sekelas saat ajakan dikirim.
+  branchId       String?   @db.Char(36)
+  classSlotId    String?   @db.Char(36)
+  diajakPada     DateTime  @default(now())
+  dijawabPada    DateTime?
+  /// Pengajak membatalkan ajakan yang diam-diam ditolak: hilang dari daftarnya, jeda 30 hari tetap berlaku.
+  dibatalkanPada DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([pengajakId, diajakId])
+  @@index([diajakId, status])
+  @@index([pengajakId, diajakPada])
+  @@map("pertemanan")
+}
+
+/// Pesan teks antar member yang berteman.
+model PesanMember {
+  id         String    @id @db.Char(36)
+  pengirimId String    @db.Char(36)
+  penerimaId String    @db.Char(36)
+  isi        String    @db.Text
+  dibacaPada DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([penerimaId, dibacaPada])
+  @@index([pengirimId, penerimaId, createdAt])
+  @@map("pesan_member")
+}
+
+model BlokirMember {
+  id          String   @id @db.Char(36)
+  pemblokirId String   @db.Char(36)
+  diblokirId  String   @db.Char(36)
+  createdAt   DateTime @default(now())
+
+  @@unique([pemblokirId, diblokirId])
+  @@index([diblokirId])
+  @@map("blokir_member")
+}
+
+/// Laporan member ke manajemen. status: OPEN | HANDLED. `pesanTerakhir`: 20 pesan terakhir sebagai bukti.
+model LaporanMember {
+  id            String    @id @db.Char(36)
+  pelaporId     String    @db.Char(36)
+  dilaporId     String    @db.Char(36)
+  branchId      String?   @db.Char(36)
+  alasan        String    @db.VarChar(500)
+  pesanTerakhir Json
+  status        String    @default("OPEN") @db.VarChar(16)
+  ditanganiOleh String?   @db.Char(36)
+  ditanganiPada DateTime?
+  catatan       String?   @db.VarChar(500)
+  createdAt     DateTime  @default(now())
+
+  @@index([status, branchId])
+  @@index([pelaporId, createdAt])
+  @@map("laporan_member")
+}
+
+/// Bahasa tampilan pilihan akun ('id' | 'en' | 'zh'); juga bahasa notifikasi, WhatsApp, dan email
+/// yang dikirim ke akun ini. Tanpa relasi: tabel tambahan (SQL di docs/DEPLOY.md), boleh belum ada.
+model PreferensiBahasa {
+  userId     String   @id @db.Char(36)
+  bahasa     String   @db.VarChar(5)
+  diubahPada DateTime @default(now()) @updatedAt
+
+  @@map("preferensi_bahasa")
 }

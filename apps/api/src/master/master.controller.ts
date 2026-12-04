@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   Param,
@@ -13,8 +14,8 @@ import {
 } from '@nestjs/common';
 import { AuthGuard, type AuthenticatedRequest } from '../identity/auth.guard';
 import { MasterCatalogService } from './master-catalog.service';
-import { EffectiveSettingsService, type SettingInput } from './effective-settings.service';
-import { PublicProfileAdminService, type PublicProfileInput } from './public-profile-admin.service';
+import { EffectiveSettingsService, type SettingInput } from './konfigurasi-efektif.service';
+import { type PublicProfileInput } from './public-profile-admin.service';
 
 @Controller()
 @UseGuards(AuthGuard)
@@ -22,7 +23,6 @@ export class MasterController {
   constructor(
     private readonly catalog: MasterCatalogService,
     private readonly settings: EffectiveSettingsService,
-    private readonly publicProfiles: PublicProfileAdminService,
   ) {}
   @Get('branches') listBranches(
     @Req() req: AuthenticatedRequest,
@@ -39,8 +39,9 @@ export class MasterController {
   @Get('branches/:id/studios') listStudios(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
+    @Query('includeInactive') includeInactive?: string,
   ) {
-    return this.catalog.listStudios(req.principal, id);
+    return this.catalog.listStudios(req.principal, id, includeInactive === 'true');
   }
   @Post('branches/:id/studios') createStudio(
     @Req() req: AuthenticatedRequest,
@@ -51,6 +52,7 @@ export class MasterController {
       name: string;
       equipmentText?: string | null;
       contactPhoneE164?: string | null;
+      imageKey?: string | null;
     },
   ) {
     return this.catalog.createStudio(req.principal, id, body, req.correlationId ?? 'unknown');
@@ -63,13 +65,19 @@ export class MasterController {
       name: string;
       equipmentText?: string | null;
       contactPhoneE164?: string | null;
+      imageKey?: string | null;
       active?: boolean;
+      reason?: string;
     },
   ) {
     return this.catalog.updateStudio(req.principal, id, body, req.correlationId ?? 'unknown');
   }
-  @Get('studios/:id/rooms') listRooms(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
-    return this.catalog.listRooms(req.principal, id);
+  @Get('studios/:id/rooms') listRooms(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Query('includeInactive') includeInactive?: string,
+  ) {
+    return this.catalog.listRooms(req.principal, id, includeInactive === 'true');
   }
   @Post('studios/:id/rooms') createRoom(
     @Req() req: AuthenticatedRequest,
@@ -81,7 +89,7 @@ export class MasterController {
   @Patch('rooms/:id') updateRoom(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
-    @Body() body: { name: string; capacity?: number | null; active?: boolean },
+    @Body() body: { name: string; capacity?: number | null; active?: boolean; reason?: string },
   ) {
     return this.catalog.updateRoom(req.principal, id, body, req.correlationId ?? 'unknown');
   }
@@ -103,35 +111,36 @@ export class MasterController {
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string | undefined,
-    @Body() body: { expectedVersion: number; reason?: string },
+    @Body() body?: { expectedVersion?: number; reason?: string },
   ) {
     return key
       ? this.catalog.transitionBranch(
           req.principal,
           id,
           'INACTIVE',
-          { expectedVersion: body.expectedVersion, reason: body.reason ?? 'Menonaktifkan cabang' },
+          { expectedVersion: body?.expectedVersion ?? 1, reason: body?.reason },
           key,
           req.correlationId ?? 'unknown',
         )
       : this.catalog.deactivateBranch(
           req.principal,
           id,
-          body.expectedVersion,
+          body?.expectedVersion,
           req.correlationId ?? 'unknown',
+          body?.reason,
         );
   }
   @Post('branches/:id/reactivate') reactivateBranch(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string | undefined,
-    @Body() body: { expectedVersion: number; reason: string },
+    @Body() body?: { expectedVersion?: number; reason?: string },
   ) {
     return this.catalog.transitionBranch(
       req.principal,
       id,
       'ACTIVE',
-      body,
+      { expectedVersion: body?.expectedVersion ?? 1, reason: body?.reason },
       key,
       req.correlationId ?? 'unknown',
     );
@@ -142,11 +151,14 @@ export class MasterController {
     @Headers('idempotency-key') key: string | undefined,
     @Body()
     body: {
-      name: string;
-      timezone: string;
+      name?: string;
+      timezone?: string;
       supportWhatsappE164?: string | null;
-      expectedVersion: number;
-      reason: string;
+      latitude?: number | null;
+      longitude?: number | null;
+      geofenceRadiusMeters?: number;
+      expectedVersion?: number;
+      reason?: string;
     },
   ) {
     return this.catalog.updateBranch(req.principal, id, body, key, req.correlationId ?? 'unknown');
@@ -154,8 +166,9 @@ export class MasterController {
   @Get('class-types') listClassTypes(
     @Req() req: AuthenticatedRequest,
     @Query('branchId') branchId?: string,
+    @Query('status') status?: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED' | 'ALL',
   ) {
-    return this.catalog.listClassTypes(req.principal, branchId);
+    return this.catalog.listClassTypes(req.principal, branchId, status);
   }
   @Post('class-types') createClassType(
     @Req() req: AuthenticatedRequest,
@@ -197,7 +210,7 @@ export class MasterController {
           id,
           {
             expectedVersion: body.expectedVersion,
-            reason: body.reason ?? 'Menonaktifkan tipe kelas',
+            reason: body.reason,
           },
           key,
           req.correlationId ?? 'unknown',
@@ -250,21 +263,26 @@ export class MasterController {
       req.correlationId ?? 'unknown',
     );
   }
-  @Get('projection-rates') listRates(
+  @Delete('instructor-fees/:id') deleteFee(
     @Req() req: AuthenticatedRequest,
-    @Query('branchId') branchId?: string,
+    @Param('id') id: string,
+    @Body() body?: { reason?: string; salahInput?: boolean },
   ) {
-    return this.settings.list(req.principal, 'PROJECTION_RATE', branchId);
-  }
-  @Post('projection-rates') createRate(
-    @Req() req: AuthenticatedRequest,
-    @Body() body: SettingInput,
-  ) {
-    return this.settings.create(
+    return this.settings.remove(
       req.principal,
-      { ...body, kind: 'PROJECTION_RATE' },
+      'INSTRUCTOR_FEE',
+      id,
       req.correlationId ?? 'unknown',
+      body?.reason,
+      body?.salahInput === true,
     );
+  }
+  /** Kelas dan honor yang berubah bila versi tarif ini dihapus. */
+  @Get('instructor-fees/:id/impact') feeImpact(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
+    return this.settings.dampakHapus(req.principal, id);
   }
   @Get('quota-capacity-settings') listQuota(
     @Req() req: AuthenticatedRequest,
@@ -282,10 +300,26 @@ export class MasterController {
       req.correlationId ?? 'unknown',
     );
   }
+  @Get('min-quota-settings') listMinQuota(
+    @Req() req: AuthenticatedRequest,
+    @Query('branchId') branchId?: string,
+  ) {
+    return this.settings.list(req.principal, 'QUOTA_CAPACITY', branchId);
+  }
+  @Post('min-quota-settings') createMinQuota(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: SettingInput,
+  ) {
+    return this.settings.create(
+      req.principal,
+      { ...body, kind: 'QUOTA_CAPACITY' },
+      req.correlationId ?? 'unknown',
+    );
+  }
 
   @Get('master/public-profiles')
   listPublicProfiles(@Req() req: AuthenticatedRequest, @Query('branchId') branchId: string) {
-    return this.publicProfiles.list(req.principal, branchId);
+    return this.catalog.listPublicProfiles(req.principal, branchId);
   }
 
   @Patch('master/public-profiles/:kind/:id')
@@ -295,7 +329,7 @@ export class MasterController {
     @Param('id') id: string,
     @Body() body: PublicProfileInput,
   ) {
-    return this.publicProfiles.update(
+    return this.catalog.updatePublicProfile(
       req.principal,
       kind,
       id,

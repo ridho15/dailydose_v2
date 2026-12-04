@@ -1,28 +1,23 @@
 name: dailydose-v2
 
-x-app: &app
-  image: dailydose-v2-app:${APP_VERSION:-dev}
-  build:
-    context: .
-    args:
-      API_BASE_URL: ${API_BASE_URL:-http://api:32121}
-      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
-  env_file: ${APP_ENV_FILE:-.env.production}
-  restart: unless-stopped
-  networks: [dailydose]
-  logging:
-    driver: json-file
-    options:
-      max-size: '20m'
-      max-file: '5'
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '20m'
+    max-file: '5'
 
 services:
   mysql:
     image: mysql:8.4
-    env_file: ${APP_ENV_FILE:-.env.production}
     restart: unless-stopped
+    env_file: ${APP_ENV_FILE:-.env.production}
     ports:
       - '3315:3306'
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dailydose}
+      MYSQL_USER: ${MYSQL_USER:-dailydose}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
     command:
       - mysqld
       - --character-set-server=utf8mb4
@@ -31,141 +26,81 @@ services:
       - --log-bin=mysql-bin
       - --binlog-format=ROW
       - --binlog-row-image=FULL
+      - --binlog-expire-logs-seconds=259200
+      - --max-binlog-size=100M
       - --gtid-mode=ON
       - --enforce-gtid-consistency=ON
+      - --innodb-buffer-pool-size=256M
+      - --innodb-log-buffer-size=16M
+      - --max-connections=100
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD}']
-      interval: 10s
-      timeout: 5s
-      retries: 20
-    networks: [dailydose]
-
-  redis:
-    image: redis:8-alpine
-    restart: unless-stopped
-    command: ['redis-server', '--appendonly', 'yes']
-    volumes:
-      - redis-data:/data
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 10s
-      timeout: 3s
-      retries: 20
-    networks: [dailydose]
-
-  clamav:
-    image: clamav/clamav:1.4
-    restart: unless-stopped
-    volumes:
-      - clamav-data:/var/lib/clamav
-    healthcheck:
-      test: ['CMD', '/usr/local/bin/clamdcheck.sh']
-      interval: 30s
-      timeout: 10s
-      retries: 20
-      start_period: 120s
-    networks: [dailydose]
-
-  migrate:
-    <<: *app
-    restart: 'no'
-    command:
-      [
-        'node',
-        'apps/api/node_modules/prisma/build/index.js',
-        'migrate',
-        'deploy',
-        '--schema',
-        'apps/api/prisma/schema.prisma',
-      ]
-    depends_on:
-      mysql:
-        condition: service_healthy
-
-  private-storage-init:
-    <<: *app
-    user: '0:0'
-    restart: 'no'
-    command: ['sh', '-c', 'install -d -o 1001 -g 1001 -m 0700 /app/data/private']
-    volumes:
-      - private-uploads:/app/data/private
-
-  api:
-    <<: *app
-    networks:
-      - dailydose
-      - dailydose-proxy
-    command: ['node', 'apps/api/dist/main.js']
-    volumes:
-      - private-uploads:/app/data/private
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      private-storage-init:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
-      clamav:
-        condition: service_healthy
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'node',
-          '-e',
-          "const socket=require('node:net').connect(32121,'127.0.0.1');socket.setTimeout(3000);socket.once('connect',()=>{socket.end();process.exit(0)});socket.once('timeout',()=>{socket.destroy();process.exit(1)});socket.once('error',()=>process.exit(1))",
-        ]
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} 2>&1 | grep -v "Warning" || exit 0']
       interval: 15s
       timeout: 5s
-      retries: 10
-      start_period: 20s
+      retries: 20
+    networks: [dailydose]
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1024M
+        reservations:
+          memory: 512M
 
-  worker:
-    <<: *app
-    command: ['node', 'apps/worker/dist/main.js']
-    volumes:
-      - private-uploads:/app/data/private
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      private-storage-init:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
-      clamav:
-        condition: service_healthy
-
-  web:
-    <<: *app
-    working_dir: /app/apps/web
-    command: ['node', '.next/standalone/apps/web/server.js']
+  app:
+    # Image dibangun GitHub Actions dan ditarik dari GHCR oleh `update.sh --pull`; tag lokal `production` menunjuk
+    # versi yang sedang berjalan. `docker compose build app` (update.sh tanpa argumen) tetap bisa dipakai sebagai cadangan.
+    image: ${DD_APP_IMAGE:-ghcr.io/ridho15/dailydose-v2-app:production}
+    build:
+      context: .
+      args:
+        API_BASE_URL: ${API_BASE_URL:-http://127.0.0.1:32121}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+    env_file: ${APP_ENV_FILE:-.env.production}
+    restart: unless-stopped
+    ports:
+      - '32120:32120'
     environment:
       PORT: 32120
       HOSTNAME: 0.0.0.0
-    networks: [dailydose, dailydose-proxy]
+      API_BASE_URL: http://127.0.0.1:32121
+      PAYMENT_PROOF_SCAN_DRIVER: synthetic
+      PUBLIC_UPLOAD_ROOT: /app/data/public-uploads
+    volumes:
+      - private-uploads:/app/data/private
+      - public-uploads:/app/data/public-uploads
     depends_on:
-      api:
+      mysql:
         condition: service_healthy
+    networks:
+      - dailydose
+      - dailydose-proxy
     healthcheck:
       test:
         [
-          'CMD',
-          'node',
-          '-e',
-          "const fs=require('node:fs');const root='/app/apps/web/.next/standalone/apps/web';if(!fs.existsSync(root+'/.next/static')||!fs.existsSync(root+'/public'))process.exit(1);fetch('http://127.0.0.1:32120/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+          'CMD-SHELL',
+          'wget -q -O - http://127.0.0.1:32120/ >/dev/null 2>&1 && wget -q -O - http://127.0.0.1:32121/api/v1/public/site-config >/dev/null 2>&1 || exit 1',
         ]
-      interval: 15s
+      interval: 30s
       timeout: 5s
-      retries: 10
-      start_period: 20s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1536M
+        reservations:
+          memory: 768M
 
 volumes:
   mysql-data:
-  redis-data:
-  clamav-data:
   private-uploads:
+  public-uploads:
 
 networks:
   dailydose:
@@ -173,3 +108,5 @@ networks:
   dailydose-proxy:
     name: dailydose-v2-proxy
     external: true
+
+

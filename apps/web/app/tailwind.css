@@ -1,43 +1,88 @@
 @import 'tailwindcss';
 
 @theme inline {
-  --font-sans: var(--font-ui), 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  /* Mengikuti mockup yang disetujui: teks memakai DM Sans, sedangkan Poppins 600 hanya untuk
+     judul dan angka besar. Memakai Poppins untuk semua teks membuat halaman terasa lebih berat
+     dan lebih lebar daripada rujukannya. */
+  --font-sans: var(--font-dm-sans), 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-ui), 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-sans);
 
-  --color-dd-forest: #285740;
-  --color-dd-forest-dark: #173d2d;
-  --color-dd-cream: #f8f5ef;
-  --color-dd-paper: #fbf9f4;
-  --color-dd-ink: #20231f;
-  --color-dd-muted: #667069;
-  --color-dd-line: #d8ddd8;
+  --text-2xs: 0.8125rem;
+  --text-2xs--line-height: 1.125rem;
+  --text-xs-sub: 0.8125rem;
+  --text-xs-sub--line-height: 1.125rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.625rem;
+
+  --color-dd-forest: #0d5132;
+  --color-dd-forest-dark: #09371f;
+  --color-dd-cream: #f6f7f9;
+  --color-dd-paper: #ffffff;
+  --color-dd-ink: #111827;
+  --color-dd-muted: #4b5563;
+  --color-dd-line: #7a848f;
+  --color-dd-border-interactive: #7a848f;
   --color-dd-sage: #91a99a;
 
-  --color-dd-canvas: #f4f2ec;
-  --color-dd-surface: #fffefa;
-  --color-dd-surface-muted: #f8f6f0;
-  --color-dd-sidebar: #17352a;
-  --color-dd-sidebar-soft: #21483a;
-  --color-dd-brass: #a78345;
-  --color-dd-brass-dark: #76501d;
+  --color-dd-canvas: #f6f7f9;
+  --color-dd-surface: #ffffff;
+  --color-dd-surface-muted: #edeff2;
+  --color-dd-sidebar: #edeff2;
+  --color-dd-sidebar-soft: #e4e7ec;
+  --color-dd-brass: #8a4b08;
+  --color-dd-brass-dark: #6e4610;
   --color-dd-brass-soft: #eee4d1;
-  --color-dd-success: #287151;
-  --color-dd-success-soft: #e7f3ec;
-  --color-dd-warning: #9a6821;
-  --color-dd-warning-soft: #fbf0d8;
-  --color-dd-danger: #a4433f;
-  --color-dd-danger-soft: #f9e9e7;
+  --color-dd-success: #246144;
+  --color-dd-success-soft: #e6f4ec;
+  --color-dd-warning: #8a4b08;
+  /* Permukaan dan garis peringatan dari mockup: kelas di bawah kuota hari ini, antrean telat. */
+  --color-dd-warning-soft: #fffbeb;
+  --color-dd-warning-line: #d97706;
+  --color-dd-warning-soft: #fff4da;
+  --color-dd-danger: #9b3d38;
+  --color-dd-danger-soft: #faeceb;
   --color-dd-info: #35677b;
   --color-dd-info-soft: #e7f0f3;
+  /* Hijau tombol WhatsApp di situs publik. */
+  --color-dd-whatsapp: #1f8f5f;
+  --color-admin-group: #4b5563;
+  --color-admin-line: #7a848f;
 
   --radius-dd-sm: 0.5rem;
   --radius-dd-md: 0.75rem;
-  --radius-dd-lg: 1.375rem;
+  /* Rujukan yang disetujui memakai sudut 12px untuk panel dan paling besar 16px; nilai lama
+     (22px dan 28px) membuat kartu di layar terlihat jauh lebih membulat daripada mockup. */
+  --radius-dd-lg: 0.75rem;
 
-  --radius-dd-xl: 1.75rem;
+  --radius-dd-xl: 1rem;
 
   --shadow-dd-soft: 0 14px 30px rgb(31 68 53 / 14%);
   --shadow-dd-card: 0 16px 42px rgb(31 68 53 / 8%);
   --shadow-dd-float: 0 24px 64px rgb(17 43 33 / 18%);
+
+  /* Editorial Calm — token landing page baru. Namespace `ed-` sengaja terpisah dari `dd-*`
+     agar aplikasi internal tidak berubah. Nilai mengikuti konsep desain referensi. */
+  --color-ed-green: #396552;
+  --color-ed-forest: #173d2e;
+  --color-ed-deep: #102b21;
+  --color-ed-cream: #f3f1e9;
+  --color-ed-ink: #18392c;
+  --color-ed-muted: #4f6255;
+  --color-ed-line: #bdcabc;
+  --color-ed-border-ui: #7a848f;
+  --color-ed-tint: #e9eee6;
+  --color-ed-mint: #d2e6cf;
+  --color-ed-mist: #e2ebe1;
+  --color-ed-focus: #d5a53e;
+  --color-ed-select: #b8d5ba;
+
+  --font-editorial: var(--font-dm-sans), 'DM Sans', Arial, sans-serif;
+  --font-editorial-serif: Georgia, 'Times New Roman', serif;
 }
 
 @layer base {
@@ -52,10 +97,246 @@
     overflow-x: clip;
     background: var(--color-dd-cream);
     color: var(--color-dd-ink);
+    font-size: 17px;
+    line-height: 26px;
   }
 
-  :where(button, a, input, select, textarea):focus-visible {
-    outline: 2px solid var(--color-dd-brass);
-    outline-offset: 3px;
+  :where(button, a, input, select, textarea, [tabindex='0'], [role='button']):focus-visible {
+    outline: 3px solid #09371f;
+    outline-offset: 2px;
+  }
+}
+
+@utility text-body {
+  font-size: 17px;
+  line-height: 26px;
+}
+
+@utility text-sub {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+@utility text-caption {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.06em;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility animate-fade-in {
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@utility border-ui {
+  border-color: #7a848f;
+}
+
+@utility border-interactive {
+  border-color: #7a848f;
+}
+
+/* ---------------------------------------------------------------------------
+   Editorial Calm — utility landing page.
+   Dipakai hanya oleh komponen landing (app/components/public/landing/*).
+   --------------------------------------------------------------------------- */
+
+/* Gerak kamera pelan pada foto hero: mendekat ke penari di sisi kanan foto sambil bergeser sedikit.
+   Titik pusatnya diatur lewat transform-origin pada elemen yang memakai animasi ini. */
+@keyframes ed-drift {
+  from {
+    transform: scale(1.03) translate3d(-1%, 0.5%, 0);
+  }
+  to {
+    transform: scale(1.11) translate3d(1%, -0.8%, 0);
+  }
+}
+
+/* Kontainer & ritme vertikal */
+@utility ed-wrap {
+  width: min(100% - 8vw, 1440px);
+  margin-inline: auto;
+  @media (max-width: 650px) {
+    width: calc(100% - 40px);
+  }
+}
+
+@utility ed-section {
+  padding-block: clamp(78px, 10vw, 150px);
+  @media (max-width: 650px) {
+    padding-block: 74px;
+  }
+}
+
+/* Tipografi */
+@utility ed-display {
+  margin: 0;
+  font-weight: 400;
+  letter-spacing: -0.028em;
+  line-height: 1.06;
+}
+
+@utility ed-serif {
+  font-family: var(--font-editorial-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+@utility ed-eyebrow {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Tautan teks dengan garis bawah; jarak ke panah melebar saat hover */
+@utility ed-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 22px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid currentColor;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: gap 0.2s;
+  &:hover {
+    gap: 30px;
+  }
+}
+
+/* Tombol persegi, tanpa radius dan tanpa bayangan */
+@utility ed-button {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 22px;
+  border: 1px solid var(--color-ed-green);
+  background: var(--color-ed-green);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s;
+  &:hover {
+    background: var(--color-ed-forest);
+  }
+}
+
+/* Varian ringkas untuk header (menggantikan override `!important`). */
+@utility ed-button-compact {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 18px;
+  border: 1px solid var(--color-ed-green);
+  background: var(--color-ed-green);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s;
+  &:hover {
+    background: var(--color-ed-forest);
+  }
+}
+
+@utility ed-button-light {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 22px;
+  border: 1px solid var(--color-ed-cream);
+  background: var(--color-ed-cream);
+  color: var(--color-ed-forest);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s;
+  &:hover {
+    background: #dce8d8;
+  }
+}
+
+/* Baris daftar bergaris (kelas, langkah, lokasi). Kolom grid ditentukan pemakai. */
+@utility ed-row {
+  display: grid;
+  gap: 30px;
+  padding-block: 29px;
+  border-bottom: 1px solid var(--color-ed-line);
+  transition: background 0.2s;
+  &:hover {
+    background: var(--color-ed-tint);
+  }
+}
+
+/* Scope landing: font, seleksi teks, dan focus ring emas. Dipasang pada wrapper
+   section yang sudah beralih ke gaya editorial (bukan pada seluruh halaman di Fase 1). */
+/* Hanya font-family: CSS tanpa @layer mengalahkan utility Tailwind, sehingga warna dan
+   latar tidak boleh diatur di sini (diatur lewat utility `bg-ed-*` / `text-ed-*`). */
+.ed-scope {
+  font-family: var(--font-editorial);
+  /* Halaman publik lama memakai utility `font-sans`, yang di-inline sebagai
+     `var(--font-ui), Poppins`. Menimpa --font-ui di scope membuatnya ikut DM Sans. */
+  --font-ui: var(--font-dm-sans);
+}
+
+.ed-scope ::selection {
+  background: var(--color-ed-select);
+  color: var(--color-ed-deep);
+}
+
+.ed-scope :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-ed-focus);
+  outline-offset: 4px;
+}
+
+/* Reveal: terlihat secara default (SSR / tanpa JS). Komponen <Reveal> menandai
+   "armed" hanya untuk elemen di bawah layar, lalu "visible" saat masuk viewport. */
+[data-reveal='armed'] {
+  opacity: 0;
+  transform: translateY(25px);
+  transition:
+    opacity 0.75s ease,
+    transform 0.75s ease;
+}
+
+[data-reveal='visible'] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.75s ease,
+    transform 0.75s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }

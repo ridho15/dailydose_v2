@@ -4,14 +4,15 @@ const branchId = '00000000-0000-4000-8000-000000000002';
 
 describe('PublicPackageQueryService', () => {
   const db = {
-    branch: {
+    cabang: {
       findMany: jest
         .fn()
         .mockResolvedValue([
           { id: branchId, code: 'GG', name: 'Green Garden', timezone: 'Asia/Jakarta' },
         ]),
     },
-    package: {
+    packagePromotion: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },
+    paket: {
       findMany: jest.fn().mockResolvedValue([
         {
           id: '00000000-0000-4000-8000-000000000004',
@@ -44,12 +45,12 @@ describe('PublicPackageQueryService', () => {
     const result = await service.list();
     expect(result.branches).toHaveLength(1);
     expect(result.items).toEqual([]);
-    expect(db.package.findMany).not.toHaveBeenCalled();
-    expect(db.branch.findMany).toHaveBeenCalledWith(
+    expect(db.paket.findMany).not.toHaveBeenCalled();
+    expect(db.cabang.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         select: expect.objectContaining({
           supportWhatsappE164: true,
-          publicProfile: true,
+          address: true,
         }),
       }),
     );
@@ -62,28 +63,24 @@ describe('PublicPackageQueryService', () => {
         branchId,
         name: 'Pilates Starter',
         priceRp: 1200000,
-        classTypes: [
-          expect.objectContaining({ name: 'Private Class' }),
-        ],
+        classTypes: [expect.objectContaining({ name: 'Private Class' })],
       }),
     ]);
     expect(result.items[0]).not.toHaveProperty('businessKey');
     expect(result.items[0]).not.toHaveProperty('version');
     expect(result.items[0]).not.toHaveProperty('createdAt');
-    expect(db.package.findMany).toHaveBeenCalledWith(
+    expect(db.paket.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           status: 'ACTIVE',
-          branchScopes: {
-            some: expect.objectContaining({ branchId, active: true }),
-          },
+          OR: [{ branchId }, { branchId: null }],
         }),
       }),
     );
   });
 
   it('deduplicates overlapping legacy seed records by commercial business key', async () => {
-    db.package.findMany.mockResolvedValueOnce([
+    db.paket.findMany.mockResolvedValueOnce([
       {
         id: '00000000-0000-4000-8000-000000000004',
         branchId,
@@ -136,5 +133,43 @@ describe('PublicPackageQueryService', () => {
     await expect(service.list('00000000-0000-4000-8000-000000000099')).rejects.toMatchObject({
       code: 'RESOURCE_NOT_FOUND',
     });
+  });
+
+  it('shows the promotional price when a promotion is live for the package', async () => {
+    const now = Date.now();
+    db.packagePromotion.findMany.mockResolvedValueOnce([
+      {
+        id: 'promo-1',
+        packageId: '00000000-0000-4000-8000-000000000004',
+        name: 'Promo Akhir Tahun',
+        label: 'Hemat 20%',
+        discountType: 'PERCENTAGE',
+        discountValue: 20,
+        activeFrom: new Date(now - 3_600_000),
+        activeUntil: new Date(now + 3_600_000),
+        version: 2,
+      },
+    ]);
+    const result = await service.list(branchId);
+    expect(result.items[0]).toMatchObject({
+      priceRp: 1200000,
+      effectivePriceRp: 960000,
+      discountedPriceRp: 960000,
+      isDiscounted: true,
+      discountPercent: 20,
+      promotion: {
+        id: 'promo-1',
+        label: 'Hemat 20%',
+        discountType: 'PERCENTAGE',
+        discountRp: 240000,
+        promotionalPriceRp: 960000,
+        version: 2,
+      },
+    });
+    expect(db.packagePromotion.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: 'ACTIVE', packageId: { in: expect.any(Array) } }),
+      }),
+    );
   });
 });

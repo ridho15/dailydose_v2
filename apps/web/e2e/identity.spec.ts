@@ -20,6 +20,8 @@ const webCapabilities = [
   'class-slot:manage',
   'operations:read',
   'operations:recover',
+  'automation:read',
+  'automation:run',
   'booking:read',
   'booking:create:assisted',
   'reschedule:read',
@@ -241,20 +243,20 @@ test('assignment create and end use one branch and expected version', async ({ p
   });
   await page.goto('/assignments');
   await selectSearchOption(page, 'Cabang aktif', 'Jakarta');
-  await page.getByRole('button', { name: 'Buat assignment' }).click();
-  const assignmentDrawer = page.getByRole('dialog', { name: 'Buat assignment' });
+  await page.getByRole('button', { name: 'Buat penugasan' }).click();
+  const assignmentDrawer = page.getByRole('dialog', { name: 'Buat penugasan' });
   await assignmentDrawer.getByLabel('Pengguna').fill('Synthetic');
   await assignmentDrawer.getByRole('option', { name: /Synthetic Instructor/ }).click();
   await assignmentDrawer.getByLabel('Aktif mulai').fill('2026-08-01');
   await assignmentDrawer.getByLabel('Alasan').fill('synthetic create');
-  await assignmentDrawer.getByRole('button', { name: 'Buat assignment' }).click();
+  await assignmentDrawer.getByRole('button', { name: 'Buat penugasan' }).click();
   await page
-    .getByRole('dialog', { name: 'Buat assignment?' })
+    .getByRole('dialog', { name: 'Buat penugasan?' })
     .getByRole('button', {
-      name: 'Buat assignment',
+      name: 'Buat penugasan',
     })
     .click();
-  await expect(page.getByText('Assignment baru telah dicatat dan diaudit.')).toBeVisible();
+  await expect(page.getByText('Penugasan baru telah dicatat dan diaudit.')).toBeVisible();
   await page.getByRole('button', { name: 'Akhiri', exact: true }).click();
   await page.getByLabel('Efektif berakhir').fill('2026-08-10T00:00');
   await page
@@ -575,7 +577,7 @@ test('ledger balance and history are keyboard accessible and branch scoped', asy
   );
   await page.goto('/ledger');
   await selectSearchOption(page, 'Cabang aktif', 'Jakarta');
-  await page.getByRole('link', { name: 'Lihat detail sesi' }).press('Enter');
+  await page.getByRole('link', { name: 'Lihat detail' }).press('Enter');
   await expect(page.getByText('Aktivasi paket', { exact: true })).toBeVisible();
   await expect(page.getByText('+10')).toBeVisible();
 });
@@ -850,25 +852,25 @@ test('class-slot draft assign publish and cancel lifecycle is keyboard operable'
     .click();
   const dialog = page.getByRole('dialog', { name: 'Reformer' });
   const instructorSection = dialog
-    .getByRole('heading', { name: 'Tetapkan instructor' })
-    .locator('..');
+    .getByRole('heading', { name: 'Instruktur', level: 4 })
+    .locator('../..');
   const instructorInput = instructorSection.getByRole('combobox', { name: 'Instruktur' });
   await instructorInput.fill('Ayu Instructor');
   await instructorSection.getByRole('option', { name: 'Ayu Instructor' }).click();
-  await instructorSection.getByRole('button', { name: 'Tetapkan instructor' }).press('Enter');
+  await instructorSection.getByRole('button', { name: 'Tetapkan instruktur' }).press('Enter');
   await page
     .getByRole('dialog', { name: 'Tetapkan instruktur?' })
     .getByRole('button', { name: 'Tetapkan', exact: true })
     .press('Enter');
-  await expect(page.getByText('Instructor berhasil ditetapkan.', { exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Publish kelas' }).press('Enter');
+  await expect(page.getByText('Instruktur berhasil ditetapkan.', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Publikasikan kelas' }).press('Enter');
   await page
     .getByRole('dialog', { name: 'Publikasikan kelas?' })
     .getByRole('button', { name: 'Publikasikan', exact: true })
     .press('Enter');
   await expect(dialog.getByText('Dipublikasikan', { exact: true })).toBeVisible();
   await dialog.getByLabel('Alasan pembatalan').selectOption('OTHER_REVIEW_REQUIRED');
-  await dialog.getByRole('button', { name: 'Konfirmasi pembatalan' }).press('Enter');
+  await dialog.getByRole('button', { name: 'Batalkan kelas ini' }).press('Enter');
   await page
     .getByRole('dialog', { name: 'Batalkan kelas?' })
     .getByRole('button', { name: 'Batalkan kelas', exact: true })
@@ -903,28 +905,7 @@ test('class-slot configuration and hidden failures never show optimistic success
   await expect(page.getByText('Draft kelas berhasil dibuat.')).toHaveCount(0);
 });
 
-test('operations H-24 queue and recovery are keyboard operable', async ({ page }) => {
-  const job = {
-    id: '00000000-0000-4000-8000-000000000101',
-    type: 'H24_QUOTA_EVALUATION',
-    status: 'RETRYING',
-    attemptCount: 1,
-    maxAttempts: 5,
-    progress: 0,
-    dueAt: '2026-07-22T00:00:00Z',
-    nextAttemptAt: '2026-07-22T00:01:00Z',
-    leaseExpiresAt: null,
-    lastErrorCode: 'DEPENDENCY_UNAVAILABLE',
-    createdAt: '2026-07-21T00:00:00Z',
-    version: 1,
-  };
-  await page.route('**/api/v1/operations/jobs**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items: [job], page: { hasMore: false, nextCursor: null } }),
-    }),
-  );
+test('operations H-24 evaluation is keyboard operable', async ({ page }) => {
   await page.route('**/api/v1/operations/email-deliveries**', (route) =>
     route.fulfill({
       status: 200,
@@ -942,29 +923,26 @@ test('operations H-24 queue and recovery are keyboard operable', async ({ page }
       }),
     }),
   );
-  await page.route('**/api/v1/operations/quota-evaluations/*/run', (route) =>
+  await page.route('**/api/v1/operations/auto-cancel/evaluate', (route) =>
     route.fulfill({
-      status: 200,
+      status: 201,
       contentType: 'application/json',
       body: JSON.stringify({
-        classSlotId: '00000000-0000-4000-8000-000000000102',
-        previousStatus: 'PUBLISHED',
-        status: 'CONFIRMED',
-        bookingCount: 2,
-        minimumQuota: 2,
-        releasedReservationIds: [],
-        outboxEventIds: ['00000000-0000-4000-8000-000000000103'],
-        evaluatedAt: '2026-07-22T00:02:00Z',
-        idempotentReplay: false,
+        success: true,
+        data: {
+          evaluatedAt: '2026-07-22T00:02:00Z',
+          evaluatedSlotsCount: 2,
+          confirmedSlotsCount: 2,
+          cancelledSlotsCount: 0,
+          cancelledSlots: [],
+        },
       }),
     }),
   );
   await page.goto('/operations');
-  await expect(
-    page.getByRole('row', { name: /Mencoba kembali.*Memerlukan pemeriksaan operasional/ }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Jalankan recovery' }).press('Enter');
-  await expect(page.getByText('Evaluasi selesai.')).toBeVisible();
+  await page.getByRole('button', { name: 'Jalankan evaluasi sekarang' }).press('Enter');
+  await page.getByRole('button', { name: 'Jalankan evaluasi', exact: true }).press('Enter');
+  await expect(page.getByText('Tidak ada kelas yang dibatalkan pada evaluasi ini.')).toBeVisible();
 });
 
 test('assisted booking reserves one session with keyboard confirmation', async ({ page }) => {

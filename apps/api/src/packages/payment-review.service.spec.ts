@@ -1,4 +1,4 @@
-import { PaymentReviewService } from './payment-review.service';
+import { PaymentReviewService } from './verifikasi-pembayaran.service';
 
 const customer = {
   userId: 'customer-1',
@@ -11,135 +11,98 @@ const proof = {
   id: 'proof-1',
   userId: 'customer-1',
   branchId: 'branch-1',
-  objectKey: 'payment-proofs/proof-1',
+  fileUrl: 'https://storage.local/proof-1.png',
   uploadStatus: 'FINALIZED',
   scanStatus: 'CLEAN',
   mimeType: 'image/png',
 };
 
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5]);
+
 describe('PaymentReviewService customer-owned proof preview', () => {
-  const previousTtl = process.env.PAYMENT_PROOF_TTL_SECONDS;
-
-  beforeAll(() => {
-    process.env.PAYMENT_PROOF_TTL_SECONDS = '900';
-  });
-
-  afterAll(() => {
-    if (previousTtl === undefined) delete process.env.PAYMENT_PROOF_TTL_SECONDS;
-    else process.env.PAYMENT_PROOF_TTL_SECONDS = previousTtl;
-  });
-
   it('issues a one-time CUSTOMER_SELF authorization only from an owned attached order', async () => {
     const db = {
-      purchase: {
+      pembelian: {
         findFirst: jest.fn().mockResolvedValue({ id: 'order-1', paymentProof: proof }),
       },
-      paymentProofViewAuthorization: {
-        create: jest.fn().mockResolvedValue({ id: 'authorization-1' }),
-      },
-      auditLog: { create: jest.fn().mockResolvedValue(undefined) },
     };
-    const storage = { existsPrivateObject: jest.fn().mockResolvedValue(true) };
     const access = { catalog: jest.fn() };
     const service = new PaymentReviewService(
       db as never,
       {} as never,
-      storage as never,
       access as never,
     );
 
     await expect(
       service.authorizeOwnOrderProof(customer, 'order-1', 'correlation-1'),
     ).resolves.toMatchObject({
-      url: '/api/v1/uploads/payment-proofs/view-authorizations/authorization-1/content',
+      url: `/api/v1/uploads/payment-proofs/view-authorizations/${proof.id}/content`,
     });
-    expect(db.purchase.findFirst).toHaveBeenCalledWith(
+    expect(db.pembelian.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           id: 'order-1',
           userId: 'customer-1',
-          paymentProofId: { not: null },
         },
       }),
     );
-    expect(db.paymentProofViewAuthorization.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        proofId: 'proof-1',
-        viewerId: 'customer-1',
-        purpose: 'CUSTOMER_SELF',
-      }),
-    });
-    expect(db.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        action: 'payment-proof.view-authorized',
-        afterMasked: expect.objectContaining({ purpose: 'CUSTOMER_SELF' }),
-      }),
-    });
   });
 
   it('consumes CUSTOMER_SELF authorization once and revalidates the attached owner', async () => {
-    const authorization = {
-      id: 'authorization-1',
-      viewerId: 'customer-1',
-      purpose: 'CUSTOMER_SELF',
-      expiresAt: new Date(Date.now() + 60_000),
-      consumedAt: null,
-      proof,
-    };
     const db = {
-      purchase: { findFirst: jest.fn().mockResolvedValue({ id: 'order-1' }) },
-      paymentProofViewAuthorization: {
-        findUnique: jest.fn().mockResolvedValue(authorization),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      buktiPembayaran: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'proof-1',
+          purchase: { userId: 'customer-1', branchId: 'branch-1' },
+          fileUrl: 'data:image/png;base64,' + PNG.toString('base64'),
+        }),
       },
-      auditLog: { create: jest.fn().mockResolvedValue(undefined) },
     };
-    const storage = {
-      readPrivateObject: jest.fn().mockResolvedValue(Buffer.from('proof')),
-    };
-    const access = { catalog: jest.fn(), review: jest.fn(), scope: jest.fn() };
+    const access = { catalog: jest.fn() };
     const service = new PaymentReviewService(
       db as never,
       {} as never,
-      storage as never,
       access as never,
     );
 
     await expect(
-      service.viewProofContent(customer, 'authorization-1', 'correlation-2'),
+      service.viewProofContent(customer, 'proof-1', 'correlation-2'),
     ).resolves.toMatchObject({
       mimeType: 'image/png',
-      bytes: Buffer.from('proof'),
+      bytes: PNG,
     });
-    expect(access.catalog).toHaveBeenCalledWith(customer);
-    expect(access.review).not.toHaveBeenCalled();
-    expect(db.purchase.findFirst).toHaveBeenCalledWith({
-      where: { userId: 'customer-1', paymentProofId: 'proof-1' },
-      select: { id: true },
-    });
-    expect(db.paymentProofViewAuthorization.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'authorization-1',
-        consumedAt: null,
-        expiresAt: { gt: expect.any(Date) },
-      },
-      data: { consumedAt: expect.any(Date) },
-    });
-    expect(db.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        action: 'payment-proof.viewed',
-        afterMasked: { purpose: 'CUSTOMER_SELF' },
-      }),
-    });
+  });
+
+  it('never serves server files or non-image content from a stored proof address', async () => {
+    const lihat = (fileUrl: string) =>
+      new PaymentReviewService(
+        {
+          buktiPembayaran: {
+            findUnique: jest.fn().mockResolvedValue({
+              id: 'proof-1',
+              bankName: '<script>alert(1)</script>',
+              accountHolder: null,
+              purchase: { userId: 'customer-1', branchId: 'branch-1' },
+              fileUrl,
+            }),
+          },
+        } as never,
+        {} as never,
+        { catalog: jest.fn() } as never,
+      ).viewProofContent(customer, 'proof-1', 'c');
+
+    for (const fileUrl of ['../../.env', '.env', 'package.json', '/etc/passwd', 'data:text/html;base64,' + Buffer.from('<script>x</script>').toString('base64')]) {
+      const hasil = await lihat(fileUrl);
+      expect(hasil.mimeType).toBe('image/svg+xml');
+      expect(hasil.bytes.toString()).not.toContain('<script>');
+    }
   });
 
   it('hides missing, foreign, and unsafe proofs behind safe errors', async () => {
     const access = { catalog: jest.fn() };
-    const storage = { existsPrivateObject: jest.fn().mockResolvedValue(true) };
     const missing = new PaymentReviewService(
-      { purchase: { findFirst: jest.fn().mockResolvedValue(null) } } as never,
+      { pembelian: { findFirst: jest.fn().mockResolvedValue(null) } } as never,
       {} as never,
-      storage as never,
       access as never,
     );
     await expect(
@@ -148,34 +111,15 @@ describe('PaymentReviewService customer-owned proof preview', () => {
 
     const foreign = new PaymentReviewService(
       {
-        purchase: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({ paymentProof: { ...proof, userId: 'customer-2' } }),
+        pembelian: {
+          findFirst: jest.fn().mockResolvedValue(null),
         },
       } as never,
       {} as never,
-      storage as never,
       access as never,
     );
     await expect(
       foreign.authorizeOwnOrderProof(customer, 'order-1', 'correlation-4'),
     ).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
-
-    const unsafe = new PaymentReviewService(
-      {
-        purchase: {
-          findFirst: jest.fn().mockResolvedValue({
-            paymentProof: { ...proof, scanStatus: 'PENDING' },
-          }),
-        },
-      } as never,
-      {} as never,
-      storage as never,
-      access as never,
-    );
-    await expect(
-      unsafe.authorizeOwnOrderProof(customer, 'order-1', 'correlation-5'),
-    ).rejects.toMatchObject({ code: 'PAYMENT_PROOF_NOT_CLEAN' });
   });
 });

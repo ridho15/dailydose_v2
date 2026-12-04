@@ -1,9 +1,8 @@
 import './tailwind.css';
 import './globals.css';
-import './legacy-ui.css';
-import './legacy-compatibility.css';
 import { ApplicationShell } from './application-shell';
 import { SessionProvider } from './session-context';
+import { BahasaProvider } from './lib/bahasa';
 import { AppFeedbackProvider } from './components/app-feedback';
 import { AppLoadingProvider } from './components/app-loading';
 import { PublicExperience } from './components/public/public-experience';
@@ -21,10 +20,20 @@ const poppins = localFont({
   display: 'swap',
 });
 
+// Font editorial untuk landing page (konsep "Editorial Calm"). Variable font OFL,
+// bobot 100–1000 dalam satu berkas. `preload: false` agar halaman internal tidak
+// ikut mengunduhnya; browser hanya memuatnya saat ada teks yang memakai font ini.
+const dmSans = localFont({
+  src: [{ path: './fonts/dm-sans-variable.ttf', weight: '100 1000', style: 'normal' }],
+  variable: '--font-dm-sans',
+  display: 'swap',
+  preload: false,
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL('https://dailydosepilates.com'),
   title: {
-    default: 'Daily Dose Pilates — Move with intention',
+    default: 'Daily Dose Pilates · Studio Pilates Modern',
     template: '%s · Daily Dose Pilates',
   },
   description:
@@ -42,6 +51,17 @@ export const metadata: Metadata = {
     ],
     type: 'website',
   },
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+  },
   twitter: {
     card: 'summary_large_image',
     images: ['/images/public/daily-dose-social-preview.png'],
@@ -49,14 +69,20 @@ export const metadata: Metadata = {
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={poppins.variable} data-scroll-behavior="smooth">
+    <html
+      lang="id"
+      className={`${poppins.variable} ${dmSans.variable}`}
+      data-scroll-behavior="smooth"
+    >
       <body suppressHydrationWarning>
         <AppLoadingProvider>
           <AppFeedbackProvider>
             <SessionProvider>
-              <PublicExperience>
-                <ApplicationShell>{children}</ApplicationShell>
-              </PublicExperience>
+              <BahasaProvider>
+                <PublicExperience>
+                  <ApplicationShell>{children}</ApplicationShell>
+                </PublicExperience>
+              </BahasaProvider>
             </SessionProvider>
           </AppFeedbackProvider>
         </AppLoadingProvider>

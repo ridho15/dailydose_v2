@@ -1,4 +1,5 @@
 import {
+  HttpCode,
   Body,
   Controller,
   Get,
@@ -13,7 +14,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthGuard, type AuthenticatedRequest } from '../identity/auth.guard';
-import { ClassSlotService, type ClassSlotCancellationReason } from './class-slot.service';
+import { ClassSlotService, type ClassSlotCancellationReason } from './slot-kelas.service';
 
 @Controller('class-slots')
 @UseGuards(AuthGuard)
@@ -28,6 +29,7 @@ export class ClassSlotController {
     @Query('from') from?: string,
     @Query('until') until?: string,
     @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
     @Query('includeHistorical') includeHistorical?: string,
   ) {
     return this.slots.list(req.principal, {
@@ -36,7 +38,28 @@ export class ClassSlotController {
       from,
       until,
       cursor,
+      limit: limit ? Number(limit) : undefined,
       includeHistorical: includeHistorical === 'true',
+    });
+  }
+
+  @Get('riwayat')
+  riwayat(
+    @Req() req: AuthenticatedRequest,
+    @Query('branchId') branchId?: string,
+    @Query('from') from?: string,
+    @Query('until') until?: string,
+    @Query('status') status?: string,
+    @Query('tanpaPresensi') tanpaPresensi?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.slots.riwayat(req.principal, {
+      branchId,
+      from,
+      until,
+      status,
+      tanpaPresensi: tanpaPresensi === 'true',
+      limit: limit ? Number(limit) : undefined,
     });
   }
 
@@ -53,6 +76,8 @@ export class ClassSlotController {
       instructorUserId?: string;
       startAt: string;
       endAt: string;
+      capacity?: number;
+      bookingCutoffHours?: number | null;
     },
     @Res({ passthrough: true }) res: Response,
   ) {
@@ -67,7 +92,7 @@ export class ClassSlotController {
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string,
-    @Body() body: { instructorUserId: string; expectedVersion: number },
+    @Body() body: { instructorUserId: string; expectedVersion?: number },
     @Res({ passthrough: true }) res: Response,
   ) {
     return this.respond(
@@ -84,10 +109,14 @@ export class ClassSlotController {
     @Body()
     body: {
       classTypeId: string;
+      studioId?: string;
+      roomId?: string | null;
       instructorUserId?: string | null;
       startAt: string;
       endAt: string;
-      expectedVersion: number;
+      capacity?: number;
+      bookingCutoffHours?: number | null;
+      expectedVersion?: number;
       reason: string;
     },
     @Res({ passthrough: true }) res: Response,
@@ -126,12 +155,22 @@ export class ClassSlotController {
     );
   }
 
+  /** Super Owner: selesaikan kelas yang sudah lewat sejak tanggal tertentu (penyelesaian mundur). */
+  @Post('selesaikan-lampau')
+  @HttpCode(200)
+  selesaikanLampau(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: { sejak?: string; branchId?: string },
+  ) {
+    return this.slots.selesaikanLampau(req.principal, body ?? {});
+  }
+
   @Post(':id/complete')
   complete(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string,
-    @Body() body: { expectedVersion: number; controlHash: string; reason: string },
+    @Body() body: { expectedVersion?: number; controlHash?: string; reason?: string },
     @Res({ passthrough: true }) res: Response,
   ) {
     return this.respond(

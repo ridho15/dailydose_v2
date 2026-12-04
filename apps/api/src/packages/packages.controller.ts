@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -14,16 +15,24 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { SelfService } from '../identity/route-access';
+import { Roles } from '../identity/roles.decorator';
+import { RolesGuard } from '../identity/roles.guard';
 import { AuthGuard, type AuthenticatedRequest } from '../identity/auth.guard';
-import { CustomerOrderService } from './customer-order.service';
-import { PackageCatalogService } from './package-catalog.service';
-import { PaymentAccountService } from './payment-account.service';
-import { PaymentReviewService } from './payment-review.service';
-import { PaymentProofService } from './payment-proof.service';
+import { CustomerOrderService } from './pembelian-paket.service';
+import { PackageCatalogService } from './katalog-paket.service';
+import { PaymentAccountService } from './rekening-pembayaran.service';
+import { PaymentReviewService } from './verifikasi-pembayaran.service';
+import { PaymentProofService } from './bukti-pembayaran.service';
 import { VoucherService } from './voucher.service';
 import { PackagePromotionService } from './package-promotion.service';
+import { KoreksiPembelianService } from './koreksi-pembelian.service';
+import { MaksTemanMassalService } from './maks-teman-massal.service';
 import { ApiProblem } from '../identity/security';
 import { HttpStatus } from '@nestjs/common';
+/** Hasil `IdempotencyService.execute` berbentuk `{ status, body, replay }`; klien hanya butuh isinya. */
+const unwrap = <T>(result: T): T extends { body: infer B } ? B : T => ((result as any)?.body ?? result) as any;
+
 @Controller()
 @UseGuards(AuthGuard)
 export class PackagesController {
@@ -35,13 +44,41 @@ export class PackagesController {
     private readonly paymentProof: PaymentProofService,
     private readonly vouchers: VoucherService,
     private readonly promotions: PackagePromotionService,
+    private readonly koreksi: KoreksiPembelianService,
+    private readonly maksTemanMassal: MaksTemanMassalService,
   ) {}
+  /** Super Owner: keadaan pembelian sebelum dibatalkan/dipindahkan (dan riwayat koreksinya). */
+  @UseGuards(RolesGuard)
+  @Roles('SUPER_OWNER')
+  @Get('purchases/:id/koreksi') pratinjauKoreksi(@Req() r: AuthenticatedRequest, @Param('id') id: string) {
+    return this.koreksi.pratinjau(r.principal, id);
+  }
+  @UseGuards(RolesGuard)
+  @Roles('SUPER_OWNER')
+  @Post('purchases/:id/void') @HttpCode(200) batalkanPembelian(
+    @Req() r: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: { kodeAlasan?: string; alasan?: string; batalkanBooking?: boolean; sebagian?: boolean },
+  ) {
+    return this.koreksi.batalkan(r.principal, id, body ?? {});
+  }
+  @UseGuards(RolesGuard)
+  @Roles('SUPER_OWNER')
+  @Post('purchases/:id/transfer') @HttpCode(200) pindahkanPembelian(
+    @Req() r: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: { keUserId?: string; alasan?: string; batalkanBooking?: boolean; konfirmasiTerpakai?: boolean },
+  ) {
+    return this.koreksi.pindahkan(r.principal, id, body ?? {});
+  }
   @Get('vouchers') listVouchers(
     @Req() r: AuthenticatedRequest,
     @Query('q') q?: string,
     @Query('status') status?: string,
     @Query('branchId') branchId?: string,
     @Query('cursor') cursor?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
     @Query('limit') limit?: string,
     @Query('from') from?: string,
     @Query('until') until?: string,
@@ -52,6 +89,8 @@ export class PackagesController {
       status,
       branchId,
       cursor,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
       limit,
       from,
       until,
@@ -61,20 +100,20 @@ export class PackagesController {
   @Get('vouchers/:id') getVoucher(@Req() r: AuthenticatedRequest, @Param('id') id: string) {
     return this.vouchers.detail(r.principal, id);
   }
-  @Post('vouchers') createVoucher(
+  @Post('vouchers') async createVoucher(
     @Req() r: AuthenticatedRequest,
     @Headers('idempotency-key') key: string,
     @Body() body: any,
   ) {
-    return this.vouchers.create(r.principal, body, key, r.correlationId ?? 'unknown');
+    return unwrap(await this.vouchers.create(r.principal, body, key, r.correlationId ?? 'unknown'));
   }
-  @Patch('vouchers/:id') updateVoucher(
+  @Patch('vouchers/:id') async updateVoucher(
     @Req() r: AuthenticatedRequest,
     @Headers('idempotency-key') key: string,
     @Param('id') id: string,
     @Body() body: any,
   ) {
-    return this.vouchers.update(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    return unwrap(await this.vouchers.update(r.principal, id, body, key, r.correlationId ?? 'unknown'));
   }
   @Get('vouchers/:id/redemptions') voucherRedemptions(
     @Req() r: AuthenticatedRequest,
@@ -84,7 +123,7 @@ export class PackagesController {
   ) {
     return this.vouchers.redemptions(r.principal, id, cursor, limit);
   }
-  @Post('vouchers/:id/:action') transitionVoucher(
+  @Post('vouchers/:id/:action') async transitionVoucher(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
     @Param('action') action: 'activate' | 'pause' | 'archive',
@@ -94,15 +133,11 @@ export class PackagesController {
     const statuses = { activate: 'ACTIVE', pause: 'PAUSED', archive: 'ARCHIVED' } as const;
     const status = statuses[action];
     if (!status) throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    return this.vouchers.transition(
-      r.principal,
-      id,
-      status,
-      body,
-      key,
-      r.correlationId ?? 'unknown',
+    return unwrap(
+      await this.vouchers.transition(r.principal, id, status, body, key, r.correlationId ?? 'unknown'),
     );
   }
+  @SelfService()
   @Post('checkout/voucher-preview') previewVoucher(
     @Req() r: AuthenticatedRequest,
     @Body() body: { packageId: string; branchId: string; classTypeId: string; code: string },
@@ -115,6 +150,7 @@ export class PackagesController {
     @Query('classTypeId') classTypeId?: string,
     @Query('status') status?: string,
     @Query('effectiveState') effectiveState?: string,
+    @Query('shareable') shareable?: string,
     @Query('q') q?: string,
     @Query('from') from?: string,
     @Query('until') until?: string,
@@ -127,6 +163,7 @@ export class PackagesController {
       classTypeId,
       status,
       effectiveState,
+      shareable,
       q,
       from,
       until,
@@ -134,6 +171,24 @@ export class PackagesController {
       limit,
       includeHistorical: includeHistorical === 'true',
     });
+  }
+  /** Semua paket yang cocok dengan filter Kelola Paket, untuk edit massal "Maksimal teman per kelas". */
+  @Get('package-bulk/max-friends/candidates') maksTemanKandidat(
+    @Req() r: AuthenticatedRequest,
+    @Query('branchId') branchId?: string,
+    @Query('classTypeId') classTypeId?: string,
+    @Query('effectiveState') effectiveState?: string,
+    @Query('shareable') shareable?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.maksTemanMassal.kandidat(r.principal, { branchId, classTypeId, effectiveState, shareable, q });
+  }
+  /** Simpan "Maksimal teman per kelas" untuk banyak paket sekaligus (satu transaksi). */
+  @Post('package-bulk/max-friends') @HttpCode(200) simpanMaksTemanMassal(
+    @Req() r: AuthenticatedRequest,
+    @Body() b: { packageIds?: unknown; maksTeman?: unknown; reason?: unknown },
+  ) {
+    return this.maksTemanMassal.simpan(r.principal, b ?? {});
   }
   @Get('packages/:id') packageDetail(@Req() r: AuthenticatedRequest, @Param('id') id: string) {
     return this.promotions.packageDetail(r.principal, id);
@@ -147,33 +202,42 @@ export class PackagesController {
   ) {
     return this.promotions.list(r.principal, id, cursor, limit);
   }
-  @Post('packages/:id/promotions') createPackagePromotion(
+  @Post('packages/:id/promotions') async createPackagePromotion(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string,
     @Body() body: any,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.promotions.create(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    const result = await this.promotions.create(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    response.status(result.status);
+    response.setHeader('Idempotency-Replayed', String(result.replay));
+    return result.body;
   }
-  @Patch('package-promotions/:id') updatePackagePromotion(
+  @Patch('package-promotions/:id') async updatePackagePromotion(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string,
     @Body() body: any,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.promotions.update(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    const result = await this.promotions.update(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    response.status(result.status);
+    response.setHeader('Idempotency-Replayed', String(result.replay));
+    return result.body;
   }
-  @Post('package-promotions/:id/:action') transitionPackagePromotion(
+  @Post('package-promotions/:id/:action') @HttpCode(200) async transitionPackagePromotion(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
     @Param('action') action: 'activate' | 'pause' | 'archive',
     @Headers('idempotency-key') key: string,
     @Body() body: { expectedVersion: number; reason: string },
+    @Res({ passthrough: true }) response: Response,
   ) {
     const statuses = { activate: 'ACTIVE', pause: 'PAUSED', archive: 'ARCHIVED' } as const;
     const status = statuses[action];
     if (!status) throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    return this.promotions.transition(
+    const result = await this.promotions.transition(
       r.principal,
       id,
       status,
@@ -181,6 +245,9 @@ export class PackagesController {
       key,
       r.correlationId ?? 'unknown',
     );
+    response.status(result.status);
+    response.setHeader('Idempotency-Replayed', String(result.replay));
+    return result.body;
   }
   @Get('package-promotions/:id/orders') packagePromotionOrders(
     @Req() r: AuthenticatedRequest,
@@ -190,30 +257,33 @@ export class PackagesController {
   ) {
     return this.promotions.orders(r.principal, id, cursor, limit);
   }
-  @Post('packages') create(
+  @Post('packages') async create(
     @Req() r: AuthenticatedRequest,
     @Headers('idempotency-key') key: string,
     @Body() b: any,
   ) {
-    return this.catalog.create(r.principal, b, key, r.correlationId ?? 'unknown');
+    const result = await this.catalog.create(r.principal, b, key, r.correlationId ?? 'unknown');
+    return (result as any).body ?? result;
   }
-  @Patch('packages/:id') updatePackage(
+  @Patch('packages/:id') async updatePackage(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string,
     @Body() body: any,
   ) {
-    return this.catalog.update(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    const result = await this.catalog.update(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    return (result as any).body ?? result;
   }
-  @Post('packages/:id/revisions') createPackageRevision(
+  @Post('packages/:id/revisions') async createPackageRevision(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string,
     @Body() body: any,
   ) {
-    return this.catalog.revise(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    const result = await this.catalog.revise(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    return (result as any).body ?? result;
   }
-  @Put('packages/:id/scopes') replacePackageScopes(
+  @Put('packages/:id/scopes') async replacePackageScopes(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string,
@@ -225,9 +295,10 @@ export class PackagesController {
       reason: string;
     },
   ) {
-    return this.catalog.replaceScopes(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    const result = await this.catalog.replaceScopes(r.principal, id, body, key, r.correlationId ?? 'unknown');
+    return (result as any).body ?? result;
   }
-  @Post('packages/:id/:action') transitionPackage(
+  @Post('packages/:id/:action') async transitionPackage(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
     @Param('action') action: 'deactivate' | 'reactivate',
@@ -237,7 +308,7 @@ export class PackagesController {
     const statuses = { deactivate: 'INACTIVE', reactivate: 'ACTIVE' } as const;
     const status = statuses[action];
     if (!status) throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    return this.catalog.transition(
+    const result = await this.catalog.transition(
       r.principal,
       id,
       status,
@@ -245,6 +316,7 @@ export class PackagesController {
       key,
       r.correlationId ?? 'unknown',
     );
+    return (result as any).body ?? result;
   }
   @Get('payment-accounts') paymentAccounts(
     @Req() r: AuthenticatedRequest,
@@ -263,6 +335,13 @@ export class PackagesController {
     @Body() body: any,
   ) {
     return this.paymentAccountsService.create(r.principal, body, r.correlationId ?? 'unknown');
+  }
+  @Patch('payment-accounts/:id') updatePaymentAccount(
+    @Req() r: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: any,
+  ) {
+    return this.paymentAccountsService.update(r.principal, id, body, r.correlationId ?? 'unknown');
   }
   @Post('payment-accounts/:id/deactivate') @HttpCode(200) deactivatePaymentAccount(
     @Req() r: AuthenticatedRequest,
@@ -294,6 +373,7 @@ export class PackagesController {
       r.correlationId ?? 'unknown',
     );
   }
+  @SelfService()
   @Get('checkout/options') checkout(
     @Req() r: AuthenticatedRequest,
     @Query('packageId') packageId: string,
@@ -301,6 +381,7 @@ export class PackagesController {
   ) {
     return this.customerOrders.checkoutOptions(r.principal, packageId, branchId);
   }
+  @SelfService()
   @Post('orders') async createOrder(
     @Req() r: AuthenticatedRequest,
     @Headers('idempotency-key') key: string,
@@ -317,6 +398,7 @@ export class PackagesController {
     response.setHeader('Idempotency-Replayed', String(result.replay));
     return result.body;
   }
+  @SelfService()
   @Get('orders') orders(
     @Req() r: AuthenticatedRequest,
     @Query('status') status?: string,
@@ -337,9 +419,11 @@ export class PackagesController {
       includeHistorical: includeHistorical === 'true',
     });
   }
+  @SelfService()
   @Get('orders/:id') order(@Req() r: AuthenticatedRequest, @Param('id') id: string) {
     return this.customerOrders.orderDetail(r.principal, id);
   }
+  @SelfService()
   @Post('orders/:id/payment-proof') @HttpCode(200) attachOrderProof(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
@@ -368,6 +452,7 @@ export class PackagesController {
   ) {
     return this.paymentProof.uploadContent(r.principal, id, body);
   }
+  @SelfService()
   @Post('uploads/payment-proofs/:id/finalize') @HttpCode(202) finalize(
     @Req() r: AuthenticatedRequest,
     @Param('id') id: string,
@@ -381,11 +466,22 @@ export class PackagesController {
   ) {
     return this.paymentProof.status(r.principal, id);
   }
+  /** Penjualan di meja: paket aktif member yang bisa diperpanjang (paket perpanjangan masa aktif). */
+  @Get('purchases/extension-targets') extensionTargets(
+    @Req() r: AuthenticatedRequest,
+    @Query('customerUserId') customerUserId?: string,
+    @Query('branchId') branchId?: string,
+    @Query('packageId') packageId?: string,
+  ) {
+    return this.customerOrders.extensionTargets(r.principal, { customerUserId, branchId, packageId });
+  }
   @Get('purchases') listPurchases(
     @Req() r: AuthenticatedRequest,
     @Query('branchId') branchId?: string,
     @Query('status') status?: string,
     @Query('cursor') cursor?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
     @Query('limit') limit?: string,
     @Query('q') q?: string,
     @Query('from') from?: string,
@@ -397,6 +493,8 @@ export class PackagesController {
       branchId,
       status,
       cursor,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
       limit,
       q,
       from,
@@ -412,6 +510,38 @@ export class PackagesController {
   ) {
     return this.paymentReview.get(r.principal, id, usageCursor);
   }
+  @Post('purchases/expire-stale') async expireStalePurchases(
+    @Req() r: AuthenticatedRequest,
+    @Query('olderThanHours') olderThanHours?: string,
+  ) {
+    // Angka dikirim apa adanya (NaN bila bukan bilangan) supaya service yang menolak nilai tidak sah.
+    const hours = olderThanHours === undefined || olderThanHours === '' ? 24 : Number(olderThanHours);
+    return this.customerOrders.expireStaleOrders(r.principal, hours);
+  }
+  // Penjualan manual di meja (staf mencatat atas nama pelanggan; disetujui penyetuju lain).
+  @Post('purchases/assisted/price-preview') @HttpCode(200) previewAssistedSalePrice(
+    @Req() r: AuthenticatedRequest,
+    @Body() b: { branchId?: string; packageId?: string; voucherCode?: string; paymentMethod?: string },
+  ) {
+    return this.customerOrders.previewAssistedSalePrice(r.principal, b ?? {});
+  }
+  @Post('purchases/assisted') async recordAssistedSale(
+    @Req() r: AuthenticatedRequest,
+    @Headers('idempotency-key') key: string,
+    @Body() b: any,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.customerOrders.recordAssistedSale(
+      r.principal,
+      b,
+      key,
+      r.correlationId ?? 'unknown',
+    );
+    response.status(result.status);
+    response.setHeader('Idempotency-Replayed', String(result.replay));
+    return result.body;
+  }
+  @SelfService()
   @Post('purchases') async submit(
     @Req() r: AuthenticatedRequest,
     @Headers('idempotency-key') key: string,
@@ -454,6 +584,9 @@ export class PackagesController {
     response.setHeader('Content-Type', result.mimeType);
     response.setHeader('Cache-Control', 'private, no-store');
     response.setHeader('Content-Disposition', 'inline');
+    // Gambar pengganti SVG tidak boleh menjalankan skrip bila dibuka langsung di tab.
+    if (result.mimeType === 'image/svg+xml')
+      response.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.send(result.bytes);

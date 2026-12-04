@@ -5,87 +5,102 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowRight,
-  Building2,
-  CalendarClock,
+  CheckCircle2,
+  Clock,
   RefreshCw,
-  Sparkles,
+  TrendingUp,
 } from 'lucide-react';
-import { canReadPage, frontendPages } from './frontend-pages';
+import { shortcutPagesFor } from '@/lib/frontend-pages';
+import { isFrontDeskOnlySession, isInstructorOnlySession } from '@/lib/session-audience';
 import { useSessionContext } from './session-context';
 import { Feedback } from './ui';
-import { Button } from './components/actions';
-import { Badge, Panel, StatCard } from './components/admin/admin-ui';
-import { DateInput, SearchSelect } from './components/forms';
+import { Button, ButtonLink } from './components/actions';
+import { AdminPageHeader } from './components/admin/admin-page-header';
+import { Badge, DataTable, Panel, StatCard } from './components/admin/admin-ui';
+import { DateInput } from './components/forms';
 import {
   browserDashboardClient,
   type DashboardClient,
   type DashboardOverview,
-} from './dashboard-client';
+} from '@/api-clients/dashboard-client';
+import { formatRupiah } from './lib/formatters';
+import { metricLabel } from './lib/audit-labels';
+import { iconForPage } from './lib/page-icons';
+import { timezoneLabel } from './classes/class-slot-presenters';
+import { FrontDeskTodayView } from './workspace/front-desk-today-view';
+import { InstructorTodayView } from './workspace/instructor-today-view';
+import type { ClassSlotClient } from '@/api-clients/class-slot-client';
+import type { BookingClient } from '@/api-clients/booking-client';
+import type { AvailabilityClient } from '@/api-clients/availability-client';
+import { EmptyWeeksNotice } from './workspace/empty-weeks-notice';
+import { OwnerExceptionsPanel } from './workspace/owner-exceptions-panel';
+import { OwnerHome } from './workspace/owner-home';
+import { ActionInbox } from './workspace/action-inbox';
+import type { WorkQueueClient } from '@/api-clients/work-queue-client';
+import type { OwnerReportClient } from '@/api-clients/owner-report-client';
+import { bahasaAktif, localeIntl, useBahasa } from './lib/bahasa';
 
-const rupiah = new Intl.NumberFormat('id-ID', {
-  style: 'currency',
-  currency: 'IDR',
-  maximumFractionDigits: 0,
-});
 const number = new Intl.NumberFormat('id-ID');
+const compact = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
 const dateInput = (date: Date) => date.toISOString().slice(0, 10);
+/** Tanggal tren bisa berupa Date (klien ter-generate) atau string ISO; ditampilkan sebagai "14 Sep 2026". */
+const trendDate = (value: Date | string) => {
+  const iso = (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(localeIntl(bahasaAktif()), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+};
 const financialMetricKeys = new Set([
   'gross-sales',
   'revenue',
-  'projection',
   'instructor-realtime',
+  'gross-profit',
   'other-cost',
   'profit',
-  'correction',
+  'pending-payments',
   'finance-anomalies',
 ]);
 
-const jobStatusLabel: Record<string, string> = {
-  QUEUED: 'Menunggu',
-  RUNNING: 'Berjalan',
-  RETRYING: 'Mencoba kembali',
-  SUCCEEDED: 'Berhasil',
-  FAILED: 'Gagal',
-};
-
-const jobTypeLabel: Record<string, string> = {
-  H24_QUOTA_EVALUATION: 'Evaluasi kuota H-24',
-};
-
-const roleCopy = {
-  EXECUTIVE: {
-    eyebrow: 'Executive overview',
-    title: 'Kinerja lintas cabang dalam satu pandangan',
+const dashboardCopy = {
+  both: {
+    eyebrow: 'Ikhtisar Studio',
+    title: 'Keuangan dan operasional dalam satu pandangan',
     description:
-      'Pantau pertumbuhan, ranking cabang, risiko, anomali, dan keputusan penting tingkat perusahaan.',
+      'Pantau omzet, laba, booking, okupansi, risiko kelas, dan pekerjaan yang membutuhkan keputusan Anda.',
   },
-  OWNER: {
-    eyebrow: 'Owner oversight',
-    title: 'Kinerja cabang dalam satu pandangan',
-    description:
-      'Pantau performa cabang, pendapatan, okupansi, dan pekerjaan yang membutuhkan keputusan Anda.',
-  },
-  BRANCH_OPERATIONS: {
-    eyebrow: 'Branch command center',
-    title: 'Operasional cabang hari ini',
-    description: 'Prioritaskan kelas, booking, customer, dan antrean keputusan untuk cabang aktif.',
-  },
-  FINANCE: {
-    eyebrow: 'Finance overview',
+  finance: {
+    eyebrow: 'Ikhtisar Keuangan',
     title: 'Arus transaksi dan pekerjaan keuangan',
-    description: 'Pantau pembayaran, ledger, dan antrean finansial dari satu ruang kerja.',
+    description: 'Pantau pembayaran, saldo sesi, dan antrean finansial dari satu ruang kerja.',
   },
-  OPERATIONS: {
-    eyebrow: 'Operations control',
-    title: 'Kesehatan operasional dan recovery',
+  operations: {
+    eyebrow: 'Pusat Operasional Cabang',
+    title: 'Operasional cabang hari ini',
     description:
-      'Identifikasi job bermasalah, retry, dan kondisi sistem yang membutuhkan perhatian.',
+      'Prioritaskan kelas, booking, pelanggan, dan antrean keputusan untuk cabang aktif.',
   },
 } as const;
 
+/** Owner dan Super Owner memakai beranda keuangan bulanan (`OwnerHome`), bukan ringkasan ini. */
+function isOwnerSession(session: { roles: readonly string[] }) {
+  return session.roles.some((role) => role === 'SUPER_OWNER' || role === 'OWNER');
+}
+
+/** Ringkasan yang tampil bila server belum menjawab: keuangan untuk Finance/Owner/Super Owner, operasional untuk lainnya. */
+function fallbackViews(roles: readonly string[]) {
+  const finance = roles.some((role) => ['SUPER_OWNER', 'OWNER', 'FINANCE'].includes(role));
+  const operations =
+    roles.some((role) => ['SUPER_OWNER', 'OWNER', 'ADMIN', 'MANAGER'].includes(role)) || !finance;
+  return { finance, operations };
+}
+
 function TrendChart({ points, finance }: { points: DashboardOverview['trend']; finance: boolean }) {
+  const { t } = useBahasa();
   if (points.length < 2)
-    return <p className="py-12 text-center text-sm text-dd-muted">Belum cukup data untuk tren.</p>;
+    return <p className="py-12 text-center text-sm text-dd-muted">{t('Belum cukup data untuk tren.')}</p>;
   const values = points.map((point) => (finance ? point.revenue : point.bookings));
   const profitValues = finance ? points.map((point) => point.profit) : [];
   const minimum = Math.min(...values, ...profitValues, 0);
@@ -98,66 +113,117 @@ function TrendChart({ points, finance }: { points: DashboardOverview['trend']; f
   const profitPolyline = profitValues
     .map((value, index) => `${(index / (profitValues.length - 1)) * 100},${y(value)}`)
     .join(' ');
+  const format = (value: number) =>
+    finance ? `Rp ${compact.format(value)}` : number.format(value);
+  const formatExact = (value: number) => (finance ? formatRupiah(value) : number.format(value));
+  const step = 100 / (points.length - 1);
   return (
     <figure className="mt-5">
-      <svg
-        role="img"
-        aria-labelledby="dashboard-trend-title dashboard-trend-description"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        className="h-52 w-full overflow-visible"
-      >
-        <title id="dashboard-trend-title">Tren {finance ? 'pendapatan' : 'booking'}</title>
-        <desc id="dashboard-trend-description">
-          {values.map((value, index) => `${points[index]!.date}: ${value}`).join(', ')}
-        </desc>
-        {[16, 41, 66, 91].map((y) => (
-          <line
-            key={y}
-            x1="0"
-            y1={y}
-            x2="100"
-            y2={y}
-            stroke="currentColor"
-            className="text-dd-line"
-            strokeWidth="0.4"
-          />
-        ))}
-        <polyline
-          points={polyline}
-          fill="none"
-          stroke="currentColor"
-          className="text-dd-forest"
-          strokeWidth="2"
-          vectorEffect="non-scaling-stroke"
-        />
-        {finance && (
+      <div className="flex gap-3">
+        <div
+          className="flex h-56 shrink-0 flex-col justify-between py-3 text-right text-[11px] font-medium text-dd-muted"
+          aria-hidden="true"
+        >
+          <span>{format(maximum)}</span>
+          <span>{format(minimum + span / 2)}</span>
+          <span>{format(minimum)}</span>
+        </div>
+        <svg
+          role="img"
+          aria-labelledby="dashboard-trend-title dashboard-trend-description"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="h-56 min-w-0 flex-1 overflow-visible"
+        >
+          <title id="dashboard-trend-title">{finance ? t('Tren pendapatan') : t('Tren booking')}</title>
+          <desc id="dashboard-trend-description">
+            {values.map((value, index) => `${trendDate(points[index]!.date)}: ${value}`).join(', ')}
+          </desc>
+          {[16, 41, 66, 91].map((gridY) => (
+            <line
+              key={gridY}
+              x1="0"
+              y1={gridY}
+              x2="100"
+              y2={gridY}
+              stroke="currentColor"
+              className="text-dd-line/70"
+              strokeWidth="0.5"
+              strokeDasharray="2 2"
+            />
+          ))}
           <polyline
-            points={profitPolyline}
+            points={polyline}
             fill="none"
             stroke="currentColor"
-            className="text-dd-brass"
-            strokeWidth="2"
-            strokeDasharray="4 3"
+            className="text-dd-forest drop-shadow-sm"
+            strokeWidth="2.5"
             vectorEffect="non-scaling-stroke"
           />
-        )}
-      </svg>
+          {finance && (
+            <polyline
+              points={profitPolyline}
+              fill="none"
+              stroke="currentColor"
+              className="text-dd-brass"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
+          {/* Area sentuh per titik: tooltip bawaan menampilkan tanggal dan nilai. */}
+          {points.map((point, index) => (
+            <rect
+              key={trendDate(point.date)}
+              x={Math.max(0, index * step - step / 2)}
+              y="0"
+              width={step}
+              height="100"
+              fill="transparent"
+            >
+              <title>
+                {`${trendDate(point.date)}: ${formatExact(values[index]!)}${
+                  finance ? ` · ${t('profit {nilai}', { nilai: formatExact(profitValues[index]!) })}` : ''
+                }`}
+              </title>
+            </rect>
+          ))}
+        </svg>
+      </div>
       {finance && (
-        <div className="mt-2 flex gap-4 text-xs text-dd-muted">
-          <span>— Omzet</span>
-          <span className="text-dd-brass">-- Profit</span>
+        <div className="mt-3 flex items-center gap-6 border-t border-dd-line/60 pt-3 text-xs font-semibold text-dd-muted">
+          <span className="flex items-center gap-1.5 text-dd-forest">
+            <span className="size-2.5 rounded-full bg-dd-forest" /> {t('Omzet Bruto')}
+          </span>
+          <span className="flex items-center gap-1.5 text-dd-brass">
+            <span className="size-2.5 rounded-full bg-dd-brass" /> {t('Profit Operasional')}
+          </span>
         </div>
       )}
-      <figcaption className="mt-2 flex justify-between text-xs text-dd-muted">
-        <span>{String(points[0]!.date).slice(0, 10)}</span>
-        <span>{String(points.at(-1)!.date).slice(0, 10)}</span>
+      <figcaption className="mt-2 flex justify-between text-[11px] font-medium text-dd-muted">
+        <span>{trendDate(points[0]!.date)}</span>
+        <span>{trendDate(points.at(-1)!.date)}</span>
       </figcaption>
     </figure>
   );
 }
 
-export function Dashboard({ client = browserDashboardClient }: { client?: DashboardClient }) {
+export function Dashboard({
+  client = browserDashboardClient,
+  slotClient,
+  bookingClient,
+  availabilityClient,
+  ownerReportClient,
+  queueClient,
+}: {
+  client?: DashboardClient;
+  ownerReportClient?: OwnerReportClient;
+  queueClient?: WorkQueueClient;
+  slotClient?: ClassSlotClient;
+  bookingClient?: BookingClient;
+  availabilityClient?: AvailabilityClient;
+} = {}) {
+  const { t, bahasa } = useBahasa();
   const context = useSessionContext();
   const session = context?.session;
   const [overview, setOverview] = useState<DashboardOverview>();
@@ -165,283 +231,237 @@ export function Dashboard({ client = browserDashboardClient }: { client?: Dashbo
   const [failure, setFailure] = useState(false);
   const [until, setUntil] = useState(() => dateInput(new Date()));
   const [from, setFrom] = useState(() => dateInput(new Date(Date.now() - 29 * 86_400_000)));
-  const [dashboardBranchId, setDashboardBranchId] = useState('');
-  const pages = useMemo(
-    () =>
-      session
-        ? frontendPages
-            .filter((page) => page.href !== '/workspace' && canReadPage(session.capabilities, page))
-            .sort((left, right) => left.priority - right.priority)
-        : [],
-    [session],
-  );
+  // Cakupan cabang mengikuti pemilih "Cabang aktif" di topbar (satu-satunya pemilih cabang).
   const activeBranch = context?.activeBranch;
+  const branchId = context?.activeBranchId ?? '';
+  const shortcuts = useMemo(() => (session ? shortcutPagesFor(session) : []), [session]);
+  const canManageClasses = Boolean(
+    typeof context?.hasCapability === 'function'
+      ? context.hasCapability('class-slot:manage')
+      : session?.capabilities?.includes('class-slot:manage') || session?.roles?.includes('SUPER_OWNER'),
+  );
 
   const load = useCallback(async () => {
     if (!session) return;
+    // Beranda instruktur tidak memakai ringkasan ini dan API menjawab 403 untuk perannya.
+    if (isInstructorOnlySession(session) || isOwnerSession(session) || isFrontDeskOnlySession(session)) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setFailure(false);
     try {
-      setOverview(await client.overview({ branchId: dashboardBranchId || undefined, from, until }));
+      setOverview(await client.overview({ branchId: branchId || undefined, from, until }));
     } catch {
       setFailure(true);
     } finally {
       setLoading(false);
     }
-  }, [client, dashboardBranchId, from, session, until]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branchId, client, from, session?.id, until]);
 
   useEffect(() => {
     void load();
   }, [load]);
   if (!session) return null;
-  const focus =
-    overview?.roleFocus ??
-    (session.roles.includes('SUPER_OWNER') || session.roles.includes('OWNER')
-      ? session.roles.includes('SUPER_OWNER')
-        ? 'EXECUTIVE'
-        : 'OWNER'
-      : session.roles.includes('FINANCE')
-        ? 'FINANCE'
-        : session.roles.includes('OPS')
-          ? 'OPERATIONS'
-          : 'BRANCH_OPERATIONS');
-  const copy = roleCopy[focus];
+  if (isInstructorOnlySession(session)) {
+    return (
+      <InstructorTodayView
+        client={slotClient}
+        bookingClient={bookingClient}
+        availabilityClient={availabilityClient}
+      />
+    );
+  }
+  // Owner dan Super Owner: keputusan lebih dulu, lalu omzet, payroll, pengeluaran, dan laba bulan ini.
+  if (isOwnerSession(session)) {
+    return <OwnerHome ownerReportClient={ownerReportClient} slotClient={slotClient} />;
+  }
+  if (isFrontDeskOnlySession(session)) {
+    return (
+      <FrontDeskTodayView
+        client={slotClient}
+        bookingClient={bookingClient}
+      />
+    );
+  }
+  const views = overview?.views ?? fallbackViews(session.roles);
+  const copy = dashboardCopy[views.finance && views.operations ? 'both' : views.finance ? 'finance' : 'operations'];
+  const queueCounts = Object.fromEntries(
+    (overview?.queues ?? []).map((item) => [item.key, item.count]),
+  );
+  const showRisk = Boolean(overview?.sections.risk);
+  const canReadOwnerReport = Boolean(
+    typeof context?.hasCapability === 'function'
+      ? context.hasCapability('dashboard:read')
+      : session.capabilities?.includes('dashboard:read'),
+  );
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-5 border-b border-dd-line pb-7 xl:flex-row xl:items-end xl:justify-between">
-        <div className="max-w-3xl">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="grid size-8 place-items-center rounded-full bg-dd-brass-soft text-dd-brass">
-              <Sparkles className="size-4" />
-            </span>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-dd-forest">
-              {copy.eyebrow}
-            </p>
+    <div className="space-y-8 font-sans text-dd-ink">
+      {/* ========================================================================= */}
+      {/* ZONE 1: EXECUTIVE CONTEXT & HEADER                                       */}
+      {/* ========================================================================= */}
+      <AdminPageHeader
+        eyebrow={t(copy.eyebrow)}
+        title={t('Selamat datang, {nama}', { nama: session.displayName })}
+        description={
+          <>
+            <strong className="font-semibold text-dd-ink">{t(copy.title)}.</strong> {t(copy.description)}
+          </>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge tone={activeBranch ? 'success' : 'neutral'}>
+              {activeBranch ? t('Cabang: {nama}', { nama: activeBranch.name }) : t('Semua Cabang')}
+            </Badge>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void load()}
+              disabled={loading}
+              leadingIcon={
+                <RefreshCw
+                  className={`size-3.5 ${loading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+              }
+            >
+              {t('Segarkan data')}
+            </Button>
           </div>
-          <h1 className="text-3xl font-semibold tracking-[-0.035em] text-dd-ink sm:text-4xl">
-            Selamat datang, {session.displayName}
-          </h1>
-          <p className="mt-3 max-w-2xl text-base leading-7 text-dd-muted">
-            <strong className="font-semibold text-dd-ink">{copy.title}.</strong> {copy.description}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-2 rounded-dd-lg border border-dd-line bg-dd-surface p-3 shadow-sm">
-          <SearchSelect
-            label="Studio/Cabang"
-            value={dashboardBranchId}
-            compact
-            wrapperClassName="min-w-52"
-            placeholder="Semua Studio/Cabang yang diizinkan"
-            searchPlaceholder="Cari Studio/Cabang…"
-            clearable
-            options={session.branches.map((branch) => ({
-              id: branch.id,
-              label: branch.name,
-              description: branch.code,
-            }))}
-            onChange={setDashboardBranchId}
-          />
-          <DateInput
-            label="Dari"
-            value={from}
-            max={until}
-            compact
-            onChange={(event) => setFrom(event.target.value)}
-            wrapperClassName="min-w-36"
-          />
-          <DateInput
-            label="Sampai"
-            value={until}
-            min={from}
-            compact
-            onChange={(event) => setUntil(event.target.value)}
-            wrapperClassName="min-w-36"
-          />
-          <Button
-            variant="secondary"
-            onClick={() => void load()}
-            disabled={loading}
-            leadingIcon={
-              <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            }
-          >
-            Refresh
-          </Button>
-        </div>
-      </header>
+        }
+      />
 
-      {!activeBranch &&
-        session.branches.length > 0 &&
-        !session.roles.includes('SUPER_OWNER') &&
-        !session.roles.includes('FINANCE') &&
-        !session.roles.includes('OPS') && (
-          <Feedback kind="warning">
-            Pilih cabang aktif di bagian atas sebelum membuka atau menjalankan pekerjaan yang
-            memiliki scope cabang.
-          </Feedback>
-        )}
-      {failure && (
-        <Feedback kind="error">
-          Ringkasan bisnis belum dapat dimuat. Gunakan pintasan area kerja atau coba refresh.
-        </Feedback>
-      )}
-      {activeBranch && (
-        <div className="flex flex-wrap items-center gap-3 rounded-dd-lg border border-emerald-200 bg-dd-success-soft px-4 py-3 text-sm text-dd-success">
-          <Building2 className="size-4" />
-          <strong>Cabang operasional: {activeBranch.name}</strong>
-          <span className="text-dd-success/70">
-            {activeBranch.code} · {activeBranch.timezone}
-          </span>
-        </div>
-      )}
-
-      {overview && (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-dd-muted">
-          <span>
-            Scope:{' '}
-            <strong className="text-dd-ink">
-              {session.branches.find((branch) => branch.id === dashboardBranchId)?.name ??
-                'Semua Studio/Cabang yang diizinkan'}
-            </strong>
-          </span>
-          <time dateTime={String(overview.generatedAt)}>
-            Diperbarui{' '}
-            {new Date(overview.generatedAt).toLocaleString('id-ID', {
+      {/* Satu baris cakupan: cabang, periode, dan kesegaran data */}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-dd-lg border border-dd-line/70 bg-white/70 px-4 py-2.5 text-xs font-medium text-dd-muted">
+        <span>
+          {activeBranch ? (
+            <>
+              <strong className="text-dd-ink">{t('Cabang operasional: {nama}', { nama: activeBranch.name })}</strong> (
+              {timezoneLabel(activeBranch.timezone)})
+            </>
+          ) : (
+            <strong className="text-dd-ink">{t('Mode Lintas Cabang (Semua Cabang yang Diizinkan)')}</strong>
+          )}
+        </span>
+        {overview && (
+          <time dateTime={String(overview.generatedAt)} className="flex items-center gap-1.5">
+            <Clock className="size-3.5" aria-hidden="true" />
+            {t('Diperbarui')}{' '}
+            {new Date(overview.generatedAt).toLocaleString(localeIntl(bahasa), {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            })}
+            {' · '}
+            {t('Sumber s.d.')}{' '}
+            {new Date(overview.financial.sourceCutoffAt).toLocaleString(localeIntl(bahasa), {
               dateStyle: 'medium',
               timeStyle: 'short',
             })}
           </time>
-        </div>
+        )}
+      </div>
+
+      {/* Peringatan minggu kosong 4 minggu ke depan untuk owner / staf operasional */}
+      {activeBranch ? (
+        <EmptyWeeksNotice
+          branchId={activeBranch.id}
+          timezone={activeBranch.timezone}
+          client={slotClient}
+          canFill={canManageClasses}
+        />
+      ) : (
+        session.branches.length > 0 && (
+          <div className="space-y-4">
+            {session.branches.map((b) => (
+              <div key={b.id} className="space-y-1.5">
+                <span className="text-[13px] font-bold text-dd-muted">
+                  {t('Jadwal Cabang: {nama}', { nama: b.name })}
+                </span>
+                <EmptyWeeksNotice
+                  branchId={b.id}
+                  timezone={b.timezone}
+                  client={slotClient}
+                  canFill={canManageClasses}
+                />
+              </div>
+            ))}
+          </div>
+        )
       )}
 
-      {overview?.financial.completeness === 'INCOMPLETE' && (
-        <Feedback kind="warning">
-          Laporan keuangan belum lengkap ({overview.financial.anomalyCount} anomali). Angka ini
-          belum boleh digunakan untuk monthly close atau sign-off Finance.
+      {!activeBranch &&
+        session.branches.length > 0 &&
+        !session.roles.includes('SUPER_OWNER') &&
+        !session.roles.includes('FINANCE') && (
+          <Feedback kind="warning">
+            {t(
+              'Pilih cabang aktif di bagian atas sebelum membuka atau menjalankan pekerjaan yang memiliki cakupan cabang.',
+            )}
+          </Feedback>
+        )}
+      {failure && (
+        <Feedback kind="error">
+          {t('Ringkasan bisnis belum dapat dimuat. Gunakan pintasan di bawah atau coba segarkan.')}
         </Feedback>
       )}
-      {overview && (
-        <p className="text-xs text-dd-muted">
-          Cutoff sumber:{' '}
-          {new Date(overview.financial.sourceCutoffAt).toLocaleString('id-ID', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          })}
-        </p>
+      {overview?.financial.instructorFeeMissing && (
+        <Feedback kind="warning">
+          {t(
+            'Tarif honor instruktur belum diisi, sehingga biaya instruktur tampil Rp 0 dan laba sama dengan omzet.',
+          )}{' '}
+          {context?.hasCapability?.('master:manage') ? (
+            <Link href="/master?tab=fees" className="font-semibold text-dd-ink underline">
+              {t('Isi tarif honor')}
+            </Link>
+          ) : (
+            t('Minta Super Owner mengisinya di Data Master agar laba akurat.')
+          )}
+        </Feedback>
+      )}
+      {overview?.financial.completeness === 'INCOMPLETE' && (
+        <Feedback kind="warning">
+          {t(
+            'Laporan keuangan belum lengkap ({jumlah} anomali). Angka ini belum boleh digunakan sebagai acuan laporan atau sign-off Finance.',
+            { jumlah: overview.financial.anomalyCount },
+          )}
+        </Feedback>
       )}
 
-      <section aria-label="Indikator utama" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {(overview?.metrics ?? []).map((metric) => (
-          <StatCard
-            key={metric.key}
-            label={metric.label}
-            value={
-              overview?.financial.completeness === 'INCOMPLETE' &&
-              financialMetricKeys.has(metric.key)
-                ? 'Belum tersedia'
-                : metric.unit === 'IDR'
-                  ? rupiah.format(metric.value)
-                  : metric.unit === 'PERCENT'
-                    ? `${number.format(metric.value)}%`
-                    : number.format(metric.value)
-            }
-            change={metric.changePercent}
-            helper={
-              overview?.financial.completeness === 'INCOMPLETE' &&
-              financialMetricKeys.has(metric.key)
-                ? 'Konfigurasi atau sumber belum lengkap'
-                : metric.changePercent == null
-                  ? 'Periode terpilih'
-                  : 'dibanding periode sebelumnya'
-            }
-          />
-        ))}
-        {loading &&
-          !overview &&
-          Array.from({ length: 5 }, (_, index) => (
-            <div
-              key={index}
-              className="h-36 animate-pulse rounded-dd-lg border border-dd-line bg-white/70"
-            />
-          ))}
-      </section>
+      {/* ========================================================================= */}
+      {/* ZONE 2: ACTION CENTER (URGENT FIRST)                                     */}
+      {/* ========================================================================= */}
+      <ActionInbox branchId={branchId || undefined} queueClient={queueClient} />
 
-      {overview?.sections.trend && (
-        <Panel className="p-5 sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-dd-muted">
-            Tren periode
-          </p>
-          <h2 className="mt-1 text-xl font-semibold">
-            {focus === 'FINANCE' || focus === 'EXECUTIVE' || focus === 'OWNER'
-              ? 'Omzet dan profit operasional'
-              : 'Pergerakan booking'}
-          </h2>
-          <TrendChart
-            points={overview.trend}
-            finance={focus === 'FINANCE' || focus === 'EXECUTIVE' || focus === 'OWNER'}
-          />
-        </Panel>
-      )}
-
-      <div className={`grid gap-6 ${overview?.sections.risk ? 'xl:grid-cols-[1.6fr_1fr]' : ''}`}>
-        {overview?.sections.risk && (
-          <Panel className="p-5 sm:p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-dd-muted">
-                  Action queue
-                </p>
-                <h2 className="mt-1 text-xl font-semibold">Perlu perhatian Anda</h2>
-              </div>
-              <Badge tone="warning">
-                {overview?.queues.reduce((sum, item) => sum + item.count, 0) ?? 0} item
-              </Badge>
-            </div>
-            <div className="mt-5 divide-y divide-dd-line">
-              {overview?.queues.length ? (
-                overview.queues.map((item) => (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    className="group flex items-center gap-4 py-4 text-dd-ink no-underline"
-                  >
-                    <span className="grid size-10 place-items-center rounded-dd-md bg-dd-brass-soft font-bold text-dd-brass">
-                      {item.count}
-                    </span>
-                    <span className="font-semibold">{item.label}</span>
-                    <ArrowRight className="ml-auto size-4 text-dd-muted transition group-hover:translate-x-1 group-hover:text-dd-forest" />
-                  </Link>
-                ))
-              ) : (
-                <p className="py-10 text-center text-sm text-dd-muted">
-                  Tidak ada antrean yang membutuhkan tindakan.
-                </p>
-              )}
-            </div>
-          </Panel>
-        )}
-        <Panel className="p-5 sm:p-6">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-dd-muted">
-              H-24 risk watch
-            </p>
-            <h2 className="mt-1 text-xl font-semibold">Kelas berisiko</h2>
+      {overview && showRisk && (
+        <Panel className="p-6" aria-labelledby="dashboard-risk-title">
+          <div className="border-b border-dd-line/60 pb-4">
+            <span className="text-[13px] font-bold text-dd-forest">{t('Pantauan kuota')}</span>
+            <h2 id="dashboard-risk-title" className="mt-1 font-sans text-xl font-bold text-dd-ink">
+              {t('Kelas berisiko')}
+            </h2>
           </div>
-          <div className="mt-5 space-y-3">
-            {overview?.risks.length ? (
+          <div className="mt-4 space-y-3">
+            {overview.risks.length ? (
               overview.risks.map((item) => (
                 <Link
                   key={item.id}
                   href={item.href}
-                  className="flex gap-3 rounded-dd-md border border-dd-line bg-dd-surface-muted p-3 text-dd-ink no-underline"
+                  className="flex gap-3.5 rounded-dd-md border border-dd-line/80 bg-dd-surface-muted/30 p-3.5 text-dd-ink no-underline transition hover:border-dd-forest/60 hover:bg-white"
                 >
                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-dd-warning" />
-                  <span className="min-w-0">
-                    <strong className="block truncate text-sm">{item.className}</strong>
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate text-sm font-bold text-dd-ink">
+                      {item.className}
+                    </strong>
                     <span className="mt-1 block text-xs text-dd-muted">
-                      {item.bookedCount}/{item.minimumQuota} minimum ·{' '}
-                      {new Date(item.startAt).toLocaleString('id-ID', {
+                      {t('{terisi}/{minimum} kuota minimum', {
+                        terisi: item.bookedCount,
+                        minimum: item.minimumQuota,
+                      })}{' '}
+                      ·{' '}
+                      {new Date(item.startAt).toLocaleString(localeIntl(bahasa), {
                         dateStyle: 'medium',
                         timeStyle: 'short',
                       })}
@@ -450,135 +470,488 @@ export function Dashboard({ client = browserDashboardClient }: { client?: Dashbo
                 </Link>
               ))
             ) : (
-              <p className="py-10 text-center text-sm text-dd-muted">
-                Tidak ada kelas berisiko dalam 24 jam.
-              </p>
+              <div className="py-10 text-center text-sm text-dd-muted">
+                <CheckCircle2 className="mx-auto mb-2 size-8 text-dd-success/60" />
+                {t('Tidak ada kelas berisiko dalam 24 jam.')}
+              </div>
             )}
           </div>
         </Panel>
-      </div>
-
-      {overview?.branches.length ? (
-        <Panel className="overflow-hidden">
-          <div className="border-b border-dd-line p-5 sm:px-6">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-dd-muted">
-              Portfolio cabang
-            </p>
-            <h2 className="mt-1 text-xl font-semibold">Performa per cabang</h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-[720px]">
-              <thead>
-                <tr>
-                  <th>Cabang</th>
-                  <th>Omzet</th>
-                  <th>Projection</th>
-                  <th>Instruktur</th>
-                  <th>Pengeluaran</th>
-                  <th>Profit</th>
-                  <th>Booking</th>
-                  <th>Okupansi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.branches.map((branch) => (
-                  <tr key={branch.id}>
-                    <td>
-                      <strong>{branch.name}</strong>
-                      <span className="ml-2 text-xs text-dd-muted">{branch.code}</span>
-                    </td>
-                    <td>{rupiah.format(branch.revenueRp)}</td>
-                    <td>{rupiah.format(branch.projectionRp)}</td>
-                    <td>{rupiah.format(branch.instructorRealtimeRp)}</td>
-                    <td>{rupiah.format(branch.otherCostRp)}</td>
-                    <td>{rupiah.format(branch.profitRp)}</td>
-                    <td>{number.format(branch.bookings)}</td>
-                    <td>
-                      <div className="flex items-center gap-3">
-                        <div className="h-2 w-28 overflow-hidden rounded-full bg-stone-100">
-                          <span
-                            className="block h-full rounded-full bg-dd-forest"
-                            style={{ width: `${Math.min(100, branch.occupancyPercent)}%` }}
-                          />
-                        </div>
-                        <strong>{branch.occupancyPercent}%</strong>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-      ) : null}
-
-      {overview?.sections.jobHealth && (
-        <Panel className="overflow-hidden">
-          <div className="border-b border-dd-line p-5 sm:px-6">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-dd-muted">
-              Job health
-            </p>
-            <h2 className="mt-1 text-xl font-semibold">Aktivitas recovery terbaru</h2>
-          </div>
-          {overview.jobs.length ? (
-            <div className="divide-y divide-dd-line">
-              {overview.jobs.map((job) => (
-                <Link
-                  key={job.id}
-                  href={`/operations?job=${job.id}`}
-                  className="flex items-center gap-4 px-5 py-4 text-dd-ink no-underline hover:bg-dd-surface-muted sm:px-6"
-                >
-                  <Badge
-                    tone={
-                      job.status === 'FAILED'
-                        ? 'danger'
-                        : job.status === 'SUCCEEDED'
-                          ? 'success'
-                          : 'warning'
-                    }
-                  >
-                    {jobStatusLabel[job.status] ?? 'Status operasional'}
-                  </Badge>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                    {jobTypeLabel[job.type] ?? 'Proses operasional'}
-                  </span>
-                  <span className="text-xs text-dd-muted">
-                    Percobaan {job.attemptCount}/{job.maxAttempts}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <p className="p-10 text-center text-sm text-dd-muted">Belum ada job pada scope ini.</p>
-          )}
-        </Panel>
       )}
 
-      <section aria-labelledby="quick-work-title">
-        <div className="mb-4 flex items-end justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-dd-muted">Pintasan</p>
-            <h2 id="quick-work-title" className="mt-1 text-xl font-semibold">
-              Area kerja Anda
-            </h2>
-          </div>
-          <span className="text-sm text-dd-muted">{pages.length} area tersedia</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {pages.slice(0, 6).map((page) => (
-            <Link
-              href={page.href}
-              key={page.href}
-              className="group inline-flex min-h-10 items-center gap-2 rounded-dd-md border border-dd-line bg-dd-surface px-3 text-sm font-semibold text-dd-ink no-underline shadow-sm hover:border-dd-brass"
-            >
-              <CalendarClock className="size-4 text-dd-brass" />
-              <span>{page.shortLabel}</span>
-              <ArrowRight className="size-4 text-dd-muted transition group-hover:translate-x-1" />
-              <span className="sr-only">Buka {page.label}</span>
-            </Link>
+      {overview && canReadOwnerReport && (
+        <OwnerExceptionsPanel
+          from={from}
+          until={until}
+          branchId={branchId || undefined}
+          timezone={activeBranch?.timezone}
+          client={ownerReportClient}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* ZONE 3: EXECUTIVE HERO KPIS & PERFORMANCE METRICS                        */}
+      {/* ========================================================================= */}
+      {overview &&
+        (() => {
+          const metrics = overview.metrics ?? [];
+          const financialMetrics = metrics.filter((m) => financialMetricKeys.has(m.key));
+          const operationalMetrics = metrics.filter((m) => !financialMetricKeys.has(m.key));
+
+          const renderCard = (metric: (typeof metrics)[number]) => {
+            const isFinancial = financialMetricKeys.has(metric.key);
+            const isUnavailable =
+              metric.value === null ||
+              metric.value === undefined ||
+              Number.isNaN(metric.value) ||
+              (overview.financial.completeness === 'INCOMPLETE' && isFinancial);
+
+            const formattedValue = isUnavailable
+              ? t('Belum tersedia')
+              : metric.unit === 'IDR'
+                ? formatRupiah(metric.value)
+                : metric.unit === 'PERCENT'
+                  ? `${number.format(metric.value)}%`
+                  : number.format(metric.value);
+
+            const helperText = isUnavailable
+              ? t('Konfigurasi atau sumber belum lengkap')
+              : metric.changePercent == null
+                ? t('Periode terpilih')
+                : t('dibanding periode sebelumnya');
+
+            return (
+              <StatCard
+                key={metric.key}
+                label={metricLabel(metric.key, metric.label)}
+                value={formattedValue}
+                change={isUnavailable ? undefined : (metric.changePercent ?? undefined)}
+                helper={helperText}
+              />
+            );
+          };
+
+          return (
+            <div className="space-y-6">
+              {operationalMetrics.length > 0 && (
+                <section aria-label={t('Kinerja operasional dan member')} className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] font-bold text-dd-forest">
+                      {t('Indikator Utama Operasional & Member')}
+                    </span>
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                    {operationalMetrics.map(renderCard)}
+                  </div>
+                </section>
+              )}
+
+              {financialMetrics.length > 0 && (
+                <section aria-label={t('Performa finansial')} className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] font-bold text-dd-forest">
+                      {t('Rincian Finansial & Transaksi')}
+                    </span>
+                    {overview.financial.completeness === 'INCOMPLETE' && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-dd-warning/30 bg-dd-warning-soft px-2.5 py-0.5 text-[11px] font-semibold text-dd-warning">
+                        <span className="size-1.5 rounded-full bg-dd-warning" />
+                        {t('{jumlah} anomali data migrasi tercatat', { jumlah: overview.financial.anomalyCount })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                    {financialMetrics.map(renderCard)}
+                  </div>
+                </section>
+              )}
+            </div>
+          );
+        })()}
+
+      {loading && !overview && (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div
+              key={index}
+              className="h-40 animate-pulse rounded-dd-lg border border-dd-line/80 bg-white/70"
+            />
           ))}
         </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ZONE 4: ANALYTICS & TRENDS (WITH INTEGRATED DATE RANGE TOOLBAR)           */}
+      {/* ========================================================================= */}
+      <section aria-label={t('Analisis tren dan portofolio')} className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-dd-line/60 pb-3">
+          <div>
+            <span className="text-[13px] font-bold text-dd-forest">
+              {t('Analisis Tren & Portofolio')}
+            </span>
+            <h2 className="mt-1 font-sans text-xl font-bold text-dd-ink sm:text-2xl">
+              {t('Performa Periode Historis')}
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <DateInput
+              label={t('Dari')}
+              value={from}
+              max={until}
+              compact
+              onChange={(event) => setFrom(event.target.value)}
+              wrapperClassName="min-w-36"
+            />
+            <DateInput
+              label={t('Sampai')}
+              value={until}
+              min={from}
+              compact
+              onChange={(event) => setUntil(event.target.value)}
+              wrapperClassName="min-w-36"
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void load()}
+              disabled={loading}
+              leadingIcon={
+                <RefreshCw
+                  className={`size-3.5 ${loading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+              }
+            >
+              {t('Terapkan')}
+            </Button>
+          </div>
+        </div>
+
+        {overview?.sections.trend && (
+          <Panel className="p-6 sm:p-8">
+            <div className="flex items-center justify-between border-b border-dd-line/60 pb-4">
+              <div>
+                <h3 className="font-sans text-lg font-bold text-dd-ink">
+                  {views.finance
+                    ? t('Omzet dan profit operasional')
+                    : t('Pergerakan booking')}
+                </h3>
+                <p className="text-xs text-dd-muted">{t('Grafik fluktuasi harian dalam periode terpilih')}</p>
+              </div>
+              <TrendingUp className="size-5 text-dd-forest opacity-80" />
+            </div>
+            <TrendChart
+              points={overview.trend}
+              finance={views.finance}
+            />
+          </Panel>
+        )}
+
+        {/* Rincian Profit & Sumber Omset (Hanya untuk Owner, Super Owner / Executive, & Finance) */}
+        {(views.finance) && overview?.financial.profitBreakdown && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            {/* Kartu 1: Dekomposisi Laba Rugi Berjenjang (Waterfall P&L) */}
+            <Panel className="p-6">
+              <div className="flex items-center justify-between border-b border-dd-line/60 pb-3">
+                <div>
+                  <h3 className="font-sans text-base font-bold text-dd-ink">
+                    {t('Dekomposisi Laba Rugi (P&L)')}
+                  </h3>
+                  <p className="text-xs text-dd-muted">
+                    {t('Alur pembentukan laba dari omzet kotor hingga laba bersih operasional')}
+                  </p>
+                </div>
+                <Badge tone={overview.financial.profitBreakdown.netOperatingProfitRp >= 0 ? 'success' : 'danger'}>
+                  {t('Margin Bersih: {persen}%', { persen: overview.financial.profitBreakdown.netMarginPercent })}
+                </Badge>
+              </div>
+
+              <div className="mt-4 space-y-2 text-sm">
+                <div className="flex items-center justify-between py-1.5">
+                  <span className="text-dd-muted">{t('Omzet Penjualan Bruto')}</span>
+                  <span className="font-semibold">{formatRupiah(overview.financial.profitBreakdown.grossSalesRp)}</span>
+                </div>
+                {overview.financial.profitBreakdown.discountRp > 0 && (
+                  <div className="flex items-center justify-between py-1.5 text-dd-danger">
+                    <span>{t('(-) Diskon & Promo Paket')}</span>
+                    <span className="font-medium">- {formatRupiah(overview.financial.profitBreakdown.discountRp)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between border-t border-dd-line/50 py-1.5 font-medium">
+                  <span className="text-dd-ink">{t('(=) Omzet Penjualan Bersih')}</span>
+                  <span className="font-bold text-dd-forest">{formatRupiah(overview.financial.profitBreakdown.netRevenueRp)}</span>
+                </div>
+                <div className="flex items-center justify-between py-1.5 text-dd-brass-dark">
+                  <span>
+                    {overview.financial.profitBreakdown.metodeModal === 'PEMAKAIAN'
+                      ? t('(-) Modal sesi (sesi terpakai x modal per sesi)')
+                      : t('(-) Modal paket terjual ({jumlah} sesi terjual x modal per sesi)', {
+                          jumlah: overview.financial.profitBreakdown.sesiTerjual ?? 0,
+                        })}
+                  </span>
+                  <span className="font-medium">- {formatRupiah(overview.financial.profitBreakdown.modalSesiRp ?? 0)}</span>
+                </div>
+                <div className="flex items-center justify-between rounded-dd-md bg-dd-forest/5 px-3 py-2 border border-dd-forest/20">
+                  <div className="flex items-center gap-2">
+                    <strong className="text-dd-forest">{t('(=) Laba Kotor Operasional')}</strong>
+                    <span className="text-[11px] font-bold text-dd-forest/80 rounded bg-dd-forest/10 px-1.5 py-0.5">
+                      {t('Margin {persen}%', { persen: overview.financial.profitBreakdown.grossMarginPercent })}
+                    </span>
+                  </div>
+                  <span className="font-bold text-dd-forest">{formatRupiah(overview.financial.profitBreakdown.grossProfitRp)}</span>
+                </div>
+                <div className="flex items-center justify-between py-1.5 text-dd-danger">
+                  <span>{t('(-) Biaya Operasional / Pengeluaran Lain')}</span>
+                  <span className="font-medium">- {formatRupiah(overview.financial.profitBreakdown.otherCostRp)}</span>
+                </div>
+                <div className="flex items-center justify-between rounded-dd-md bg-dd-surface-muted/60 px-3 py-2.5 border border-dd-line">
+                  <div className="flex items-center gap-2">
+                    <strong className="text-dd-ink">{t('(=) Laba Bersih Operasional')}</strong>
+                    <span className="text-[11px] font-bold text-dd-ink/80 rounded bg-white px-1.5 py-0.5 border border-dd-line/60">
+                      {t('Margin {persen}%', { persen: overview.financial.profitBreakdown.netMarginPercent })}
+                    </span>
+                  </div>
+                  <span className="text-base font-extrabold text-dd-forest">
+                    {formatRupiah(overview.financial.profitBreakdown.netOperatingProfitRp)}
+                  </span>
+                </div>
+              </div>
+            </Panel>
+
+            {/* Kartu 2: Sumber Omset Penjualan (Breakdown by Package, Payment Method, Class Type) */}
+            <Panel className="p-6">
+              <div className="flex items-center justify-between border-b border-dd-line/60 pb-3">
+                <div>
+                  <h3 className="font-sans text-base font-bold text-dd-ink">
+                    {t('Rincian Sumber Omset')}
+                  </h3>
+                  <p className="text-xs text-dd-muted">
+                    {t('Kontribusi omzet berdasarkan paket, metode pembayaran, dan jenis kelas')}
+                  </p>
+                </div>
+                <Badge tone="neutral">
+                  {t('Total {nilai}', { nilai: formatRupiah(overview.financial.revenueRp) })}
+                </Badge>
+              </div>
+
+              <div className="mt-4 space-y-4">
+                {/* Sumber per Paket */}
+                <div>
+                  <div className="flex items-center justify-between text-[13px] font-bold text-dd-muted">
+                    <span>{t('Paket Terlaris')}</span>
+                    <span>{t('Nominal & Porsi')}</span>
+                  </div>
+                  <div className="mt-2 divide-y divide-dd-line/50 text-xs">
+                    {(overview.financial.omsetBreakdown?.byPackage ?? []).slice(0, 4).map((pkg) => (
+                      <div key={pkg.key} className="flex items-center justify-between py-2">
+                        <span className="font-medium text-dd-ink truncate max-w-[55%]">
+                          {pkg.label} <span className="text-dd-muted">{t('({jumlah} terjual)', { jumlah: pkg.count })}</span>
+                        </span>
+                        <div className="text-right">
+                          <span className="font-bold text-dd-forest">{formatRupiah(pkg.totalRp)}</span>
+                          <span className="ml-2 font-semibold text-dd-muted">({pkg.percentage}%)</span>
+                        </div>
+                      </div>
+                    ))}
+                    {(overview.financial.omsetBreakdown?.byPackage?.length ?? 0) === 0 && (
+                      <p className="py-2 text-center text-xs text-dd-muted">{t('Belum ada transaksi paket terbayar.')}</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Sumber per Metode Pembayaran */}
+                <div className="border-t border-dd-line/60 pt-3">
+                  <div className="flex items-center justify-between text-[13px] font-bold text-dd-muted">
+                    <span>{t('Metode Pembayaran')}</span>
+                    <span>{t('Nominal & Porsi')}</span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                    {(overview.financial.omsetBreakdown?.byPaymentMethod ?? []).map((method) => (
+                      <div key={method.key} className="rounded-dd-sm border border-dd-line/60 bg-dd-surface-muted/30 p-2.5">
+                        <span className="font-bold text-dd-muted">{t(method.label)}</span>
+                        <div className="mt-1 flex items-baseline justify-between">
+                          <strong className="text-dd-ink">{formatRupiah(method.totalRp)}</strong>
+                          <span className="text-[11px] font-semibold text-dd-forest">{method.percentage}%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </Panel>
+          </div>
+        )}
+
+        {overview?.branches.length ? (
+          <div className="space-y-3 pt-2">
+            <div>
+              <h3 className="font-sans text-lg font-bold text-dd-ink">
+                {t('Performa per cabang')}
+              </h3>
+              <p className="text-xs text-dd-muted">{t('Perbandingan omzet, okupansi, dan efisiensi operasional')}</p>
+            </div>
+            <DataTable
+              items={overview.branches}
+              rowKey={(branch) => branch.id}
+              showRowNumbers={false}
+              columns={[
+                {
+                  id: 'branch',
+                  header: t('Cabang'),
+                  cell: (branch) => (
+                    <strong className="font-bold text-dd-ink">{branch.name}</strong>
+                  ),
+                },
+                { id: 'revenue', header: t('Omzet'), cell: (branch) => formatRupiah(branch.revenueRp) },
+                {
+                  id: 'instructor',
+                  header:
+                    overview.financial.profitBreakdown?.metodeModal === 'PEMAKAIAN'
+                      ? t('Modal sesi')
+                      : t('Modal paket terjual'),
+                  cell: (branch) => formatRupiah(branch.modalSesiRp ?? 0),
+                },
+                {
+                  id: 'grossProfit',
+                  header: t('Laba Kotor'),
+                  cell: (branch) => (
+                    <div>
+                      <span className="font-semibold text-dd-forest">
+                        {formatRupiah(branch.grossProfitRp)}
+                      </span>
+                      {branch.grossMarginPercent !== undefined && (
+                        <span className="block text-xs font-medium text-dd-muted">
+                          {t('{persen}% margin', { persen: branch.grossMarginPercent })}
+                        </span>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  id: 'cost',
+                  header: t('Pengeluaran Lain'),
+                  cell: (branch) => formatRupiah(branch.otherCostRp),
+                },
+                {
+                  id: 'profit',
+                  header: t('Profit Bersih'),
+                  cell: (branch) => (
+                    <div>
+                      <span className="font-bold text-dd-forest">{formatRupiah(branch.profitRp)}</span>
+                      {branch.netMarginPercent !== undefined && (
+                        <span className="block text-xs font-semibold text-dd-forest/80">
+                          {t('{persen}% margin', { persen: branch.netMarginPercent })}
+                        </span>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  id: 'bookings',
+                  header: t('Booking'),
+                  cell: (branch) => (
+                    <span className="font-semibold">{number.format(branch.bookings)}</span>
+                  ),
+                },
+                {
+                  id: 'occupancy',
+                  header: t('Okupansi'),
+                  cell: (branch) => (
+                    <div className="flex items-center gap-3">
+                      <div className="h-2 w-24 overflow-hidden rounded-full bg-dd-surface-muted">
+                        <span
+                          className="block h-full rounded-full bg-dd-forest"
+                          style={{ width: `${Math.min(100, branch.occupancyPercent)}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold">{branch.occupancyPercent}%</span>
+                    </div>
+                  ),
+                },
+              ]}
+              mobileCard={(branch) => (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <strong className="text-dd-ink">{branch.name}</strong>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                    <dt className="text-dd-muted">{t('Omzet')}</dt>
+                    <dd className="text-right font-medium">{formatRupiah(branch.revenueRp)}</dd>
+                    <dt className="text-dd-muted">{t('Laba Kotor')}</dt>
+                    <dd className="text-right font-semibold text-dd-forest">
+                      {formatRupiah(branch.grossProfitRp)}
+                    </dd>
+                    <dt className="text-dd-muted">{t('Profit Bersih')}</dt>
+                    <dd className="text-right font-bold text-dd-forest">
+                      {formatRupiah(branch.profitRp)}
+                    </dd>
+                    <dt className="text-dd-muted">{t('Booking')}</dt>
+                    <dd className="text-right font-semibold">{number.format(branch.bookings)}</dd>
+                    <dt className="text-dd-muted">{t('Okupansi')}</dt>
+                    <dd className="text-right font-bold">{branch.occupancyPercent}%</dd>
+                  </dl>
+                </div>
+              )}
+            />
+          </div>
+        ) : null}
       </section>
+
+      {/* ========================================================================= */}
+      {/* ZONE 5: QUICK WORKFLOWS & SYSTEM HEALTH (BOTTOM)                          */}
+      {/* ========================================================================= */}
+      {shortcuts.length > 0 && (
+        <section aria-label={t('Pintasan')} className="space-y-3 pt-2">
+          <div className="flex items-center justify-between border-t border-dd-line/60 pt-4">
+            <div>
+              <span className="text-[13px] font-bold text-dd-forest">
+                {t('Akses Cepat')}
+              </span>
+              <h2
+                id="dashboard-shortcuts-title"
+                className="mt-1 font-sans text-xl font-bold text-dd-ink"
+              >
+                {t('Pintasan Alur Kerja')}
+              </h2>
+            </div>
+            <span className="text-xs text-dd-muted">{t('Pekerjaan harian sesuai peran Anda')}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            {shortcuts.map((page) => {
+              const Icon = iconForPage(page.href);
+              const count = page.queueBadgeSource ? (queueCounts[page.queueBadgeSource] ?? 0) : 0;
+              return (
+                <Link
+                  key={page.href}
+                  href={page.href}
+                  className="group flex flex-col justify-between gap-3 rounded-dd-lg border border-dd-line/80 bg-white p-4 no-underline transition hover:-translate-y-0.5 hover:border-dd-forest hover:"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="grid size-9 place-items-center rounded-dd-md bg-dd-forest/10 text-dd-forest">
+                      <Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    {count > 0 && (
+                      <span
+                        aria-label={t('{jumlah} antrean', { jumlah: count })}
+                        className="rounded-full bg-dd-brass px-2 py-0.5 text-[11px] font-bold text-white"
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <strong className="block text-sm font-bold text-dd-ink">
+                      {t(page.shortLabel)}
+                    </strong>
+                    <span className="mt-0.5 line-clamp-2 text-xs text-dd-muted">
+                      {t(page.description)}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

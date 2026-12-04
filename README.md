@@ -4,7 +4,7 @@ AI-delivered modular monolith foundation for Daily Dose Pilates. Business and te
 
 ## Repository ownership
 
-This repository owns the API, worker, database, Web application, OpenAPI source,
+This repository owns the API (with its built-in job scheduler), database, Web application, OpenAPI source,
 and generated contract validation. The Flutter Android/iOS application,
 generated mobile client snapshot, OpenAPI manifest, and mobile CI live in the
 standalone
@@ -42,10 +42,10 @@ flow.
    `packages/api-client-dart`. Mobile analyze, test, and platform builds run in
    the standalone mobile repository.
 
-The default `npm run dev` starts only the API and Web applications. Start the
-background worker separately with `npm run dev:worker`, or start every
-application with `npm run dev:all`. A native Redis service is required only
-when running worker/queue flows.
+`npm run dev` starts the API and Web applications. Scheduled jobs (expiring
+unpaid orders and packages, the H-24 class quota check, WhatsApp reminders)
+run inside the API only when `SCHEDULER_ENABLED=true`; they are off by default
+in development. No Redis or separate worker process is needed.
 
 ### Optional Docker services
 
@@ -134,10 +134,9 @@ If neither the JAR nor a working Docker daemon is available, the command exits w
 
 ## Deployment VPS dengan Docker Compose
 
-Docker Compose production menjalankan Web, API, worker, MySQL, Redis, ClamAV,
-dan migrasi Prisma. Web terhubung ke Nginx Proxy Manager melalui network Docker
-eksternal `dailydose-v2-proxy`; database, Redis, dan API tetap berada di network
-internal Docker.
+Docker Compose production menjalankan arsitektur ramping 2 container: **`mysql`** (database)
+dan **`app`** (aplikasi gabungan Web Next.js + NestJS API + auto-migrate). Container `app`
+terhubung ke Nginx Proxy Manager melalui network Docker eksternal `dailydose-v2-proxy`.
 
 1. Salin `.env.production.example` menjadi `.env.production`.
 2. Ganti seluruh nilai `CHANGE_ME`, domain `PUBLIC_WEB_BASE_URL`, alamat email,
@@ -152,30 +151,29 @@ internal Docker.
    docker network connect dailydose-v2-proxy nginx-proxy-manager 2>/dev/null || true
    ```
 
-4. Validasi dan jalankan service secara bertahap menggunakan project name eksplisit:
+4. Validasi dan jalankan service:
 
    ```bash
    docker compose -p dailydose-v2 --env-file .env.production config --quiet
-   docker compose -p dailydose-v2 --env-file .env.production up -d mysql redis clamav
-   docker compose -p dailydose-v2 --env-file .env.production up -d --build migrate
-   docker compose -p dailydose-v2 --env-file .env.production up -d api worker web
+   docker compose -p dailydose-v2 --env-file .env.production up -d --build
    docker compose -p dailydose-v2 --env-file .env.production ps
    ```
 
 5. Buat Proxy Host pada Nginx Proxy Manager menuju service:
 
    ```text
-   web:32120
+   app:32120
    ```
 
-   Pastikan Proxy Host dan service web berada pada network `dailydose-v2-proxy`.
+   Pastikan Proxy Host dan service `app` berada pada network `dailydose-v2-proxy`.
    Port `32120` tidak dipublikasikan ke host. Jangan menjalankan seed demo di
    production.
+
 
 Backup minimal mencakup volume `dailydose-v2_mysql-data` dan
 `dailydose-v2_private-uploads`. Saat memperbarui aplikasi, set `APP_VERSION` ke
 release baru lalu jalankan kembali build dan startup; service `migrate` akan
-menjalankan migrasi Prisma sebelum API dan worker dimulai. Jangan menjalankan
+menjalankan migrasi Prisma sebelum API dimulai. Jangan menjalankan
 `docker compose down -v` atau `docker system prune` pada VPS.
 
 ### Email transaksional SMTP

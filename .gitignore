@@ -9,6 +9,8 @@ dist/
 .next-playwright-mock/
 .next-playwright-runs/
 .next-customer-runs/
+.next-docs/
+.next-help/
 tsconfig.customer-e2e.*.json
 apps/web/playwright-evidence/
 apps/web/tsconfig.playwright.*.json
@@ -16,6 +18,7 @@ apps/web/tsconfig.playwright.*.json
 coverage/
 apps/web/test-results/
 apps/web/playwright-report/
+apps/web/playwright-report-real/
 .generated/
 .cache/
 packages/api-client-ts/generated/**/*.d.ts
@@ -42,5 +45,22 @@ apps/api/.local-data/
 .migration-spool/
 *.binlog.enc
 Archive.zip
+*.zip
+*.backup
+*.dump
+*.sql
+!apps/api/prisma/manual_add_branch_support_email.sql
+package-lock.json
+yarn.lock
+struktur_*.txt
+tree_*.txt
+env-keys-*.txt
 .DS_Store
 **/.DS_Store
+
+# Berkas sekali pakai dan cadangan lokal; jangan masuk git (dump DB memuat data pelanggan)
+scratch/
+backups/
+
+# Dicatat update.sh --pull di server: tag image yang sedang berjalan
+.deployed-version

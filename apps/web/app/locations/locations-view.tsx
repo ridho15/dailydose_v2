@@ -1,27 +1,43 @@
 'use client';
 
-import Image from 'next/image';
+import { ResilientImage } from '../components/public/resilient-image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
-import { accountClient, type PreferredStudio } from '../account-client';
+import { accountClient, type PreferredStudio } from '@/api-clients/account-client';
+import { ArrowRight, ArrowUpRight, MapPin, Search } from 'lucide-react';
 import { PublicFooter } from '../components/public/public-footer';
 import { PublicHeader } from '../components/public/public-header';
+import { PublicPageHero } from '../components/public/public-page';
 import { SearchSelect, SelectInput } from '../components/forms';
-import {
-  publicContainer as container,
-  publicPrimaryButton as primary,
-  publicSecondaryButton as secondary,
-} from '../components/public/public-styles';
+import { useSessionContext } from '../session-context';
+import { isCustomerOnlySession } from '@/lib/session-audience';
+import { resolvePublicImageUrl } from '../lib/public-image-url';
+import { useBahasa } from '../lib/bahasa';
 
 const studioBenefits = [
-  ['▱', 'Peralatan premium', 'Peralatan Pilates berkualitas untuk latihan yang terarah.'],
-  ['◉', 'Kelas berukuran kecil', 'Suasana latihan yang nyaman dan lebih personal.'],
-  ['◎', 'Instruktur berpengalaman', 'Pendampingan instruktur dalam setiap sesi.'],
-  ['▦', 'Dua pilihan studio', 'Pilihan studio aktif di Jakarta dan BSD.'],
+  {
+    title: 'Peralatan premium',
+    description: 'Peralatan Pilates berkualitas untuk latihan yang terarah.',
+  },
+  {
+    title: 'Kelas berukuran kecil',
+    description: 'Suasana latihan yang nyaman dan lebih personal.',
+  },
+  {
+    title: 'Instruktur berpengalaman',
+    description: 'Pendampingan instruktur dalam setiap sesi.',
+  },
+  {
+    title: 'Pilihan studio strategis',
+    description: 'Pilihan studio aktif di Jakarta, Tangerang & Surabaya.',
+  },
 ] as const;
 
 export function LocationsView() {
+  const { t } = useBahasa();
+  const session = useSessionContext()?.session;
+  const inCustomerShell = isCustomerOnlySession(session);
   const [studios, setStudios] = useState<PreferredStudio[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -37,7 +53,7 @@ export function LocationsView() {
         if (active) setStudios(result.branches.filter((branch) => branch.publicProfile));
       })
       .catch(() => {
-        if (active) setLoadError('Daftar studio belum dapat dimuat. Silakan coba lagi.');
+        if (active) setLoadError(t('Daftar studio belum dapat dimuat. Silakan coba lagi.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -74,239 +90,229 @@ export function LocationsView() {
   }, [query, region, sort, studios]);
 
   return (
-    <div className="min-w-0 overflow-hidden bg-dd-cream font-sans text-dd-ink">
+    <div className="ed-scope min-w-0 overflow-hidden bg-ed-cream text-ed-ink">
       <a className="skip-link" href="#studios-main">
-        Langsung ke daftar studio
+        {t('Langsung ke daftar studio')}
       </a>
-      <PublicHeader />
+      {!inCustomerShell && <PublicHeader variant="editorial" />}
 
       <main id="studios-main">
-        <section
-          className="relative isolate min-h-[360px] overflow-hidden"
-          aria-labelledby="studio-hero-title"
-        >
-          <Image
-            className="-z-20 object-cover object-[68%_53%]"
-            src="/images/public/studios/studio-reception.png"
-            fill
-            priority
-            sizes="100vw"
-            alt="Interior studio Daily Dose Pilates yang hangat dan terang"
-          />
-          <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(248,246,241,0.98)_0%,rgba(248,246,241,0.9)_39%,rgba(248,246,241,0.12)_72%)]" />
-          <div className={`${container} flex min-h-[360px] items-center`}>
-            <div className="max-w-[520px] py-12">
-              <p className="text-xs font-bold tracking-[0.13em] text-dd-forest uppercase">
-                Daily Dose Pilates
-              </p>
-              <h1
-                className="mt-3 font-sans text-[clamp(3.6rem,7vw,6rem)] leading-none font-semibold"
-                id="studio-hero-title"
-              >
-                Studio Kami
-              </h1>
-              <p className="mt-5 text-base leading-7">
-                Temukan studio Daily Dose Pilates terdekat. Setiap ruang dirancang untuk
-                menginspirasi gerak dan mendukung perjalanan wellness Anda.
-              </p>
-            </div>
-          </div>
-        </section>
+        <PublicPageHero
+          eyebrow="Daily Dose Pilates"
+          title={t('Studio Kami')}
+          description={t('Temukan studio Daily Dose Pilates terdekat. Setiap ruang dirancang untuk menginspirasi gerak dan mendukung perjalanan wellness Anda.')}
+          titleId="studio-hero-title"
+          variant={inCustomerShell ? 'compact' : 'default'}
+        />
 
-        <section
-          className="border-y border-dd-line bg-white/65 py-5"
-          aria-label="Cari dan filter studio"
-        >
-          <div
-            className={`${container} grid grid-cols-[1fr_1fr_1fr_auto] gap-4 max-[900px]:grid-cols-2 max-[540px]:grid-cols-1`}
-          >
+        <section className="border-b border-ed-line bg-ed-mist/60 py-6" aria-label={t('Cari dan filter studio')}>
+          <div className="ed-wrap grid grid-cols-[1fr_1fr_auto] items-end gap-4 max-[900px]:grid-cols-2 max-[540px]:grid-cols-1">
             <SearchSelect
-              label="Wilayah"
+              variant="editorial"
+              compact
+              label={t('Wilayah')}
               value={region === 'Semua lokasi' ? '' : region}
-              placeholder="Semua lokasi"
+              placeholder={t('Semua lokasi')}
               options={regions.map((item) => ({ id: item, label: item }))}
               onChange={(value) => setRegion(value || 'Semua lokasi')}
             />
-            <label className="flex min-h-[50px] items-center gap-3 rounded-dd-md border border-dd-line bg-white px-4">
-              <span aria-hidden="true">⌕</span>
-              <span className="sr-only">Cari studio</span>
-              <input
-                className="min-h-11 w-full border-0 bg-transparent"
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Cari nama atau area"
-              />
-            </label>
-            <div className="flex min-h-[50px] items-center gap-3 rounded-dd-md border border-dd-line bg-white px-4 text-sm text-dd-muted">
-              <span aria-hidden="true">▱</span>
-              <span>Private · Semi Private · Group</span>
+            <div className="grid min-w-0 gap-1.5">
+              <label htmlFor="studio-search-input" className="text-sm font-semibold text-ed-ink">
+                {t('Cari studio')}
+              </label>
+              <div className="relative min-w-0">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ed-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  id="studio-search-input"
+                  className="min-h-11 w-full rounded-none border border-ed-line bg-white py-2 pr-4 pl-9 text-sm text-ed-ink outline-none transition placeholder:text-ed-muted/75 hover:border-ed-green focus:border-ed-green"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t('Cari nama atau area')}
+                />
+              </div>
             </div>
-            <Link className={primary} href="/classes#schedule">
-              Lihat Jadwal <span aria-hidden="true">▦</span>
+            <Link className="ed-button" href="/classes#schedule">
+              {t('Lihat Jadwal')}
             </Link>
           </div>
         </section>
 
-        <section className={`${container} grid gap-7 py-10 lg:grid-cols-[minmax(0,1fr)_280px]`}>
-          <div>
-            <div className="mb-5 flex items-center justify-between gap-4">
+        <section className="py-[clamp(48px,7vw,100px)]">
+          <div className="ed-wrap">
+            <div className="mb-6 flex items-center justify-between gap-4">
               <p className="m-0 text-sm">
-                <strong>{visibleLocations.length}</strong> studio tersedia
+                <strong>{visibleLocations.length}</strong> {t('studio tersedia')}
               </p>
               <SelectInput
+                variant="editorial"
                 compact
                 wrapperClassName="min-w-48"
-                label="Urutkan"
+                label={t('Urutkan')}
                 value={sort}
                 onChange={(event) => setSort(event.target.value as 'recommended' | 'az')}
               >
-                <option value="recommended">Rekomendasi</option>
+                <option value="recommended">{t('Rekomendasi')}</option>
                 <option value="az">A–Z</option>
               </SelectInput>
             </div>
 
             {loading ? (
-              <div className="rounded-dd-lg border border-dd-line bg-white p-10 text-center text-dd-muted">
-                Memuat studio aktif…
-              </div>
+              <p className="m-0 border-y border-ed-line py-10 text-center text-ed-muted">
+                {t('Memuat studio aktif…')}
+              </p>
             ) : loadError ? (
-              <div className="rounded-dd-lg border border-dd-line bg-white p-10 text-center">
-                <h2 className="font-sans text-2xl font-semibold">Studio belum dapat dimuat</h2>
-                <p className="mt-2 text-dd-muted">{loadError}</p>
+              <div className="border-y border-ed-line py-10 text-center">
+                <h2 className="m-0 text-2xl font-medium tracking-[-0.04em]">
+                  {t('Studio belum dapat dimuat')}
+                </h2>
+                <p className="mt-2 text-ed-muted">{loadError}</p>
               </div>
             ) : visibleLocations.length ? (
-              <div className="grid gap-4">
-                {visibleLocations.map(({ code, id, name, publicProfile }) => {
+              <ol className="m-0 list-none border-t border-ed-line p-0">
+                {visibleLocations.map(({ code, id, name, publicProfile }, index) => {
                   if (!publicProfile) return null;
                   return (
-                    <article
-                      className="grid overflow-hidden rounded-dd-md border border-dd-line bg-white shadow-dd-card md:grid-cols-[220px_minmax(0,1fr)_170px]"
+                    <li
+                      className="grid gap-x-8 gap-y-6 border-b border-ed-line py-8 transition-colors duration-200 hover:bg-ed-tint md:grid-cols-[40px_220px_minmax(0,1fr)_auto]"
                       key={code}
                     >
-                      <div className="relative min-h-[190px]">
-                        <Image
+                      <span aria-hidden="true" className="hidden text-xs font-bold text-ed-green md:block">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-ed-mist">
+                        <ResilientImage
                           className="object-cover"
-                          src={`/images/public/${publicProfile.heroImageKey}`}
+                          src={resolvePublicImageUrl(publicProfile.heroImageKey)}
                           fill
                           sizes="(max-width: 768px) 100vw, 220px"
-                          alt={`Studio Daily Dose Pilates ${name}`}
+                          alt={t('Studio Daily Dose Pilates {nama}', { nama: name })}
                         />
                       </div>
-                      <div className="p-5">
-                        <p className="text-xs font-bold tracking-wider text-dd-forest uppercase">
-                          Daily Dose Pilates
+                      <div className="min-w-0">
+                        <p className="ed-eyebrow text-ed-green">Daily Dose Pilates</p>
+                        <h2 className="m-0 mt-2 text-[clamp(24px,2.4vw,34px)] leading-[1.1] font-medium tracking-[-0.05em]">
+                          {name}
+                        </h2>
+                        <p className="m-0 mt-3 flex items-center gap-1.5 text-sm text-ed-muted">
+                          <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-ed-green" />
+                          <span>{publicProfile.area}</span>
                         </p>
-                        <h2 className="mt-1 font-sans text-2xl font-semibold">{name}</h2>
-                        <p className="mt-3 text-sm text-dd-muted">⌖ {publicProfile.area}</p>
-                        <p className="mt-2 text-sm leading-6 text-dd-muted">
+                        {publicProfile.address && (
+                          <p className="m-0 mt-1 text-sm leading-6 text-ed-muted">
+                            {publicProfile.address}
+                          </p>
+                        )}
+                        <p className="m-0 mt-2 text-sm leading-6 text-ed-muted">
                           {publicProfile.description}
                         </p>
-                        <p className="mt-2 text-sm text-dd-muted">
-                          ◷ Jadwal tersedia pada halaman kelas
+                        <p className="m-0 mt-2 text-sm text-ed-muted">
+                          {t('Jadwal tersedia pada halaman kelas')}
                         </p>
                         <ul
-                          className="mt-4 flex list-none flex-wrap gap-2 p-0 text-xs text-dd-muted"
-                          aria-label={`Format latihan di ${name}`}
+                          className="m-0 mt-4 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-xs font-semibold text-ed-green"
+                          aria-label={t('Format latihan di {nama}', { nama: name })}
                         >
                           {['Reformer', 'Private', 'Semi Private', 'Group'].map((format) => (
-                            <li className="rounded-full bg-[#edf1ec] px-2.5 py-1" key={format}>
-                              {format}
-                            </li>
+                            <li key={format}>{format}</li>
                           ))}
                         </ul>
                       </div>
-                      <div className="grid content-center gap-3 border-l border-dd-line p-4 max-[768px]:grid-cols-2 max-[768px]:border-t max-[768px]:border-l-0">
-                        <Link className={secondary} href={`/locations/${publicProfile.slug}`}>
-                          Lihat detail ›
-                        </Link>
-                        <Link className={secondary} href="/contact">
-                          Hubungi studio ›
-                        </Link>
+                      <div className="flex flex-col items-start gap-4 md:items-end">
                         <Link
-                          className={primary}
+                          className="ed-button-compact"
                           href={`/classes?branch=${encodeURIComponent(id)}#schedule`}
                         >
-                          Lihat Jadwal ▦
+                          {t('Lihat Jadwal')}
+                        </Link>
+                        <Link
+                          className="inline-flex items-center gap-1.5 text-sm font-bold text-ed-green underline-offset-4 hover:underline"
+                          href={`/locations/${publicProfile.slug}`}
+                        >
+                          <span>{t('Lihat detail')}</span>
+                          <ArrowUpRight aria-hidden="true" className="size-4" />
+                        </Link>
+                        <Link
+                          className="inline-flex items-center gap-1.5 text-sm font-bold text-ed-green underline-offset-4 hover:underline"
+                          href="/contact"
+                        >
+                          <span>{t('Hubungi studio')}</span>
+                          <ArrowUpRight aria-hidden="true" className="size-4" />
                         </Link>
                       </div>
-                    </article>
+                    </li>
                   );
                 })}
-              </div>
+              </ol>
             ) : (
-              <div className="rounded-dd-lg border border-dd-line bg-white p-10 text-center">
-                <h2 className="font-sans text-3xl">Studio belum ditemukan</h2>
-                <p className="mt-2 text-dd-muted">
-                  Coba ubah pencarian atau tampilkan semua lokasi.
-                </p>
+              <div className="border-y border-ed-line py-10 text-center">
+                <h2 className="m-0 text-3xl font-medium tracking-[-0.04em]">{t('Studio belum ditemukan')}</h2>
+                <p className="mt-2 text-ed-muted">{t('Coba ubah pencarian atau tampilkan semua lokasi.')}</p>
                 <button
-                  className={`${secondary} mt-5`}
+                  className="ed-button mt-5"
+                  type="button"
                   onClick={() => {
                     setQuery('');
                     setRegion('Semua lokasi');
                   }}
                 >
-                  Reset pencarian
+                  {t('Reset pencarian')}
                 </button>
               </div>
             )}
-
-            <p className="mt-6 rounded-dd-md border border-dd-line bg-white/60 p-4 text-[13px] leading-6 text-dd-muted">
-              Alamat lengkap, jam operasional, dan petunjuk kedatangan belum ditampilkan sebelum
-              sumber operasionalnya disetujui. Hubungi tim Daily Dose untuk konfirmasi kunjungan.
-            </p>
           </div>
+        </section>
 
-          <aside className="grid content-start gap-5" aria-label="Informasi studio">
-            <div className="relative min-h-[210px] overflow-hidden rounded-dd-lg border border-dd-line bg-[#eef0e8]">
-              <span className="absolute top-1/2 left-0 h-2 w-full -rotate-12 bg-white" />
-              <span className="absolute top-0 left-1/2 h-full w-2 rotate-12 bg-white" />
-              {['top-12 left-16', 'top-24 right-16', 'bottom-10 left-1/2'].map((position) => (
-                <i
-                  className={`absolute ${position} grid size-7 place-items-center rounded-full bg-dd-forest text-sm text-white not-italic`}
-                  key={position}
+        <section className="border-t border-ed-line py-[clamp(64px,8vw,120px)]" aria-labelledby="studio-why-title">
+          <div className="ed-wrap">
+            <h2
+              className="ed-display text-[clamp(36px,4.6vw,64px)] text-balance"
+              id="studio-why-title"
+            >
+              {/* i18n-abaikan: nama merek */}
+              {t('Mengapa')} <span className="ed-serif">Daily Dose?</span>
+            </h2>
+            <ul className="m-0 mt-12 grid list-none grid-cols-1 border-t border-ed-line p-0 sm:grid-cols-2 lg:grid-cols-4">
+              {studioBenefits.map(({ title, description }, index) => (
+                <li
+                  className="border-b border-ed-line py-6 sm:pr-6 [&:nth-child(even)]:sm:border-l [&:nth-child(even)]:sm:pl-6 lg:border-l lg:pl-6 lg:first:border-l-0 lg:first:pl-0"
+                  key={title}
                 >
-                  ●
-                </i>
+                  <span className="text-xs font-bold text-ed-green">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <h3 className="m-0 mt-8 text-[clamp(20px,1.8vw,26px)] leading-[1.15] font-medium tracking-[-0.04em]">
+                    {t(title)}
+                  </h3>
+                  <p className="m-0 mt-3 text-[15px] leading-[1.65] text-ed-muted">{t(description)}</p>
+                </li>
               ))}
-              <strong className="absolute inset-x-4 bottom-4 text-sm">Jakarta · BSD</strong>
-            </div>
+            </ul>
+          </div>
+        </section>
 
-            <div className="rounded-dd-lg bg-white p-5 shadow-dd-card">
-              <h2 className="font-sans text-2xl font-semibold">Mengapa Daily Dose?</h2>
-              <div className="mt-5 grid gap-5">
-                {studioBenefits.map(([icon, title, description]) => (
-                  <article className="grid grid-cols-[34px_1fr] gap-3" key={title}>
-                    <span className="text-2xl text-dd-forest" aria-hidden="true">
-                      {icon}
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-bold">{title}</h3>
-                      <p className="mt-1 text-[13px] leading-5 text-dd-muted">{description}</p>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-dd-lg bg-dd-forest p-6 text-white">
-              <h2 className="font-sans text-2xl">Belum menemukan studio terdekat?</h2>
-              <p className="mt-3 text-sm leading-6 text-white/80">
-                Sampaikan area Anda dan tim kami akan membantu menemukan pilihan terdekat.
+        <section className="bg-ed-forest py-[clamp(64px,8vw,110px)] text-ed-cream">
+          <div className="ed-wrap grid items-end gap-8 lg:grid-cols-[1.25fr_0.75fr]">
+            <h2 className="ed-display text-[clamp(34px,4.2vw,60px)] text-balance">
+              {t('Belum menemukan studio')} <span className="ed-serif">{t('terdekat?')}</span>
+            </h2>
+            <div className="flex flex-col items-start gap-6">
+              <p className="m-0 max-w-[440px] text-[17px] leading-[1.7] text-ed-mint">
+                {t('Sampaikan area Anda dan tim kami akan membantu menemukan pilihan terdekat.')}
               </p>
-              <Link
-                className="mt-5 inline-flex min-h-11 items-center rounded-dd-sm border border-white/50 px-5 text-sm font-bold text-white"
-                href="/contact"
-              >
-                Hubungi kami ›
+              <Link className="ed-link" href="/contact">
+                <span>{t('Hubungi kami')}</span>
+                <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
             </div>
-          </aside>
+          </div>
         </section>
       </main>
 
-      <PublicFooter />
+      {!inCustomerShell && <PublicFooter variant="editorial" />}
     </div>
   );
 }

@@ -1,36 +1,23 @@
-export const MAX_IDENTITY_FILE_BYTES = 8_000_000;
-export const IDENTITY_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-
-export type RegisterFieldName =
-  'displayName' | 'phone' | 'email' | 'password' | 'confirmation' | 'selfie' | 'ktp' | 'consent';
+export type RegisterFieldName = 'displayName' | 'phone' | 'email' | 'password' | 'consent';
 
 export type RegisterValues = {
   displayName: string;
   phone: string;
   email: string;
   password: string;
-  confirmation: string;
-  selfie: File | null;
-  ktp: File | null;
   consent: boolean;
 };
 
 export type RegisterErrors = Partial<Record<RegisterFieldName, string>>;
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
-const e164Pattern = /^\+[1-9]\d{7,14}$/u;
+const indonesianMobilePattern = /^\+628[1-9]\d{7,11}$/u;
 
 export function normalizeRegistrationPhone(value: string): string {
   const compact = value.trim().replace(/[\s().-]/g, '');
-  return compact.startsWith('0') ? `+62${compact.slice(1)}` : compact;
-}
-
-function validateIdentityFile(file: File | null, label: string): string | undefined {
-  if (!file || file.size === 0) return `${label} wajib dipilih.`;
-  if (!IDENTITY_IMAGE_TYPES.includes(file.type as (typeof IDENTITY_IMAGE_TYPES)[number]))
-    return `${label} harus berformat JPG, PNG, atau WebP.`;
-  if (file.size > MAX_IDENTITY_FILE_BYTES) return `${label} maksimal berukuran 8 MB.`;
-  return undefined;
+  if (compact.startsWith('0')) return `+62${compact.slice(1)}`;
+  if (compact.startsWith('62')) return `+${compact}`;
+  return compact;
 }
 
 export function validateRegisterField(
@@ -40,35 +27,32 @@ export function validateRegisterField(
   switch (name) {
     case 'displayName': {
       const displayName = values.displayName.trim();
-      if (!displayName) return 'Nama lengkap wajib diisi.';
+      if (!displayName) return 'Masukkan nama lengkap Anda.';
       if (displayName.length > 160) return 'Nama lengkap maksimal 160 karakter.';
       return undefined;
     }
-    case 'phone':
-      if (!values.phone.trim()) return 'Nomor WhatsApp wajib diisi.';
-      if (!e164Pattern.test(normalizeRegistrationPhone(values.phone)))
-        return 'Masukkan nomor WhatsApp yang valid, misalnya 0812 3456 7890.';
+    case 'phone': {
+      const raw = values.phone.trim();
+      if (!raw) return 'Masukkan nomor WhatsApp Anda.';
+      const normalized = normalizeRegistrationPhone(raw);
+      if (!indonesianMobilePattern.test(normalized))
+        return 'Masukkan nomor WhatsApp Indonesia yang valid, diawali 08 atau +62, misalnya 0812 3456 7890.';
       return undefined;
+    }
     case 'email':
-      if (!values.email.trim()) return 'Email wajib diisi.';
+      if (!values.email.trim()) return 'Masukkan email Anda.';
       if (!emailPattern.test(values.email.trim())) return 'Masukkan alamat email yang valid.';
       if (values.email.trim().length > 254) return 'Email maksimal 254 karakter.';
       return undefined;
     case 'password':
-      if (!values.password) return 'Password wajib diisi.';
+      if (!values.password) return 'Buat password terlebih dahulu.';
       if (values.password.length < 8) return 'Password minimal 8 karakter.';
       if (values.password.length > 128) return 'Password maksimal 128 karakter.';
       return undefined;
-    case 'confirmation':
-      if (!values.confirmation) return 'Ulangi password wajib diisi.';
-      if (values.confirmation !== values.password) return 'Konfirmasi password tidak sama.';
-      return undefined;
-    case 'selfie':
-      return validateIdentityFile(values.selfie, 'Foto selfie');
-    case 'ktp':
-      return validateIdentityFile(values.ktp, 'Foto KTP');
     case 'consent':
-      return values.consent ? undefined : 'Persetujuan verifikasi identitas wajib diberikan.';
+      if (!values.consent)
+        return 'Setujui Syarat & Ketentuan dan Kebijakan Privasi untuk melanjutkan.';
+      return undefined;
   }
 }
 
@@ -78,9 +62,6 @@ export function validateRegistration(values: RegisterValues): RegisterErrors {
     'phone',
     'email',
     'password',
-    'confirmation',
-    'selfie',
-    'ktp',
     'consent',
   ];
   return Object.fromEntries(
@@ -91,8 +72,26 @@ export function validateRegistration(values: RegisterValues): RegisterErrors {
   );
 }
 
-export function registrationRequestErrorMessage(status?: number): string {
-  if (status === 409) return 'Email atau nomor WhatsApp sudah digunakan.';
-  if (status === 422) return 'Periksa kembali data dan format foto yang dipilih.';
-  return 'Registrasi belum dapat diproses. Coba kembali.';
+export function registrationRequestErrorMessage(
+  status?: number,
+  code?: string,
+  details?: Array<{ field?: string; issue?: string }>,
+): string {
+  if (code === 'PHONE_ALREADY_REGISTERED') {
+    return 'Nomor WhatsApp ini sudah terdaftar. Studio mungkin sudah membuatkan akun untuk Anda, jadi silakan langsung masuk.';
+  }
+  if (code === 'EMAIL_ALREADY_REGISTERED') {
+    return 'Email ini sudah terdaftar. Silakan masuk, atau gunakan email lain.';
+  }
+  if (code === 'UPLOAD_REJECTED') {
+    return 'Gunakan foto JPG, PNG, atau WEBP.';
+  }
+  if (status === 409) return 'Email atau nomor WhatsApp ini sudah dipakai.';
+  if (status === 422) {
+    // Pesan rinci dari server tidak dipakai: teks di sini menjadi kunci kamus (lihat lib/kamus/publik.ts).
+    if (details?.[0]?.field === 'selfie') return 'Ambil selfie yang jelas untuk melanjutkan.';
+    if (details?.[0]?.field === 'consent') return 'Setujui Syarat & Ketentuan dan Kebijakan Privasi untuk melanjutkan.';
+    return 'Periksa kembali data Anda lalu coba lagi.';
+  }
+  return 'Akun Anda belum dapat dibuat saat ini. Silakan coba lagi.';
 }

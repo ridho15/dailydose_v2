@@ -1,7 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import type { SessionPrincipal } from '../identity/identity.service';
 import { ApiProblem } from '../identity/security';
+import type { NotificationItem } from './notification-writer.service';
 
 @Injectable()
 export class NotificationsService {
@@ -18,26 +20,54 @@ export class NotificationsService {
     }
   }
 
-  private view(item: {
+  private toIsoString(val: unknown): string {
+    if (val instanceof Date) return val.toISOString();
+    if (typeof val === 'string' && val) {
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? val : d.toISOString();
+    }
+    return new Date().toISOString();
+  }
+
+  private toNullableIsoString(val: unknown): string | null {
+    if (!val) return null;
+    if (val instanceof Date) return val.toISOString();
+    if (typeof val === 'string') {
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? val : d.toISOString();
+    }
+    return null;
+  }
+
+  private view(item: NotificationItem | {
     id: string;
+    userId: string;
+    eventKey: string;
     category: string;
     tone: string;
     title: string;
     message: string;
     href: string | null;
     branchId: string | null;
-    metadataMasked: unknown;
+    metadataMasked?: unknown;
     readAt: Date | null;
     expiresAt: Date | null;
     createdAt: Date;
   }) {
     return {
-      ...item,
+      id: item.id,
+      userId: item.userId,
+      eventKey: item.eventKey,
+      category: item.category,
+      tone: (typeof item.tone === 'string' && item.tone ? item.tone : 'INFO').toLowerCase(),
+      title: item.title,
+      message: item.message,
       href: this.safeHref(item.href),
-      tone: item.tone.toLowerCase(),
-      readAt: item.readAt?.toISOString() ?? null,
-      expiresAt: item.expiresAt?.toISOString() ?? null,
-      createdAt: item.createdAt.toISOString(),
+      branchId: item.branchId,
+      metadataMasked: item.metadataMasked ?? null,
+      readAt: this.toNullableIsoString(item.readAt),
+      expiresAt: this.toNullableIsoString(item.expiresAt),
+      createdAt: this.toIsoString(item.createdAt),
     };
   }
 
@@ -48,83 +78,83 @@ export class NotificationsService {
     const limit = input.limit ?? 20;
     if (!Number.isInteger(limit) || limit < 1 || limit > 50)
       throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
-    const cursor = input.cursor
-      ? await this.db.userNotification.findFirst({
-          where: { id: input.cursor, userId: principal.userId },
-          select: { id: true, createdAt: true },
-        })
-      : null;
-    if (input.cursor && !cursor) throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
+
     const now = new Date();
-    const items = await this.db.userNotification.findMany({
-      where: {
-        userId: principal.userId,
-        ...(input.unreadOnly ? { readAt: null } : {}),
-        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        ...(cursor
-          ? {
-              AND: [
-                {
-                  OR: [
-                    { createdAt: { lt: cursor.createdAt } },
-                    { createdAt: cursor.createdAt, id: { lt: cursor.id } },
-                  ],
-                },
-              ],
-            }
-          : {}),
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    const where: Prisma.NotificationWhereInput = {
+      userId: principal.userId,
+      ...(input.unreadOnly ? { readAt: null } : {}),
+      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+    };
+
+    if (input.cursor) {
+      const cursorRecord = await this.db.notification.findFirst({
+        where: { id: input.cursor, userId: principal.userId },
+        select: { id: true },
+      });
+      if (!cursorRecord) {
+        throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
+      }
+    }
+
+    const records = await this.db.notification.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
       take: limit + 1,
+      ...(input.cursor
+        ? {
+            cursor: { id: input.cursor },
+            skip: 1,
+          }
+        : {}),
     });
-    const hasMore = items.length > limit;
-    const page = items.slice(0, limit);
+
+    const hasMore = records.length > limit;
+    const items = hasMore ? records.slice(0, limit) : records;
+
     return {
-      items: page.map((item) => this.view(item)),
-      page: { hasMore, nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null },
+      items: items.map((item) => this.view(item)),
+      page: { hasMore, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null },
     };
   }
 
   async unreadCount(principal: SessionPrincipal) {
     const now = new Date();
-    return {
-      count: await this.db.userNotification.count({
-        where: {
-          userId: principal.userId,
-          readAt: null,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
-      }),
-    };
+    const count = await this.db.notification.count({
+      where: {
+        userId: principal.userId,
+        readAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+    });
+
+    return { count };
   }
 
   async markRead(principal: SessionPrincipal, id: string) {
-    const changed = await this.db.userNotification.updateMany({
-      where: { id, userId: principal.userId, readAt: null },
-      data: { readAt: new Date() },
-    });
-    if (changed.count === 0) {
-      const existing = await this.db.userNotification.findFirst({
-        where: { id, userId: principal.userId },
-      });
-      if (!existing) throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
-    }
-    const notification = await this.db.userNotification.findFirst({
+    const existing = await this.db.notification.findFirst({
       where: { id, userId: principal.userId },
     });
-    return this.view(notification!);
+    if (!existing) throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
+
+    const now = new Date();
+    const updated = await this.db.notification.update({
+      where: { id },
+      data: { readAt: now },
+    });
+
+    return this.view(updated);
   }
 
   async markAllRead(principal: SessionPrincipal) {
     const readAt = new Date();
-    const result = await this.db.userNotification.updateMany({
+    const result = await this.db.notification.updateMany({
       where: {
         userId: principal.userId,
         readAt: null,
-        OR: [{ expiresAt: null }, { expiresAt: { gt: readAt } }],
       },
       data: { readAt },
     });
+
     return { updatedCount: result.count, readAt: readAt.toISOString() };
   }
 }

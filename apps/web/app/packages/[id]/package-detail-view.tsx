@@ -7,24 +7,20 @@ import {
   publicDetailClient,
   publicDetailFailure,
   type PublicPackageDetail,
-} from '../../public-detail-client';
+} from '@/api-clients/public-detail-client';
 import {
   AudienceAction,
   DetailFailure,
+  DetailFactLedger,
   DetailHero,
   DetailLoading,
   PublicDetailFrame,
   RelatedSchedules,
-  publicContainer,
   publicSecondaryButton,
 } from '../../components/public/public-detail-shared';
 import { PackagePrice } from '../../components/public/package-price';
-
-const rupiah = new Intl.NumberFormat('id-ID', {
-  style: 'currency',
-  currency: 'IDR',
-  maximumFractionDigits: 0,
-});
+import { formatRupiah } from '../../lib/formatters';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 export function PackageDetailView({
   id,
@@ -33,6 +29,7 @@ export function PackageDetailView({
   id: string;
   initialData?: PublicPackageDetail | null;
 }) {
+  const { t, bahasa } = useBahasa();
   const [item, setItem] = useState<PublicPackageDetail | null>(initialData);
   const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -51,9 +48,10 @@ export function PackageDetailView({
 
   return (
     <PublicDetailFrame
+      // i18n-abaikan: label breadcrumb, fakta, dan DetailLoading diterjemahkan di public-detail-shared
       breadcrumb={[{ label: 'Paket', href: '/packages' }, { label: item?.name ?? 'Detail' }]}
     >
-      {!item && !failure && <DetailLoading label="paket" />}
+      {!item && !failure && <DetailLoading label="paket" /* i18n-abaikan: diterjemahkan di DetailLoading */ />}
       {failure && (
         <DetailFailure
           message={failure}
@@ -64,50 +62,63 @@ export function PackageDetailView({
       {item && (
         <>
           <DetailHero
-            eyebrow={`${item.classType.name} · ${item.branch.publicProfile.area}`}
+            eyebrow={`${item.classType?.name ?? 'Pilates'} · ${item.branch?.publicProfile?.area ?? item.branch?.name ?? ''}`}
             title={item.name}
-            summary={item.publicProfile.summary}
-            imageKey={item.branch.publicProfile.heroImageKey}
+            summary={item.publicProfile?.summary ?? ''}
+            imageKey={item.branch?.publicProfile?.heroImageKey ?? ''}
             facts={
-              <div className="grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  ['Harga', rupiah.format(item.effectivePriceRp)],
-                  ['Per sesi', rupiah.format(item.pricePerSessionRp)],
-                  ['Jumlah', `${item.sessionCount} sesi`],
-                  ['Berlaku', `${item.durationDays} hari`],
-                ].map(([label, value]) => (
-                  <div className="rounded-dd-md border border-dd-line bg-white/80 p-3" key={label}>
-                    <span className="text-xs text-dd-muted">{label}</span>
-                    <strong className="mt-1 block text-sm">{value}</strong>
-                  </div>
-                ))}
-              </div>
+              <DetailFactLedger
+                items={
+                  item.perpanjanganMasaAktif
+                    ? [
+                        { label: 'Harga', value: formatRupiah(item.effectivePriceRp) },
+                        { label: 'Jenis', value: t('Perpanjangan masa aktif') },
+                        { label: 'Tambahan', value: t('{n} hari', { n: item.extensionDays ?? 30 }) },
+                      ]
+                    : [
+                        { label: 'Harga', value: formatRupiah(item.effectivePriceRp) },
+                        { label: 'Per sesi', value: formatRupiah(item.pricePerSessionRp ?? 0) },
+                        { label: 'Jumlah', value: t('{n} sesi', { n: item.sessionCount }) },
+                        { label: 'Berlaku', value: t('{n} hari', { n: item.durationDays ?? '–' }) },
+                      ]
+                }
+              />
             }
             actions={
               <>
-                <AudienceAction kind="package" id={item.id} branchId={item.branch.id} />
+                <AudienceAction kind="package" id={item.id} branchId={item.branch?.id} />
                 <Link
                   className={publicSecondaryButton}
-                  href={`/locations/${item.branch.publicProfile.slug}`}
+                  href={`/locations/${item.branch?.publicProfile?.slug ?? ''}`}
                 >
-                  <MapPin className="size-4" /> Detail studio
+                  <MapPin className="size-4" />{' '}{t('Detail studio')}
                 </Link>
               </>
             }
           />
+          {item.instructors?.length ? (
+            <section className="ed-wrap pt-8" aria-label={t('Khusus instruktur')}>
+              <div className="border border-ed-line bg-ed-tint p-5">
+                <p className="ed-eyebrow text-ed-green">{t('Khusus instruktur')}</p>
+                <p className="mt-1 text-sm text-ed-ink">
+                  {t('Paket ini hanya bisa dipakai di kelas yang diajar {nama}.', { nama: item.instructors.join(', ') })}
+                </p>
+              </div>
+            </section>
+          ) : null}
           {item.promotion && (
-            <section className={`${publicContainer} pt-8`} aria-label="Promo paket aktif">
-              <div className="flex flex-col gap-4 rounded-dd-lg border border-dd-brass/50 bg-dd-brass-soft p-5 sm:flex-row sm:items-center sm:justify-between">
+            <section className="ed-wrap pt-8" aria-label={t('Promo paket aktif')}>
+              <div className="flex flex-col gap-4 rounded-none border border-ed-line bg-ed-tint p-6 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-xs font-bold tracking-[0.14em] text-dd-brass-dark uppercase">
+                  <p className="ed-eyebrow text-ed-green">
                     {item.promotion.label}
                   </p>
-                  <p className="mt-1 text-sm text-dd-muted">
-                    Promo berlaku sampai{' '}
-                    {new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(
-                      new Date(item.promotion.activeUntil),
-                    )}
-                    .
+                  <p className="mt-1 text-sm text-ed-muted">
+                    {t('Promo berlaku sampai {tanggal}.', {
+                      tanggal: new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'long' }).format(
+                        new Date(item.promotion.activeUntil),
+                      ),
+                    })}
                   </p>
                 </div>
                 <PackagePrice
@@ -119,28 +130,32 @@ export function PackageDetailView({
               </div>
             </section>
           )}
-          <section className={`${publicContainer} grid gap-8 py-10 lg:grid-cols-[1fr_0.78fr]`}>
+          <section className="ed-wrap grid gap-8 py-10 lg:grid-cols-[1fr_0.78fr]">
             <div className="grid gap-8">
               <article>
-                <p className="text-xs font-bold tracking-[0.14em] text-dd-forest uppercase">
-                  Tentang paket
+                <p className="ed-eyebrow text-ed-green">
+                  {t('Tentang paket')}
                 </p>
-                <h2 className="mt-2 text-3xl font-semibold">Ritme latihan yang lebih konsisten</h2>
-                <p className="mt-4 leading-7 text-dd-muted">{item.publicProfile.description}</p>
+                <h2 className="mt-2 text-2xl font-bold tracking-tight text-ed-ink sm:text-3xl">
+                  {t('Ritme latihan yang lebih konsisten')}
+                </h2>
+                <p className="mt-4 text-base leading-relaxed text-ed-muted">{item.publicProfile.description}</p>
                 <ul className="mt-6 grid list-none gap-3 p-0 sm:grid-cols-2">
-                  {item.publicProfile.highlights.map((highlight) => (
-                    <li
-                      className="flex items-start gap-3 rounded-dd-md border border-dd-line bg-white p-4"
-                      key={highlight}
-                    >
-                      <Check className="mt-0.5 size-4 shrink-0 text-dd-forest" />
-                      {highlight}
-                    </li>
-                  ))}
+                  {(Array.isArray(item.publicProfile?.highlights) ? item.publicProfile.highlights : []).map(
+                    (highlight) => (
+                      <li
+                        className="flex items-start gap-3 rounded-none border border-ed-line bg-white p-4 text-sm font-medium text-ed-ink"
+                        key={highlight}
+                      >
+                        <Check className="mt-0.5 size-4 shrink-0 text-ed-green" />
+                        {highlight}
+                      </li>
+                    ),
+                  )}
                 </ul>
               </article>
               <article>
-                <h2 className="text-2xl font-semibold">Jadwal terkait</h2>
+                <h2 className="text-2xl font-bold tracking-tight text-ed-ink">{t('Jadwal terkait')}</h2>
                 <div className="mt-4">
                   <RelatedSchedules
                     items={item.schedules.map((schedule) => ({ ...schedule, branch: item.branch }))}
@@ -149,17 +164,17 @@ export function PackageDetailView({
               </article>
             </div>
             <aside className="grid content-start gap-5">
-              <div className="rounded-dd-lg border border-dd-line bg-white p-6 shadow-dd-card">
-                <Clock3 className="size-6 text-dd-forest" />
-                <h2 className="mt-4 text-xl font-semibold">Cara menggunakan</h2>
-                <p className="mt-3 text-sm leading-6 text-dd-muted">
-                  {item.publicProfile.usageGuidance}
+              <div className="rounded-none border border-ed-line bg-white p-6 shadow-none">
+                <Clock3 className="size-5 text-ed-green" />
+                <h2 className="mt-3 text-lg font-bold text-ed-ink">{t('Cara menggunakan')}</h2>
+                <p className="mt-3 text-sm leading-relaxed text-ed-muted">
+                  {item.publicProfile?.usageGuidance ?? ''}
                 </p>
               </div>
-              <div className="rounded-dd-lg border border-dd-line bg-dd-paper p-6">
-                <h2 className="text-xl font-semibold">Ketentuan paket</h2>
-                <ul className="mt-4 grid gap-3 pl-5 text-sm leading-6 text-dd-muted">
-                  {item.publicProfile.terms.map((term) => (
+              <div className="rounded-none border border-ed-line bg-ed-tint/60 p-6 shadow-none">
+                <h2 className="text-lg font-bold text-ed-ink">{t('Ketentuan paket')}</h2>
+                <ul className="mt-4 grid gap-3 pl-5 text-sm leading-relaxed text-ed-muted">
+                  {(Array.isArray(item.publicProfile?.terms) ? item.publicProfile.terms : []).map((term) => (
                     <li key={term}>{term}</li>
                   ))}
                 </ul>

@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CalendarCheck2, Plus, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, CalendarCheck2, Plus, RefreshCw, Search } from 'lucide-react';
 import {
   bookingFailure,
+  bookingProblem,
   browserBookingClient,
   type BookingClient,
   type BookingCustomer,
@@ -12,12 +13,14 @@ import {
   type CustomerBookingRecord,
   type CustomerPackageBalance,
   type ManagementReschedule,
-} from '../booking-client';
-import { EmptyState, Feedback, PageHeader, Skeleton, StatusBadge } from '../ui';
+} from '@/api-clients/booking-client';
+import { EmptyState, Feedback, Skeleton, StatusBadge } from '../ui';
+import { AdminPageHeader } from '../components/admin/admin-page-header';
 import { useActiveBranchState, useSessionContext } from '../session-context';
-import { DateInput, SearchInput, SearchSelect, SelectInput } from '../components/forms';
-import { Button } from '../components/actions';
-import { Drawer, useAppFeedback } from '../components/app-feedback';
+import { AsyncSearchSelect, DateInput, SearchInput, SearchSelect, SelectInput } from '../components/forms';
+import { Button, actionClasses } from '../components/actions';
+import { Drawer, Modal, useAppFeedback } from '../components/app-feedback';
+import { ReasonDialog } from '../components/admin/reason-dialog';
 import {
   Badge,
   DataTable,
@@ -25,11 +28,22 @@ import {
   Pagination,
   Panel,
   StatCard,
+  TableActionMenu,
   Tabs,
 } from '../components/admin/admin-ui';
+import { ADMIN_PAGE_SIZE, pageOffset } from '../lib/pagination';
+import { timezoneLabel } from '../classes/class-slot-presenters';
+import { localeIntl, useBahasa } from '../lib/bahasa';
 
 const newIntentKey = () => crypto.randomUUID();
 const shortId = (id: string) => id.slice(0, 8);
+
+/** Galat pembatalan yang diarahkan ke Penyesuaian Sesi (izin sakit kurang dari 12 jam, sesi sudah dipotong). */
+const PERLU_PENYESUAIAN_SESI = new Set([
+  'CANCELLATION_CUTOFF_PASSED',
+  'RESCHEDULE_CUTOFF_PASSED',
+  'BOOKING_SESSION_ALREADY_SETTLED',
+]);
 
 export function BookingView({
   client = browserBookingClient,
@@ -46,7 +60,13 @@ export function BookingView({
 }: {
   client?: BookingClient;
   activeBranchId?: string;
-  access?: { canRead: boolean; canCreate: boolean; canReview: boolean; canDecide: boolean };
+  access?: {
+    canRead: boolean;
+    canCreate: boolean;
+    canReview: boolean;
+    canDecide: boolean;
+    canCancel?: boolean;
+  };
   initialTab?: 'bookings' | 'reschedules' | 'attendance';
   onTabChange?(value: 'bookings' | 'reschedules' | 'attendance'): void;
   initialFilters?: {
@@ -70,9 +90,13 @@ export function BookingView({
   initialRescheduleCursor?: string;
   onRescheduleCursorChange?(cursor?: string): void;
 }) {
-  const [contextBranchId] = useActiveBranchState();
+  const { t, bahasa } = useBahasa();
+  const formatWaktu = (value: Date, timeZone: string) => formatBookingTime(value, timeZone, localeIntl(bahasa));
+  const [contextBranchId, setContextBranchId] = useActiveBranchState();
   const branchId = activeBranchId ?? contextBranchId;
   const sessionContext = useSessionContext();
+  const [pickBranchOpen, setPickBranchOpen] = useState(false);
+  const [pickedBranchId, setPickedBranchId] = useState('');
   const feedback = useAppFeedback();
   const fixtureClient = client !== browserBookingClient;
   const injectedAccess =
@@ -94,6 +118,13 @@ export function BookingView({
     injectedAccess?.canDecide ??
     (sessionContext?.status === 'authenticated' &&
       sessionContext.hasCapability('reschedule:decide'));
+  // Pembatalan atas nama pelanggan (izin API `booking:cancel:assisted`; batas H-12 berlaku).
+  const canCancelBookings =
+    injectedAccess?.canCancel ??
+    Boolean(
+      sessionContext?.status === 'authenticated' &&
+        sessionContext.hasCapability('booking:cancel:assisted'),
+    );
   const canManageAttendance =
     injectedAccess?.canCreate ??
     (sessionContext?.status === 'authenticated' &&
@@ -124,6 +155,9 @@ export function BookingView({
   const [createOpen, setCreateOpen] = useState(false);
   const [cursor, setCursor] = useState<string | undefined>(initialCursor);
   const [cursorHistory, setCursorHistory] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>();
   const [reschedules, setReschedules] = useState<ManagementReschedule[]>([]);
   const [rescheduleCursor, setRescheduleCursor] = useState<string | null>();
@@ -132,10 +166,20 @@ export function BookingView({
     'TARGET_UNAVAILABLE' | 'OUTSIDE_POLICY' | 'OUT_OF_SCOPE'
   >('TARGET_UNAVAILABLE');
   const [busy, setBusy] = useState(false);
+  const [initialLoaded, setInitialLoaded] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<CustomerBookingRecord | null>(null);
+  const [cancelError, setCancelError] = useState('');
+  // Kode galat (bukan teks) menentukan tautan Penyesuaian Sesi, supaya tetap muncul di semua bahasa.
+  const [cancelErrorCode, setCancelErrorCode] = useState('');
   const [message, setMessage] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const createDirty = Boolean(customerId || packageId || slotId);
   const [checkInIssues, setCheckInIssues] = useState<Record<string, CheckInIssue>>({});
+  const [qrModalData, setQrModalData] = useState<{
+    booking: CustomerBookingRecord;
+    issue: CheckInIssue;
+  } | null>(null);
+  const [qrCopied, setQrCopied] = useState(false);
   const intentKey = useRef(newIntentKey());
   const decisionKey = useRef(newIntentKey());
   const lastFilterSignature = useRef(
@@ -189,6 +233,7 @@ export function BookingView({
     if (signature === lastFilterSignature.current) return;
     setCursor(undefined);
     setCursorHistory([]);
+    setPage(1);
     const timer = window.setTimeout(() => {
       lastFilterSignature.current = signature;
       onFiltersChange(value);
@@ -215,16 +260,63 @@ export function BookingView({
     setPackageId('');
     setSlotId('');
     setSelectedRosterIds([]);
+    setInitialLoaded(false);
     resetIntent();
   }, [branchId]);
 
+  // Data dialog dimuat sekali tiap dialog dibuka (atau cabang berganti). Sebelumnya efek ini jalan lagi
+  // selama daftar kelas kosong dan MENIMPA daftar paket, sehingga paket pelanggan yang baru dipilih hilang.
+  const dialogDimuatUntuk = useRef('');
+  useEffect(() => {
+    if (!createOpen || !branchId) {
+      dialogDimuatUntuk.current = '';
+      return;
+    }
+    if (dialogDimuatUntuk.current === branchId) return;
+    dialogDimuatUntuk.current = branchId;
+    client
+      .discover(branchId)
+      .then((discovery) => {
+        setCustomers((prev) => {
+          const map = new Map(prev.map((c) => [c.id, c]));
+          for (const c of discovery.customers) {
+            if (!map.has(c.id)) map.set(c.id, c);
+          }
+          return Array.from(map.values());
+        });
+        // Gabungkan, jangan timpa: paket pelanggan yang dipilih staf bisa sudah termuat lebih dulu.
+        setPackages((prev) => {
+          const ada = new Set(prev.map((item) => item.id));
+          return [...prev, ...discovery.packages.filter((item) => !ada.has(item.id))];
+        });
+        setSlots(discovery.slots);
+      })
+      .catch(() => {
+        dialogDimuatUntuk.current = '';
+      });
+  }, [createOpen, branchId, client]);
+
   const customerPackages = useMemo(
-    () => packages.filter((item) => item.customerUserId === customerId),
+    () =>
+      packages.filter(
+        (item) =>
+          (item.customerUserId ?? (item as any).customer?.id) === customerId ||
+          (item.isShareable &&
+            Array.isArray(item.sharedMembers) &&
+            item.sharedMembers.some((m: any) => m.userId === customerId)),
+      ),
     [customerId, packages],
   );
   const selectedPackage = packages.find(({ id }) => id === packageId);
+  // Dialog ini hanya menawarkan kelas yang belum dimulai; booking mundur tidak lewat sini.
   const eligibleSlots = useMemo(
-    () => slots.filter((slot) => slot.classTypeId === selectedPackage?.classTypeId),
+    () =>
+      slots.filter(
+        (slot) =>
+          (!selectedPackage?.classTypeId || slot.classTypeId === selectedPackage.classTypeId) &&
+          // Paket harus masih berlaku saat kelas dimulai; server menolak bila tidak.
+          (!selectedPackage || new Date(selectedPackage.expiryAt).getTime() > slot.startAt.getTime()),
+      ),
     [selectedPackage, slots],
   );
   const selectedSlot = slots.find(({ id }) => id === slotId);
@@ -236,10 +328,7 @@ export function BookingView({
     setFailure(undefined);
     setMessage(undefined);
     try {
-      const [discovery, bookingPage, reschedulePage] = await Promise.all([
-        branchId
-          ? client.discover(branchId)
-          : Promise.resolve({ customers: [], packages: [], slots: [] }),
+      const [bookingPage, reschedulePage] = await Promise.all([
         client.list({
           branchId: branchId || undefined,
           status:
@@ -247,7 +336,9 @@ export function BookingView({
           q: search.trim() || undefined,
           from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
           until: until ? new Date(`${until}T23:59:59.999`).toISOString() : undefined,
-          cursor,
+          page,
+          limit: ADMIN_PAGE_SIZE,
+          cursor: cursor || undefined,
           classSlotId: activeTab === 'attendance' ? rosterSlotId || undefined : undefined,
         }),
         canReview
@@ -258,19 +349,26 @@ export function BookingView({
             })
           : Promise.resolve({ items: [], nextCursor: null }),
       ]);
-      setCustomers(discovery.customers);
-      setPackages(discovery.packages);
-      setSlots(discovery.slots);
       setItems(bookingPage.items);
       if (bookingPage.summary) setSummary(bookingPage.summary);
       setNextCursor(bookingPage.nextCursor);
+      if (bookingPage.totalPages) setTotalPages(bookingPage.totalPages);
+      if (typeof bookingPage.total === 'number') setTotalItems(bookingPage.total);
+      else if (bookingPage.summary?.total) setTotalItems(bookingPage.summary.total);
       setReschedules(reschedulePage.items);
       setRescheduleCursor(reschedulePage.nextCursor);
-      setMessage('Data booking siap digunakan.');
+      setMessage(t('Data booking siap digunakan.'));
     } catch (error) {
-      setFailure(await bookingFailure(error));
+      const msg = await bookingFailure(error);
+      setFailure(msg);
+      feedback.showToast({
+        tone: 'danger',
+        title: t('Gagal membuat booking'),
+        message: t(msg),
+      });
     } finally {
       setBusy(false);
+      setInitialLoaded(true);
     }
   };
 
@@ -289,6 +387,7 @@ export function BookingView({
     rosterStatus,
     activeTab,
     canRead,
+    page,
     cursor,
     initialRescheduleCursor,
   ]);
@@ -338,10 +437,10 @@ export function BookingView({
       setReviewId('');
       setMessage(
         result.idempotentReplay
-          ? 'Keputusan authoritative ditemukan kembali; tidak ada pemindahan ganda.'
+          ? t('Permintaan reschedule ini sudah pernah diproses sebelumnya.')
           : decision === 'approve'
-            ? 'Reschedule disetujui dan reservation dipindahkan secara atomik.'
-            : 'Reschedule ditolak; reservation tetap pada kelas sumber.',
+            ? t('Reschedule disetujui dan jadwal booking berhasil dipindahkan.')
+            : t('Reschedule ditolak; booking tetap berada pada kelas semula.'),
       );
       decisionKey.current = newIntentKey();
     } catch (error) {
@@ -352,17 +451,19 @@ export function BookingView({
   };
 
   const openNextPage = () => {
-    if (!nextCursor || busy) return;
+    if ((!nextCursor && page >= totalPages) || busy) return;
     setCursorHistory((current) => [...current, cursor ?? '']);
-    setCursor(nextCursor);
-    onCursorChange?.(nextCursor);
+    setCursor(nextCursor ?? undefined);
+    setPage((current) => current + 1);
+    onCursorChange?.(nextCursor ?? undefined);
   };
 
   const openPreviousPage = () => {
-    if (cursorHistory.length === 0 || busy) return;
+    if ((cursorHistory.length === 0 && page <= 1) || busy) return;
     const previous = cursorHistory.at(-1) ?? '';
     setCursorHistory((current) => current.slice(0, -1));
     setCursor(previous || undefined);
+    setPage((current) => Math.max(1, current - 1));
     onCursorChange?.(previous || undefined);
   };
 
@@ -370,9 +471,9 @@ export function BookingView({
     if (!selectedPackage || !selectedSlot || !selectedCustomer) return;
     const accepted = await feedback.confirm({
       tone: 'warning',
-      title: 'Buat booking manual?',
-      message: `${selectedCustomer.displayName} akan memperoleh satu reservasi pada kelas terpilih dan saldo tersedia berkurang satu sesi.`,
-      confirmLabel: 'Buat booking',
+      title: t('Buat booking manual?'),
+      message: t('{nama} akan memperoleh satu reservasi pada kelas terpilih dan saldo tersedia berkurang satu sesi.', { nama: selectedCustomer.displayName }),
+      confirmLabel: t('Buat booking'),
     });
     if (!accepted) return;
     setBusy(true);
@@ -391,8 +492,8 @@ export function BookingView({
       await loadWorkspace();
       setMessage(
         booking.idempotentReplay
-          ? 'Booking sebelumnya ditemukan kembali; tidak ada reservasi ganda.'
-          : 'Booking dibuat; satu sesi telah direservasi.',
+          ? t('Booking sudah pernah dibuat sebelumnya (tidak ada reservasi ganda).')
+          : t('Booking dibuat; satu sesi telah direservasi.'),
       );
       intentKey.current = newIntentKey();
       setCustomerId('');
@@ -408,9 +509,9 @@ export function BookingView({
   const confirmDiscardCreate = () =>
     feedback.confirm({
       tone: 'warning',
-      title: 'Batalkan booking manual?',
-      message: 'Pilihan customer, paket, dan kelas akan dikosongkan.',
-      confirmLabel: 'Buang pilihan',
+      title: t('Batalkan booking manual?'),
+      message: t('Pilihan pelanggan, paket, dan kelas akan dikosongkan.'),
+      confirmLabel: t('Buang pilihan'),
     });
   const closeCreate = async () => {
     if (!createDirty || (await confirmDiscardCreate())) {
@@ -418,6 +519,49 @@ export function BookingView({
       setPackageId('');
       setSlotId('');
       setCreateOpen(false);
+    }
+  };
+
+  /** Buka dialog batal hanya bila API menyatakan bisa; kurang dari H-12 jalurnya pengajuan pembatalan. */
+  const requestCancel = async (booking: CustomerBookingRecord) => {
+    setCancelError('');
+    if (client.cancellationOptions) {
+      try {
+        const options = await client.cancellationOptions(booking.id);
+        if (!options.canCancel) {
+          feedback.showToast({
+            tone: 'warning',
+            title: t('Booking ini tidak bisa dibatalkan dari sini'),
+            message:
+              options.unavailableReason === 'CANCELLATION_CUTOFF_PASSED'
+                ? t('Kelas mulai kurang dari 12 jam lagi. Buka kelasnya di Jadwal lalu klik X pada peserta untuk mengajukan pembatalan ke Manager atau Owner.')
+                : t('Status booking atau kelas sudah tidak memungkinkan pembatalan.'),
+          });
+          return;
+        }
+      } catch {
+        // Tidak diketahui: dialog tetap dibuka dan server yang memutuskan dengan pesan yang jelas.
+      }
+    }
+    setCancelTarget(booking);
+  };
+
+  const cancelBooking = async (reason: string) => {
+    if (!cancelTarget || !client.cancelAsStaff) return;
+    setBusy(true);
+    setCancelError('');
+    setCancelErrorCode('');
+    try {
+      await client.cancelAsStaff(cancelTarget.id, reason, crypto.randomUUID());
+      setCancelTarget(null);
+      await loadWorkspace();
+      setMessage(t('Booking dibatalkan. Kursi kembali tersedia dan sesi pelanggan tidak terpotong.'));
+    } catch (error) {
+      const masalah = await bookingProblem(error);
+      setCancelError(masalah.message);
+      setCancelErrorCode(masalah.code ?? '');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -429,10 +573,11 @@ export function BookingView({
       if (!client.issueCheckIn) return;
       const issue = await client.issueCheckIn(booking.id, booking.version, crypto.randomUUID());
       setCheckInIssues((current) => ({ ...current, [booking.id]: issue }));
+      setQrModalData({ booking, issue });
       setMessage(
         issue.idempotentReplay
-          ? 'Pass QR sebelumnya ditemukan kembali.'
-          : 'Pass QR berhasil dibuat.',
+          ? t('Pass QR sebelumnya ditemukan kembali.')
+          : t('Pass QR berhasil dibuat.'),
       );
     } catch (error) {
       setFailure(await bookingFailure(error));
@@ -463,8 +608,8 @@ export function BookingView({
       const failed = result.items.length - successes.length;
       setMessage(
         failed
-          ? `${successes.length} QR diterbitkan, ${failed} peserta memerlukan peninjauan.`
-          : `${successes.length} QR berhasil diterbitkan.`,
+          ? t('{n} QR diterbitkan, {gagal} peserta memerlukan peninjauan.', { n: successes.length, gagal: failed })
+          : t('{n} QR berhasil diterbitkan.', { n: successes.length }),
       );
     } catch (error) {
       setFailure(await bookingFailure(error));
@@ -493,7 +638,7 @@ export function BookingView({
         newIntentKey(),
       );
       setCheckInIssues((current) => ({ ...current, [booking.id]: result }));
-      setMessage('QR berhasil dicabut.');
+      setMessage(t('QR berhasil dicabut.'));
     } catch (error) {
       setFailure(await bookingFailure(error));
     } finally {
@@ -503,19 +648,17 @@ export function BookingView({
 
   return (
     <section className="grid gap-5" aria-labelledby="bookings-title">
-      <PageHeader
-        eyebrow="Operasional booking"
-        title="Manajemen Booking"
+      <AdminPageHeader
+        title={t('Manajemen Booking')}
         titleId="bookings-title"
-        description="Pilih pelanggan, paket, dan kelas yang tersedia. Backend tetap memvalidasi cutoff, saldo, kapasitas, dan scope saat konfirmasi."
-        context={
+        description={t('Pilih pelanggan, paket, dan kelas yang tersedia. Sistem otomatis memvalidasi batas waktu, saldo sesi, kapasitas kelas, dan izin akses saat konfirmasi.')}
+        actions={
           <>
-            <StatusBadge tone="info">
-              {branchId
-                ? (sessionContext?.activeBranch?.name ?? 'Cabang aktif')
-                : 'Semua cabang yang diizinkan'}
-            </StatusBadge>
-            <StatusBadge tone="warning">Kebijakan H-2</StatusBadge>
+            {/* Nilai sebenarnya ada di RESCHEDULE_CUTOFF_HOURS (bawaan 24) dan belum pernah
+                dikirim ke web, jadi angka di sini masih ditulis tetap. Begitu konfigurasi itu
+                diekspos, ganti dengan nilai dari server agar label tidak bisa melenceng dari
+                aturan yang benar-benar ditegakkan. */}
+            <StatusBadge tone="warning">{t('Batas reschedule 24 jam')}</StatusBadge>
             <Button
               type="button"
               variant="secondary"
@@ -523,17 +666,15 @@ export function BookingView({
               disabled={busy || !canRead}
               onClick={() => void loadWorkspace()}
             >
-              Segarkan
+              {t('Segarkan')}
             </Button>
             {canCreate && (
               <Button
                 type="button"
                 leadingIcon={<Plus className="size-4" aria-hidden="true" />}
-                disabled={!branchId}
-                title={!branchId ? 'Pilih cabang dari topbar untuk membuat booking' : undefined}
-                onClick={() => setCreateOpen(true)}
+                onClick={() => (branchId ? setCreateOpen(true) : setPickBranchOpen(true))}
               >
-                Buat booking manual
+                {t('Buat booking manual')}
               </Button>
             )}
           </>
@@ -541,23 +682,36 @@ export function BookingView({
       />
       {!branchId && canCreate && (
         <Panel className="border-dd-brass/40 bg-dd-brass-soft/35 p-4 text-sm text-dd-warning">
-          Mode semua cabang bersifat baca saja. Pilih cabang dari topbar untuk membuat booking,
-          memutus reschedule, atau menerbitkan QR.
+          {t('Anda sedang melihat semua cabang. Saat membuat booking, Anda akan diminta memilih cabang terlebih dahulu. Untuk memproses reschedule atau menerbitkan QR check-in, pilih cabang pada pemilih di bagian atas halaman.')}
         </Panel>
       )}
       {!canRead && (
-        <Feedback kind="error">Anda tidak memiliki akses untuk melihat booking.</Feedback>
+        <Feedback kind="error">{t('Anda tidak memiliki akses untuk melihat booking.')}</Feedback>
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total booking" value={summary.total.toLocaleString('id-ID')} />
-        <StatCard label="Aktif" value={summary.booked.toLocaleString('id-ID')} tone="success" />
         <StatCard
-          label="Reschedule"
+          label={t('Total booking')}
+          value={summary.total.toLocaleString('id-ID')}
+          loading={!initialLoaded || (busy && items.length === 0)}
+        />
+        <StatCard
+          label={t('Aktif')}
+          value={summary.booked.toLocaleString('id-ID')}
+          tone="success"
+          loading={!initialLoaded || (busy && items.length === 0)}
+        />
+        <StatCard
+          label={t('Reschedule')}
           value={summary.reschedulePending.toLocaleString('id-ID')}
           tone="warning"
+          loading={!initialLoaded || (busy && items.length === 0)}
         />
-        <StatCard label="Sudah hadir" value={summary.attended.toLocaleString('id-ID')} />
+        <StatCard
+          label={t('Sudah hadir')}
+          value={summary.attended.toLocaleString('id-ID')}
+          loading={!initialLoaded || (busy && items.length === 0)}
+        />
       </div>
 
       <Tabs
@@ -585,34 +739,34 @@ export function BookingView({
       {activeTab === 'bookings' && (
         <FilterBar>
           <SearchInput
-            label="Cari booking"
+            label={t('Cari booking')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Customer, paket, kelas, atau studio"
+            placeholder={t('Pelanggan, paket, kelas, atau studio')}
             leadingIcon={<Search className="size-4" aria-hidden="true" />}
             wrapperClassName="min-w-64 flex-1"
           />
           <SelectInput
-            label="Status booking"
+            label={t('Status booking')}
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
             wrapperClassName="min-w-48"
           >
-            <option value="">Semua status</option>
-            <option value="BOOKED">Aktif</option>
-            <option value="RESCHEDULE_PENDING">Menunggu reschedule</option>
-            <option value="ATTENDED">Sudah hadir</option>
-            <option value="CANCELLED">Dibatalkan</option>
-            <option value="NO_SHOW">Tidak hadir</option>
+            <option value="">{t('Semua status')}</option>
+            <option value="BOOKED">{t('Aktif')}</option>
+            <option value="RESCHEDULE_PENDING">{t('Menunggu reschedule')}</option>
+            <option value="ATTENDED">{t('Sudah hadir')}</option>
+            <option value="CANCELLED">{t('Dibatalkan')}</option>
+            <option value="NO_SHOW">{t('Tidak hadir')}</option>
           </SelectInput>
           <DateInput
-            label="Dari tanggal"
+            label={t('Dari tanggal')}
             value={from}
             onChange={(event) => setFrom(event.target.value)}
             wrapperClassName="min-w-44"
           />
           <DateInput
-            label="Sampai tanggal"
+            label={t('Sampai tanggal')}
             value={until}
             onChange={(event) => setUntil(event.target.value)}
             wrapperClassName="min-w-44"
@@ -627,16 +781,185 @@ export function BookingView({
                 setUntil('');
               }}
             >
-              Reset filter
+              {t('Reset filter')}
             </Button>
           )}
         </FilterBar>
       )}
 
+      <ReasonDialog
+        open={Boolean(cancelTarget)}
+        title={t('Batalkan booking pelanggan?')}
+        description={
+          cancelTarget
+            ? t('Pemesanan #{nomor} · {nama} · {kelas}', {
+                nomor: cancelTarget.bookingNumber || cancelTarget.id.slice(0, 8),
+                nama: cancelTarget.customer?.displayName ?? t('Pelanggan'),
+                kelas: cancelTarget.classSlot?.classType.name ?? t('Kelas'),
+              })
+            : undefined
+        }
+        label={t('Alasan pembatalan')}
+        confirmLabel={t('Batalkan booking')}
+        tone="danger"
+        minLength={10}
+        maxLength={200}
+        busy={busy}
+        error={cancelError ? t(cancelError) : cancelError}
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={(reason) => void cancelBooking(reason)}
+      >
+        <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 space-y-2 text-xs">
+          <strong className="block text-[13px] font-bold text-amber-900">
+            {t('Rincian Dampak Operasional:')}
+          </strong>
+          <ul className="list-disc pl-4 space-y-1 text-amber-800">
+            <li>{t('1 sesi kuota dikembalikan ke paket aktif pelanggan.')}</li>
+            <li>{t('1 kursi kuota kelas langsung dibuka kembali untuk pemesanan lain.')}</li>
+            <li>{t('Aksi ini dicatat permanen dalam jejak audit beserta identitas staf dan timestamp.')}</li>
+          </ul>
+        </div>
+        {cancelError && PERLU_PENYESUAIAN_SESI.has(cancelErrorCode) && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 space-y-2 text-xs">
+            <strong className="block text-[13px] font-bold text-rose-900">
+              {t('Pintasan Penyesuaian Sesi Medis:')}
+            </strong>
+            <p className="text-rose-800 leading-relaxed">
+              {t('Untuk pembatalan mendesak karena izin sakit/surat dokter kurang dari 12 jam sebelum kelas, ajukan pengembalian sesi melalui menu Penyesuaian Sesi.')}
+            </p>
+            <div className="pt-1">
+              <Link
+                href={
+                  cancelTarget?.customerPackageId
+                    ? '/ledger/' + cancelTarget.customerPackageId + '?tab=adjustments'
+                    : '/ledger/adjustments'
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-700 text-white font-medium text-xs hover:bg-rose-800 transition"
+              >
+                <span>{t('Buka Form Penyesuaian Sesi')}</span>
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
+          </div>
+        )}
+      </ReasonDialog>
+      <Modal
+        open={pickBranchOpen}
+        title={t('Pilih cabang')}
+        description={t('Booking manual dibuat untuk satu cabang. Pilih cabang tempat kelas berlangsung.')}
+        onClose={() => setPickBranchOpen(false)}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setPickBranchOpen(false)}>
+              {t('Batal')}
+            </Button>
+            <Button
+              type="button"
+              disabled={!pickedBranchId}
+              onClick={() => {
+                setContextBranchId(pickedBranchId);
+                setPickBranchOpen(false);
+                setCreateOpen(true);
+              }}
+            >
+              {t('Lanjutkan')}
+            </Button>
+          </div>
+        }
+      >
+        <SelectInput
+          label={t('Cabang')}
+          value={pickedBranchId}
+          onChange={(event) => setPickedBranchId(event.target.value)}
+        >
+          <option value="">{t('Pilih cabang')}</option>
+          {(sessionContext?.session?.branches ?? []).map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </SelectInput>
+      </Modal>
+      <Modal
+        open={Boolean(qrModalData)}
+        title={t('QR Pass & Kirim WhatsApp')}
+        description={t('QR Pass untuk {nama} pada kelas {kelas}.', {
+          nama: qrModalData?.booking.customer?.displayName ?? t('Peserta'),
+          kelas: qrModalData?.booking.classSlot?.classType.name ?? '',
+        })}
+        onClose={() => {
+          setQrModalData(null);
+          setQrCopied(false);
+        }}
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setQrModalData(null);
+                setQrCopied(false);
+              }}
+            >
+              {t('Tutup')}
+            </Button>
+            {qrModalData?.issue.passUrl && (
+              <Button
+                type="button"
+                variant="secondary"
+                data-testid="btn-copy-qr-link"
+                onClick={() => {
+                  void navigator.clipboard.writeText(qrModalData.issue.passUrl ?? '');
+                  setQrCopied(true);
+                  setTimeout(() => setQrCopied(false), 2000);
+                }}
+              >
+                {qrCopied ? t('Tersalin!') : t('Salin Link Pass')}
+              </Button>
+            )}
+            {(() => {
+              // i18n-abaikan: isi pesan WhatsApp ke member tetap bahasa Indonesia (dikirim staf studio).
+              const waLink =
+                qrModalData?.issue.whatsappUrl ||
+                (qrModalData?.issue.passUrl
+                  ? `https://wa.me/?text=${encodeURIComponent(
+                      `Halo ${qrModalData.booking.customer?.displayName ?? ''}, berikut adalah link QR Pass Check-in untuk kelas Pilates Anda di Daily Dose:\n\n${qrModalData.issue.passUrl}\n\nTunjukkan QR ini kepada staf di meja resepsionis saat tiba di studio. Sampai jumpa di kelas!`
+                    )}`
+                  : null);
+              return waLink ? (
+                <a
+                  href={waLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="btn-open-wa"
+                  className="inline-flex min-h-11 items-center justify-center rounded-dd-md bg-[#25D366] hover:bg-[#20ba5a] px-4 text-xs font-bold text-white no-underline shadow-sm transition"
+                >
+                  {t('Kirim via WhatsApp ↗')}
+                </a>
+              ) : null;
+            })()}
+          </div>
+        }
+      >
+        {qrModalData && (
+          <div className="space-y-4 text-sm">
+            <div className="rounded-dd-md border border-dd-line bg-dd-surface-muted p-3">
+              <p className="text-xs text-dd-muted">{t('Link Pass Check-in:')}</p>
+              <p className="font-mono text-xs text-dd-ink break-all select-all mt-1">
+                {qrModalData.issue.passUrl ?? t('Belum tersedia')}
+              </p>
+            </div>
+            <p className="text-xs text-dd-muted leading-relaxed">
+              {t('Klik tombol')} <strong>{t('Kirim via WhatsApp ↗')}</strong>{' '}
+              {t('di bawah untuk langsung membuka chat WhatsApp dengan pesan berisi QR Pass ke peserta. Anda juga dapat menyalin tautan pass secara langsung.')}
+            </p>
+          </div>
+        )}
+      </Modal>
       <Drawer
         open={createOpen && canCreate && Boolean(branchId)}
-        title="Buat booking manual"
-        description="Pilih customer, paket aktif, dan kelas dalam cabang operasional."
+        title={t('Buat booking manual')}
+        description={t('Pilih pelanggan, paket aktif, dan kelas dalam cabang operasional.')}
         busy={busy}
         dirty={createDirty}
         onDirtyClose={confirmDiscardCreate}
@@ -654,7 +977,7 @@ export function BookingView({
               onClick={() => void closeCreate()}
               disabled={busy}
             >
-              Batal
+              {t('Batal')}
             </Button>
             <Button
               type="submit"
@@ -663,7 +986,7 @@ export function BookingView({
               disabled={!selectedPackage || !selectedSlot || !selectedCustomer}
               leadingIcon={<Plus className="size-4" aria-hidden="true" />}
             >
-              Konfirmasi booking satu sesi
+              {t('Konfirmasi booking satu sesi')}
             </Button>
           </div>
         }
@@ -671,46 +994,96 @@ export function BookingView({
         <form
           id="assisted-booking-form"
           className="grid gap-4"
-          aria-label="Buat booking bantuan"
+          aria-label={t('Buat booking bantuan')}
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
           }}
         >
           <p className="text-sm leading-6 text-dd-muted">
-            Pilih customer, paket aktif, dan kelas dalam cabang{' '}
-            <strong>{sessionContext?.activeBranch?.name ?? 'aktif'}</strong>. Sistem memeriksa
-            saldo, kapasitas, dan cutoff kembali saat konfirmasi.
+            {t('Pilih pelanggan, paket aktif, dan kelas dalam cabang')}{' '}
+            <strong>{sessionContext?.activeBranch?.name ?? t('aktif')}</strong>
+            {t('. Sistem otomatis memastikan sisa sesi member mencukupi dan kapasitas kelas masih tersedia.')}
           </p>
-          <SearchSelect
-            label="Pelanggan"
+          <AsyncSearchSelect
+            label={t('Pelanggan')}
             value={customerId}
-            disabled={busy || customers.length === 0}
-            placeholder="Pilih pelanggan"
-            options={customers.map((customer) => ({
-              id: customer.id,
-              label: customer.displayName,
-              description:
-                customer.phoneMasked ??
-                `${customer.eligiblePackageCount ?? 0} paket dapat digunakan`,
-            }))}
-            onChange={(value) => {
+            disabled={busy || !branchId}
+            placeholder={t('Cari nama, no. HP, atau email pelanggan')}
+            emptyMessage={t('Pelanggan tidak ditemukan. Pastikan ejaan nama atau nomor HP sesuai.')}
+            selectedOption={
+              selectedCustomer
+                ? {
+                    id: selectedCustomer.id,
+                    label: selectedCustomer.displayName,
+                    description:
+                      selectedCustomer.phoneMasked ??
+                      t('{n} paket dapat digunakan', { n: selectedCustomer.eligiblePackageCount ?? 0 }),
+                  }
+                : undefined
+            }
+            loadOptions={async (query) => {
+              if (!branchId) return [];
+              try {
+                const results = client.searchCustomers
+                  ? await client.searchCustomers(branchId, query)
+                  : customers;
+                if (results && results.length > 0) {
+                  setCustomers((prev) => {
+                    const map = new Map(prev.map((c) => [c.id, c]));
+                    for (const r of results) map.set(r.id, r);
+                    return Array.from(map.values());
+                  });
+                  return results.map((c) => ({
+                    id: c.id,
+                    label: c.displayName,
+                    description:
+                      c.phoneMasked ?? t('{n} paket dapat digunakan', { n: c.eligiblePackageCount ?? 0 }),
+                  }));
+                }
+                return [];
+              } catch {
+                return [];
+              }
+            }}
+            onChange={async (value) => {
               setCustomerId(value);
               setPackageId('');
               setSlotId('');
               resetIntent();
+              if (value && client.getCustomerPackages) {
+                try {
+                  const customerPkgs = await client.getCustomerPackages(value, branchId || undefined);
+                  setPackages((prev) => {
+                    const others = prev.filter(
+                      (p) => (p.customerUserId ?? (p as any).customer?.id) !== value,
+                    );
+                    return [...others, ...customerPkgs];
+                  });
+                } catch (err) {
+                  console.error('Gagal memuat paket pelanggan:', err);
+                }
+              }
             }}
           />
           <SearchSelect
-            label="Paket pelanggan"
+            label={t('Paket pelanggan')}
             value={packageId}
             disabled={busy || !customerId || customerPackages.length === 0}
-            placeholder="Pilih paket aktif"
-            options={customerPackages.map((item) => ({
-              id: item.id,
-              label: `Paket aktif · ${item.available} sesi tersedia`,
-              description: `${item.reserved} sesi direservasi`,
-            }))}
+            placeholder={t('Pilih paket aktif')}
+            options={customerPackages.map((item) => {
+              const isShared = (item.customerUserId ?? (item as any).customer?.id) !== customerId;
+              const ownerPrefix = isShared
+                ? `${t('[Paket Bersama: {nama}]', { nama: (item.customer as any)?.displayName ?? (item.customer as any)?.name ?? t('Pemilik') })} `
+                : '';
+              return {
+                id: item.id,
+                label: `${ownerPrefix}${t('{paket} · {n} sesi tersedia', { paket: item.packageName ?? item.name ?? t('Paket Aktif'), n: item.available })}`,
+                description: item.classTypeName
+                  ? `${item.classTypeName} · ${t('Berlaku s/d {tanggal}', { tanggal: new Intl.DateTimeFormat(localeIntl(bahasa), { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(item.expiryAt) })}`
+                  : t('{n} sesi direservasi', { n: item.reserved ?? 0 }),
+              };
+            })}
             onChange={(value) => {
               setPackageId(value);
               setSlotId('');
@@ -718,74 +1091,87 @@ export function BookingView({
             }}
           />
           <SearchSelect
-            label="Kelas"
+            label={t('Kelas')}
+            description={t('Kelas yang masih terbuka dalam 14 hari ke depan.')}
             value={slotId}
             disabled={busy || !packageId || eligibleSlots.length === 0}
-            placeholder="Pilih jadwal kelas"
-            options={eligibleSlots.map((slot) => ({
-              id: slot.id,
-              label: new Intl.DateTimeFormat('id-ID', {
+            placeholder={t('Pilih jadwal kelas')}
+            options={eligibleSlots.map((slot) => {
+              const timeStr = new Intl.DateTimeFormat(localeIntl(bahasa), {
                 dateStyle: 'medium',
                 timeStyle: 'short',
                 timeZone: slot.timezone,
-              }).format(slot.startAt),
-              description: `${slot.bookedCount}/${slot.capacity} peserta`,
-            }))}
+              }).format(slot.startAt);
+              const instructorName = (slot as any).instructor?.displayName ?? (slot as any).instructorName;
+              const roomName = (slot as any).room?.name ?? (slot as any).roomName ?? (slot as any).studio?.name;
+              return {
+                id: slot.id,
+                label: `${(slot as any).classType?.name ?? t('Kelas')} · ${timeStr}`,
+                description: `${roomName ? `${roomName} · ` : ''}${instructorName ? `${instructorName} · ` : ''}${t('{terisi}/{kapasitas} peserta', { terisi: slot.bookedCount, kapasitas: slot.capacity })}`,
+              };
+            })}
             onChange={(value) => {
               setSlotId(value);
               resetIntent();
             }}
           />
           {customerId && customerPackages.length === 0 && (
-            <Feedback kind="status">
-              Pelanggan tidak memiliki paket aktif dengan saldo tersedia.
+            <Feedback kind="status" autoDismiss={false}>
+              {t('Pelanggan ini belum memiliki paket aktif dengan saldo sesi yang bisa dipakai di cabang ini. Paketnya mungkin sudah habis, dibekukan, atau dibeli untuk cabang lain. Bila memang belum ada, catat pembelian paket lebih dulu melalui menu Pembayaran.')}
             </Feedback>
           )}
           {packageId && eligibleSlots.length === 0 && (
-            <Feedback kind="status">Tidak ada kelas eligible untuk tipe paket ini.</Feedback>
+            <Feedback kind="status" autoDismiss={false}>
+              {slots.length === 0
+                ? t('Belum ada kelas terbuka di cabang ini dalam 14 hari ke depan.')
+                : t('Tidak ada kelas yang cocok: tipe kelasnya harus sama dengan paket, dan kelas harus dimulai sebelum paket berakhir.')}
+            </Feedback>
           )}
           {selectedPackage && selectedSlot && selectedCustomer && (
             <Panel
-              className="border-amber-200 bg-dd-warning-soft p-4 text-sm text-dd-warning"
-              aria-label="Konsekuensi reservasi"
+              className="border-dd-warning/30 bg-dd-warning-soft p-4 text-sm text-dd-warning"
+              aria-label={t('Konsekuensi reservasi')}
             >
-              <strong className="mb-1 block">Konsekuensi reservasi</strong>
-              <strong>{selectedCustomer.displayName}</strong> akan memakai paket aktif untuk kelas
-              pada{' '}
-              {new Intl.DateTimeFormat('id-ID', {
-                dateStyle: 'full',
-                timeStyle: 'short',
-                timeZone: selectedSlot.timezone,
-              }).format(selectedSlot.startAt)}{' '}
-              ({selectedSlot.timezone}). Saldo tersedia berubah dari {selectedPackage.available}{' '}
-              menjadi {selectedPackage.available - 1}; kapasitas menjadi{' '}
-              {selectedSlot.bookedCount + 1}/{selectedSlot.capacity}. Tidak ada debit ledger pada
-              tahap booking.
+              <strong className="mb-1 block">{t('Konsekuensi reservasi')}</strong>
+              <strong>{selectedCustomer.displayName}</strong>{' '}
+              {t('akan memakai paket aktif untuk kelas pada {waktu} ({zona}). Saldo tersedia berubah dari {awal} menjadi {akhir}; kapasitas menjadi {terisi}/{kapasitas}. Tidak ada pemotongan saldo sesi permanen pada tahap booking (sesi hanya direservasi sementara).', {
+                waktu: new Intl.DateTimeFormat(localeIntl(bahasa), {
+                  dateStyle: 'full',
+                  timeStyle: 'short',
+                  timeZone: selectedSlot.timezone,
+                }).format(selectedSlot.startAt),
+                zona: timezoneLabel(selectedSlot.timezone),
+                awal: selectedPackage.available,
+                akhir: selectedPackage.available - 1,
+                terisi: selectedSlot.bookedCount + 1,
+                kapasitas: selectedSlot.capacity,
+              })}
             </Panel>
           )}
+          {failure && <Feedback kind="error" onDismiss={() => setFailure('')}>{t(failure)}</Feedback>}
         </form>
       </Drawer>
 
-      {busy && <Skeleton label="Memproses booking" />}
-      {failure && <Feedback kind="error">{failure}</Feedback>}
-      {message && !busy && <Feedback kind="status">{message}</Feedback>}
+      {busy && <Skeleton label={t('Memproses booking')} />}
+      {!createOpen && failure && <Feedback kind="error" onDismiss={() => setFailure('')}>{t(failure)}</Feedback>}
+      {message && !busy && <Feedback kind="status" onDismiss={() => setMessage('')}>{t(message)}</Feedback>}
       {canReview && activeTab === 'reschedules' && (
         <section aria-labelledby="reschedule-queue-title">
           <div className="mb-4">
             <h2 id="reschedule-queue-title" className="text-xl font-semibold text-dd-ink">
-              Antrean reschedule
+              {t('Antrean reschedule')}
             </h2>
             <p className="mt-1 text-sm text-dd-muted">
-              Permintaan tertua ditinjau lebih dahulu. Pilih cabang untuk mengambil keputusan.
+              {t('Permintaan tertua ditinjau lebih dahulu. Pilih cabang untuk mengambil keputusan.')}
             </p>
           </div>
           {reschedules.length === 0 ? (
             <EmptyState
-              title="Tidak ada reschedule pending"
-              description="Request pelanggan yang masih menunggu keputusan akan tampil di sini."
+              title={t('Tidak ada permintaan reschedule tertunda')}
+              description={t('Permintaan member yang masih menunggu persetujuan akan tampil di sini.')}
             />
           ) : (
-            <ul className="grid gap-3" aria-label="Antrean reschedule">
+            <ul className="grid gap-3" aria-label={t('Antrean reschedule')}>
               {reschedules.map((reschedule) => {
                 const source =
                   reschedule.sourceClassSlot ??
@@ -796,54 +1182,54 @@ export function BookingView({
                 return (
                   <li
                     key={reschedule.id}
-                    className="rounded-dd-lg border border-dd-line bg-white p-4 shadow-sm"
+                    className="rounded-dd-lg border border-dd-line bg-white p-4"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <strong className="block">
-                          {reschedule.customer?.displayName ?? 'Customer'}
+                          {reschedule.customer?.displayName ?? t('Pelanggan')}
                         </strong>
                         <span className="mt-1 block text-xs text-dd-muted">
-                          {reschedule.customer?.phoneMasked ?? 'Kontak termasking'} ·{' '}
-                          {reschedule.branch?.name ?? 'Cabang'} ·{' '}
-                          {reschedule.package?.name ?? 'Paket customer'}
+                          {reschedule.customer?.phoneMasked ?? t('Kontak termasking')} ·{' '}
+                          {reschedule.branch?.name ?? t('Cabang')} ·{' '}
+                          {reschedule.package?.name ?? t('Paket pelanggan')}
                         </span>
                       </div>
-                      <Badge tone="warning">Menunggu keputusan</Badge>
+                      <Badge tone="warning">{t('Menunggu keputusan')}</Badge>
                     </div>
                     <div className="mt-4 grid gap-3 rounded-dd-md bg-dd-surface-muted p-3 text-sm sm:grid-cols-2">
                       <div>
-                        <span className="block text-xs text-dd-muted">Jadwal asal</span>
+                        <span className="block text-xs text-dd-muted">{t('Jadwal asal')}</span>
                         <strong>
                           {source
-                            ? formatBookingTime(source.startAt, source.timezone)
-                            : 'Kelas sumber'}
+                            ? formatWaktu(source.startAt, source.timezone)
+                            : t('Kelas sumber')}
                         </strong>
                       </div>
                       <div>
-                        <span className="block text-xs text-dd-muted">Jadwal tujuan</span>
+                        <span className="block text-xs text-dd-muted">{t('Jadwal tujuan')}</span>
                         <strong>
                           {target
-                            ? formatBookingTime(target.startAt, target.timezone)
-                            : 'Kelas tujuan'}
+                            ? formatWaktu(target.startAt, target.timezone)
+                            : t('Kelas tujuan')}
                         </strong>
                       </div>
                     </div>
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <span className="text-xs text-dd-muted">
-                        Diajukan {formatBookingTime(reschedule.requestedAt, 'Asia/Jakarta')}
+                        {t('Diajukan {waktu}', { waktu: formatWaktu(reschedule.requestedAt, 'Asia/Jakarta') })}
                       </span>
                       <Button
                         type="button"
                         variant="secondary"
                         disabled={!canDecide || !branchId || busy}
-                        title={!branchId ? 'Pilih cabang untuk mengambil keputusan' : undefined}
+                        title={!branchId ? t('Pilih cabang untuk mengambil keputusan') : undefined}
                         onClick={() => {
                           setReviewId(reschedule.id);
                           decisionKey.current = newIntentKey();
                         }}
                       >
-                        Tinjau reschedule
+                        {t('Tinjau reschedule')}
                       </Button>
                     </div>
                   </li>
@@ -858,19 +1244,18 @@ export function BookingView({
               disabled={busy}
               onClick={() => void loadMoreReschedules()}
             >
-              Muat reschedule berikutnya
+              {t('Muat reschedule berikutnya')}
             </Button>
           )}
           {reviewId && (
             <Panel
-              className="grid gap-4 border-amber-200 bg-dd-warning-soft p-4 text-sm text-dd-warning"
-              aria-label="Keputusan reschedule"
+              className="grid gap-4 border-dd-warning/30 bg-dd-warning-soft p-4 text-sm text-dd-warning"
+              aria-label={t('Keputusan reschedule')}
             >
-              <strong>Keputusan reschedule</strong>
-              Approval memindahkan reservation dari kelas sumber ke target secara atomik. Rejection
-              mempertahankan reservation sumber dan tidak mengubah ledger.
+              <strong>{t('Keputusan reschedule')}</strong>
+              {t('Persetujuan akan memindahkan jadwal booking ke kelas tujuan secara otomatis. Penolakan akan mempertahankan booking di kelas semula tanpa mengubah kuota sesi paket.')}
               <SelectInput
-                label="Alasan penolakan"
+                label={t('Alasan penolakan')}
                 value={rejectionCode}
                 onChange={(event) =>
                   setRejectionCode(
@@ -878,16 +1263,16 @@ export function BookingView({
                   )
                 }
               >
-                <option value="TARGET_UNAVAILABLE">Target tidak tersedia</option>
-                <option value="OUTSIDE_POLICY">Di luar kebijakan reschedule</option>
-                <option value="OUT_OF_SCOPE">Di luar scope cabang</option>
+                <option value="TARGET_UNAVAILABLE">{t('Target tidak tersedia')}</option>
+                <option value="OUTSIDE_POLICY">{t('Di luar kebijakan reschedule')}</option>
+                <option value="OUT_OF_SCOPE">{t('Di luar cakupan cabang')}</option>
               </SelectInput>
               <Button
                 type="button"
                 disabled={busy}
                 onClick={() => void decideReschedule('approve')}
               >
-                Setujui reschedule
+                {t('Setujui reschedule')}
               </Button>
               <Button
                 type="button"
@@ -895,7 +1280,7 @@ export function BookingView({
                 disabled={busy}
                 onClick={() => void decideReschedule('reject')}
               >
-                Tolak reschedule
+                {t('Tolak reschedule')}
               </Button>
             </Panel>
           )}
@@ -906,24 +1291,23 @@ export function BookingView({
           <div className="flex items-start gap-3">
             <CalendarCheck2 className="mt-0.5 size-6 text-dd-forest" aria-hidden="true" />
             <div>
-              <h2 className="text-xl font-semibold text-dd-ink">Check-in & Kehadiran</h2>
+              <h2 className="text-xl font-semibold text-dd-ink">{t('Check-in & Kehadiran')}</h2>
               <p className="mt-1 text-sm leading-6 text-dd-muted">
-                Booking yang sudah hadir tercatat pada tabel di bawah. Untuk memindai pass customer,
-                buka scanner dan pastikan cabang operasional sudah dipilih.
+                {t('Booking yang sudah hadir tercatat pada tabel di bawah. Untuk memindai QR member atau instruktur, buka halaman Check-in dengan cabang operasional yang sudah dipilih.')}
               </p>
               <Link
-                className="mt-4 inline-flex min-h-10 items-center rounded-dd-md border border-dd-forest bg-dd-forest px-4 text-sm font-bold text-white no-underline"
-                href="/check-in-scanner"
+                className="mt-4 inline-flex min-h-11 items-center rounded-dd-md border border-dd-forest bg-dd-forest px-4 text-sm font-bold text-white no-underline"
+                href="/workspace/check-in"
               >
-                Buka scanner check-in
+                {t('Buka Check-in')}
               </Link>
             </div>
           </div>
           <FilterBar>
             <SearchSelect
-              label="Jadwal kelas"
+              label={t('Jadwal kelas')}
               value={rosterSlotId}
-              placeholder="Semua jadwal"
+              placeholder={t('Semua jadwal')}
               wrapperClassName="min-w-56 flex-1"
               options={Array.from(
                 new Map(
@@ -934,21 +1318,21 @@ export function BookingView({
               ).map((slot) => ({
                 id: slot.id,
                 label: slot.classType.name,
-                description: formatBookingTime(slot.startAt, slot.timezone),
+                description: formatWaktu(slot.startAt, slot.timezone),
               }))}
               onChange={setRosterSlotId}
             />
             <SelectInput
-              label="Status roster"
+              label={t('Status roster')}
               value={rosterStatus}
               onChange={(event) => setRosterStatus(event.target.value)}
               wrapperClassName="min-w-44"
             >
-              <option value="">Semua status</option>
-              <option value="BOOKED">Belum hadir</option>
-              <option value="ATTENDED">Sudah hadir</option>
-              <option value="CANCELLED">Dibatalkan</option>
-              <option value="NO_SHOW">Tidak hadir</option>
+              <option value="">{t('Semua status')}</option>
+              <option value="BOOKED">{t('Belum hadir')}</option>
+              <option value="ATTENDED">{t('Sudah hadir')}</option>
+              <option value="CANCELLED">{t('Dibatalkan')}</option>
+              <option value="NO_SHOW">{t('Tidak hadir')}</option>
             </SelectInput>
             {(search || rosterSlotId || rosterStatus) && (
               <Button
@@ -960,13 +1344,13 @@ export function BookingView({
                   setRosterStatus('');
                 }}
               >
-                Reset roster
+                {t('Reset roster')}
               </Button>
             )}
           </FilterBar>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-dd-md border border-dd-line bg-dd-surface-muted p-3">
             <span className="text-sm text-dd-muted">
-              {selectedRosterIds.length} peserta dipilih
+              {t('{n} peserta dipilih', { n: selectedRosterIds.length })}
             </span>
             <Button
               type="button"
@@ -979,14 +1363,14 @@ export function BookingView({
               }
               title={
                 !branchId
-                  ? 'Pilih cabang untuk menerbitkan QR'
+                  ? t('Pilih cabang untuk menerbitkan QR')
                   : !rosterSlotId
-                    ? 'Pilih jadwal untuk menerbitkan QR'
+                    ? t('Pilih jadwal untuk menerbitkan QR')
                     : undefined
               }
               onClick={() => void issueBulkCheckIn()}
             >
-              Terbitkan QR untuk peserta terpilih
+              {t('Terbitkan QR untuk peserta terpilih')}
             </Button>
           </div>
         </Panel>
@@ -994,24 +1378,25 @@ export function BookingView({
       {(activeTab === 'bookings' || activeTab === 'attendance') && (
         <>
           <h2 className="text-xl font-semibold text-dd-ink">
-            {activeTab === 'attendance' ? 'Riwayat kehadiran' : 'Daftar booking'}
+            {activeTab === 'attendance' ? t('Riwayat kehadiran') : t('Daftar booking')}
           </h2>
           <DataTable
+            rowNumberOffset={pageOffset(page - 1)}
             items={items}
             rowKey={(booking) => booking.id}
             loading={busy && items.length === 0}
-            emptyTitle="Belum ada booking"
-            emptyDescription="Tidak ada booking yang sesuai dengan scope dan filter saat ini."
+            emptyTitle={t('Belum ada booking')}
+            emptyDescription={t('Tidak ada booking yang sesuai dengan cakupan dan filter saat ini.')}
             columns={[
               {
                 id: 'customer',
-                header: 'Customer',
+                header: t('Pelanggan'),
                 cell: (booking) => (
                   <div>
                     {activeTab === 'attendance' && (
                       <input
                         type="checkbox"
-                        aria-label={`Pilih ${booking.customer?.displayName ?? 'customer'}`}
+                        aria-label={t('Pilih {nama}', { nama: booking.customer?.displayName ?? 'customer' })}
                         className="mr-2 size-4 accent-dd-forest"
                         checked={selectedRosterIds.includes(booking.id)}
                         onChange={(event) =>
@@ -1023,43 +1408,45 @@ export function BookingView({
                         }
                       />
                     )}
-                    <strong className="block">{booking.customer?.displayName ?? 'Customer'}</strong>
+                    <strong className="block">
+                      {booking.customer?.displayName ?? t('Pelanggan')}
+                    </strong>
                     <span className="text-xs text-dd-muted">{booking.customer?.phoneMasked}</span>
                   </div>
                 ),
               },
               {
                 id: 'class',
-                header: 'Kelas',
+                header: t('Kelas'),
                 cell: (booking) => (
                   <div>
                     <strong className="block">
-                      {booking.classSlot?.classType.name ?? 'Kelas'}
+                      {booking.classSlot?.classType.name ?? t('Kelas')}
                     </strong>
                     <span className="text-xs text-dd-muted">
                       {booking.classSlot
-                        ? formatBookingTime(booking.classSlot.startAt, booking.classSlot.timezone)
-                        : 'Jadwal tidak tersedia'}
+                        ? formatWaktu(booking.classSlot.startAt, booking.classSlot.timezone)
+                        : t('Jadwal tidak tersedia')}
                     </span>
                   </div>
                 ),
               },
               {
                 id: 'branch',
-                header: 'Studio',
-                cell: (booking) => booking.branch?.name ?? 'Studio',
+                header: t('Studio'),
+                cell: (booking) => booking.branch?.name ?? t('Studio'),
               },
               {
                 id: 'balance',
-                header: 'Sesi',
+                header: t('Sesi'),
                 cell: (booking) =>
                   booking.sessionBalance
-                    ? `${booking.sessionBalance.available} tersedia · ${booking.sessionBalance.reserved} direservasi`
-                    : 'Saldo tidak tersedia',
+                    ? t('{n} tersedia · {reservasi} direservasi', { n: booking.sessionBalance.available, reservasi: booking.sessionBalance.reserved })
+                    : t('Saldo tidak tersedia'),
               },
               {
                 id: 'status',
-                header: 'Status',
+                header: t('Status'),
                 cell: (booking) => (
                   <Badge
                     tone={
@@ -1072,89 +1459,121 @@ export function BookingView({
                             : 'info'
                     }
                   >
-                    {bookingStatusLabel(booking.status)}
+                    {t(bookingStatusLabel(booking.status))}
                   </Badge>
                 ),
               },
               {
                 id: 'action',
-                header: <span className="sr-only">Tindakan</span>,
-                cell: (booking) => (
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <Link
-                      className="inline-flex min-h-10 items-center rounded-dd-md border border-dd-line px-3 text-sm font-bold text-dd-forest no-underline hover:bg-dd-surface-muted"
-                      href={`/workspace/bookings/${booking.id}?returnTo=${encodeURIComponent('/workspace/bookings')}`}
-                    >
-                      Lihat detail
-                    </Link>
-                    {booking.status === 'BOOKED' && canManageAttendance && branchId && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={() => void issueCheckIn(booking)}
+                header: <span className="sr-only">{t('Tindakan')}</span>,
+                cell: (booking) => {
+                  const issue = checkInIssues[booking.id];
+                  const menuItems = [
+                    ...(booking.status === 'BOOKED' && canCancelBookings && client.cancelAsStaff
+                      ? [
+                          {
+                            id: 'cancel',
+                            label: t('Batalkan booking'),
+                            tone: 'danger' as const,
+                            onClick: () => void requestCancel(booking),
+                          },
+                        ]
+                      : []),
+                    ...(activeTab === 'attendance' &&
+                    booking.checkInToken?.status === 'ACTIVE' &&
+                    canManageAttendance &&
+                    branchId
+                      ? [
+                          {
+                            id: 'revoke',
+                            label: t('Cabut QR'),
+                            tone: 'warning' as const,
+                            onClick: () => void revokeCheckIn(booking),
+                          },
+                        ]
+                      : []),
+                    ...(issue?.whatsappUrl
+                      ? [
+                          {
+                            id: 'whatsapp',
+                            label: t('Buka WhatsApp'),
+                            href: issue.whatsappUrl,
+                          },
+                        ]
+                      : []),
+                    ...(issue?.passUrl
+                      ? [
+                          {
+                            id: 'pass',
+                            label: t('Buka pass'),
+                            href: issue.passUrl,
+                          },
+                          {
+                            id: 'copy-link',
+                            label: t('Salin link pass'),
+                            onClick: () => void navigator.clipboard.writeText(issue.passUrl ?? ''),
+                          },
+                        ]
+                      : []),
+                  ];
+
+                  return (
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Link
+                        className="inline-flex min-h-11 items-center rounded-dd-md border border-dd-line px-3 text-xs font-semibold text-dd-forest no-underline hover:bg-dd-surface-muted"
+                        href={`/workspace/bookings/${booking.id}?returnTo=${encodeURIComponent('/workspace/bookings')}`}
                       >
-                        Buat/Kirim QR
-                      </Button>
-                    )}
-                    {activeTab === 'attendance' &&
-                      booking.checkInToken?.status === 'ACTIVE' &&
-                      canManageAttendance &&
-                      branchId && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => void revokeCheckIn(booking)}
-                        >
-                          Cabut QR
-                        </Button>
+                        {t('Lihat detail')}
+                      </Link>
+                      {booking.status === 'BOOKED' && canManageAttendance && branchId && (
+                        issue ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            data-testid="btn-wa-qr"
+                            className="!text-[#166534] !border-[#22c55e]/50 hover:!bg-[#f0fdf4]"
+                            onClick={() => setQrModalData({ booking, issue })}
+                          >
+                            {t('Kirim WA ↗')}
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={busy}
+                            data-testid="btn-issue-qr"
+                            onClick={() => void issueCheckIn(booking)}
+                          >
+                            {t('Buat/Kirim QR')}
+                          </Button>
+                        )
                       )}
-                    {checkInIssues[booking.id]?.whatsappUrl && (
-                      <a
-                        className="button-quiet"
-                        href={checkInIssues[booking.id]?.whatsappUrl ?? '#'}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Buka WhatsApp
-                      </a>
-                    )}
-                    {checkInIssues[booking.id]?.passUrl && (
-                      <>
-                        <a
-                          className="button-quiet"
-                          href={checkInIssues[booking.id]?.passUrl ?? '#'}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Buka pass
-                        </a>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() =>
-                            void navigator.clipboard.writeText(
-                              checkInIssues[booking.id]?.passUrl ?? '',
-                            )
-                          }
-                        >
-                          Salin link
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                ),
+                      {menuItems.length > 0 && (
+                        <TableActionMenu
+                          ariaLabel={t('Aksi booking {kode}', { kode: shortId(booking.id) })}
+                          disabled={busy}
+                          items={menuItems}
+                        />
+                      )}
+                    </div>
+                  );
+                },
               },
             ]}
-            mobileCard={(booking) => (
+            mobileCard={(booking) => {
+            const issue = checkInIssues[booking.id];
+            return (
               <div className="grid gap-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <strong className="block">{booking.customer?.displayName ?? 'Customer'}</strong>
+                    <strong className="block">
+                      {booking.customer?.displayName ?? t('Pelanggan')}
+                    </strong>
                     <span className="text-sm text-dd-muted">
-                      {booking.classSlot?.classType.name ?? 'Kelas'} ·{' '}
-                      {booking.branch?.name ?? 'Studio'}
+                      {booking.classSlot?.classType.name ?? t('Kelas')} ·{' '}
+                      {booking.branch?.name ?? t('Studio')}
                     </span>
                   </div>
                   <Badge
@@ -1166,13 +1585,13 @@ export function BookingView({
                           : 'info'
                     }
                   >
-                    {bookingStatusLabel(booking.status)}
+                    {t(bookingStatusLabel(booking.status))}
                   </Badge>
                 </div>
                 <p className="text-sm text-dd-muted">
                   {booking.classSlot
-                    ? formatBookingTime(booking.classSlot.startAt, booking.classSlot.timezone)
-                    : 'Jadwal tidak tersedia'}
+                    ? formatWaktu(booking.classSlot.startAt, booking.classSlot.timezone)
+                    : t('Jadwal tidak tersedia')}
                 </p>
                 {activeTab === 'attendance' && (
                   <label className="inline-flex items-center gap-2 text-sm text-dd-muted">
@@ -1188,22 +1607,71 @@ export function BookingView({
                         )
                       }
                     />
-                    Pilih peserta
+                    {t('Pilih peserta')}
                   </label>
                 )}
-                <Link
-                  className="inline-flex min-h-10 items-center justify-center rounded-dd-md border border-dd-line px-3 text-sm font-bold text-dd-forest no-underline"
-                  href={`/workspace/bookings/${booking.id}?returnTo=${encodeURIComponent('/workspace/bookings')}`}
-                >
-                  Lihat detail
-                </Link>
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <Link
+                    className="inline-flex min-h-11 items-center justify-center rounded-dd-md border border-dd-line px-3 text-xs font-semibold text-dd-forest no-underline"
+                    href={`/workspace/bookings/${booking.id}?returnTo=${encodeURIComponent('/workspace/bookings')}`}
+                  >
+                    {t('Lihat detail')}
+                  </Link>
+                  {booking.status === 'BOOKED' && canManageAttendance && branchId && (
+                    issue ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        data-testid="mobile-btn-wa-qr"
+                        className="!text-[#166534] !border-[#22c55e]/50 hover:!bg-[#f0fdf4]"
+                        onClick={() => setQrModalData({ booking, issue })}
+                      >
+                        {t('Kirim WA ↗')}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busy}
+                        data-testid="mobile-btn-issue-qr"
+                        onClick={() => void issueCheckIn(booking)}
+                      >
+                        {t('Buat/Kirim QR')}
+                      </Button>
+                    )
+                  )}
+                  {booking.status === 'BOOKED' && canCancelBookings && client.cancelAsStaff && (
+                    <TableActionMenu
+                      ariaLabel={t('Aksi booking {kode}', { kode: shortId(booking.id) })}
+                      disabled={busy}
+                      items={[
+                        {
+                          id: 'cancel',
+                          label: t('Batalkan booking'),
+                          tone: 'danger' as const,
+                          onClick: () => void requestCancel(booking),
+                        },
+                      ]}
+                    />
+                  )}
+                </div>
               </div>
-            )}
+            );
+          }}
           />
           <Pagination
-            hasPrevious={cursorHistory.length > 0}
-            hasNext={Boolean(nextCursor)}
-            totalLabel={`Halaman ${cursorHistory.length + 1} · ${items.length.toLocaleString('id-ID')} data dari ${summary.total.toLocaleString('id-ID')} booking`}
+            hasPrevious={page > 1 || cursorHistory.length > 0}
+            hasNext={Boolean(nextCursor) || page < totalPages}
+            currentPage={page}
+            totalPages={totalPages > 1 ? totalPages : (nextCursor ? page + 1 : page)}
+            totalItems={totalItems}
+            pageSize={ADMIN_PAGE_SIZE}
+            showPageNumbers={totalPages > 1}
+            onPageChange={(target) => {
+              setPage(target);
+            }}
             onPrevious={openPreviousPage}
             onNext={openNextPage}
           />
@@ -1217,7 +1685,7 @@ function bookingStatusLabel(status: string) {
   return (
     {
       BOOKED: 'Aktif',
-      RESCHEDULE_PENDING: 'Menunggu reschedule',
+      RESCHEDULE_PENDING: 'Menunggu persetujuan',
       CANCELLED: 'Dibatalkan',
       ATTENDED: 'Sudah hadir',
       NO_SHOW: 'Tidak hadir',
@@ -1225,8 +1693,8 @@ function bookingStatusLabel(status: string) {
   );
 }
 
-function formatBookingTime(value: Date, timeZone: string) {
-  return new Intl.DateTimeFormat('id-ID', {
+function formatBookingTime(value: Date, timeZone: string, locale = 'id-ID') {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone,

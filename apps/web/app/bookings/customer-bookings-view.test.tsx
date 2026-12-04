@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { BookingClient, CustomerBookingRecord } from '../booking-client';
+import type { BookingClient, CustomerBookingRecord } from '@/api-clients/booking-client';
 import { CustomerBookingsView } from './customer-bookings-view';
 
 const record = (overrides: Partial<CustomerBookingRecord> = {}): CustomerBookingRecord =>
@@ -61,6 +61,8 @@ describe('customer booking timeline', () => {
 
     render(<CustomerBookingsView client={client} />);
     expect(await screen.findByText('Reformer Pilates')).toBeVisible();
+    expect(screen.getByText('Ketersediaan Slot')).toBeVisible();
+    expect(screen.getByText('Lihat detail & QR Pass')).toBeVisible();
     expect(client.list).toHaveBeenCalledWith({
       timeline: 'UPCOMING',
       cursor: undefined,
@@ -69,6 +71,10 @@ describe('customer booking timeline', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'Riwayat' }));
     expect(await screen.findByText('Status kehadiran sedang diproses')).toBeVisible();
+    expect(screen.getByText(/2020/)).toBeVisible();
+    expect(screen.queryByText('Ketersediaan Slot')).not.toBeInTheDocument();
+    expect(screen.getByText('Lihat detail')).toBeVisible();
+    expect(screen.queryByText('Lihat detail & QR Pass')).not.toBeInTheDocument();
     await waitFor(() =>
       expect(client.list).toHaveBeenCalledWith({
         timeline: 'HISTORY',
@@ -109,11 +115,11 @@ describe('customer booking timeline', () => {
 
     render(<CustomerBookingsView client={client} />);
     expect(await screen.findByText('Kelas 1')).toBeVisible();
-    expect(screen.getByText('Halaman 1 · 20 data dari 25 booking')).toBeVisible();
+    expect(screen.getByText('20 dari 25 booking')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
     expect(await screen.findByText('Kelas 21')).toBeVisible();
     expect(screen.queryByText('Kelas 1')).not.toBeInTheDocument();
-    expect(screen.getByText('Halaman 2 · 5 data dari 25 booking')).toBeVisible();
+    expect(screen.getByText('5 dari 25 booking')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Sebelumnya' }));
     expect(await screen.findByText('Kelas 1')).toBeVisible();
   });

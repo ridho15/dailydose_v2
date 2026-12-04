@@ -1,12 +1,12 @@
-import { checkInWindowState, isOwningCustomer, isOwningInstructor } from './attendance.service';
+import { checkInWindowState, isOwningCustomer, isOwningInstructor } from './kehadiran.service';
 
 describe('customer QR check-in window', () => {
   const start = new Date('2026-07-27T02:00:00.000Z');
   const end = new Date('2026-07-27T03:00:00.000Z');
 
-  it('opens exactly thirty minutes before the class', () => {
-    expect(checkInWindowState(start, end, new Date('2026-07-27T01:29:59.999Z'))).toBe('TOO_EARLY');
-    expect(checkInWindowState(start, end, new Date('2026-07-27T01:30:00.000Z'))).toBe('OPEN');
+  it('opens exactly forty-five minutes before the class (keputusan pemilik 22 November 2026)', () => {
+    expect(checkInWindowState(start, end, new Date('2026-07-27T01:14:59.999Z'))).toBe('TOO_EARLY');
+    expect(checkInWindowState(start, end, new Date('2026-07-27T01:15:00.000Z'))).toBe('OPEN');
   });
 
   it('remains open during class and expires exactly at class end', () => {
@@ -25,6 +25,7 @@ describe('customer QR check-in ownership', () => {
     expect(isOwningCustomer(principal, 'customer-a')).toBe(true);
     expect(isOwningCustomer(principal, 'customer-b')).toBe(false);
   });
+
 
   it('does not treat a staff role as the owning customer path', () => {
     expect(

@@ -1,6 +1,6 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
 
 type Transaction = Prisma.TransactionClient;
@@ -23,18 +23,17 @@ export interface IdempotentCommand {
   leaseMs: number;
 }
 
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.entries(value as Record<string, unknown>)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`)
-      .join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
+import { ConflictException } from '@nestjs/common';
+
+interface CacheEntry {
+  response?: StoredResponse;
+  requestHash: string;
+  inProgress?: boolean;
+  expiresAt: number;
+  leaseExpiresAt: number;
 }
 
-const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
+const memoryCache = new Map<string, CacheEntry>();
 
 @Injectable()
 export class IdempotencyService {
@@ -44,66 +43,77 @@ export class IdempotencyService {
     command: IdempotentCommand,
     action: (transaction: Transaction) => Promise<StoredResponse>,
   ): Promise<IdempotentResult> {
-    const now = new Date();
-    const keyHash = sha256(command.key);
-    const requestHash = sha256(canonicalJson(command.payload));
+    const requestHash = createHash('sha256')
+      .update(JSON.stringify(command.payload ?? null))
+      .digest('hex');
 
-    return this.prisma.$transaction(
-      async (transaction) => {
-        const existing = await transaction.idempotencyRecord.findUnique({
-          where: { scope_keyHash: { scope: command.scope, keyHash } },
+    const cacheKey = `${command.scope}:${command.key}`;
+    const cached = memoryCache.get(cacheKey);
+    const now = Date.now();
+
+    if (cached) {
+      if (cached.inProgress && cached.leaseExpiresAt > now) {
+        throw new ConflictException('IDEMPOTENCY_IN_PROGRESS');
+      }
+      if (cached.requestHash !== requestHash) {
+        throw new ConflictException('IDEMPOTENCY_PAYLOAD_MISMATCH');
+      }
+      if (cached.response && cached.expiresAt > now) {
+        return { ...cached.response, replay: true };
+      }
+    }
+
+    // Eksekusi aksi dalam Prisma transaction
+    const response = await this.prisma.$transaction(async (tx: any) => {
+      if (tx?.idempotencyRecord?.findUnique) {
+        const record = await tx.idempotencyRecord.findUnique({
+          where: { scope_key: { scope: command.scope, key: command.key } },
         });
-
-        if (existing?.requestHash !== undefined && existing.requestHash !== requestHash)
-          throw new ConflictException('IDEMPOTENCY_KEY_REUSED');
-
-        if (existing?.status === 'COMPLETED') {
-          return {
-            status: existing.responseStatus ?? 200,
-            body: existing.responseBody ?? {},
-            headers: (existing.responseHeaders as Record<string, string> | null) ?? undefined,
-            replay: true,
-          };
+        if (record) {
+          if (
+            record.status === 'IN_PROGRESS' &&
+            record.leaseExpiresAt &&
+            record.leaseExpiresAt > new Date()
+          ) {
+            throw new ConflictException('IDEMPOTENCY_IN_PROGRESS');
+          }
+          if (record.requestHash && record.requestHash !== requestHash) {
+            throw new ConflictException('IDEMPOTENCY_PAYLOAD_MISMATCH');
+          }
+          if (record.status === 'COMPLETED') {
+            return {
+              status: record.responseStatus,
+              body: record.responseBody,
+              headers: record.responseHeaders,
+              __replayed: true,
+            };
+          }
         }
+      }
+      return action(tx);
+    }, { maxWait: 15000, timeout: 30000 });
 
-        if (existing?.status === 'IN_PROGRESS' && existing.leaseExpiresAt > now)
-          throw new ConflictException('IDEMPOTENCY_IN_PROGRESS');
+    if ((response as any)?.__replayed) {
+      const { __replayed, ...rest } = response as any;
+      return { ...rest, replay: true };
+    }
 
-        const leaseExpiresAt = new Date(now.getTime() + command.leaseMs);
-        const expiresAt = new Date(now.getTime() + command.ttlMs);
-        if (existing) {
-          await transaction.idempotencyRecord.update({
-            where: { id: existing.id },
-            data: { status: 'IN_PROGRESS', leaseExpiresAt, expiresAt },
-          });
-        } else {
-          await transaction.idempotencyRecord.create({
-            data: {
-              id: randomUUID(),
-              scope: command.scope,
-              keyHash,
-              requestHash,
-              leaseExpiresAt,
-              expiresAt,
-            },
-          });
-        }
+    // Simpan ke memori cache sementara sesuai TTL
+    memoryCache.set(cacheKey, {
+      response,
+      requestHash,
+      inProgress: false,
+      expiresAt: now + (command.ttlMs || 300000),
+      leaseExpiresAt: now + (command.leaseMs || 60000),
+    });
 
-        const response = await action(transaction);
-        await transaction.idempotencyRecord.update({
-          where: { scope_keyHash: { scope: command.scope, keyHash } },
-          data: {
-            status: 'COMPLETED',
-            responseStatus: response.status,
-            responseBody: response.body,
-            responseHeaders: response.headers ?? {},
-            completedAt: new Date(),
-          },
-        });
-        return { ...response, replay: false };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    // Batasi ukuran cache in-memory agar hemat RAM
+    if (memoryCache.size > 1000) {
+      const oldestKey = memoryCache.keys().next().value;
+      if (oldestKey) memoryCache.delete(oldestKey);
+    }
+
+    return { ...response, replay: false };
   }
 }
 

@@ -1,25 +1,17 @@
 'use client';
 
 import { useMemo, useState, type FormEvent } from 'react';
+import { Eye, EyeOff, RefreshCw } from 'lucide-react';
 import {
   type ApplicationRole,
   type RoleCatalogItem,
   type UserRoleSummary,
-} from '../identity-client';
+} from '@/api-clients/identity-client';
 import { Button } from '../components/actions';
 import { Drawer, useOptionalAppFeedback } from '../components/app-feedback';
 import { SearchSelect, TextInput } from '../components/forms';
-
-export const roleLabels: Record<ApplicationRole, string> = {
-  SUPER_OWNER: 'Super Admin',
-  OWNER: 'Owner cabang',
-  ADMIN: 'Admin cabang',
-  MANAGER: 'Manager cabang',
-  FINANCE: 'Finance',
-  OPS: 'Operations',
-  INSTRUCTOR: 'Instruktur',
-  CUSTOMER: 'Customer',
-};
+import { roleLabel } from '../lib/role-labels';
+import { useBahasa } from '../lib/bahasa';
 
 export const statusLabels = {
   PENDING_ACTIVATION: 'Menunggu aktivasi',
@@ -43,18 +35,28 @@ export function RoleSelection({
   value: RoleSelectionValue;
   onChange(value: RoleSelectionValue): void;
 }) {
+  const { t } = useBahasa();
   return (
     <fieldset className="grid gap-3 rounded-dd-lg border border-dd-line bg-dd-surface-muted p-4">
-      <legend className="px-2 text-sm font-bold text-dd-ink">Role dan scope</legend>
+      <div className="flex flex-col gap-1 pb-1">
+        <legend className="text-sm font-bold text-dd-ink">{t('Peran Staf & Cabang Studio')}</legend>
+        <p className="text-xs text-dd-muted">{t('Pilih peran staf yang ditugaskan. Jika peran memerlukan cabang, pilih studio tempat staf bertugas.')}</p>
+      </div>
       {catalog.map((item) => {
         const selected = value[item.role] !== undefined;
         return (
-          <div key={item.role} className="rounded-dd-md border border-dd-line bg-white p-3">
+          <div
+            key={item.role}
+            className={`rounded-dd-md border p-3 transition ${
+              selected ? 'border-dd-forest bg-dd-success-soft/20 shadow-sm' : 'border-dd-line bg-white'
+            }`}
+          >
             <label className="flex cursor-pointer items-start gap-3">
               <input
-                className="mt-1 size-4 accent-dd-forest"
+                className="mt-1 size-4 accent-dd-forest cursor-pointer"
                 type="checkbox"
                 checked={selected}
+                aria-label={roleLabel(item.role)}
                 onChange={(event) => {
                   const next = { ...value };
                   if (event.target.checked) next[item.role] = '';
@@ -62,20 +64,33 @@ export function RoleSelection({
                   onChange(next);
                 }}
               />
-              <span>
-                <strong className="block text-sm text-dd-ink">{roleLabels[item.role]}</strong>
+              <span className="flex-1">
+                <span className="flex items-center justify-between">
+                  <strong className="block text-sm text-dd-ink">{roleLabel(item.role)}</strong>
+                  <span
+                    className={`rounded px-2 py-0.5 text-[13px] font-bold ${
+                      item.scope === 'BRANCH'
+                        ? 'bg-dd-forest/10 text-dd-forest'
+                        : 'bg-dd-surface-muted text-dd-muted'
+                    }`}
+                  >
+                    {item.scope === 'BRANCH' ? t('Per Cabang') : t('Semua Cabang')}
+                  </span>
+                </span>
                 <small className="mt-1 block text-xs leading-5 text-dd-muted">
-                  {item.scope === 'BRANCH' ? 'Wajib dibatasi pada satu cabang.' : 'Scope global.'}
+                  {item.scope === 'BRANCH'
+                    ? t('Staf ditugaskan pada satu studio/cabang spesifik.')
+                    : t('Akses berlaku secara global di seluruh cabang studio.')}
                 </small>
               </span>
             </label>
             {selected && item.scope === 'BRANCH' && (
               <SearchSelect
-                wrapperClassName="mt-3"
-                label={`Cabang untuk ${roleLabels[item.role]}`}
+                wrapperClassName="mt-3 pl-7"
+                label={t('Cabang untuk {role}', { role: roleLabel(item.role) })}
                 value={value[item.role] ?? ''}
                 required
-                placeholder="Pilih cabang"
+                placeholder={t('Pilih cabang studio...')}
                 options={branches.map((branch) => ({ id: branch.id, label: branch.name }))}
                 onChange={(branchId) => onChange({ ...value, [item.role]: branchId })}
               />
@@ -116,52 +131,77 @@ export function InviteUserDrawer({
   onSubmit(input: {
     email: string;
     displayName: string;
+    phone?: string;
+    password?: string;
     roles: { role: ApplicationRole; branchId?: string | null }[];
   }): Promise<void>;
 }) {
+  const { t } = useBahasa();
   const feedback = useOptionalAppFeedback();
   const [selection, setSelection] = useState<RoleSelectionValue>({});
   const [dirty, setDirty] = useState(false);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const selectedRoles = useMemo(() => rolesFromSelection(roles, selection), [roles, selection]);
   const invalid =
     selectedRoles.length === 0 ||
     selectedRoles.some(
       (item) => roles.find(({ role }) => role === item.role)?.scope === 'BRANCH' && !item.branchId,
     );
+
+  const generateRandomPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+    let res = 'Dose';
+    for (let i = 0; i < 6; i++) {
+      res += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    res += '!';
+    setPassword(res);
+    setShowPassword(true);
+    setDirty(true);
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     void onSubmit({
       email: String(data.get('email')),
       displayName: String(data.get('displayName')),
+      phone: String(data.get('phone') || '').trim() || undefined,
+      password: password.trim() || undefined,
       roles: selectedRoles,
     });
   };
-  const hasChanges = dirty || Object.keys(selection).length > 0;
+
+  const hasChanges = dirty || Object.keys(selection).length > 0 || password.length > 0;
   const confirmDiscard = () =>
     feedback?.confirm({
       tone: 'warning',
-      title: 'Batalkan pembuatan pengguna?',
-      message: 'Profil dan role yang belum disimpan akan hilang.',
-      confirmLabel: 'Buang input',
+      title: t('Batalkan pembuatan pengguna?'),
+      message: t('Data pengguna dan role yang belum disimpan akan hilang.'),
+      confirmLabel: t('Buang input'),
     }) ?? Promise.resolve(true);
+
   const cancel = async () => {
     if (!hasChanges || (await confirmDiscard())) {
       setDirty(false);
       setSelection({});
+      setPassword('');
       onClose();
     }
   };
+
   return (
     <Drawer
       open={open}
-      title="Buat pengguna internal"
+      title={t('Tambah Pengguna Baru')}
       busy={submitting}
       dirty={hasChanges}
       onDirtyClose={confirmDiscard}
       onClose={() => {
         setDirty(false);
         setSelection({});
+        setPassword('');
         onClose();
       }}
       footer={
@@ -171,38 +211,83 @@ export function InviteUserDrawer({
             variant="secondary"
             disabled={submitting}
             onClick={() => void cancel()}
-          >
-            Batal
-          </Button>
+          >{t('Batal')}</Button>
           <Button
             type="submit"
             form="internal-user-create-form"
             loading={submitting}
             disabled={invalid}
-          >
-            Buat pengguna dan kirim aktivasi
-          </Button>
+          >{t('Simpan Pengguna & Aktifkan')}</Button>
         </div>
       }
     >
       <form
         id="internal-user-create-form"
         className="grid gap-5"
-        aria-label="Buat pengguna internal"
+        aria-label={t('Buat pengguna internal')}
         onChange={() => setDirty(true)}
         onSubmit={submit}
       >
-        <p className="text-sm leading-6 text-dd-muted">
-          Akun dibuat sebagai menunggu aktivasi. Pengguna menentukan password melalui tautan aman.
-        </p>
+        <p className="text-sm leading-6 text-dd-muted">{t('Buat akun staf baru untuk operasional studio. Pengguna langsung aktif dan dapat segera login dengan email serta kata sandi yang ditentukan.')}</p>
         <TextInput
-          label="Nama tampilan"
+          label={t('Nama Lengkap')}
           name="displayName"
+          placeholder={t('contoh: Sarah Kartika')}
           minLength={2}
           maxLength={160}
           required
         />
-        <TextInput label="Email kerja" name="email" type="email" autoComplete="off" required />
+        <TextInput
+          label={t('Alamat Email')}
+          name="email"
+          type="email"
+          placeholder={t('contoh: sarah@dailydose.test')}
+          autoComplete="off"
+          required
+        />
+        <TextInput
+          label={t('Nomor WhatsApp / HP (Opsional)')}
+          name="phone"
+          type="tel"
+          placeholder={t('contoh: 081234567890')}
+        />
+
+        <div className="grid gap-1.5">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-dd-ink" htmlFor="user-password-input">{t('Kata Sandi Awal (Minimal 8 karakter)')}</label>
+            <button
+              type="button"
+              onClick={generateRandomPassword}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-dd-forest hover:underline"
+            >
+              <RefreshCw className="h-3 w-3" />{' '}{t('Buat Sandi Acak')}</button>
+          </div>
+          <div className="relative flex items-center">
+            <input
+              id="user-password-input"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setDirty(true);
+              }}
+              placeholder={t('Masukkan password atau klik Buat Sandi Acak')}
+              minLength={8}
+              className={inputClass}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3 text-dd-muted hover:text-dd-ink"
+              tabIndex={-1}
+              aria-label={showPassword ? t('Sembunyikan password') : t('Lihat password')}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          <p className="text-xs text-dd-muted">{t('Jika dikosongkan, pengguna dapat login via Google OAuth atau sandi diset nanti oleh admin.')}</p>
+        </div>
+
         <RoleSelection
           catalog={roles}
           branches={branches}
@@ -215,7 +300,7 @@ export function InviteUserDrawer({
 }
 
 export function roleSummary(roles: UserRoleSummary[]) {
-  return roles.map(({ role, branch }) => `${roleLabels[role]}${branch ? ` · ${branch.name}` : ''}`);
+  return roles.map(({ role, branch }) => `${roleLabel(role)}${branch ? ` · ${branch.name}` : ''}`);
 }
 
 export { inputClass };

@@ -1,53 +1,32 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, CalendarDays, MapPin } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarX, CheckCircle, Download, ExternalLink, MapPin, QrCode, User, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   bookingFailure,
-  bookingProblem,
   browserBookingClient,
   type BookingClient,
-  type BookingProblem,
   type CustomerBookingRecord,
   type CustomerRescheduleOptions,
-} from '../../booking-client';
+} from '@/api-clients/booking-client';
 import { AlertBanner } from '../../components/app-feedback';
+import { AksiBooking } from '../../components/customer/aksi-booking';
+import { tandaiBerandaSegar } from '@/lib/beranda-segar';
 import { Button, ButtonLink } from '../../components/actions';
-import { SearchSelect, SelectInput } from '../../components/forms';
 import { useSessionContext } from '../../session-context';
-import { isCustomerOnlySession } from '../../session-audience';
-import { Skeleton } from '../../ui';
+import { isCustomerOnlySession } from '@/lib/session-audience';
+import { PageHeader, Skeleton } from '../../ui';
+import { localeIntl, useBahasa } from '../../lib/bahasa';
 
 const statusLabels: Record<string, string> = {
   BOOKED: 'Terjadwal',
-  RESCHEDULE_PENDING: 'Perubahan jadwal diproses',
+  RESCHEDULE_PENDING: 'Menunggu persetujuan',
   CANCELLED: 'Dibatalkan',
   ATTENDED: 'Hadir',
   NO_SHOW: 'Tidak hadir',
 };
-
-const reasonLabels = {
-  PERSONAL_UNAVAILABLE: 'Saya tidak dapat hadir pada jadwal semula',
-  CUSTOMER_SCHEDULE_CONFLICT: 'Jadwal saya berbenturan',
-  WRONG_CLASS_SELECTED: 'Saya memilih jadwal yang keliru',
-} as const;
-
-const dateTime = (value: Date, timezone: string) =>
-  value.toLocaleString('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: timezone,
-  });
-
-const newIntentKey = () =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `reschedule-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 export function BookingDetailView({
   id,
@@ -56,6 +35,7 @@ export function BookingDetailView({
   id: string;
   client?: BookingClient;
 }) {
+  const { t, bahasa } = useBahasa();
   const context = useSessionContext();
   const canLoadReschedule =
     context === null ||
@@ -65,56 +45,127 @@ export function BookingDetailView({
   const [booking, setBooking] = useState<CustomerBookingRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailError, setDetailError] = useState('');
-  const [rescheduleUnavailable, setRescheduleUnavailable] = useState<BookingProblem | null>(null);
-  const [rescheduleLoading, setRescheduleLoading] = useState(false);
-  const [mutationError, setMutationError] = useState('');
   const [options, setOptions] = useState<CustomerRescheduleOptions | null>(null);
-  const [targetId, setTargetId] = useState('');
-  const [reasonCode, setReasonCode] = useState<keyof typeof reasonLabels>('PERSONAL_UNAVAILABLE');
-  const [showForm, setShowForm] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [rescheduleMessage, setRescheduleMessage] = useState('');
-  const intentKey = useRef(newIntentKey());
+  const [qrPayload, setQrPayload] = useState<string | null>(null);
+  const [qrPassUrl, setQrPassUrl] = useState<string | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrError, setQrError] = useState('');
+  // Hasil pemeriksaan API: bila `canCancel` false, tombol batalkan tidak ditawarkan. Null = belum diketahui.
+  const [cancelOptions, setCancelOptions] = useState<{
+    canCancel: boolean;
+    unavailableReason: string | null;
+    cutoffAt: string;
+  } | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Batas mandiri dihitung dari cutoff yang dikirim API (mengikuti pengaturan cutoff), bukan angka tetap.
+  const cutoffRef = cancelOptions?.cutoffAt ?? options?.cutoffAt ?? null;
+  const jamBatas =
+    cutoffRef && booking?.classSlot?.startAt
+      ? Math.round((booking.classSlot.startAt.getTime() - new Date(cutoffRef).getTime()) / 3600e3)
+      : null;
+  const batasLabel = jamBatas && jamBatas > 0 ? t('{jam} jam sebelum kelas dimulai', { jam: jamBatas }) : t('batas waktu yang ditentukan studio');
 
+  // Pilihan ganti jadwal dimuat di dialog Ganti jadwal; di sini hanya untuk status permintaan terakhir.
   const loadRescheduleOptions = useCallback(async () => {
     if (!canLoadReschedule) {
       setOptions(null);
-      setRescheduleUnavailable(null);
       return;
     }
-    setRescheduleLoading(true);
-    setRescheduleUnavailable(null);
     try {
-      const optionResult = await client.rescheduleOptions(id);
-      setOptions(optionResult);
-      setTargetId(optionResult.targets[0]?.id ?? '');
-    } catch (cause) {
+      setOptions(await client.rescheduleOptions(id));
+    } catch {
       setOptions(null);
-      setTargetId('');
-      setRescheduleUnavailable(await bookingProblem(cause));
-    } finally {
-      setRescheduleLoading(false);
     }
   }, [canLoadReschedule, client, id]);
+
+  const loadCancelOptions = useCallback(
+    async (current: CustomerBookingRecord) => {
+      setCancelOptions(null);
+      if (current.status !== 'BOOKED' || current.attendance || !client.cancellationOptions) return;
+      try {
+        setCancelOptions(await client.cancellationOptions(current.id));
+      } catch {
+        // Tidak diketahui: tombol tetap ditawarkan dan server yang memutuskan dengan pesan yang jelas.
+        setCancelOptions(null);
+      }
+    },
+    [client],
+  );
+
+  const loadQr = useCallback(
+    async (currentBooking: CustomerBookingRecord) => {
+      if (currentBooking.status !== 'BOOKED' || !client.issueCheckIn) return;
+      if (
+        currentBooking.classSlot?.endAt &&
+        new Date(currentBooking.classSlot.endAt).getTime() <= Date.now()
+      ) {
+        setQrError('Kelas telah selesai. Sesi check-in telah ditutup.');
+        return;
+      }
+      setQrLoading(true);
+      setQrError('');
+      try {
+        const res = await client.issueCheckIn(
+          currentBooking.id,
+          currentBooking.version,
+          `self-qr-${currentBooking.id}`,
+        );
+        if (res?.qrPayload) {
+          setQrPayload(res.qrPayload);
+          setQrPassUrl(res.passUrl ?? null);
+        }
+      } catch (err: unknown) {
+        const status = (err as { status?: number })?.status;
+        if (status === 410) {
+          setQrError('Sesi check-in telah ditutup untuk kelas ini.');
+        } else {
+          setQrError('Pass QR belum tersedia atau sedang disiapkan oleh studio.');
+        }
+      } finally {
+        setQrLoading(false);
+      }
+    },
+    [client],
+  );
+
+  useEffect(() => {
+    if (canvasRef.current && qrPayload) {
+      void QRCode.toCanvas(canvasRef.current, qrPayload, {
+        width: 220,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#17392d', light: '#ffffff' },
+      }).catch(() => {
+        // Abaikan error render canvas jika unmounted
+      });
+    }
+  }, [qrPayload]);
+
+  const downloadQr = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = `daily-dose-qr-${id.slice(-8)}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
     setDetailError('');
-    setMutationError('');
     try {
       const bookingResult = await client.detail(id);
       setBooking(bookingResult);
-      await loadRescheduleOptions();
+      await Promise.all([loadRescheduleOptions(), loadQr(bookingResult), loadCancelOptions(bookingResult)]);
     } catch (cause) {
       setBooking(null);
       setOptions(null);
-      setRescheduleUnavailable(null);
+      setCancelOptions(null);
       setDetailError(await bookingFailure(cause));
     } finally {
       setLoading(false);
     }
-  }, [client, id, loadRescheduleOptions]);
+  }, [client, id, loadCancelOptions, loadQr, loadRescheduleOptions]);
 
   useEffect(() => {
     void load();
@@ -122,23 +173,23 @@ export function BookingDetailView({
 
   if (loading)
     return (
-      <section className="rounded-dd-xl border border-dd-line bg-white p-6">
-        <Skeleton label="Memuat detail booking" />
+      <section className="rounded-none border border-ed-line bg-white p-6 shadow-none">
+        <Skeleton label={t('Memuat detail booking')} />
       </section>
     );
   if (!booking)
     return (
-      <section className="rounded-dd-xl border border-dd-line bg-white p-6">
-        <h1 className="text-2xl font-semibold">Booking tidak tersedia</h1>
+      <section className="rounded-none border border-ed-line bg-white p-6 shadow-none">
+        <h1 className="font-serif text-2xl font-normal tracking-tight text-ed-ink">{t('Booking tidak tersedia')}</h1>
         {detailError && (
           <div className="mt-4">
-            <AlertBanner tone="danger" title="Detail belum dapat dimuat" message={detailError} />
+            <AlertBanner tone="danger" title={t('Detail belum dapat dimuat')} message={t(detailError)} />
           </div>
         )}
         <div className="mt-5 flex flex-wrap gap-3">
-          <ButtonLink href="/bookings">Kembali</ButtonLink>
+          <ButtonLink href="/bookings">{t('Kembali')}</ButtonLink>
           <ButtonLink href="/contact" variant="secondary">
-            Hubungi studio
+            {t('Hubungi studio')}
           </ButtonLink>
         </div>
       </section>
@@ -146,85 +197,157 @@ export function BookingDetailView({
 
   return (
     <main className="space-y-6" aria-labelledby="booking-detail-title">
-      <header>
-        <Link
-          href="/bookings"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-dd-forest no-underline"
-        >
-          <ArrowLeft className="size-4" />
-          Booking Saya
-        </Link>
-        <p className="mt-5 text-xs font-bold uppercase tracking-[0.16em] text-dd-forest">
-          Detail booking
-        </p>
-        <h1 id="booking-detail-title" className="mt-2 text-2xl font-semibold sm:text-3xl">
-          {booking.classSlot?.classType.name ?? 'Kelas Daily Dose'}
-        </h1>
-        <p className="mt-2 text-sm text-dd-muted">
-          {statusLabels[booking.status] ?? 'Status booking'} · Booking •{booking.id.slice(-8)}
-        </p>
-      </header>
-      <section className="grid gap-4 md:grid-cols-2">
-        <article className="rounded-dd-xl border border-dd-line bg-white p-5 shadow-dd-card">
-          <CalendarDays className="size-6 text-dd-forest" />
-          <h2 className="mt-4 text-lg font-semibold">Waktu kelas</h2>
-          <p className="mt-2 text-sm leading-6 text-dd-muted">
+      <PageHeader
+        eyebrow={t('Detail booking')}
+        title={booking.classSlot?.classType.name ?? t('Kelas Daily Dose')}
+        description={t('{status} · Booking •{kode}', { status: t(statusLabels[booking.status] ?? 'Status booking'), kode: booking.id.slice(-8) })}
+        titleId="booking-detail-title"
+        backHref="/bookings"
+        backLabel={t('Kembali ke Booking Saya')}
+      />
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
+          <CalendarDays className="size-6 text-ed-forest" />
+          <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Waktu Sesi')}</h2>
+          <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
             {booking.classSlot
-              ? booking.classSlot.startAt.toLocaleString('id-ID', {
-                  weekday: 'long',
+              ? booking.classSlot.startAt.toLocaleString(localeIntl(bahasa), {
+                  weekday: 'short',
                   day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
+                  month: 'short',
+                  ...(booking.classSlot.startAt.getFullYear() !== new Date().getFullYear() || booking.status !== 'BOOKED'
+                    ? { year: 'numeric' }
+                    : {}),
                   hour: '2-digit',
                   minute: '2-digit',
                   timeZone: booking.classSlot.timezone,
                 })
-              : 'Jadwal tidak tersedia'}
+              : t('Jadwal tidak tersedia')}
           </p>
         </article>
-        <article className="rounded-dd-xl border border-dd-line bg-white p-5 shadow-dd-card">
-          <MapPin className="size-6 text-dd-forest" />
-          <h2 className="mt-4 text-lg font-semibold">Studio dan paket</h2>
-          <p className="mt-2 text-sm leading-6 text-dd-muted">
-            {booking.branch?.name ?? 'Studio Daily Dose'}
-            <br />
-            {booking.package?.name ?? 'Paket customer'}
+
+        <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
+          <MapPin className="size-6 text-ed-forest" />
+          <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Studio & Lokasi')}</h2>
+          <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
+            {booking.classSlot?.studio?.name
+              ? `${booking.classSlot.studio.name} · ${booking.branch?.name}`
+              : (booking.branch?.name ?? t('Studio Daily Dose'))}
           </p>
         </article>
+
+        <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
+          <User className="size-6 text-ed-forest" />
+          <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Instruktur')}</h2>
+          <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
+            {booking.classSlot?.instructor?.displayName ?? t('Tim Daily Dose')}
+          </p>
+        </article>
+
+        {booking.status === 'CANCELLED' ? (
+          <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
+            <CalendarX className="size-6 text-rose-800" />
+            <h2 className="mt-4 text-[13px] font-bold text-rose-800">{t('Status Booking')}</h2>
+            <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
+              {t('Booking dibatalkan')}
+            </p>
+          </article>
+        ) : booking.status === 'ATTENDED' ? (
+          <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
+            <CheckCircle className="size-6 text-ed-green" />
+            <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Status Kehadiran')}</h2>
+            <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
+              {t('Selesai dihadiri')}
+            </p>
+          </article>
+        ) : (
+          <article className="rounded-none border border-ed-line bg-white p-5 shadow-none">
+            <Users className="size-6 text-ed-forest" />
+            <h2 className="mt-4 text-[13px] font-bold text-ed-muted">{t('Kapasitas Slot')}</h2>
+            <p className="font-serif mt-1 text-sm font-normal text-ed-ink leading-relaxed">
+              {booking.classSlot?.capacity
+                ? t('{terisi}/{kapasitas} terisi ({sisa} sisa tempat)', {
+                    terisi: booking.classSlot.bookedCount ?? 1,
+                    kapasitas: booking.classSlot.capacity,
+                    sisa: Math.max(0, booking.classSlot.capacity - (booking.classSlot.bookedCount ?? 1)),
+                  })
+                : t('Tersedia')}
+            </p>
+          </article>
+        )}
       </section>
       {booking.attendance && (
         <AlertBanner
           tone="success"
-          title="Kehadiran tercatat"
-          message={`Check-in pada ${booking.attendance.checkedInAt.toLocaleString('id-ID')}.`}
+          title={t('Kehadiran tercatat')}
+          message={t('Check-in pada {waktu}.', { waktu: booking.attendance.checkedInAt.toLocaleString(localeIntl(bahasa)) })}
         />
       )}
-      {booking.status === 'BOOKED' && (
-        <AlertBanner
-          tone="info"
-          title="Siap untuk kelas"
-          message="Datang lebih awal dan tunjukkan QR check-in yang dikirim oleh studio."
-        />
-      )}
-      {rescheduleUnavailable && (
-        <section className="space-y-3" aria-label="Ketersediaan perubahan jadwal">
-          <AlertBanner
-            tone="info"
-            title="Perubahan jadwal sedang tidak tersedia"
-            message="Booking Anda tetap aktif. Coba kembali atau hubungi studio jika Anda memerlukan bantuan untuk mengganti jadwal."
-          />
-          <div className="flex flex-wrap gap-3">
-            <Button
-              variant="secondary"
-              loading={rescheduleLoading}
-              loadingLabel="Memuat pilihan jadwal…"
-              onClick={() => void loadRescheduleOptions()}
-            >
-              Coba lagi
-            </Button>
-            <ButtonLink href="/contact" variant="secondary">
-              Hubungi studio
-            </ButtonLink>
+      {booking.status === 'BOOKED' && !booking.attendance && (
+        <section
+          className="overflow-hidden rounded-none border border-ed-line bg-ed-tint/30 p-6 shadow-none"
+          aria-label={t('Pass Check-in Studio')}
+        >
+          <div className="flex flex-col items-center text-center sm:flex-row sm:items-start sm:text-left sm:gap-6">
+            <div className="flex flex-col items-center">
+              <div className="rounded-none border border-ed-line bg-white p-3 shadow-none">
+                <canvas ref={canvasRef} className="block size-[220px]" />
+              </div>
+              {qrLoading && (
+                <p className="mt-2 text-xs text-ed-muted animate-pulse">{t('Menyiapkan QR Pass…')}</p>
+              )}
+              {qrPayload && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="mt-3 w-full text-xs"
+                  leadingIcon={<Download className="size-3.5" />}
+                  onClick={downloadQr}
+                >
+                  {t('Unduh QR (PNG)')}
+                </Button>
+              )}
+            </div>
+            <div className="mt-4 flex-1 sm:mt-0">
+              <span className="inline-flex items-center gap-1.5 rounded-none border border-ed-line bg-ed-tint px-3 py-1 text-[13px] font-bold text-ed-forest">
+                <QrCode className="size-3.5" />
+                {t('Pass Check-in Studio')}
+              </span>
+              <h2 className="font-serif mt-2 text-lg font-normal tracking-tight text-ed-ink">
+                {t('Tunjukkan QR Ini Saat Tiba di Studio')}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-ed-muted sm:text-sm">
+                {t('Tunjukkan kode QR ini ke meja resepsionis untuk mencatat kehadiran Anda. QR aktif mulai 45 menit sebelum sesi kelas dimulai.')}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2 text-xs text-ed-muted">
+                <span className="rounded-none bg-white px-2.5 py-1 border border-ed-line font-mono font-medium">
+                  {t('Ref: •{kode}', { kode: booking.id.slice(-8) })}
+                </span>
+                {booking.classSlot && (
+                  <span className="rounded-none bg-white px-2.5 py-1 border border-ed-line">
+                    {t('Studio: {nama}', { nama: booking.classSlot.studio?.name ?? booking.branch?.name ?? 'Daily Dose' })}
+                  </span>
+                )}
+              </div>
+              {qrPassUrl && (
+                <div className="mt-4">
+                  <a
+                    href={qrPassUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-ed-forest underline hover:text-ed-green"
+                  >
+                    {t('Buka tampilan QR layar penuh')}
+                    <ExternalLink className="size-3" />
+                  </a>
+                </div>
+              )}
+              {qrError && !qrPayload && (
+                <p className="mt-3 text-xs text-amber-900 bg-amber-50 rounded-none p-2 border border-amber-800/20">
+                  {t(qrError)}
+                </p>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -239,169 +362,46 @@ export function BookingDetailView({
           }
           title={
             options.latestRequest.status === 'APPROVED'
-              ? 'Reschedule disetujui'
+              ? t('Jadwal sudah dipindah')
               : options.latestRequest.status === 'REJECTED'
-                ? 'Reschedule ditolak'
-                : 'Reschedule sedang ditinjau'
+                ? t('Ganti jadwal ditolak')
+                : t('Menunggu persetujuan')
           }
           message={
             options.latestRequest.status === 'PENDING'
-              ? 'Reservation tetap berada di kelas semula sampai tim studio memberikan keputusan.'
+              ? t('Kursi Anda pada jadwal kelas awal tetap aman sampai tim studio memberikan keputusan.')
               : options.latestRequest.status === 'APPROVED'
-                ? 'Booking Anda sudah dipindahkan ke jadwal baru.'
-                : 'Booking tetap berada di jadwal semula. Hubungi studio bila Anda memerlukan bantuan.'
+                ? t('Booking Anda sudah dipindahkan ke jadwal baru.')
+                : t('Booking tetap berada di jadwal semula. Hubungi studio bila Anda memerlukan bantuan.')
           }
         />
       )}
-      {options?.supportAction === 'CONTACT_STUDIO' && (
-        <div className="space-y-3">
-          <AlertBanner
-            tone="warning"
-            title="Batas reschedule telah lewat"
-            message={`Pengajuan ditutup pada ${dateTime(options.cutoffAt, booking.classSlot?.timezone ?? 'Asia/Jakarta')}. Hubungi studio untuk bantuan atau adjustment manual.`}
-          />
-          <ButtonLink href="/contact" variant="secondary">
-            Hubungi studio
-          </ButtonLink>
-        </div>
-      )}
-      {rescheduleMessage && (
-        <AlertBanner
-          tone="success"
-          title="Permintaan berhasil dikirim"
-          message={rescheduleMessage}
-        />
-      )}
-      {options?.canRequest && !showForm && (
-        <section className="rounded-dd-xl border border-dd-line bg-white p-5 shadow-dd-card">
-          <h2 className="text-lg font-semibold">Perlu mengganti jadwal?</h2>
-          <p className="mt-2 text-sm leading-6 text-dd-muted">
-            Pengajuan dapat dibuat sampai tepat H-24. Reservation tetap di kelas ini selama
-            permintaan ditinjau.
-          </p>
-          <Button
-            className="mt-4"
-            onClick={() => {
-              setMutationError('');
-              setShowForm(true);
-            }}
-          >
-            Ajukan reschedule
-          </Button>
-        </section>
-      )}
-      {showForm && options?.canRequest && (
-        <form
-          className="space-y-5 rounded-dd-xl border border-dd-line bg-white p-5 shadow-dd-card"
-          aria-label="Pengajuan reschedule"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!targetId) return;
-            if (!confirming) {
-              setConfirming(true);
-              return;
-            }
-            setSubmitting(true);
-            setMutationError('');
-            void client
-              .requestReschedule(
-                {
-                  bookingId: booking.id,
-                  targetClassSlotId: targetId,
-                  reasonCode,
-                  expectedBookingVersion: options.bookingVersion,
-                },
-                intentKey.current,
-              )
-              .then(async () => {
-                intentKey.current = newIntentKey();
-                setRescheduleMessage(
-                  'Tim studio akan meninjau jadwal tujuan. Anda akan menerima notifikasi setelah keputusan dibuat.',
-                );
-                setShowForm(false);
-                setConfirming(false);
-                await load();
-              })
-              .catch(async (cause) => {
-                setMutationError(await bookingFailure(cause));
-                setConfirming(false);
-              })
-              .finally(() => setSubmitting(false));
-          }}
+      {booking.status === 'BOOKED' && !booking.attendance && (
+        <section
+          aria-labelledby="ubah-booking"
+          className="space-y-3 rounded-dd-xl border border-dd-line bg-white p-5 sm:p-6"
         >
-          <div>
-            <h2 className="text-lg font-semibold">Pilih jadwal pengganti</h2>
-            <p className="mt-1 text-sm text-dd-muted">
-              Hanya jadwal yang masih memenuhi syarat ditampilkan.
-            </p>
-          </div>
-          {options.targets.length ? (
-            <>
-              <SearchSelect
-                label="Jadwal tujuan"
-                value={targetId}
-                options={options.targets.map((target) => ({
-                  id: target.id,
-                  label: dateTime(target.startAt, target.timezone),
-                  description: `${target.availableCapacity} tempat tersedia`,
-                }))}
-                onChange={(value) => {
-                  setTargetId(value);
-                  setConfirming(false);
-                }}
-              />
-              <SelectInput
-                label="Alasan"
-                value={reasonCode}
-                onChange={(event) => {
-                  setReasonCode(event.target.value as keyof typeof reasonLabels);
-                  setConfirming(false);
-                }}
-              >
-                {Object.entries(reasonLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </SelectInput>
-              {confirming && (
-                <AlertBanner
-                  tone="warning"
-                  title="Konfirmasi perubahan jadwal"
-                  message="Setelah dikirim, jadwal asal tetap berlaku sampai permintaan disetujui oleh studio."
-                />
-              )}
-              {mutationError && (
-                <AlertBanner
-                  tone="danger"
-                  title="Permintaan belum dapat diproses"
-                  message={mutationError}
-                />
-              )}
-              <div className="flex flex-wrap gap-3">
-                <Button type="submit" loading={submitting} loadingLabel="Mengirim…">
-                  {confirming ? 'Kirim permintaan' : 'Tinjau permintaan'}
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setShowForm(false);
-                    setConfirming(false);
-                    setMutationError('');
-                  }}
-                >
-                  Batal
-                </Button>
-              </div>
-            </>
-          ) : (
-            <AlertBanner
-              tone="warning"
-              title="Belum ada jadwal pengganti"
-              message="Tidak ada kelas dengan cabang dan jenis yang sama yang masih memiliki tempat."
-            />
-          )}
-        </form>
+          <h2 id="ubah-booking" className="m-0 text-xl font-semibold text-dd-ink">
+            {t('Ubah atau batalkan')}
+          </h2>
+          <p className="m-0 text-base text-dd-muted">
+            {t('Ganti jadwal dan pembatalan langsung bisa sampai {batas}. Setelah itu, ajukan pembatalan dan Manager studio yang memutuskan.', { batas: batasLabel })}
+          </p>
+          <AksiBooking
+            booking={{
+              id: booking.id,
+              classSlotId: booking.classSlot?.id ?? '',
+              customerPackageId: booking.customerPackageId ?? null,
+              className: booking.classSlot?.classType?.name ?? t('Kelas'),
+              timezone: booking.classSlot?.timezone ?? 'Asia/Jakarta',
+            }}
+            client={client as BookingClient}
+            onBerubah={() => {
+              tandaiBerandaSegar();
+              void load();
+            }}
+          />
+        </section>
       )}
     </main>
   );

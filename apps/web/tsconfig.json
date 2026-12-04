@@ -6,22 +6,39 @@
     "jsx": "preserve",
     "noEmit": true,
     "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo",
     "plugins": [
       {
         "name": "next"
       }
     ],
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": [
+        "./app/*"
+      ]
+    }
   },
   "include": [
     "**/*.ts",
     "**/*.tsx",
     ".next-dev/types/**/*.ts",
+    ".next-docs/types/**/*.ts",
+    ".next-help/types/**/*.ts",
+    ".next-playwright-runs/verify/types/**/*.ts",
     ".next-playwright/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    ".next-uat/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules"
+  ]
 }

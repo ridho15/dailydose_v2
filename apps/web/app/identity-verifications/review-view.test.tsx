@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppFeedbackProvider } from '../components/app-feedback';
+import { ADMIN_PAGE_SIZE } from '../lib/pagination';
 import { IdentityReviewView } from './review-view';
 
 const reviewCase = {
@@ -125,7 +126,7 @@ describe('professional identity verification queue', () => {
 
     await waitFor(() =>
       expect(client.reviewQueue).toHaveBeenLastCalledWith(
-        expect.objectContaining({ q: 'Ayu', status: 'PENDING', limit: 20 }),
+        expect.objectContaining({ q: 'Ayu', status: 'PENDING', limit: ADMIN_PAGE_SIZE }),
       ),
     );
     expect(window.location.search).toContain('q=Ayu');
@@ -136,10 +137,6 @@ describe('professional identity verification queue', () => {
     await screen.findAllByText('Ayu Customer');
     fireEvent.click(screen.getAllByRole('button', { name: 'Periksa' })[0]!);
     expect(await screen.findByRole('dialog', { name: 'Verifikasi · Ayu Customer' })).toBeVisible();
-
-    const previewButtons = screen.getAllByRole('button', { name: 'Lihat dokumen' });
-    fireEvent.click(previewButtons[0]!);
-    fireEvent.click(previewButtons[1]!);
 
     expect(await screen.findByAltText('Preview privat Selfie')).toBeVisible();
     expect(await screen.findByAltText('Preview privat KTP depan')).toBeVisible();
@@ -157,13 +154,12 @@ describe('professional identity verification queue', () => {
     renderReview(client);
     await screen.findAllByText('Ayu Customer');
     fireEvent.click(screen.getAllByRole('button', { name: 'Periksa' })[0]!);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Lihat dokumen' })[0]!);
 
     expect(await screen.findByRole('button', { name: 'Coba lagi preview' })).toBeVisible();
     expect(screen.getByRole('dialog', { name: 'Verifikasi · Ayu Customer' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Coba lagi preview' }));
     expect(await screen.findByAltText('Preview privat Selfie')).toBeVisible();
-    expect(client.authorizeView).toHaveBeenCalledTimes(2);
+    expect(client.authorizeView).toHaveBeenCalledTimes(3);
   });
 });

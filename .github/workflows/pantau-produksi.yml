@@ -1,0 +1,28 @@
+name: Pantau produksi
+
+# Observability (aturan 14): pemantau dari luar server. Mengecek halaman web dan API produksi
+# (/api/v1/public/site-config ikut membaca database) tiap 30 menit. Bila gagal, run ini merah dan
+# GitHub mengirim email ke orang yang terakhir mengubah jadwal (cron) workflow ini.
+# Ganti alamat lewat repository variable PRODUKSI_URL (Settings > Secrets and variables > Actions).
+# Jadwal hanya berjalan dari default branch repositori.
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cek:
+    name: Web dan API produksi bisa diakses
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      URL: ${{ vars.PRODUKSI_URL || 'https://dailydosepilates.com' }}
+    steps:
+      - name: Halaman web
+        run: curl --fail --silent --show-error --max-time 20 --retry 3 --retry-delay 10 --retry-all-errors -o /dev/null "$URL/"
+      - name: API dan database
+        run: curl --fail --silent --show-error --max-time 20 --retry 3 --retry-delay 10 --retry-all-errors -o /dev/null "$URL/api/v1/public/site-config"

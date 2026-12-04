@@ -1,10 +1,12 @@
+import { Public } from '../identity/route-access';
 import { Controller, Get, Header, Param, Query } from '@nestjs/common';
 import { PublicClassQueryService } from './public-class-query.service';
 import { PublicPackageQueryService } from './public-package-query.service';
 import { PublicScheduleQueryService } from './public-schedule-query.service';
 import { PublicStudioQueryService } from './public-studio-query.service';
 
-@Controller('public/package-catalog')
+@Public()
+@Controller(['public/package-catalog', 'public/packages'])
 export class PublicPackageCatalogController {
   constructor(private readonly packages: PublicPackageQueryService) {}
 
@@ -16,12 +18,13 @@ export class PublicPackageCatalogController {
 
   @Get(':id')
   @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=60')
-  detail(@Param('id') id: string, @Query('branchId') branchId = '') {
+  detail(@Param('id') id: string, @Query('branchId') branchId?: string) {
     return this.packages.detail(id, branchId);
   }
 }
 
-@Controller('public/class-catalog')
+@Public()
+@Controller(['public/class-catalog', 'public/classes/schedule'])
 export class PublicScheduleCatalogController {
   constructor(private readonly schedules: PublicScheduleQueryService) {}
 
@@ -42,6 +45,7 @@ export class PublicScheduleCatalogController {
   }
 }
 
+@Public()
 @Controller('public')
 export class PublicProfileController {
   constructor(
@@ -49,13 +53,13 @@ export class PublicProfileController {
     private readonly studios: PublicStudioQueryService,
   ) {}
 
-  @Get('class-types/:slug')
+  @Get(['class-types/:slug', 'classes/:slug'])
   @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=60')
   classDetail(@Param('slug') slug: string) {
     return this.classes.detail(slug);
   }
 
-  @Get('studios/:slug')
+  @Get(['studios/:slug', 'branches/:slug'])
   @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=60')
   studioDetail(@Param('slug') slug: string) {
     return this.studios.detail(slug);

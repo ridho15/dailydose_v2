@@ -13,9 +13,28 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
+import { useBahasa } from '../lib/bahasa';
 
 export const controlClassName =
-  'min-h-11 w-full rounded-dd-md border border-dd-line bg-white px-3 py-2 font-sans text-sm text-dd-ink shadow-sm outline-none transition placeholder:text-dd-muted/75 hover:border-dd-forest/40 focus:border-dd-forest focus:ring-2 focus:ring-dd-forest/15 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-dd-muted aria-[invalid=true]:border-dd-danger aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-100';
+  'min-h-[44px] w-full rounded-dd-md border border-dd-border-interactive bg-white px-3 py-2 font-sans text-sm text-dd-ink transition placeholder:text-dd-muted/75 hover:border-dd-forest focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f] disabled:cursor-not-allowed disabled:bg-dd-surface-muted disabled:text-dd-muted aria-[invalid=true]:border-dd-danger aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-dd-danger/20';
+
+/** Chevron kustom agar `<select>` bawaan terlihat sama dengan `SearchSelect`. */
+const selectChevronClassName =
+  "cursor-pointer appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23667069%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22m6 9 6 6 6-6%22/></svg>')] bg-[length:1rem] bg-[right_0.75rem_center] bg-no-repeat pr-9";
+
+export type FieldVariant = 'default' | 'editorial';
+
+/**
+ * Kontrol bergaya editorial untuk halaman publik (persegi, garis tipis, tanpa bayangan), selaras dengan
+ * input teks/tanggal di halaman itu. Tinggi dasar 48px; `compact` 44px.
+ */
+export const editorialControlClassName =
+  'w-full min-h-[48px] rounded-none border border-ed-border-ui bg-white px-4 py-2 font-sans text-sm text-ed-ink shadow-none transition placeholder:text-ed-muted hover:border-ed-green focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f] disabled:cursor-not-allowed disabled:bg-ed-tint disabled:text-ed-muted aria-[invalid=true]:border-dd-danger aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-dd-danger/20';
+
+const controlFor = (variant: FieldVariant | undefined, compact?: boolean) =>
+  variant === 'editorial'
+    ? `${editorialControlClassName} ${compact ? 'min-h-[44px] py-1.5' : 'min-h-[48px]'}`
+    : `${controlClassName} ${compact ? 'min-h-[44px] py-1.5' : ''}`;
 
 export function CheckboxInput({
   label,
@@ -28,12 +47,12 @@ export function CheckboxInput({
 }) {
   return (
     <label
-      className={`flex items-start gap-3 rounded-dd-sm border border-dd-line p-3 ${className}`}
+      className={`flex items-start gap-3 rounded-dd-sm border border-dd-border-interactive min-h-[44px] p-3 ${className}`}
     >
       <input
         {...props}
         type="checkbox"
-        className="mt-0.5 size-4 shrink-0 accent-dd-forest focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dd-forest"
+        className="mt-0.5 size-4 shrink-0 accent-dd-forest focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
       />
       <span className="grid gap-0.5 text-sm">
         <span className="font-medium text-dd-ink">{label}</span>
@@ -66,6 +85,8 @@ export function FormField({
   error,
   required,
   className = '',
+  labelClassName = '',
+  variant,
   children,
 }: {
   label: string;
@@ -74,21 +95,33 @@ export function FormField({
   error?: ReactNode;
   required?: boolean;
   className?: string;
+  labelClassName?: string;
+  variant?: FieldVariant;
   children: ReactNode;
 }) {
+  const { t } = useBahasa();
+  const teks = (isi: ReactNode) => (typeof isi === 'string' ? t(isi) : isi);
   return (
     <div className={`grid min-w-0 gap-1.5 ${className}`}>
-      <label htmlFor={htmlFor} className="text-sm font-semibold text-dd-ink">
-        {label}
+      <label
+        htmlFor={htmlFor}
+        className={
+          labelClassName ||
+          (variant === 'editorial'
+            ? 'text-[13px] font-bold text-ed-ink'
+            : 'text-sm font-semibold text-dd-ink')
+        }
+      >
+        {t(label)}
         {required && (
           <span className="ml-1 text-dd-danger" aria-hidden="true">
             *
           </span>
         )}
       </label>
-      {description && <FieldHint>{description}</FieldHint>}
+      {description && <FieldHint>{teks(description)}</FieldHint>}
       {children}
-      {error && <FieldError>{error}</FieldError>}
+      {error && <FieldError>{teks(error)}</FieldError>}
     </div>
   );
 }
@@ -101,6 +134,9 @@ type SharedFieldProps = {
   trailingIcon?: ReactNode;
   compact?: boolean;
   wrapperClassName?: string;
+  labelClassName?: string;
+  /** `editorial` untuk halaman publik; bawaan mengikuti gaya panel admin. */
+  variant?: FieldVariant;
 };
 
 export const TextInput = forwardRef<
@@ -115,6 +151,8 @@ export const TextInput = forwardRef<
     trailingIcon,
     compact,
     wrapperClassName,
+    labelClassName,
+    variant,
     className = '',
     id: providedId,
     required,
@@ -138,7 +176,7 @@ export const TextInput = forwardRef<
         aria-label={props['aria-label'] ?? label}
         required={required}
         aria-invalid={Boolean(error) || undefined}
-        className={`${controlClassName} ${compact ? 'min-h-10 py-1.5' : ''} ${leadingIcon ? 'pl-9' : ''} ${trailingIcon ? 'pr-9' : ''} ${className}`}
+        className={`${controlFor(variant, compact)} ${leadingIcon ? 'pl-9' : ''} ${trailingIcon ? 'pr-9' : ''} ${className}`}
       />
       {trailingIcon && (
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-dd-muted">
@@ -155,6 +193,8 @@ export const TextInput = forwardRef<
       error={error}
       required={required}
       className={wrapperClassName}
+      labelClassName={labelClassName}
+      variant={variant}
     >
       {input}
     </FormField>
@@ -199,6 +239,7 @@ export const SelectInput = forwardRef<
     error,
     compact,
     wrapperClassName,
+    variant,
     className = '',
     id: providedId,
     required,
@@ -217,7 +258,7 @@ export const SelectInput = forwardRef<
       aria-label={props['aria-label'] ?? label}
       required={required}
       aria-invalid={Boolean(error) || undefined}
-      className={`${controlClassName} ${compact ? 'min-h-10 py-1.5' : ''} ${className}`}
+      className={`${controlFor(variant, compact)} ${selectChevronClassName} ${className}`}
     >
       {children}
     </select>
@@ -230,6 +271,7 @@ export const SelectInput = forwardRef<
       error={error}
       required={required}
       className={wrapperClassName}
+      variant={variant}
     >
       {input}
     </FormField>
@@ -261,6 +303,13 @@ export type SearchSelectProps = {
   clearable?: boolean;
   compact?: boolean;
   wrapperClassName?: string;
+  /**
+   * Teks pendek di depan nilai, menggantikan ikon kaca pembesar. Dipakai pemilih cabang di bilah
+   * atas, yang menurut mockup terbaca "Cabang: Green Garden" dan bukan kolom pencarian.
+   */
+  prefix?: string;
+  /** `editorial` untuk halaman publik; bawaan mengikuti gaya panel admin. */
+  variant?: FieldVariant;
   loading?: boolean;
   emptyMessage?: string;
   loadError?: string;
@@ -324,6 +373,8 @@ export function SearchSelect({
   clearable = true,
   compact,
   wrapperClassName,
+  prefix,
+  variant,
   loading,
   emptyMessage = 'Data tidak ditemukan.',
   loadError,
@@ -334,6 +385,8 @@ export function SearchSelect({
   onRetry,
   onChange,
 }: SearchSelectProps) {
+  const { t } = useBahasa();
+  const editorial = variant === 'editorial';
   const id = useId();
   const listId = `${id}-listbox`;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -398,14 +451,24 @@ export function SearchSelect({
       error={error}
       required={required}
       className={wrapperClassName}
+      variant={variant}
     >
       <div ref={rootRef} className="relative min-w-0">
         {name && <input type="hidden" name={name} value={currentValue} />}
         <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-dd-muted"
-            aria-hidden="true"
-          />
+          {prefix ? (
+            <span
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] font-medium text-dd-ink"
+              aria-hidden="true"
+            >
+              {prefix}
+            </span>
+          ) : (
+            <Search
+              className={`pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 ${editorial ? 'text-ed-muted' : 'text-dd-muted'}`}
+              aria-hidden="true"
+            />
+          )}
           <input
             ref={inputRef}
             id={id}
@@ -418,8 +481,8 @@ export function SearchSelect({
             required={required && !currentValue}
             disabled={disabled}
             value={query}
-            placeholder={open ? searchPlaceholder : placeholder}
-            className={`${controlClassName} ${compact ? 'min-h-10 py-1.5' : ''} pl-9 pr-16`}
+            placeholder={open ? t(searchPlaceholder) : t(placeholder)}
+            className={`${controlFor(variant, compact)} ${prefix ? 'pl-[4.6rem] font-medium text-dd-ink' : 'pl-9'} pr-16`}
             onFocus={() => {
               setOpen(true);
               setQuery('');
@@ -461,7 +524,7 @@ export function SearchSelect({
             <button
               type="button"
               className="absolute right-9 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full border-0 bg-transparent text-dd-muted hover:bg-dd-surface-muted"
-              aria-label={`Hapus pilihan ${label}`}
+              aria-label={t('Hapus pilihan {label}', { label: label ? t(label) : '' })}
               onClick={() => {
                 commit(undefined);
                 inputRef.current?.focus();
@@ -471,7 +534,7 @@ export function SearchSelect({
             </button>
           ) : null}
           <ChevronDown
-            className={`pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-dd-muted transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 transition-transform ${editorial ? 'text-ed-muted' : 'text-dd-muted'} ${open ? 'rotate-180' : ''}`}
             aria-hidden="true"
           />
         </div>
@@ -479,29 +542,29 @@ export function SearchSelect({
           <div
             id={listId}
             role="listbox"
-            className="absolute inset-x-0 top-full z-[140] mt-1 max-h-[min(20rem,45dvh)] overflow-y-auto rounded-dd-md border border-dd-line bg-white p-1 shadow-dd-float"
+            className={`absolute inset-x-0 top-full z-[140] mt-1 max-h-[min(20rem,45dvh)] overflow-y-auto border bg-white p-1 ${editorial ? 'ed-scope rounded-none border-ed-line shadow-none' : 'rounded-dd-md border-dd-line shadow-dd-float'}`}
           >
             {loading && (
               <p className="flex items-center gap-2 px-3 py-3 text-sm text-dd-muted" role="status">
-                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> Memuat…
+                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> {t('Memuat…')}
               </p>
             )}
             {!loading && loadError && (
               <div className="p-3 text-sm text-dd-danger" role="alert">
-                <p>{loadError}</p>
+                <p>{t(loadError)}</p>
                 {onRetry && (
                   <button
                     type="button"
                     className="mt-2 font-semibold text-dd-forest underline"
                     onClick={onRetry}
                   >
-                    Coba lagi
+                    {t('Coba lagi')}
                   </button>
                 )}
               </div>
             )}
             {!loading && !loadError && visibleOptions.length === 0 && (
-              <p className="px-3 py-4 text-sm text-dd-muted">{emptyMessage}</p>
+              <p className="px-3 py-4 text-sm text-dd-muted">{t(emptyMessage)}</p>
             )}
             {!loadError &&
               visibleOptions.map((option, index) => (
@@ -512,20 +575,29 @@ export function SearchSelect({
                   role="option"
                   aria-selected={option.id === currentValue}
                   disabled={option.disabled}
-                  className={`flex w-full items-start gap-3 rounded-dd-sm border-0 px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-45 ${index === activeIndex ? 'bg-dd-surface-muted' : 'bg-transparent hover:bg-dd-surface-muted'}`}
+                  className={`flex w-full min-h-[44px] items-start gap-3 border-0 px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-45 ${editorial ? 'rounded-none' : 'rounded-dd-sm'} ${index === activeIndex ? (editorial ? 'bg-ed-tint' : 'bg-dd-surface-muted') : editorial ? 'bg-transparent hover:bg-ed-tint' : 'bg-transparent hover:bg-dd-surface-muted'}`}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => commit(option)}
                 >
                   <span className="min-w-0 flex-1">
-                    <strong className="block truncate text-sm text-dd-ink">{option.label}</strong>
+                    <strong
+                      className={`block truncate text-sm ${editorial ? 'text-ed-ink' : 'text-dd-ink'}`}
+                    >
+                      {option.label}
+                    </strong>
                     {option.description && (
-                      <span className="mt-0.5 block text-xs leading-5 text-dd-muted">
+                      <span
+                        className={`mt-0.5 block text-xs leading-5 ${editorial ? 'text-ed-muted' : 'text-dd-muted'}`}
+                      >
                         {option.description}
                       </span>
                     )}
                   </span>
                   {option.id === currentValue && (
-                    <Check className="mt-0.5 size-4 shrink-0 text-dd-forest" aria-hidden="true" />
+                    <Check
+                      className={`mt-0.5 size-4 shrink-0 ${editorial ? 'text-ed-green' : 'text-dd-forest'}`}
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
               ))}
@@ -535,7 +607,7 @@ export function SearchSelect({
                 className="mt-1 w-full rounded-dd-sm border-0 bg-dd-surface-muted px-3 py-2 text-sm font-semibold text-dd-forest"
                 onClick={onLoadMore}
               >
-                Muat berikutnya
+                {t('Muat berikutnya')}
               </button>
             )}
           </div>
@@ -616,6 +688,7 @@ export function AsyncMultiSearchSelect({
   onChange,
   ...props
 }: AsyncMultiSearchSelectProps) {
+  const { t } = useBahasa();
   const [knownOptions, setKnownOptions] = useState<SearchSelectOption[]>(selectedOptions);
 
   useEffect(() => {
@@ -632,7 +705,7 @@ export function AsyncMultiSearchSelect({
     <div className={props.wrapperClassName}>
       {name && value.map((item) => <input key={item} type="hidden" name={name} value={item} />)}
       {selected.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2" aria-label={`${props.label} terpilih`}>
+        <div className="mb-2 flex flex-wrap gap-2" aria-label={t('{label} terpilih', { label: props.label ? t(props.label) : '' })}>
           {selected.map((option) => (
             <span
               key={option.id}
@@ -642,7 +715,7 @@ export function AsyncMultiSearchSelect({
               <button
                 type="button"
                 className="grid size-5 place-items-center rounded-full border-0 bg-transparent"
-                aria-label={`Hapus ${option.label}`}
+                aria-label={t('Hapus {nama}', { nama: option.label })}
                 onClick={() => {
                   const next = value.filter((item) => item !== option.id);
                   onChange(
@@ -698,13 +771,14 @@ export function MultiSearchSelect({
   onChange,
   ...props
 }: MultiSearchSelectProps) {
+  const { t } = useBahasa();
   const selected = options.filter((option) => value.includes(option.id));
   const available = options.filter((option) => !value.includes(option.id));
   return (
     <div className={props.wrapperClassName}>
       {name && value.map((item) => <input key={item} type="hidden" name={name} value={item} />)}
       {selected.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2" aria-label={`${props.label} terpilih`}>
+        <div className="mb-2 flex flex-wrap gap-2" aria-label={t('{label} terpilih', { label: props.label ? t(props.label) : '' })}>
           {selected.map((option) => (
             <span
               key={option.id}
@@ -714,7 +788,7 @@ export function MultiSearchSelect({
               <button
                 type="button"
                 className="grid size-5 place-items-center rounded-full border-0 bg-transparent"
-                aria-label={`Hapus ${option.label}`}
+                aria-label={t('Hapus {nama}', { nama: option.label })}
                 onClick={() => {
                   const next = value.filter((item) => item !== option.id);
                   onChange(
@@ -758,6 +832,7 @@ export const Textarea = forwardRef<
     description,
     error,
     wrapperClassName,
+    variant,
     className = '',
     id: providedId,
     required,
@@ -775,7 +850,7 @@ export const Textarea = forwardRef<
       aria-label={props['aria-label'] ?? label}
       required={required}
       aria-invalid={Boolean(error) || undefined}
-      className={`${controlClassName} min-h-28 resize-y ${className}`}
+      className={`${controlFor(variant)} min-h-28 resize-y ${className}`}
     />
   );
   return label ? (
@@ -786,6 +861,7 @@ export const Textarea = forwardRef<
       error={error}
       required={required}
       className={wrapperClassName}
+      variant={variant}
     >
       {input}
     </FormField>
@@ -802,13 +878,13 @@ export function RadioCard({
 }: InputHTMLAttributes<HTMLInputElement> & { label: string; description?: ReactNode }) {
   return (
     <label
-      className={`flex cursor-pointer gap-3 rounded-dd-md border border-dd-line bg-white p-4 transition hover:border-dd-forest has-[:checked]:border-dd-forest has-[:checked]:ring-2 has-[:checked]:ring-dd-forest/15 ${className}`}
+      className={`flex min-h-[44px] cursor-pointer gap-3 rounded-dd-md border border-dd-border-interactive bg-white p-4 transition hover:border-dd-forest has-[:checked]:border-dd-forest has-[:checked]:ring-2 has-[:checked]:ring-dd-forest/15 ${className}`}
     >
       <input
         {...props}
         aria-label={props['aria-label'] ?? label}
         type="radio"
-        className="mt-1 size-4 accent-dd-forest"
+        className="mt-1 size-4 accent-dd-forest focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
       />
       <span>
         <strong className="block text-sm text-dd-ink">{label}</strong>
@@ -817,3 +893,9 @@ export function RadioCard({
     </label>
   );
 }
+
+export { ImageUploadField, type ImageUploadFieldProps } from './forms/image-upload-field';
+export {
+  MultiImageGalleryField,
+  type MultiImageGalleryFieldProps,
+} from './forms/multi-image-gallery-field';

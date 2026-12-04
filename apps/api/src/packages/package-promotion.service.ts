@@ -1,19 +1,94 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { PackagePromotionStatus, Prisma, type VoucherDiscountType } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { IdempotencyService } from '../foundation/idempotency.service';
+import { AuditService } from '../foundation/audit.service';
+import { optionalReason } from '../foundation/reason';
 import type { SessionPrincipal } from '../identity/identity.service';
-import { ApiProblem, newId } from '../identity/security';
+import { ApiProblem, ENTITY_ID_REGEX } from '../identity/security';
+import { masaJualPaket } from './masa-jual';
+import { instrukturPaketDenganNama } from './instruktur-paket';
+import { maksTemanPaket } from './bawa-teman';
+import { paketPerpanjanganIds } from './perpanjangan-masa-aktif';
+import { statusEfektif } from './katalog-paket.service';
 import { PackageAccessService } from './package-access.service';
-import { calculatePackagePromotion, promotionEffectiveState } from './package-pricing.service';
+import { calculatePackagePromotion, promotionEffectiveState } from './kalkulasi-harga-paket.service';
+
+export type PackagePromotionStatus = 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+export type PromotionDiscountKind = 'PERCENTAGE' | 'FIXED' | 'FIXED_AMOUNT';
 
 type PromotionCommand = {
   name: string;
-  label: string;
-  discountType: VoucherDiscountType;
+  label?: string;
+  discountType: PromotionDiscountKind;
   discountValue: number;
   activeFrom: string;
   activeUntil: string;
+};
+
+type Fields = {
+  name: string;
+  label: string;
+  discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  discountValue: number;
+  activeFrom: Date;
+  activeUntil: Date;
+};
+
+const PAGE_SIZE = 20;
+const MAX_PERCENT = 90;
+
+const invalid = (field: string, issue = 'INVALID') =>
+  new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [{ field, issue }]);
+
+function parseDate(value: unknown, field: string) {
+  const date = typeof value === 'string' || value instanceof Date ? new Date(value) : null;
+  if (!date || !Number.isFinite(date.getTime())) throw invalid(field, 'INVALID_DATE');
+  return date;
+}
+
+/** Validasi + normalisasi isi promosi terhadap harga paket; `current` melengkapi field yang tidak dikirim. */
+function resolveFields(
+  input: Partial<PromotionCommand>,
+  priceRp: number,
+  current?: Fields,
+  now = new Date(),
+): Fields {
+  const name = (input.name ?? current?.name ?? '').toString().trim();
+  if (name.length < 2 || name.length > 80) throw invalid('name');
+  const label = (input.label ?? current?.label ?? name).toString().trim().slice(0, 40) || name.slice(0, 40);
+
+  const rawType = input.discountType ?? current?.discountType;
+  const discountType =
+    rawType === 'PERCENTAGE' ? 'PERCENTAGE' : rawType === 'FIXED' || rawType === 'FIXED_AMOUNT' ? 'FIXED_AMOUNT' : null;
+  if (!discountType) throw invalid('discountType');
+  const discountValue = input.discountValue ?? current?.discountValue;
+  if (!Number.isInteger(discountValue) || discountValue! < 1) throw invalid('discountValue');
+  if (discountType === 'PERCENTAGE' && discountValue! > MAX_PERCENT) throw invalid('discountValue', 'TOO_LARGE');
+  if (discountType === 'FIXED_AMOUNT' && discountValue! >= priceRp) throw invalid('discountValue', 'TOO_LARGE');
+
+  const activeFrom = input.activeFrom !== undefined ? parseDate(input.activeFrom, 'activeFrom') : current?.activeFrom;
+  const activeUntil =
+    input.activeUntil !== undefined ? parseDate(input.activeUntil, 'activeUntil') : current?.activeUntil;
+  if (!activeFrom) throw invalid('activeFrom', 'REQUIRED');
+  if (!activeUntil) throw invalid('activeUntil', 'REQUIRED');
+  if (activeFrom >= activeUntil) throw invalid('activeUntil', 'BEFORE_START');
+  if (activeUntil <= now) throw invalid('activeUntil', 'IN_THE_PAST');
+
+  return { name, label, discountType, discountValue: discountValue!, activeFrom, activeUntil };
+}
+
+type PromotionRow = {
+  id: string;
+  packageId: string;
+  name: string;
+  label: string;
+  status: PackagePromotionStatus;
+  discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  discountValue: number;
+  activeFrom: Date;
+  activeUntil: Date;
+  version: number;
 };
 
 @Injectable()
@@ -22,6 +97,7 @@ export class PackagePromotionService {
     private readonly db: PrismaService,
     private readonly access: PackageAccessService,
     private readonly idempotency: IdempotencyService,
+    private readonly auditService: AuditService,
   ) {}
 
   private requireRead(principal: SessionPrincipal) {
@@ -32,428 +108,390 @@ export class PackagePromotionService {
       throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
   }
 
-  private requireManage(principal: SessionPrincipal, branchId: string) {
+  private requireManage(principal: SessionPrincipal, _branchId?: string) {
     if (!principal.capabilities.includes('package-promotion:manage'))
       throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
-    this.access.scope(principal, branchId, ['package-promotion:manage']);
   }
 
-  private scope(principal: SessionPrincipal, branchId: string) {
-    this.access.scope(principal, branchId, ['package-promotion:read', 'package-promotion:manage']);
-  }
-
-  private scopePackage(
-    principal: SessionPrincipal,
-    pkg: { branchScopes: { branchId: string }[] },
-    manage = false,
-  ) {
-    const branchIds = pkg.branchScopes.map(({ branchId }) => branchId);
-    if (!branchIds.length) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-    for (const branchId of branchIds) {
-      if (manage) this.requireManage(principal, branchId);
-      else this.scope(principal, branchId);
-    }
-  }
-
-  private parse(input: PromotionCommand) {
-    const activeFrom = new Date(input.activeFrom);
-    const activeUntil = new Date(input.activeUntil);
-    if (
-      !input.name?.trim() ||
-      !input.label?.trim() ||
-      input.name.trim().length > 160 ||
-      input.label.trim().length > 80 ||
-      !['PERCENTAGE', 'FIXED_AMOUNT'].includes(input.discountType) ||
-      !Number.isInteger(input.discountValue) ||
-      input.discountValue < 1 ||
-      (input.discountType === 'PERCENTAGE' && input.discountValue > 100) ||
-      !Number.isFinite(activeFrom.getTime()) ||
-      !Number.isFinite(activeUntil.getTime()) ||
-      activeFrom >= activeUntil
-    )
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    return { activeFrom, activeUntil };
-  }
-
-  private assertDiscountLeavesPositivePrice(
-    priceRp: number,
-    discountType: VoucherDiscountType,
-    discountValue: number,
-  ) {
-    const discountRp =
-      discountType === 'PERCENTAGE' ? Math.floor((priceRp * discountValue) / 100) : discountValue;
-    if (discountRp < 1 || discountRp >= priceRp)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-  }
-
-  private view(item: any, now = new Date()) {
-    const rawDiscount =
-      item.discountType === 'PERCENTAGE'
-        ? Math.floor((item.package.priceRp * item.discountValue) / 100)
-        : item.discountValue;
-    const discountRp = Math.min(rawDiscount, Math.max(0, item.package.priceRp - 1));
+  private view(row: PromotionRow, priceRp: number, usageCount = 0) {
+    const calculated = calculatePackagePromotion({
+      priceRp,
+      promotion: { ...row, status: 'ACTIVE' },
+      now: row.activeFrom, // hitung nilai diskon terlepas dari status waktu
+    });
+    const discountRp = calculated.promotion?.discountRp ?? 0;
     return {
-      id: item.id,
-      packageId: item.packageId,
-      name: item.name,
-      label: item.label,
-      status: item.status,
-      effectiveState: promotionEffectiveState(item, now),
-      discountType: item.discountType,
-      discountValue: item.discountValue,
+      id: row.id,
+      packageId: row.packageId,
+      name: row.name,
+      label: row.label,
+      status: row.status,
+      effectiveState: promotionEffectiveState(row),
+      discountType: row.discountType,
+      discountValue: row.discountValue,
       discountRp,
-      promotionalPriceRp: item.package.priceRp - discountRp,
-      activeFrom: item.activeFrom,
-      activeUntil: item.activeUntil,
-      version: item.version,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
-      package: item.package,
-      usageCount: item._count?.purchases ?? undefined,
+      promotionalPriceRp: priceRp - discountRp,
+      activeFrom: row.activeFrom.toISOString(),
+      activeUntil: row.activeUntil.toISOString(),
+      version: row.version,
+      usageCount,
     };
   }
 
+  private async usageCounts(ids: string[]) {
+    if (ids.length === 0) return new Map<string, number>();
+    const grouped = await this.db.pembelian.groupBy({
+      by: ['promotionId'],
+      where: { promotionId: { in: ids } },
+      _count: { _all: true },
+    });
+    return new Map(grouped.map((entry) => [entry.promotionId as string, entry._count._all]));
+  }
+
   private async packageOrThrow(principal: SessionPrincipal, packageId: string, manage = false) {
-    if (manage) {
-      if (!principal.capabilities.includes('package-promotion:manage'))
-        throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
-    } else this.requireRead(principal);
-    const pkg = await this.db.package.findUnique({
+    if (manage) this.requireManage(principal);
+    else this.requireRead(principal);
+    if (!ENTITY_ID_REGEX.test(packageId))
+      throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+
+    const pkg = await this.db.paket.findUnique({
       where: { id: packageId },
       include: {
+        classType: { select: { id: true, code: true, name: true } },
         branch: { select: { id: true, code: true, name: true } },
-        classType: true,
-        branchScopes: {
-          where: { active: true },
-          include: { branch: { select: { id: true, code: true, name: true } } },
-        },
-        classTypeScopes: {
-          where: { active: true },
-          include: { classType: { select: { id: true, code: true, name: true } } },
-        },
-        revisions: { orderBy: { revisionNumber: 'desc' } },
-        publicProfile: true,
         _count: { select: { purchases: true, customerPackages: true } },
       },
     });
     if (!pkg) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-    for (const packageScope of pkg.branchScopes) {
-      if (manage) this.requireManage(principal, packageScope.branchId);
-      else this.scope(principal, packageScope.branchId);
-    }
     return pkg;
+  }
+
+  private async promotionOrThrow(id: string) {
+    if (!ENTITY_ID_REGEX.test(id)) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+    const row = await this.db.packagePromotion.findUnique({
+      where: { id },
+      include: { package: { select: { priceRp: true } } },
+    });
+    if (!row) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+    return row;
+  }
+
+  /** Tidak boleh ada dua promosi ACTIVE yang jendela waktunya saling tumpang tindih pada paket yang sama. */
+  private async assertNoOverlap(
+    client: Pick<Prisma.TransactionClient, 'packagePromotion'>,
+    packageId: string,
+    from: Date,
+    until: Date,
+    excludeId?: string,
+  ) {
+    const clash = await client.packagePromotion.findFirst({
+      where: {
+        packageId,
+        status: 'ACTIVE',
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+        activeFrom: { lt: until },
+        activeUntil: { gt: from },
+      },
+      select: { id: true },
+    });
+    if (clash) throw new ApiProblem('PROMOTION_OVERLAP', HttpStatus.CONFLICT);
   }
 
   async packageDetail(principal: SessionPrincipal, packageId: string) {
     const pkg = await this.packageOrThrow(principal, packageId);
-    const [promotions, auditActivity] = await Promise.all([
-      this.db.packagePromotion.findMany({
-        where: { packageId },
-        include: { package: true, _count: { select: { purchases: true } } },
-        orderBy: [{ activeFrom: 'desc' }, { id: 'desc' }],
-      }),
-      this.db.auditLog.findMany({
-        where: {
-          objectType: 'Package',
-          objectId: packageId,
-        },
-        orderBy: { occurredAt: 'desc' },
-        take: 20,
-        select: { id: true, action: true, occurredAt: true },
-      }),
-    ]);
-    return {
-      ...pkg,
-      promotions: promotions.map((item) => this.view(item)),
-      auditActivity,
-    };
-  }
-
-  async list(principal: SessionPrincipal, packageId: string, cursor?: string, rawLimit?: string) {
-    await this.packageOrThrow(principal, packageId);
-    const limit = Math.min(50, Math.max(1, Number(rawLimit ?? 20)));
-    if (!Number.isInteger(limit)) throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
+    const masa = (await masaJualPaket(this.db, [packageId])).get(packageId);
     const rows = await this.db.packagePromotion.findMany({
       where: { packageId },
-      include: { package: true, _count: { select: { purchases: true } } },
       orderBy: [{ activeFrom: 'desc' }, { id: 'desc' }],
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      take: limit + 1,
+      take: 50,
     });
-    const hasMore = rows.length > limit;
-    const items = rows.slice(0, limit);
+    const usage = await this.usageCounts(rows.map((row) => row.id));
+    const promotions = rows.map((row) => this.view(row, pkg.priceRp, usage.get(row.id) ?? 0));
+    const [teman, perpanjangan, aktivitas, instruktur] = await Promise.all([
+      maksTemanPaket(this.db, [packageId]),
+      paketPerpanjanganIds(this.db, [packageId]),
+      typeof this.db.auditLog?.findMany === 'function'
+        ? this.db.auditLog.findMany({
+            where: { objectType: 'Package', objectId: packageId },
+            orderBy: { createdAt: 'desc' },
+            take: 20,
+            select: { id: true, action: true, createdAt: true, reason: true, detail: true, correlationId: true },
+          })
+        : Promise.resolve([]),
+      instrukturPaketDenganNama(this.db, [packageId]),
+    ]);
+    const maksTeman = teman.get(packageId) ?? 0;
+    const branchScopes = (pkg as any).isMultiBranch
+      ? []
+      : (pkg as any).branch
+      ? [{ branchId: (pkg as any).branch.id, active: true, branch: (pkg as any).branch }]
+      : [];
+    const detail = {
+      id: pkg.id,
+      code: pkg.code,
+      businessKey: pkg.code,
+      name: pkg.name,
+      description: pkg.description ?? '',
+      priceRp: pkg.priceRp,
+      sessionCount: pkg.sessionCount,
+      durationDays: pkg.validityDays,
+      validityDays: pkg.validityDays,
+      status: pkg.status,
+      isMultiBranch: Boolean((pkg as any).isMultiBranch),
+      // Paket bersama (Duet/Family): tanpa ini halaman detail selalu menulis "Individu".
+      isShareable: Boolean((pkg as any).isShareable),
+      branchId: pkg.branchId ?? null,
+      branch: (pkg as any).branch ?? null,
+      effectiveState: statusEfektif(pkg.status, masa),
+      effectiveFrom: (masa?.mulai ?? pkg.createdAt).toISOString(),
+      bawaTeman: maksTeman > 0,
+      maksTeman,
+      perpanjanganMasaAktif: perpanjangan.has(packageId),
+      allowedInstructors: instruktur.get(packageId) ?? [],
+      effectiveUntil: masa?.berakhir?.toISOString() ?? null,
+      branchScopes,
+      classTypeScopes: pkg.classType ? [{ classType: pkg.classType }] : [],
+      classType: pkg.classType ?? null,
+      classTypeId: pkg.classTypeId ?? null,
+      version: 1,
+      revisions: [
+        {
+          id: `${pkg.id}-r1`,
+          revisionNumber: 1,
+          name: pkg.name,
+          priceRp: pkg.priceRp,
+          sessionCount: pkg.sessionCount,
+          durationDays: pkg.validityDays,
+          validityDays: pkg.validityDays,
+          effectiveFrom: pkg.createdAt.toISOString(),
+        },
+      ],
+      publicProfile: null,
+    };
     return {
-      items: items.map((item) => this.view(item)),
-      page: { hasMore, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null },
+      ...detail,
+      package: detail,
+      promotions,
+      auditActivity: (aktivitas as Array<{
+        id: string;
+        action: string;
+        createdAt: Date;
+        reason: string | null;
+        detail: { before?: unknown; after?: unknown } | null;
+        correlationId: string | null;
+      }>).map((a) => ({
+        id: a.id,
+        action: a.action,
+        occurredAt: a.createdAt.toISOString(),
+        reason: a.reason ?? null,
+        before: a.detail?.before ?? null,
+        after: a.detail?.after ?? null,
+        batchId: a.correlationId ?? null,
+      })),
     };
   }
 
-  private async assertNoOverlap(
-    tx: Prisma.TransactionClient,
-    packageId: string,
-    activeFrom: Date,
-    activeUntil: Date,
-    excludeId?: string,
-  ) {
-    const overlap = await tx.packagePromotion.findFirst({
-      where: {
-        packageId,
-        id: excludeId ? { not: excludeId } : undefined,
-        status: { not: 'ARCHIVED' },
-        activeFrom: { lt: activeUntil },
-        activeUntil: { gt: activeFrom },
-      },
-      select: { id: true },
+  async list(principal: SessionPrincipal, packageId: string, _cursor?: string, _limit?: string) {
+    const pkg = await this.packageOrThrow(principal, packageId);
+    const masa = (await masaJualPaket(this.db, [packageId])).get(packageId);
+    const rows = await this.db.packagePromotion.findMany({
+      where: { packageId },
+      orderBy: [{ activeFrom: 'desc' }, { id: 'desc' }],
+      take: 100,
     });
-    if (overlap) throw new ApiProblem('PROMOTION_PERIOD_OVERLAP', HttpStatus.CONFLICT);
+    const usage = await this.usageCounts(rows.map((row) => row.id));
+    return {
+      items: rows.map((row) => this.view(row, pkg.priceRp, usage.get(row.id) ?? 0)),
+      nextCursor: null,
+      page: { hasMore: false, nextCursor: null },
+    };
   }
 
   async create(
     principal: SessionPrincipal,
     packageId: string,
-    input: PromotionCommand & { reason: string },
+    body: PromotionCommand,
     key: string,
     correlationId: string,
   ) {
     const pkg = await this.packageOrThrow(principal, packageId, true);
-    if (!key || input.reason?.trim().length < 3)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const dates = this.parse(input);
-    this.assertDiscountLeavesPositivePrice(pkg.priceRp, input.discountType, input.discountValue);
-    const preview = calculatePackagePromotion({
-      priceRp: pkg.priceRp,
-      promotion: {
-        id: 'preview',
-        name: input.name,
-        label: input.label,
-        status: 'ACTIVE',
-        discountType: input.discountType,
-        discountValue: input.discountValue,
-        activeFrom: dates.activeFrom,
-        activeUntil: dates.activeUntil,
-        version: 0,
-      },
-      now: dates.activeFrom,
-    });
-    if (preview.effectivePriceRp < 1 || preview.effectivePriceRp >= pkg.priceRp)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const result = await this.idempotency.execute(
+    const fields = resolveFields(body ?? {}, pkg.priceRp);
+    return this.idempotency.execute(
       {
-        scope: `package-promotion-create:${packageId}`,
+        scope: `package-promotions:create:${packageId}`,
         key,
-        payload: input,
-        ttlMs: 86_400_000,
-        leaseMs: 30_000,
+        payload: body,
+        ttlMs: 86400000,
+        leaseMs: 30000,
       },
       async (tx) => {
-        await tx.$queryRaw`SELECT id FROM Package WHERE id = ${packageId} FOR UPDATE`;
-        await this.assertNoOverlap(tx, packageId, dates.activeFrom, dates.activeUntil);
+        await this.assertNoOverlap(tx, packageId, fields.activeFrom, fields.activeUntil);
         const created = await tx.packagePromotion.create({
-          data: {
-            id: newId(),
-            packageId,
-            name: input.name.trim(),
-            label: input.label.trim(),
-            discountType: input.discountType,
-            discountValue: input.discountValue,
-            activeFrom: dates.activeFrom,
-            activeUntil: dates.activeUntil,
-            createdById: principal.userId,
-          },
-          include: { package: true, _count: { select: { purchases: true } } },
+          data: { ...fields, packageId, status: 'ACTIVE', createdById: principal.userId },
         });
-        await tx.auditLog.create({
-          data: {
-            id: newId(),
-            actorType: 'USER',
-            actorId: principal.userId,
-            branchId: null,
-            action: 'package_promotion.created',
-            objectType: 'PackagePromotion',
-            objectId: created.id,
-            correlationId,
-            afterMasked: { packageId, status: created.status, reasonPresent: true },
-          },
+        this.auditService.record({
+          action: 'package-promotion.create',
+          resourceType: 'PackagePromotion',
+          resourceId: created.id,
+          actorUserId: principal.userId,
+          correlationId,
         });
-        return { status: 201, body: this.view(created) as Prisma.InputJsonValue };
+        return {
+          status: HttpStatus.CREATED,
+          body: this.view(created, pkg.priceRp) as unknown as Prisma.InputJsonValue,
+        };
       },
     );
-    return result.body;
   }
 
   async update(
     principal: SessionPrincipal,
     id: string,
-    input: Partial<PromotionCommand> & { expectedVersion: number; reason: string },
+    body: Partial<PromotionCommand> & { expectedVersion?: number },
     key: string,
     correlationId: string,
   ) {
-    if (!key || !Number.isInteger(input.expectedVersion) || input.reason?.trim().length < 3)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const current = await this.db.packagePromotion.findUnique({
-      where: { id },
-      include: { package: { include: { branchScopes: { where: { active: true } } } } },
+    this.requireManage(principal);
+    const current = await this.promotionOrThrow(id);
+    if (current.status === 'ARCHIVED') throw new ApiProblem('INVALID_STATE', HttpStatus.CONFLICT);
+    const fields = resolveFields(body, current.package.priceRp, {
+      name: current.name,
+      label: current.label,
+      discountType: current.discountType,
+      discountValue: current.discountValue,
+      activeFrom: current.activeFrom,
+      activeUntil: current.activeUntil,
     });
-    if (!current) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-    this.scopePackage(principal, current.package, true);
-    if (current.status === 'ARCHIVED')
-      throw new ApiProblem('PROMOTION_ARCHIVED', HttpStatus.CONFLICT);
-    const merged: PromotionCommand = {
-      name: input.name ?? current.name,
-      label: input.label ?? current.label,
-      discountType: input.discountType ?? current.discountType,
-      discountValue: input.discountValue ?? current.discountValue,
-      activeFrom: input.activeFrom ?? current.activeFrom.toISOString(),
-      activeUntil: input.activeUntil ?? current.activeUntil.toISOString(),
-    };
-    const dates = this.parse(merged);
-    this.assertDiscountLeavesPositivePrice(
-      current.package.priceRp,
-      merged.discountType,
-      merged.discountValue,
-    );
-    const preview = calculatePackagePromotion({
-      priceRp: current.package.priceRp,
-      promotion: { ...current, ...merged, ...dates, status: 'ACTIVE' },
-      now: dates.activeFrom,
-    });
-    if (preview.effectivePriceRp < 1 || preview.effectivePriceRp >= current.package.priceRp)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const result = await this.idempotency.execute(
+    return this.idempotency.execute(
       {
-        scope: `package-promotion-update:${id}`,
+        scope: `package-promotions:update:${id}`,
         key,
-        payload: input,
-        ttlMs: 86_400_000,
-        leaseMs: 30_000,
+        payload: body,
+        ttlMs: 86400000,
+        leaseMs: 30000,
       },
       async (tx) => {
-        await tx.$queryRaw`SELECT id FROM Package WHERE id = ${current.packageId} FOR UPDATE`;
-        await this.assertNoOverlap(tx, current.packageId, dates.activeFrom, dates.activeUntil, id);
-        const changed = await tx.packagePromotion.updateMany({
-          where: { id, version: input.expectedVersion, status: { not: 'ARCHIVED' } },
-          data: {
-            name: merged.name.trim(),
-            label: merged.label.trim(),
-            discountType: merged.discountType,
-            discountValue: merged.discountValue,
-            activeFrom: dates.activeFrom,
-            activeUntil: dates.activeUntil,
-            version: { increment: 1 },
+        if (current.status === 'ACTIVE')
+          await this.assertNoOverlap(tx, current.packageId, fields.activeFrom, fields.activeUntil, id);
+        const claimed = await tx.packagePromotion.updateMany({
+          where: {
+            id,
+            ...(Number.isInteger(body?.expectedVersion) ? { version: body.expectedVersion } : {}),
+            status: { not: 'ARCHIVED' },
           },
+          data: { ...fields, version: { increment: 1 } },
         });
-        if (changed.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-        const updated = await tx.packagePromotion.findUniqueOrThrow({
-          where: { id },
-          include: { package: true, _count: { select: { purchases: true } } },
+        if (claimed.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
+        const updated = await tx.packagePromotion.findUniqueOrThrow({ where: { id } });
+        this.auditService.record({
+          action: 'package-promotion.update',
+          resourceType: 'PackagePromotion',
+          resourceId: id,
+          actorUserId: principal.userId,
+          correlationId,
         });
-        await tx.auditLog.create({
-          data: {
-            id: newId(),
-            actorType: 'USER',
-            actorId: principal.userId,
-            branchId: current.package.branchId,
-            action: 'package_promotion.updated',
-            objectType: 'PackagePromotion',
-            objectId: id,
-            correlationId,
-            afterMasked: { reasonPresent: true, version: updated.version },
-          },
-        });
-        return { status: 200, body: this.view(updated) as Prisma.InputJsonValue };
+        return {
+          status: HttpStatus.OK,
+          body: this.view(updated, current.package.priceRp) as unknown as Prisma.InputJsonValue,
+        };
       },
     );
-    return result.body;
   }
 
   async transition(
     principal: SessionPrincipal,
     id: string,
     status: PackagePromotionStatus,
-    input: { expectedVersion: number; reason: string },
+    body: { expectedVersion?: number; reason?: string },
     key: string,
     correlationId: string,
   ) {
-    if (!key || !Number.isInteger(input.expectedVersion) || input.reason?.trim().length < 3)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const current = await this.db.packagePromotion.findUnique({
-      where: { id },
-      include: { package: { include: { branchScopes: { where: { active: true } } } } },
-    });
-    if (!current) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-    this.scopePackage(principal, current.package, true);
-    if (current.status === 'ARCHIVED' || (status === 'PAUSED' && current.status !== 'ACTIVE'))
-      throw new ApiProblem('PROMOTION_INVALID_STATUS', HttpStatus.CONFLICT);
+    this.requireManage(principal);
+    // Alasan opsional; bila diisi harus 3–500 karakter.
+    const reason = optionalReason(body?.reason) ?? '';
+    const current = await this.promotionOrThrow(id);
+    const allowed: Record<PackagePromotionStatus, PackagePromotionStatus[]> = {
+      ACTIVE: ['PAUSED'],
+      PAUSED: ['ACTIVE'],
+      ARCHIVED: [],
+    };
+    const from = current.status as PackagePromotionStatus;
+    const canArchive = from !== 'ARCHIVED' && status === 'ARCHIVED';
+    if (!canArchive && !allowed[from].includes(status))
+      throw new ApiProblem('INVALID_STATE', HttpStatus.CONFLICT);
     if (status === 'ACTIVE' && current.activeUntil <= new Date())
       throw new ApiProblem('PROMOTION_EXPIRED', HttpStatus.CONFLICT);
-    const result = await this.idempotency.execute(
+
+    return this.idempotency.execute(
       {
-        scope: `package-promotion-transition:${id}`,
+        scope: `package-promotions:transition:${id}`,
         key,
-        payload: { status, ...input },
-        ttlMs: 86_400_000,
-        leaseMs: 30_000,
+        payload: { status, ...body },
+        ttlMs: 86400000,
+        leaseMs: 30000,
       },
       async (tx) => {
-        const changed = await tx.packagePromotion.updateMany({
-          where: { id, version: input.expectedVersion },
+        if (status === 'ACTIVE')
+          await this.assertNoOverlap(tx, current.packageId, current.activeFrom, current.activeUntil, id);
+        const claimed = await tx.packagePromotion.updateMany({
+          where: {
+            id,
+            ...(Number.isInteger(body?.expectedVersion) ? { version: body.expectedVersion } : {}),
+            status: from,
+          },
           data: { status, version: { increment: 1 } },
         });
-        if (changed.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-        const updated = await tx.packagePromotion.findUniqueOrThrow({
-          where: { id },
-          include: { package: true, _count: { select: { purchases: true } } },
+        if (claimed.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
+        const updated = await tx.packagePromotion.findUniqueOrThrow({ where: { id } });
+        await this.auditService.catat(tx, {
+          action: `package-promotion.${status.toLowerCase()}`,
+          objectType: 'PackagePromotion',
+          objectId: id,
+          actorId: principal.userId,
+          correlationId,
+          reason: reason || null,
+          beforeMasked: { status: from },
+          afterMasked: { status },
         });
-        await tx.auditLog.create({
-          data: {
-            id: newId(),
-            actorType: 'USER',
-            actorId: principal.userId,
-            branchId: current.package.branchId,
-            action: `package_promotion.${status.toLowerCase()}`,
-            objectType: 'PackagePromotion',
-            objectId: id,
-            correlationId,
-            afterMasked: { status, reasonPresent: true },
-          },
-        });
-        return { status: 200, body: this.view(updated) as Prisma.InputJsonValue };
+        return {
+          status: HttpStatus.OK,
+          body: this.view(updated, current.package.priceRp) as unknown as Prisma.InputJsonValue,
+        };
       },
     );
-    return result.body;
   }
 
-  async orders(principal: SessionPrincipal, id: string, cursor?: string, rawLimit?: string) {
+  async orders(principal: SessionPrincipal, id: string, cursor?: string, limit?: string) {
     this.requireRead(principal);
-    const promotion = await this.db.packagePromotion.findUnique({
-      where: { id },
-      include: { package: { include: { branchScopes: { where: { active: true } } } } },
-    });
-    if (!promotion) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-    this.scopePackage(principal, promotion.package);
-    const limit = Math.min(50, Math.max(1, Number(rawLimit ?? 20)));
-    const rows = await this.db.purchase.findMany({
-      where: { packagePromotionId: id },
-      orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      take: limit + 1,
-      select: {
-        id: true,
-        status: true,
-        packagePromotionDiscountRpSnapshot: true,
-        promotionalPriceRpSnapshot: true,
-        voucherDiscountRpSnapshot: true,
-        priceAfterDiscountRpSnapshot: true,
-        submittedAt: true,
+    await this.promotionOrThrow(id);
+    const take = Math.min(Math.max(Number(limit) || PAGE_SIZE, 1), 100);
+    const rows = await this.db.pembelian.findMany({
+      where: { promotionId: id },
+      include: {
         user: { select: { displayName: true } },
         branch: { select: { id: true, name: true } },
       },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: take + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
-    const hasMore = rows.length > limit;
-    const items = rows.slice(0, limit);
+    const hasMore = rows.length > take;
+    const page = hasMore ? rows.slice(0, take) : rows;
+    const nextCursor = hasMore ? (page.at(-1)?.id ?? null) : null;
     return {
-      items,
-      page: { hasMore, nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null },
+      items: page.map((row) => ({
+        id: row.id,
+        status: row.status,
+        packagePromotionDiscountRpSnapshot: row.promotionDiscountRp,
+        promotionalPriceRpSnapshot: row.subtotalRp - row.promotionDiscountRp,
+        voucherDiscountRpSnapshot: Math.max(0, row.discountRp - row.promotionDiscountRp),
+        priceAfterDiscountRpSnapshot: row.totalAmountRp,
+        submittedAt: row.createdAt.toISOString(),
+        user: { displayName: row.user.displayName },
+        branch: row.branch,
+      })),
+      nextCursor,
+      page: { hasMore, nextCursor },
     };
   }
 }

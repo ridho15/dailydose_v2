@@ -5,12 +5,14 @@ import {
   operationsFailure,
   type NotificationOccurrence,
   type NotificationOccurrencePage,
-  type OperationalJobPage,
   type OperationsClient,
-} from '../operations-client';
-import { EmptyState, Feedback, PageHeader, Skeleton, StatusBadge } from '../ui';
+} from '@/api-clients/operations-client';
+import { reminderClient, type AutoCancelResult } from '@/api-clients/reminder-client';
+import { EmptyState, Feedback, Skeleton, StatusBadge } from '../ui';
+import { AdminPageHeader } from '../components/admin/admin-page-header';
 import { useSessionContext } from '../session-context';
 import { Button } from '../components/actions';
+import { useAppFeedback } from '../components/app-feedback';
 import {
   Badge,
   DataTable,
@@ -20,14 +22,10 @@ import {
   StatCard,
 } from '../components/admin/admin-ui';
 import { SelectInput, TextInput } from '../components/forms';
+import { pageOffset } from '../lib/pagination';
+import { useBahasa, localeIntl, bahasaAktif } from '../lib/bahasa';
 
 const statusLabel: Record<string, string> = {
-  QUEUED: 'Menunggu',
-  RETRYING: 'Mencoba kembali',
-  RUNNING: 'Sedang berjalan',
-  SUCCEEDED: 'Berhasil',
-  FAILED: 'Gagal',
-  DEAD_LETTER: 'Dead-letter',
   PENDING: 'Menunggu',
   SENDING: 'Sedang dikirim',
   ACCEPTED_BY_SMTP: 'Diterima server email',
@@ -37,34 +35,37 @@ const statusLabel: Record<string, string> = {
   FALLBACK_IN_APP: 'Dialihkan ke notifikasi aplikasi',
 };
 
-const safeFailureLabel = (code?: string | null) =>
-  code ? 'Memerlukan pemeriksaan operasional' : '—';
+const formatStart = (value: string) =>
+  new Intl.DateTimeFormat(localeIntl(bahasaAktif()), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 export function OperationsView({
   client = browserOperationsClient,
+  evaluator = reminderClient,
   access,
 }: {
   client?: OperationsClient;
-  access?: { canRecover: boolean };
+  evaluator?: { triggerAutoCancel(): Promise<AutoCancelResult> };
+  /** Menimpa izin dari sesi (dipakai tes): pemulihan email dan menjalankan evaluasi kuota. */
+  access?: { canRecover?: boolean; canRunEvaluation?: boolean };
 }) {
-  const [jobPage, setJobPage] = useState<OperationalJobPage>();
+  const { t } = useBahasa();
+  const feedback = useAppFeedback();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
   const [failure, setFailure] = useState<string>();
-  const [statusFilter, setStatusFilter] = useState('');
-  const [jobCursor, setJobCursor] = useState<string>();
-  const [jobCursorHistory, setJobCursorHistory] = useState<(string | undefined)[]>([]);
-  const [jobRecoveryReason, setJobRecoveryReason] = useState('');
   const [emailPage, setEmailPage] = useState<NotificationOccurrencePage>();
   const [emailStatusFilter, setEmailStatusFilter] = useState('');
   const [emailCursor, setEmailCursor] = useState<string>();
   const [emailCursorHistory, setEmailCursorHistory] = useState<(string | undefined)[]>([]);
   const [emailRetryReason, setEmailRetryReason] = useState('');
+  const [evaluating, setEvaluating] = useState(false);
+  const [evaluation, setEvaluation] = useState<AutoCancelResult>();
+  const [evaluationFailure, setEvaluationFailure] = useState<string>();
   const sessionContext = useSessionContext();
-  const canRecover =
-    access?.canRecover ??
-    (sessionContext?.status === 'authenticated' &&
-      sessionContext.hasCapability('operations:recover'));
+  const session = sessionContext?.status === 'authenticated' ? sessionContext : undefined;
+  const canRecover = access?.canRecover ?? session?.hasCapability('operations:recover') ?? false;
+  const canRunEvaluation =
+    access?.canRunEvaluation ?? session?.hasCapability('automation:run') ?? false;
   const run = async (action: () => Promise<void>, success: string) => {
     setBusy(true);
     setFailure(undefined);
@@ -77,20 +78,35 @@ export function OperationsView({
       setBusy(false);
     }
   };
+  const runEvaluation = async () => {
+    const accepted = await feedback.confirm({
+      tone: 'warning',
+      title: t('Jalankan evaluasi kuota H-24?'),
+      message:
+        t('Kelas yang kuotanya belum terpenuhi akan dibatalkan, reservasi pesertanya dilepas, dan peserta serta instruktur diberi tahu lewat WhatsApp. Tindakan ini tidak dapat dibatalkan.'),
+      confirmLabel: t('Jalankan evaluasi'),
+    });
+    if (!accepted) return;
+    setEvaluating(true);
+    setEvaluationFailure(undefined);
+    try {
+      setEvaluation(await evaluator.triggerAutoCancel());
+    } catch (error) {
+      setEvaluation(undefined);
+      setEvaluationFailure(operationsFailure(error));
+    } finally {
+      setEvaluating(false);
+    }
+  };
   useEffect(() => {
+    if (!client.listEmails) return;
     let active = true;
     setBusy(true);
     setFailure(undefined);
-    Promise.all([
-      client.list(statusFilter || undefined, jobCursor),
-      client.listEmails
-        ? client.listEmails(emailStatusFilter || undefined, emailCursor)
-        : Promise.resolve(undefined),
-    ])
-      .then(([jobs, email]) => {
-        if (!active) return;
-        setJobPage(jobs);
-        if (email) setEmailPage(email);
+    client
+      .listEmails(emailStatusFilter || undefined, emailCursor)
+      .then((email) => {
+        if (active) setEmailPage(email);
       })
       .catch((error) => {
         if (active) setFailure(operationsFailure(error));
@@ -101,316 +117,118 @@ export function OperationsView({
     return () => {
       active = false;
     };
-  }, [client, emailCursor, emailStatusFilter, jobCursor, statusFilter]);
-  const items = jobPage?.items ?? [];
+  }, [client, emailCursor, emailStatusFilter]);
   return (
     <section className="space-y-6" aria-labelledby="operations-title">
-      <Panel className="p-6 sm:p-8">
-        <PageHeader
-          eyebrow="Operational recovery"
-          title="H-24 quota evaluation"
-          titleId="operations-title"
-          description="Job berjalan sebagai SYSTEM. Recovery manual wajib capability operations dan dicatat di audit."
-          context={
-            <>
-              <StatusBadge tone="info">OPS / SUPER OWNER</StatusBadge>
-              <StatusBadge tone="warning">Recovery terbatas</StatusBadge>
-            </>
-          }
-        />
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          <StatCard
-            label="Job ditampilkan"
-            value={String(items.length)}
-            helper="Sesuai filter aktif"
-          />
-          <StatCard
-            label="Perlu recovery"
-            value={String(
-              items.filter((item) => item.status === 'FAILED' || item.status === 'RETRYING').length,
-            )}
-            tone="warning"
-          />
-          <StatCard
-            label="Selesai"
-            value={String(items.filter((item) => item.status === 'SUCCEEDED').length)}
-            tone="success"
-          />
+      <AdminPageHeader
+        title={t('Operasional')}
+        titleId="operations-title"
+        description={t('Jalankan evaluasi kuota H-24 dan pantau pengiriman email transaksional.')}
+        badges={<StatusBadge tone="info">{t('Ops / Super Owner')}</StatusBadge>}
+      />
+      <Panel className="space-y-4 p-6 sm:p-8">
+        <div>
+          <p className="text-[13px] font-bold text-dd-muted">{t('Kelas')}</p>
+          <h2 className="mt-2 text-2xl font-semibold text-dd-ink">{t('Evaluasi kuota H-24')}</h2>
+          <p className="mt-2 text-sm text-dd-muted">
+            {t('Kelas yang sudah masuk batas konfirmasi diperiksa: kuota terpenuhi → dikonfirmasi; kurang dari minimum → dibatalkan otomatis, reservasi dilepas, dan peserta serta instruktur diberi tahu lewat WhatsApp. Evaluasi dijalankan manual dari sini atau dari halaman Reminder.')}
+          </p>
         </div>
+        {canRunEvaluation ? (
+          <div>
+            <Button loading={evaluating} disabled={evaluating} onClick={() => void runEvaluation()}>
+              {t('Jalankan evaluasi sekarang')}
+            </Button>
+          </div>
+        ) : (
+          <Feedback kind="info">
+            {t('Anda dapat melihat halaman ini, tetapi menjalankan evaluasi memerlukan izin otomasi.')}
+          </Feedback>
+        )}
+        {evaluationFailure && <Feedback kind="error">{evaluationFailure}</Feedback>}
+        {evaluation?.skipped && (
+          <Feedback kind="warning">
+            {t('Evaluasi otomatis dinonaktifkan di lingkungan ini, jadi tidak ada kelas yang diperiksa. Hubungi administrator sistem bila ini tidak diharapkan.')}
+          </Feedback>
+        )}
+        {evaluation && !evaluation.skipped && (
+          <div className="space-y-3" role="status" aria-live="polite">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <StatCard label={t('Kelas diperiksa')} value={String(evaluation.evaluatedSlotsCount)} />
+              <StatCard
+                label={t('Dikonfirmasi')}
+                value={String(evaluation.confirmedSlotsCount)}
+                tone="success"
+              />
+              <StatCard
+                label={t('Dibatalkan')}
+                value={String(evaluation.cancelledSlotsCount)}
+                tone={evaluation.cancelledSlotsCount > 0 ? 'warning' : undefined}
+              />
+            </div>
+            {evaluation.cancelledSlots.length === 0 ? (
+              <p className="m-0 text-sm text-dd-muted">{t('Tidak ada kelas yang dibatalkan pada evaluasi ini.')}</p>
+            ) : (
+              <ul className="m-0 grid list-none gap-2 p-0">
+                {evaluation.cancelledSlots.map((item) => (
+                  <li
+                    key={item.slotId}
+                    className="rounded-dd-md border border-dd-line bg-dd-surface-muted p-3 text-sm"
+                  >
+                    <strong>{item.className}</strong> · {item.branchName} · {formatStart(item.startAt)}
+                    <span className="block text-xs text-dd-muted">
+                      {t('{bookedCount} dari minimum {minQuota} peserta · {refundedBookingsCount} reservasi dilepas', { bookedCount: item.bookedCount, minQuota: item.minQuota, refundedBookingsCount: item.refundedBookingsCount })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </Panel>
-      <FilterBar>
-        <SelectInput
-          label="Filter status job"
-          aria-label="Filter status job"
-          value={statusFilter}
-          onChange={(event) => {
-            setStatusFilter(event.target.value);
-            setJobCursor(undefined);
-            setJobCursorHistory([]);
-          }}
-        >
-          <option value="">Semua status</option>
-          {['QUEUED', 'RETRYING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'DEAD_LETTER'].map((status) => (
-            <option key={status} value={status}>
-              {statusLabel[status]}
-            </option>
-          ))}
-        </SelectInput>
-        <TextInput
-          label="Alasan recovery job"
-          aria-label="Alasan recovery job"
-          value={jobRecoveryReason}
-          onChange={(event) => setJobRecoveryReason(event.target.value)}
-          placeholder="Minimal 3 karakter"
-        />
-      </FilterBar>
-      {busy && <Skeleton label="Memuat antrean job" />}
+      {busy && <Skeleton label={t('Memuat pengiriman email')} />}
       {failure && <Feedback kind="error">{failure}</Feedback>}
       {message && !busy && <Feedback kind="status">{message}</Feedback>}
-      {items.length === 0 ? (
-        <EmptyState
-          title="Belum ada job quota"
-          description="Muat ulang antrean atau ubah filter status."
-        />
-      ) : (
-        <DataTable
-          items={items}
-          rowKey={(job) => job.id}
-          columns={[
-            {
-              id: 'status',
-              header: 'Status',
-              cell: (job) => (
-                <Badge
-                  tone={
-                    job.status === 'SUCCEEDED'
-                      ? 'success'
-                      : job.status === 'FAILED'
-                        ? 'danger'
-                        : 'warning'
-                  }
-                >
-                  {statusLabel[job.status] ?? 'Status tidak dikenal'}
-                </Badge>
-              ),
-            },
-            { id: 'due', header: 'Jadwal', cell: (job) => job.dueAt.toLocaleString('id-ID') },
-            {
-              id: 'attempt',
-              header: 'Percobaan',
-              cell: (job) => `${job.attemptCount}/${job.maxAttempts}`,
-            },
-            {
-              id: 'failure',
-              header: 'Kendala',
-              cell: (job) => safeFailureLabel(job.lastErrorCode),
-            },
-            {
-              id: 'action',
-              header: 'Recovery',
-              cell: (job) => (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="secondary"
-                    disabled={busy || job.status === 'SUCCEEDED' || !canRecover}
-                    onClick={() =>
-                      void run(async () => {
-                        const result = await client.run(job);
-                        setJobPage((current) =>
-                          current
-                            ? {
-                                ...current,
-                                items: current.items.map((item) =>
-                                  item.id === job.id
-                                    ? { ...item, status: 'SUCCEEDED', progress: 100 }
-                                    : item,
-                                ),
-                              }
-                            : current,
-                        );
-                        setMessage(
-                          `${result.status}: ${result.bookingCount}/${result.minimumQuota}`,
-                        );
-                      }, 'Evaluasi selesai.')
-                    }
-                  >
-                    Jalankan recovery
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={
-                      busy ||
-                      !canRecover ||
-                      !client.retryJob ||
-                      job.status !== 'FAILED' ||
-                      jobRecoveryReason.trim().length < 3
-                    }
-                    onClick={() =>
-                      void run(async () => {
-                        if (!client.retryJob) return;
-                        const result = await client.retryJob(job.id, jobRecoveryReason.trim());
-                        setJobPage((current) =>
-                          current
-                            ? {
-                                ...current,
-                                items: current.items.map((item) =>
-                                  item.id === job.id
-                                    ? {
-                                        ...item,
-                                        status: result.status as typeof item.status,
-                                        attemptCount: result.attemptCount,
-                                        maxAttempts: result.maxAttempts,
-                                      }
-                                    : item,
-                                ),
-                              }
-                            : current,
-                        );
-                      }, 'Retry job dijadwalkan.')
-                    }
-                  >
-                    Retry
-                  </Button>
-                  <Button
-                    variant="danger"
-                    disabled={
-                      busy ||
-                      !canRecover ||
-                      !client.deadLetterJob ||
-                      !['QUEUED', 'RETRYING', 'FAILED'].includes(job.status) ||
-                      jobRecoveryReason.trim().length < 3
-                    }
-                    onClick={() =>
-                      void run(async () => {
-                        if (!client.deadLetterJob) return;
-                        const result = await client.deadLetterJob(job.id, jobRecoveryReason.trim());
-                        setJobPage((current) =>
-                          current
-                            ? {
-                                ...current,
-                                items: current.items.map((item) =>
-                                  item.id === job.id
-                                    ? { ...item, status: result.status as typeof item.status }
-                                    : item,
-                                ),
-                              }
-                            : current,
-                        );
-                      }, 'Job dipindahkan ke dead-letter.')
-                    }
-                  >
-                    Dead-letter
-                  </Button>
-                </div>
-              ),
-            },
-          ]}
-          mobileCard={(job) => (
-            <div>
-              <div className="flex items-center justify-between">
-                <Badge
-                  tone={
-                    job.status === 'SUCCEEDED'
-                      ? 'success'
-                      : job.status === 'FAILED'
-                        ? 'danger'
-                        : 'warning'
-                  }
-                >
-                  {statusLabel[job.status] ?? 'Status tidak dikenal'}
-                </Badge>
-                <span className="text-xs text-dd-muted">
-                  {job.attemptCount}/{job.maxAttempts} percobaan
-                </span>
-              </div>
-              <p className="mt-3 text-sm">Due {job.dueAt.toLocaleString('id-ID')}</p>
-              {job.lastErrorCode && (
-                <p className="mt-1 text-xs text-dd-danger">{safeFailureLabel(job.lastErrorCode)}</p>
-              )}
-              <Button
-                className="mt-4 w-full"
-                variant="secondary"
-                disabled={busy || job.status === 'SUCCEEDED' || !canRecover}
-                onClick={() =>
-                  void run(async () => {
-                    await client.run(job);
-                    setJobPage((current) =>
-                      current
-                        ? {
-                            ...current,
-                            items: current.items.map((item) =>
-                              item.id === job.id
-                                ? { ...item, status: 'SUCCEEDED', progress: 100 }
-                                : item,
-                            ),
-                          }
-                        : current,
-                    );
-                  }, 'Evaluasi selesai.')
-                }
-              >
-                Jalankan recovery
-              </Button>
-            </div>
-          )}
-        />
-      )}
-      <Pagination
-        hasPrevious={jobCursorHistory.length > 0}
-        hasNext={Boolean(jobPage?.page.nextCursor)}
-        totalLabel={`${items.length.toLocaleString('id-ID')} job pada halaman ini`}
-        onPrevious={() => {
-          const history = [...jobCursorHistory];
-          setJobCursor(history.pop());
-          setJobCursorHistory(history);
-        }}
-        onNext={() => {
-          const next = jobPage?.page.nextCursor;
-          if (!next) return;
-          setJobCursorHistory((current) => [...current, jobCursor]);
-          setJobCursor(next);
-        }}
-      />
       <Panel className="p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-dd-muted">
-              Email transaksional
+            <p className="text-[13px] font-bold text-dd-muted">
+              {t('Email transaksional')}
             </p>
-            <h2 className="mt-2 text-2xl font-semibold text-dd-ink">Pengiriman email</h2>
+            <h2 className="mt-2 text-2xl font-semibold text-dd-ink">{t('Pengiriman email')}</h2>
             <p className="mt-2 text-sm text-dd-muted">
-              Penerima tetap dimasking dan percobaan ulang manual selalu masuk audit.
+              {t('Penerima tetap dimasking dan percobaan ulang manual selalu masuk audit.')}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <StatusBadge tone="info">SMTP terkonfigurasi</StatusBadge>
-            <StatusBadge tone="warning">Kegagalan terlihat</StatusBadge>
+            <StatusBadge tone="info">{t('SMTP terkonfigurasi')}</StatusBadge>
+            <StatusBadge tone="warning">{t('Kegagalan terlihat')}</StatusBadge>
           </div>
         </div>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <StatCard label="Pending" value={String(emailPage?.metrics.pendingCount ?? 0)} />
+          <StatCard label={t('Tertunda')} value={String(emailPage?.metrics.pendingCount ?? 0)} />
           <StatCard
-            label="Accepted"
+            label={t('Diterima')}
             value={`${((emailPage?.metrics.acceptedRateBasisPoints ?? 0) / 100).toFixed(2)}%`}
             tone="success"
           />
           <StatCard
-            label="Terminal"
+            label={t('Gagal permanen')}
             value={String(emailPage?.metrics.terminalFailureCount ?? 0)}
             tone="warning"
           />
-          <StatCard label="Retry" value={String(emailPage?.metrics.retryCount ?? 0)} />
+          <StatCard label={t('Percobaan ulang')} value={String(emailPage?.metrics.retryCount ?? 0)} />
           <StatCard
-            label="Queue age"
+            label={t('Usia antrean')}
             value={`${emailPage?.metrics.queueAgeSeconds ?? 0}s`}
-            helper={`Rate-limit waits: ${emailPage?.metrics.rateLimitWaitCount ?? 0}`}
+            helper={t('Menunggu batas kirim: {jumlah}', { jumlah: emailPage?.metrics.rateLimitWaitCount ?? 0 })}
           />
         </div>
       </Panel>
       <FilterBar>
         <SelectInput
-          label="Filter status email"
-          aria-label="Filter status email"
+          label={t('Filter status email')}
+          aria-label={t('Filter status email')}
           value={emailStatusFilter}
           onChange={(event) => {
             setEmailStatusFilter(event.target.value);
@@ -418,7 +236,7 @@ export function OperationsView({
             setEmailCursorHistory([]);
           }}
         >
-          <option value="">Semua status</option>
+          <option value="">{t('Semua status')}</option>
           {[
             'PENDING',
             'SENDING',
@@ -429,31 +247,32 @@ export function OperationsView({
             'FALLBACK_IN_APP',
           ].map((status) => (
             <option key={status} value={status}>
-              {statusLabel[status]}
+              {t(statusLabel[status] ?? '')}
             </option>
           ))}
         </SelectInput>
         <TextInput
-          label="Alasan mencoba kembali"
-          aria-label="Alasan mencoba kembali pengiriman email"
+          label={t('Alasan mencoba kembali')}
+          aria-label={t('Alasan mencoba kembali pengiriman email')}
           value={emailRetryReason}
           onChange={(event) => setEmailRetryReason(event.target.value)}
-          placeholder="Contoh: konfigurasi email sudah diperbaiki"
+          placeholder={t('Contoh: konfigurasi email sudah diperbaiki')}
         />
       </FilterBar>
       {emailPage && emailPage.items.length === 0 ? (
         <EmptyState
-          title="Belum ada delivery email"
-          description="Ubah filter atau muat ulang antrean."
+          title={t('Belum ada delivery email')}
+          description={t('Ubah filter atau muat ulang antrean.')}
         />
       ) : emailPage ? (
         <DataTable
+          rowNumberOffset={pageOffset(emailCursorHistory.length)}
           items={emailPage.items}
           rowKey={(item) => item.id}
           columns={[
             {
               id: 'status',
-              header: 'Status',
+              header: t('Status'),
               cell: (item) => (
                 <Badge
                   tone={
@@ -464,24 +283,24 @@ export function OperationsView({
                         : 'warning'
                   }
                 >
-                  {statusLabel[item.status] ?? 'Status tidak dikenal'}
+                  {t(statusLabel[item.status] ?? 'Status tidak dikenal')}
                 </Badge>
               ),
             },
             {
               id: 'recipient',
-              header: 'Penerima',
+              header: t('Penerima'),
               cell: (item) => item.recipientMasked,
             },
-            { id: 'event', header: 'Peristiwa', cell: (item) => humanizeEvent(item.eventType) },
+            { id: 'event', header: t('Peristiwa'), cell: (item) => humanizeEvent(item.eventType) },
             {
               id: 'attempt',
-              header: 'Percobaan',
+              header: t('Percobaan'),
               cell: (item) => `${item.attemptCount}/${item.maxAttempts}`,
             },
             {
               id: 'action',
-              header: 'Pemulihan',
+              header: t('Pemulihan'),
               cell: (item) => (
                 <Button
                   variant="secondary"
@@ -514,10 +333,10 @@ export function OperationsView({
                             }
                           : current,
                       );
-                    }, 'Retry email dijadwalkan.')
+                    }, t('Pengiriman ulang email dijadwalkan.'))
                   }
                 >
-                  Coba kirim kembali
+                  {t('Coba kirim kembali')}
                 </Button>
               ),
             },
@@ -526,13 +345,13 @@ export function OperationsView({
             <div>
               <div className="flex items-center justify-between gap-3">
                 <Badge tone={item.status === 'ACCEPTED_BY_SMTP' ? 'success' : 'warning'}>
-                  {statusLabel[item.status] ?? 'Status tidak dikenal'}
+                  {t(statusLabel[item.status] ?? 'Status tidak dikenal')}
                 </Badge>
                 <span className="text-xs text-dd-muted">{item.recipientMasked}</span>
               </div>
               <p className="mt-3 break-all text-sm">{humanizeEvent(item.eventType)}</p>
               <p className="mt-1 text-xs text-dd-muted">
-                {item.attemptCount}/{item.maxAttempts} percobaan · {item.rateLimitWaitCount} jeda
+                {t('{attemptCount}/{maxAttempts} percobaan · {rateLimitWaitCount} jeda', { attemptCount: item.attemptCount, maxAttempts: item.maxAttempts, rateLimitWaitCount: item.rateLimitWaitCount })}
               </p>
             </div>
           )}
@@ -542,7 +361,7 @@ export function OperationsView({
         <Pagination
           hasPrevious={emailCursorHistory.length > 0}
           hasNext={Boolean(emailPage.page.nextCursor)}
-          totalLabel={`${emailPage.items.length.toLocaleString('id-ID')} email pada halaman ini`}
+          currentPage={emailCursorHistory.length + 1}
           onPrevious={() => {
             const history = [...emailCursorHistory];
             setEmailCursor(history.pop());

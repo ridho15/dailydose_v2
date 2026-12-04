@@ -17,8 +17,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
-import type { SessionChannel } from '@prisma/client';
 import type { Response } from 'express';
+import type { ApplicationRole } from './role-capabilities';
+import type { AssignmentType } from './assignment.service';
+
+export type SessionChannel = 'WEB' | 'MOBILE' | string;
+export type IdentityDocumentKind = 'SELFIE' | 'KTP_FRONT';
+import { Public, SelfService } from './route-access';
 import { AuthGuard, type AuthenticatedRequest } from './auth.guard';
 import { IdentityService } from './identity.service';
 import { ApiProblem } from './security';
@@ -38,6 +43,44 @@ interface MemoryUpload {
 
 const multipartLimits = { fileSize: 8_000_000, files: 2 };
 
+/**
+ * Cookie sesi web (HttpOnly) dari `issueSession`; token tidak ikut di body respons.
+ *
+ * "Ingat saya" selalu aktif untuk MEMBER (keputusan pemilik 30 November 2026): kedua cookie bertahan
+ * sampai refresh token habis (`AUTH_REFRESH_TTL_SECONDS`), bukan hilang saat browser/aplikasi ditutup.
+ * Setiap refresh memperpanjang masa itu. Staf tidak diingat: cookie sesi browser, dan sesinya dibatasi
+ * `AUTH_STAFF_SESSION_SECONDS` sejak login (lihat `IdentityService.refresh`).
+ */
+export function pasangCookieSesi(
+  response: Response,
+  session: Awaited<ReturnType<IdentityService['issueSession']>>,
+) {
+  // Hanya member yang diingat. Staf (admin, manager, instruktur, dst.) memakai cookie sesi browser:
+  // hilang saat browser ditutup, jadi wajib login lagi (keputusan pemilik 30 November 2026).
+  const roles = (session.user as { roles?: string[] } | undefined)?.roles ?? [];
+  const member = roles.length > 0 && roles.every((r) => r === 'CUSTOMER');
+  const sisa = Date.parse(session.refreshExpiresAt) - Date.now();
+  const maxAge = member && Number.isFinite(sisa) && sisa > 0 ? sisa : undefined;
+  if (session.webCookieToken)
+    response.cookie('dd_session', session.webCookieToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV !== 'development',
+      sameSite: 'lax',
+      path: '/',
+      ...(maxAge ? { maxAge } : {}),
+    });
+  if (session.webRefreshToken)
+    response.cookie('dd_refresh', session.webRefreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV !== 'development',
+      sameSite: 'lax',
+      path: '/api/v1/auth',
+      ...(maxAge ? { maxAge } : {}),
+    });
+  const { webCookieToken: _private, webRefreshToken: _privateRefresh, ...body } = session;
+  return body;
+}
+
 @Controller()
 export class IdentityController {
   constructor(
@@ -54,24 +97,10 @@ export class IdentityController {
     response: Response,
     session: Awaited<ReturnType<IdentityService['issueSession']>>,
   ) {
-    if (session.webCookieToken)
-      response.cookie('dd_session', session.webCookieToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV !== 'development',
-        sameSite: 'lax',
-        path: '/',
-      });
-    if (session.webRefreshToken)
-      response.cookie('dd_refresh', session.webRefreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV !== 'development',
-        sameSite: 'lax',
-        path: '/api/v1/auth',
-      });
-    const { webCookieToken: _private, webRefreshToken: _privateRefresh, ...body } = session;
-    return body;
+    return pasangCookieSesi(response, session);
   }
 
+  @Public()
   @Post('auth/google')
   async authenticateGoogle(
     @Req() request: AuthenticatedRequest,
@@ -84,6 +113,7 @@ export class IdentityController {
     );
   }
 
+  @Public()
   @Post('auth/password/sessions')
   @HttpCode(200)
   async authenticatePassword(
@@ -101,6 +131,7 @@ export class IdentityController {
     );
   }
 
+  @Public()
   @Post('auth/customer-registrations')
   @UseInterceptors(
     FileFieldsInterceptor(
@@ -126,23 +157,27 @@ export class IdentityController {
   ) {
     const selfie = files?.selfie?.[0];
     const ktp = files?.ktp?.[0];
-    if (!selfie || !ktp) throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
     return this.deliverSession(
       response,
       await this.identities.registerCustomer(
         {
           ...body,
           consent: body.consent === true || body.consent === 'true',
-          selfie: {
-            originalName: selfie.originalname,
-            claimedMimeType: selfie.mimetype,
-            buffer: selfie.buffer,
-          },
-          ktp: {
-            originalName: ktp.originalname,
-            claimedMimeType: ktp.mimetype,
-            buffer: ktp.buffer,
-          },
+          userAgent: request.headers?.['user-agent'],
+          selfie: selfie
+            ? {
+                originalName: selfie.originalname,
+                claimedMimeType: selfie.mimetype,
+                buffer: selfie.buffer,
+              }
+            : undefined,
+          ktp: ktp
+            ? {
+                originalName: ktp.originalname,
+                claimedMimeType: ktp.mimetype,
+                buffer: ktp.buffer,
+              }
+            : undefined,
         },
         request.correlationId ?? 'unknown',
         `${request.ip}:${request.header('user-agent') ?? ''}`,
@@ -150,18 +185,49 @@ export class IdentityController {
     );
   }
 
+  @SelfService()
   @UseGuards(AuthGuard)
   @Get('identity-verification/me')
   myVerification(@Req() request: AuthenticatedRequest) {
     return this.identities.myVerification(request.principal);
   }
 
+  @SelfService()
   @UseGuards(AuthGuard)
   @Get('me/profile')
   myProfile(@Req() request: AuthenticatedRequest) {
     return this.customerProfiles.get(request.principal);
   }
 
+  /** Persetujuan Syarat & Ketentuan versi terbaru (member Google dan member lama). */
+  @SelfService()
+  @UseGuards(AuthGuard)
+  @Post('me/terms-consent')
+  @HttpCode(200)
+  setujuiSyarat(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: { setuju?: unknown },
+  ) {
+    return this.identities.setujuiSyarat(request.principal, {
+      setuju: body?.setuju,
+      userAgent: request.headers?.['user-agent'],
+    });
+  }
+
+  /** Nomor WhatsApp untuk akun yang belum punya (mis. daftar lewat Google). */
+  @SelfService()
+  @UseGuards(AuthGuard)
+  @Post('me/phone')
+  @HttpCode(200)
+  setMyPhone(@Req() request: AuthenticatedRequest, @Body() body: { phone?: string }) {
+    return this.customerProfiles.setPhone(
+      request.principal,
+      body ?? {},
+      request.correlationId ?? 'unknown',
+    );
+  }
+
+  @SelfService()
   @UseGuards(AuthGuard)
   @Patch('me/profile')
   updateMyProfile(
@@ -180,7 +246,7 @@ export class IdentityController {
   @Post('identity-verification/me/documents/:kind/view-authorizations')
   authorizeMyIdentityDocument(
     @Req() request: AuthenticatedRequest,
-    @Param('kind') kind: import('@prisma/client').IdentityDocumentKind,
+    @Param('kind') kind: IdentityDocumentKind,
   ) {
     return this.identityDocuments.authorizeSelf(
       request.principal,
@@ -189,12 +255,13 @@ export class IdentityController {
     );
   }
 
+  @SelfService()
   @UseGuards(AuthGuard)
   @Post('identity-verification/me/documents/:kind/replacements')
   @UseInterceptors(FileInterceptor('replacement', { limits: { fileSize: 8_000_000, files: 1 } }))
   replaceIdentityDocument(
     @Req() request: AuthenticatedRequest,
-    @Param('kind') kind: import('@prisma/client').IdentityDocumentKind,
+    @Param('kind') kind: IdentityDocumentKind,
     @Body() body: { expectedVersion: string | number },
     @UploadedFile() replacement?: MemoryUpload,
   ) {
@@ -214,6 +281,49 @@ export class IdentityController {
     );
   }
 
+  @SelfService()
+  @UseGuards(AuthGuard)
+  @Post('identity-verification/me/submission')
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: 'selfie', maxCount: 1 },
+        { name: 'ktp', maxCount: 1 },
+      ],
+      { limits: multipartLimits },
+    ),
+  )
+  async submitMyIdentityVerification(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: { nik?: string; address?: string },
+    @UploadedFiles() files: { selfie?: MemoryUpload[]; ktp?: MemoryUpload[] },
+  ) {
+    const selfie = files?.selfie?.[0];
+    const ktp = files?.ktp?.[0];
+    return this.identityDocumentWorkflow.submitKyc(
+      request.principal,
+      {
+        nik: body?.nik,
+        address: body?.address,
+        selfie: selfie
+          ? {
+              originalName: selfie.originalname,
+              claimedMimeType: selfie.mimetype,
+              buffer: selfie.buffer,
+            }
+          : undefined,
+        ktp: ktp
+          ? {
+              originalName: ktp.originalname,
+              claimedMimeType: ktp.mimetype,
+              buffer: ktp.buffer,
+            }
+          : undefined,
+      },
+      request.correlationId ?? 'unknown',
+    );
+  }
+
   @UseGuards(AuthGuard)
   @Get('identity-verifications')
   listIdentityReview(
@@ -225,10 +335,12 @@ export class IdentityController {
     @Query('from') from?: string,
     @Query('until') until?: string,
     @Query('cursor') cursor?: string,
+    @Query('page') rawPage?: string,
     @Query('limit') rawLimit?: string,
     @Query('customerUserId') customerUserId?: string,
   ) {
     const limit = rawLimit == null ? undefined : Number(rawLimit);
+    const page = rawPage == null ? undefined : Number(rawPage);
     return this.identityReviews.list(request.principal, {
       q,
       status,
@@ -237,6 +349,7 @@ export class IdentityController {
       from,
       until,
       cursor,
+      page,
       limit,
       customerUserId,
     });
@@ -252,6 +365,7 @@ export class IdentityController {
     );
   }
 
+  @SelfService()
   @UseGuards(AuthGuard)
   @Get('identity-verification-files/:authorizationId/content')
   async readIdentityDocument(
@@ -310,6 +424,7 @@ export class IdentityController {
     );
   }
 
+  @Public()
   @Post('auth/password/activations')
   @HttpCode(200)
   async activatePassword(
@@ -327,6 +442,7 @@ export class IdentityController {
     );
   }
 
+  @Public()
   @Post('auth/password/reset-requests')
   @HttpCode(202)
   requestPasswordReset(@Req() request: AuthenticatedRequest, @Body() body: { email: string }) {
@@ -337,6 +453,7 @@ export class IdentityController {
     );
   }
 
+  @Public()
   @Post('auth/password/resets')
   @HttpCode(200)
   resetPassword(
@@ -350,29 +467,7 @@ export class IdentityController {
     );
   }
 
-  @Post('auth/otp/requests')
-  @HttpCode(202)
-  requestOtp(@Req() request: AuthenticatedRequest, @Body() body: { phoneE164: string }) {
-    return this.identities.requestOtp(body.phoneE164, request.correlationId ?? 'unknown');
-  }
-
-  @Post('auth/otp/verifications')
-  async verifyOtp(
-    @Req() request: AuthenticatedRequest,
-    @Res({ passthrough: true }) response: Response,
-    @Body() body: { requestId: string; code: string },
-  ) {
-    return this.deliverSession(
-      response,
-      await this.identities.verifyOtp(
-        body.requestId,
-        body.code,
-        'MOBILE',
-        request.correlationId ?? 'unknown',
-      ),
-    );
-  }
-
+  @Public()
   @Post('auth/refresh')
   async refresh(
     @Req() request: AuthenticatedRequest,
@@ -391,71 +486,34 @@ export class IdentityController {
     );
   }
 
-  @Post('auth/recovery-requests')
-  requestRecovery(
-    @Req() request: AuthenticatedRequest,
-    @Body()
-    body: {
-      identifier: string;
-      requestedChannel: 'WHATSAPP' | 'GOOGLE' | 'SUPPORT';
-    },
-  ) {
-    return this.identities.requestRecovery(
-      body.identifier,
-      body.requestedChannel,
-      request.correlationId ?? 'unknown',
-    );
-  }
-
-  @Post('auth/recoveries/:id/verify')
-  async verifyRecovery(
-    @Req() request: AuthenticatedRequest,
-    @Param('id') id: string,
-    @Res({ passthrough: true }) response: Response,
-    @Body() body: { proof: string },
-  ) {
-    return this.deliverSession(
-      response,
-      await this.identities.verifyRecovery(id, body.proof, request.correlationId ?? 'unknown'),
-    );
-  }
-
-  @Post('auth/account-links')
-  @UseGuards(AuthGuard)
-  linkIdentity(
-    @Req() request: AuthenticatedRequest,
-    @Body()
-    body: {
-      provider: 'GOOGLE' | 'WHATSAPP_PHONE';
-      verifiedProviderToken: string;
-      expectedUserId?: string;
-    },
-  ) {
-    return this.identities.linkIdentity(
-      request.principal,
-      body,
-      request.correlationId ?? 'unknown',
-    );
-  }
-
   @UseGuards(AuthGuard)
   @Get('me')
   me(@Req() request: AuthenticatedRequest) {
     return this.identities.meForSession(request.principal);
   }
 
-  @UseGuards(AuthGuard)
+  /**
+   * Logout tetap berhasil walau token akses sudah kedaluwarsa (sesi diingat lama): sesi dicari dari
+   * cookie akses atau refresh, seluruh keluarganya dicabut, dan kedua cookie selalu dihapus.
+   */
+  @Public()
   @Post('auth/logout')
   @HttpCode(204)
   async logout(
     @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    await this.identities.logout(request.principal.sessionId, request.correlationId ?? 'unknown');
+    const cookies = request.header('cookie') ?? '';
+    const bearer = /^Bearer ([A-Za-z0-9_-]+)$/.exec(request.header('authorization') ?? '')?.[1];
+    await this.identities.logoutDariToken({
+      access: bearer ?? /(?:^|;\s*)dd_session=([A-Za-z0-9_-]+)/.exec(cookies)?.[1],
+      refresh: /(?:^|;\s*)dd_refresh=([A-Za-z0-9_-]+)/.exec(cookies)?.[1],
+    });
     response.clearCookie('dd_session', { path: '/' });
     response.clearCookie('dd_refresh', { path: '/api/v1/auth' });
   }
 
+  @SelfService()
   @UseGuards(AuthGuard)
   @Post('auth/sessions/revoke-all')
   @HttpCode(204)
@@ -471,12 +529,14 @@ export class IdentityController {
     );
   }
 
+  @SelfService()
   @UseGuards(AuthGuard)
   @Get('auth/security')
   securityStatus(@Req() request: AuthenticatedRequest) {
     return this.identities.passwordSecurityStatus(request.principal);
   }
 
+  @SelfService()
   @UseGuards(AuthGuard)
   @Post('auth/password/change')
   @HttpCode(200)
@@ -500,7 +560,7 @@ export class IdentityController {
     @Query('cursor') cursor?: string,
     @Query('search') search?: string,
     @Query('status') status?: 'PENDING_ACTIVATION' | 'ACTIVE' | 'INACTIVE',
-    @Query('role') role?: import('@prisma/client').ApplicationRole,
+    @Query('role') role?: ApplicationRole,
     @Query('audience') audience?: 'STAFF' | 'CUSTOMER',
     @Query('verificationStatus') verificationStatus?: 'PENDING' | 'ACTION_REQUIRED' | 'APPROVED',
     @Query('includeHistorical') includeHistorical?: string,
@@ -542,12 +602,14 @@ export class IdentityController {
     @Query('branchId') branchId?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('includeWithoutPackage') includeWithoutPackage?: string,
   ) {
     return this.users.lookupCustomers(request.principal, {
       q,
       branchId,
       cursor,
       limit: limit ? Number(limit) : undefined,
+      includeWithoutPackage: includeWithoutPackage === 'true',
     });
   }
 
@@ -596,6 +658,8 @@ export class IdentityController {
     @Body()
     body: {
       displayName: string;
+      email?: string | null;
+      username?: string | null;
       phoneE164?: string | null;
       expectedVersion: number;
       reason: string;
@@ -617,10 +681,13 @@ export class IdentityController {
     body: {
       email: string;
       displayName?: string;
-      roles?: import('@prisma/client').ApplicationRole[];
+      phone?: string;
+      phoneE164?: string;
+      password?: string;
+      roles?: ApplicationRole[];
       branchIds?: string[];
       roleAssignments?: {
-        role: import('@prisma/client').ApplicationRole;
+        role: ApplicationRole;
         branchId?: string | null;
       }[];
     },
@@ -629,17 +696,33 @@ export class IdentityController {
   }
 
   @UseGuards(AuthGuard)
+  @Post('users/:id/direct-password-reset')
+  @HttpCode(HttpStatus.OK)
+  resetPasswordDirect(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: { newPassword: string },
+  ) {
+    return this.users.resetPasswordDirect(
+      request.principal,
+      id,
+      body.newPassword,
+      request.correlationId ?? 'unknown',
+    );
+  }
+
+  @UseGuards(AuthGuard)
   @Post('users/:id/password-setup-requests')
   @HttpCode(202)
   requestPasswordSetup(
     @Req() request: AuthenticatedRequest,
     @Param('id') id: string,
-    @Body() body: { email: string; reason: string },
+    @Body() body: { email: string; reason?: string },
   ) {
     return this.identities.requestPasswordSetup(
       request.principal,
       id,
-      body,
+      { email: body.email, reason: body.reason ?? 'Setup kata sandi' },
       request.correlationId ?? 'unknown',
     );
   }
@@ -652,9 +735,9 @@ export class IdentityController {
     @Headers('idempotency-key') idempotencyKey: string,
     @Body()
     body: {
-      roles: { role: import('@prisma/client').ApplicationRole; branchId?: string | null }[];
-      expectedVersion: number;
-      reason: string;
+      roles: { role: ApplicationRole; branchId?: string | null }[];
+      expectedVersion?: number;
+      reason?: string;
     },
   ) {
     return this.users.updateUserRoles(
@@ -671,13 +754,13 @@ export class IdentityController {
   deactivate(
     @Req() request: AuthenticatedRequest,
     @Param('id') id: string,
-    @Body() body: { reason: string; expectedVersion: number },
+    @Body() body?: { reason?: string; expectedVersion?: number },
   ) {
     return this.users.deactivate(
       request.principal,
       id,
-      body.reason,
-      body.expectedVersion,
+      body?.reason,
+      body?.expectedVersion,
       request.correlationId ?? 'unknown',
     );
   }
@@ -687,13 +770,13 @@ export class IdentityController {
   reactivate(
     @Req() request: AuthenticatedRequest,
     @Param('id') id: string,
-    @Body() body: { reason: string; expectedVersion: number },
+    @Body() body?: { reason?: string; expectedVersion?: number },
   ) {
     return this.users.reactivate(
       request.principal,
       id,
-      body.reason,
-      body.expectedVersion,
+      body?.reason,
+      body?.expectedVersion,
       request.correlationId ?? 'unknown',
     );
   }
@@ -718,6 +801,8 @@ export class IdentityController {
     @Query('action') action?: string,
     @Query('branchId') branchId?: string,
     @Query('correlationId') correlationId?: string,
+    @Query('objectType') objectType?: string,
+    @Query('objectId') objectId?: string,
     @Query('from') from?: string,
     @Query('until') until?: string,
     @Query('cursor') cursor?: string,
@@ -729,6 +814,8 @@ export class IdentityController {
       action,
       branchId,
       correlationId,
+      objectType,
+      objectId,
       from,
       until,
       cursor,
@@ -742,7 +829,7 @@ export class IdentityController {
     @Req() request: AuthenticatedRequest,
     @Query('branchId') branchId?: string,
     @Query('q') q?: string,
-    @Query('type') type?: import('@prisma/client').AssignmentType,
+    @Query('type') type?: AssignmentType,
     @Query('status') status?: 'ACTIVE' | 'ENDED',
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
@@ -765,7 +852,7 @@ export class IdentityController {
     body: {
       userId: string;
       branchId: string;
-      assignmentType: import('@prisma/client').AssignmentType;
+      assignmentType: AssignmentType;
       activeFrom: string;
       activeUntil?: string | null;
       reason: string;

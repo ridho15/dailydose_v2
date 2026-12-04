@@ -1,21 +1,24 @@
 'use client';
 
+import { orderStatusLabels } from '@/lib/order-presenters';
 import { useEffect, useMemo, useState } from 'react';
 import {
   browserPurchaseClient,
   purchaseFailure,
   sha256File,
+  type PaymentProof,
+  type Purchase,
   type PurchaseClient,
   type PurchasePackage,
-} from '../purchase-client';
+} from '@/api-clients/purchase-client';
 import { EmptyState, Feedback, PageHeader, Skeleton, StatusBadge } from '../ui';
 import { useSessionContext } from '../session-context';
-import type { PaymentProof, Purchase } from '@dailydose/api-client-ts/generated';
 import { controlClassName } from '../components/forms';
 import { Button } from '../components/actions';
 import { Panel } from '../components/admin/admin-ui';
-
-const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' });
+import { formatRupiah } from '../lib/formatters';
+import { timezoneLabel } from '../classes/class-slot-presenters';
+import { localeIntl, useBahasa } from '../lib/bahasa';
 const scanLabels: Record<string, string> = {
   PENDING: 'Sedang dipindai',
   CLEAN: 'Bersih',
@@ -23,6 +26,9 @@ const scanLabels: Record<string, string> = {
   INFECTED: 'Tidak aman',
   ERROR: 'Pemeriksaan gagal',
 };
+
+// Satu sumber label status pesanan dengan halaman member dan antrean staf.
+const purchaseStatusLabels: Record<string, string> = orderStatusLabels;
 type PurchaseAction = 'packages' | 'proof' | 'scan' | 'submit';
 
 export function PurchaseView({
@@ -36,6 +42,7 @@ export function PurchaseView({
   digestFile?: (file: File) => Promise<string>;
   access?: { isCustomer: boolean; canSubmit: boolean };
 }) {
+  const { t, bahasa } = useBahasa();
   const sessionContext = useSessionContext();
   const isCustomer =
     access?.isCustomer ??
@@ -85,7 +92,7 @@ export function PurchaseView({
     const branchId = query.get('branch');
     setRequestedPackageId(query.get('package') ?? '');
     setContinuationSlot(query.get('slot') ?? '');
-    if (branchId) setFlowBranch({ id: branchId, name: 'Studio pilihan', timezone: 'Asia/Jakarta' });
+    if (branchId) setFlowBranch({ id: branchId, name: t('Studio pilihan'), timezone: 'Asia/Jakarta' });
   }, [isCustomer]);
 
   useEffect(() => {
@@ -118,7 +125,7 @@ export function PurchaseView({
       const result = await client.list(branch.id, cursor);
       setPackages((current) => (cursor ? [...current, ...result.items] : result.items));
       setNextCursor(result.nextCursor);
-      setMessage(result.items.length ? 'Paket aktif berhasil dimuat.' : 'Belum ada paket aktif.');
+      setMessage(result.items.length ? t('Paket aktif berhasil dimuat.') : t('Belum ada paket aktif.'));
     });
 
   useEffect(() => {
@@ -127,8 +134,7 @@ export function PurchaseView({
       const result = await client.list(branch.id);
       setPackages(result.items);
 
-      const requestedPackage =
-        result.items.find(({ id }) => id === requestedPackageId) ?? null;
+      const requestedPackage = result.items.find(({ id }) => id === requestedPackageId) ?? null;
       const requestedClassTypes =
         requestedPackage?.classTypeScopes?.filter((scope) => scope.active) ?? [];
 
@@ -137,9 +143,7 @@ export function PurchaseView({
         requestedClassTypes.length === 1 ? requestedClassTypes[0]!.classTypeId : '',
       );
       setMessage(
-        requestedPackage
-          ? 'Paket pilihan siap diproses.'
-          : 'Paket pilihan tidak lagi tersedia.',
+        requestedPackage ? t('Paket pilihan siap diproses.') : t('Paket pilihan tidak lagi tersedia.'),
       );
     });
   }, [branch?.id, canSubmit, client, requestedPackageId]);
@@ -147,47 +151,51 @@ export function PurchaseView({
   if (!isCustomer) return null;
   if (!branch)
     return (
-      <section className="card" aria-labelledby="purchase-title">
+      <section className="rounded-dd-xl border border-dd-line bg-dd-surface p-6" aria-labelledby="purchase-title">
         <PageHeader
-          eyebrow="Pengajuan customer"
-          title="Beli paket"
+          eyebrow={t('Pengajuan customer')}
+          title={t('Beli paket')}
           titleId="purchase-title"
-          description="Pilih cabang aktif terlebih dahulu untuk melihat paket yang tersedia."
+          description={t('Pilih cabang aktif terlebih dahulu untuk melihat paket yang tersedia.')}
         />
-        <Feedback kind="warning">Cabang aktif wajib dipilih secara eksplisit.</Feedback>
+        <Feedback kind="warning">{t('Cabang aktif wajib dipilih secara eksplisit.')}</Feedback>
       </section>
     );
 
   return (
-    <section className="card purchase-workspace" aria-labelledby="purchase-title">
+    <section className="rounded-dd-xl border border-dd-line bg-dd-surface p-6" aria-labelledby="purchase-title">
       <PageHeader
-        eyebrow={`${branch.name} · ${branch.timezone}`}
-        title="Beli paket"
+        eyebrow={`${branch.name} · ${timezoneLabel(branch.timezone)}`}
+        title={t('Beli paket')}
         titleId="purchase-title"
-        description="Pilih paket, periksa bukti pembayaran secara privat, lalu kirim pengajuan."
+        description={t('Pilih paket, periksa bukti pembayaran secara privat, lalu kirim pengajuan.')}
         context={
           <>
-            <StatusBadge tone="warning">Mode simulasi</StatusBadge>
-            <StatusBadge tone="info">Bukti privat</StatusBadge>
+            <StatusBadge tone="info">{t('Verifikasi Manual')}</StatusBadge>
+            <StatusBadge tone="info">{t('Bukti privat')}</StatusBadge>
           </>
         }
       />
-      <div className="workspace-toolbar">
+      <div className="my-4 flex items-center gap-3">
         <Button
           variant="secondary"
           loading={busyAction === 'packages'}
-          loadingLabel="Memuat paket…"
+          loadingLabel={t('Memuat paket…')}
           disabled={loading || !canSubmit}
           onClick={() => void loadPackages()}
         >
-          Muat paket
+          {t('Muat paket')}
         </Button>
       </div>
       {packages.length > 0 && (
-        <div className="package-grid" role="radiogroup" aria-label="Paket aktif">
+        <div className="my-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={t('Paket aktif')}>
           {packages.map((item) => (
             <label
-              className={selectedId === item.id ? 'package-card selected' : 'package-card'}
+              className={`cursor-pointer rounded-dd-lg border p-4 transition ${
+                selectedId === item.id
+                  ? 'border-dd-forest bg-dd-surface-muted ring-2 ring-dd-forest/20'
+                  : 'border-dd-line bg-white hover:border-dd-forest/40'
+              }`}
               key={item.id}
             >
               <input
@@ -212,37 +220,39 @@ export function PurchaseView({
               />
               <strong>{item.name}</strong>
               <span>
-                {item.sessionCount} sesi · {item.durationDays} hari
+                {t('{n} sesi · {hari} hari', { n: item.sessionCount, hari: item.durationDays })}
               </span>
-              <b>{rupiah.format(item.priceRp)}</b>
+              <b>{formatRupiah(item.priceRp)}</b>
               <small>
-                {item.classTypeScopes?.filter((scope) => scope.active).length ?? 0} jenis kelas tersedia
+                {t('{n} jenis kelas tersedia', { n: item.classTypeScopes?.filter((scope) => scope.active).length ?? 0 })}
               </small>
               <small>
-                Efektif {item.effectiveFrom.toLocaleDateString('id-ID')}–
-                {item.effectiveUntil?.toLocaleDateString('id-ID') ?? 'tanpa akhir'}
+                {t('Efektif {mulai}–{akhir}', {
+                  mulai: item.effectiveFrom.toLocaleDateString(localeIntl(bahasa)),
+                  akhir: item.effectiveUntil?.toLocaleDateString(localeIntl(bahasa)) ?? t('tanpa akhir'),
+                })}
               </small>
             </label>
           ))}
         </div>
       )}
       {!loading && packages.length === 0 && (
-        <EmptyState title="Belum ada paket" description="Muat paket aktif untuk cabang ini." />
+        <EmptyState title={t('Belum ada paket')} description={t('Muat paket aktif untuk cabang ini.')} />
       )}
       {nextCursor && (
         <Button
           variant="secondary"
           loading={busyAction === 'packages'}
-          loadingLabel="Memuat paket…"
+          loadingLabel={t('Memuat paket…')}
           disabled={loading}
           onClick={() => void loadPackages(nextCursor)}
         >
-          Muat paket berikutnya
+          {t('Muat paket berikutnya')}
         </Button>
       )}
       {selected && selectedClassTypes.length > 1 && (
         <label>
-          Jenis kelas
+          {t('Jenis kelas')}
           <select
             className={controlClassName}
             value={selectedClassTypeId}
@@ -255,10 +265,10 @@ export function PurchaseView({
               setIntentKey('');
             }}
           >
-            <option value="">Pilih jenis kelas</option>
+            <option value="">{t('Pilih jenis kelas')}</option>
             {selectedClassTypes.map((scope) => (
               <option key={scope.id} value={scope.classTypeId}>
-                {scope.classType?.name ?? `Class •${scope.classTypeId.slice(-6)}`}
+                {scope.classType?.name ?? t('Kelas •{kode}', { kode: scope.classTypeId.slice(-6) })}
               </option>
             ))}
           </select>
@@ -266,22 +276,20 @@ export function PurchaseView({
       )}
 
       {selected && selectedClassTypes.length === 0 && (
-        <Feedback kind="warning">
-          Paket ini belum memiliki jenis kelas aktif.
-        </Feedback>
+        <Feedback kind="warning">{t('Paket ini belum memiliki jenis kelas aktif.')}</Feedback>
       )}
 
       {selected && (
         <form
-          aria-label={purchase ? 'Ganti bukti pembayaran' : 'Upload bukti pembayaran'}
+          aria-label={purchase ? t('Ganti bukti pembayaran') : t('Upload bukti pembayaran')}
           onSubmit={(event) => {
             event.preventDefault();
             if (!selectedClassTypeId) {
-              setError('Pilih jenis kelas terlebih dahulu.');
+              setError(t('Pilih jenis kelas terlebih dahulu.'));
               return;
             }
             if (!selectedFile?.size) {
-              setError('Pilih file PNG, JPEG, atau PDF terlebih dahulu.');
+              setError(t('Pilih file PNG, JPEG, atau PDF terlebih dahulu.'));
               return;
             }
             const file = selectedFile;
@@ -301,19 +309,19 @@ export function PurchaseView({
               if (purchase && finalized.scanStatus === 'CLEAN') {
                 const replacementKey = crypto.randomUUID();
                 await client.replace(purchase.id, finalized.id, purchase.version, replacementKey);
-                setMessage('Bukti pengganti diterima dan menunggu hasil authoritative terbaru.');
+                setMessage(t('Bukti pengganti diterima dan menunggu hasil authoritative terbaru.'));
               } else {
                 setMessage(
                   finalized.scanStatus === 'CLEAN'
-                    ? 'Bukti dinyatakan bersih dan siap digunakan.'
-                    : `Status bukti: ${scanLabels[finalized.scanStatus] ?? finalized.scanStatus}.`,
+                    ? t('Bukti dinyatakan bersih dan siap digunakan.')
+                    : t('Status bukti: {status}.', { status: t(scanLabels[finalized.scanStatus] ?? finalized.scanStatus) }),
                 );
               }
             });
           }}
         >
           <label>
-            {purchase ? 'Bukti pengganti' : 'Bukti pembayaran'}
+            {purchase ? t('Bukti pengganti') : t('Bukti pembayaran')}
             <input
               className={controlClassName}
               name="proof"
@@ -322,21 +330,21 @@ export function PurchaseView({
               onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
             />
           </label>
-          <p className="form-hint">
-            PNG, JPEG, atau PDF. Checksum dihitung lokal dan tidak ditampilkan.
+          <p className="text-sm text-dd-muted">
+            {t('Format PNG, JPEG, atau PDF (maks. 5MB). Verifikasi keamanan file dilakukan sebelum pengunggahan.')}
           </p>
           <Button
             type="submit"
             loading={busyAction === 'proof'}
-            loadingLabel={purchase ? 'Memeriksa bukti pengganti…' : 'Mengunggah bukti…'}
+            loadingLabel={purchase ? t('Memeriksa bukti pengganti…') : t('Mengunggah bukti…')}
             disabled={loading}
           >
-            {purchase ? 'Periksa bukti pengganti' : 'Upload dan periksa'}
+            {purchase ? t('Periksa bukti pengganti') : t('Unggah dan periksa')}
           </Button>
         </form>
       )}
       {proof && (
-        <div className="proof-status" aria-live="polite">
+        <div className="flex items-center gap-3 rounded-dd-md border border-dd-line bg-dd-surface-muted p-3 text-sm" aria-live="polite">
           <StatusBadge
             tone={
               proof.scanStatus === 'CLEAN'
@@ -346,42 +354,41 @@ export function PurchaseView({
                   : 'danger'
             }
           >
-            {scanLabels[proof.scanStatus] ?? proof.scanStatus}
+            {t(scanLabels[proof.scanStatus] ?? proof.scanStatus)}
           </StatusBadge>
           <span>
-            {proof.fileName || 'Bukti pembayaran'} · {proof.mimeType || 'metadata privat'}
+            {proof.fileName || t('Bukti pembayaran')} · {proof.mimeType || t('metadata privat')}
           </span>
           {proof.scanStatus === 'PENDING' && (
             <Button
               variant="secondary"
               size="sm"
               loading={busyAction === 'scan'}
-              loadingLabel="Memeriksa status…"
+              loadingLabel={t('Memeriksa status…')}
               disabled={loading}
               onClick={() => void run('scan', async () => setProof(await client.status(proof.id)))}
             >
-              Periksa status scan
+              {t('Periksa status scan')}
             </Button>
           )}
         </div>
       )}
       {selected && proof?.scanStatus === 'CLEAN' && !purchase && (
         <Panel
-          className="grid gap-3 border-amber-200 bg-dd-warning-soft p-4 text-sm text-dd-warning"
-          aria-label="Konfirmasi pengajuan purchase"
+          className="grid gap-3 border-dd-warning/30 bg-dd-warning-soft p-4 text-sm text-dd-warning"
+          aria-label={t('Konfirmasi pengajuan pembelian')}
         >
-          <strong>Konfirmasi pengajuan purchase</strong>
+          <strong>{t('Konfirmasi pengajuan pembelian')}</strong>
           <p>
-            {selected.name} · {selected.sessionCount} sesi selama {selected.durationDays} hari.
+            {t('{nama} · {n} sesi selama {hari} hari.', { nama: selected.name, n: selected.sessionCount, hari: selected.durationDays })}
           </p>
           <p>
-            Total pembayaran {rupiah.format(selected.priceRp)}. Purchase akan berstatus menunggu
-            review.
+            {t('Total pembayaran {nominal}. Pengajuan akan diproses dan menunggu verifikasi admin.', { nominal: formatRupiah(selected.priceRp) })}
           </p>
           <Button
             disabled={loading || !canSubmit || !selectedClassTypeId}
             loading={busyAction === 'submit'}
-            loadingLabel="Mengirim pengajuan…"
+            loadingLabel={t('Mengirim pengajuan…')}
             onClick={() =>
               void run('submit', async () => {
                 const key = intentKey || crypto.randomUUID();
@@ -396,33 +403,33 @@ export function PurchaseView({
                 setPurchase(result);
                 setMessage(
                   result.status === 'PENDING'
-                    ? 'Pengajuan purchase menunggu review.'
-                    : `Purchase ${result.status}.`,
+                    ? t('Pengajuan pembelian paket berhasil dikirim dan menunggu verifikasi admin.')
+                    : t('Status pembelian: {status}.', { status: t(purchaseStatusLabels[result.status] ?? result.status) }),
                 );
               })
             }
           >
-            Kirim pengajuan
+            {t('Kirim pengajuan')}
           </Button>
         </Panel>
       )}
       {purchase && (
         <Feedback kind="status">
-          Purchase {purchase.status}. Referensi •{purchase.id.slice(-6)}.{' '}
+          {t('Status pembelian: {status}. Referensi •{kode}.', { status: t(purchaseStatusLabels[purchase.status] ?? purchase.status), kode: purchase.id.slice(-6) })}{' '}
           {continuationSlot && (
             <span>
-              Setelah paket disetujui,{' '}
+              {t('Setelah paket disetujui,')}{' '}
               <a href={`/bookings/new?slot=${encodeURIComponent(continuationSlot)}`}>
-                lanjutkan booking kelas
+                {t('lanjutkan booking kelas')}
               </a>
               .
             </span>
           )}
         </Feedback>
       )}
-      {loading && <Skeleton label="Memproses purchase" />}
+      {loading && <Skeleton label={t('Memproses pembelian paket')} />}
       {message && !loading && <Feedback kind="status">{message}</Feedback>}
-      {error && <Feedback kind="error">{error}</Feedback>}
+      {error && <Feedback kind="error">{t(error)}</Feedback>}
     </section>
   );
 }

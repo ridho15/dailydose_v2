@@ -1,31 +1,39 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { Prisma, VoucherStatus, type VoucherDiscountType } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { IdempotencyService } from '../foundation/idempotency.service';
+import { optionalReason } from '../foundation/reason';
+import { AuditService } from '../foundation/audit.service';
 import type { SessionPrincipal } from '../identity/identity.service';
 import { ApiProblem, newId } from '../identity/security';
 import { PackageAccessService } from './package-access.service';
-import { PackagePricingService } from './package-pricing.service';
+import { PackagePricingService } from './kalkulasi-harga-paket.service';
 
-export const normalizeVoucherCode = (value: unknown) =>
-  String(value ?? '')
-    .trim()
-    .toUpperCase();
+export type VoucherDiscountType = 'PERCENTAGE' | 'FIXED_AMOUNT';
+/** Status yang dapat diminta lewat perintah (transition). */
+export type VoucherStatus = 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+/** Status yang ditampilkan: turunan dari kolom `active`, `validUntil`, `quota`, dan `usedCount`. */
+export type VoucherDisplayStatus = 'ACTIVE' | 'PAUSED' | 'EXPIRED' | 'EXHAUSTED' | 'ARCHIVED';
 
-export function calculateVoucherDiscount(input: {
-  priceRp: number;
-  discountType: VoucherDiscountType;
-  discountValue: number;
-  maxDiscountRp?: number | null;
-}) {
-  const raw =
-    input.discountType === 'PERCENTAGE'
-      ? Math.floor((input.priceRp * input.discountValue) / 100)
-      : input.discountValue;
-  return Math.min(raw, input.maxDiscountRp ?? raw, input.priceRp);
+export function deriveVoucherStatus(
+  voucher: {
+    active: boolean;
+    archivedAt?: Date | string | null;
+    validUntil?: Date | string | null;
+    quota?: number | null;
+    usedCount?: number | null;
+  },
+  now: Date = new Date(),
+): VoucherDisplayStatus {
+  if (voucher.archivedAt) return 'ARCHIVED';
+  if (!voucher.active) return 'PAUSED';
+  if (voucher.validUntil && new Date(voucher.validUntil).getTime() < now.getTime())
+    return 'EXPIRED';
+  if (voucher.quota != null && (voucher.usedCount ?? 0) >= voucher.quota) return 'EXHAUSTED';
+  return 'ACTIVE';
 }
 
-type VoucherInput = {
+export type VoucherInput = {
   code: string;
   name: string;
   description?: string;
@@ -33,23 +41,226 @@ type VoucherInput = {
   discountValue: number;
   maxDiscountRp?: number | null;
   minimumPurchaseRp?: number;
-  activeFrom: string;
-  activeUntil?: string | null;
+  activeFrom?: string | Date;
+  activeUntil?: string | Date | null;
   totalUsageLimit?: number | null;
   perCustomerUsageLimit?: number | null;
   branchId?: string | null;
   classTypeId?: string | null;
   packageIds?: string[];
-  reason?: string;
 };
+
+const PAGE_SIZE = 20;
+
+/**
+ * Ringkasan per status (dari seluruh hasil pencarian), filter status, dan halaman berbasis cursor.
+ * Voucher berstatus `ARCHIVED` (kolom `archivedAt`) tidak tampil kecuali diminta lewat filter status; jumlah
+ * dan `total` di ringkasan hanya menghitung yang belum diarsipkan.
+ */
+export function paginateVouchers<
+  T extends {
+    id: string;
+    active: boolean;
+    archivedAt?: Date | string | null;
+    validUntil?: Date | string | null;
+    quota?: number | null;
+    usedCount?: number | null;
+  },
+>(
+  rows: T[],
+  options: { status?: string; cursor?: string; page?: number; limit: number; now?: Date },
+): {
+  items: T[];
+  hasMore: boolean;
+  nextCursor: string | null;
+  total: number;
+  totalPages: number;
+  page: number;
+  pageSize: number;
+  summary: Record<VoucherDisplayStatus | 'total', number>;
+} {
+  const now = options.now ?? new Date();
+  const summary: Record<VoucherDisplayStatus | 'total', number> = {
+    ACTIVE: 0,
+    PAUSED: 0,
+    EXPIRED: 0,
+    EXHAUSTED: 0,
+    ARCHIVED: 0,
+    total: rows.filter((row) => !row.archivedAt).length,
+  };
+  for (const row of rows) summary[deriveVoucherStatus(row, now)] += 1;
+
+  const wanted = options.status;
+  const filtered = wanted
+    ? rows.filter((row) => deriveVoucherStatus(row, now) === wanted)
+    : rows.filter((row) => !row.archivedAt);
+  const total = filtered.length;
+  const totalPages = Math.ceil(total / options.limit) || 1;
+  const pageNumber = options.page && Number(options.page) > 0 ? Number(options.page) : undefined;
+
+  let items: T[];
+  let hasMore: boolean;
+  let nextCursor: string | null;
+
+  if (pageNumber) {
+    const start = (pageNumber - 1) * options.limit;
+    items = filtered.slice(start, start + options.limit);
+    hasMore = pageNumber < totalPages;
+    nextCursor = hasMore ? (items[items.length - 1]?.id ?? null) : null;
+  } else {
+    const start = options.cursor ? filtered.findIndex((row) => row.id === options.cursor) + 1 : 0;
+    items = filtered.slice(start, start + options.limit);
+    hasMore = start + options.limit < filtered.length;
+    nextCursor = hasMore ? (items[items.length - 1]?.id ?? null) : null;
+  }
+
+  return {
+    items,
+    hasMore,
+    nextCursor,
+    total,
+    totalPages,
+    page: pageNumber ?? 1,
+    pageSize: options.limit,
+    summary,
+  };
+}
+
+export type VoucherNumberIssue = { field: string; issue: string };
+
+/**
+ * Angka voucher yang masuk akal: potongan bulat > 0 (persen paling banyak 100), minimum belanja >= 0,
+ * batas potongan dan kuota bilangan bulat > 0, dan tanggal berakhir yang terbaca. Hanya kolom yang dikirim yang diperiksa.
+ */
+export function voucherNumberIssues(input: {
+  discountType: 'PERCENTAGE' | 'NOMINAL';
+  discountValue?: number;
+  minSpendRp?: number;
+  maxDiscountRp?: number | null;
+  quota?: number;
+  validUntil?: Date | null;
+}): VoucherNumberIssue[] {
+  const issues: VoucherNumberIssue[] = [];
+  const wholeAbove = (value: number, min: number) => Number.isInteger(value) && value >= min;
+  if (input.discountValue !== undefined) {
+    if (!wholeAbove(input.discountValue, 1)) issues.push({ field: 'discountValue', issue: 'POSITIVE_INTEGER' });
+    else if (input.discountType === 'PERCENTAGE' && input.discountValue > 100)
+      issues.push({ field: 'discountValue', issue: 'PERCENT_MAX_100' });
+  }
+  if (input.minSpendRp !== undefined && !wholeAbove(input.minSpendRp, 0))
+    issues.push({ field: 'minimumPurchaseRp', issue: 'NON_NEGATIVE_INTEGER' });
+  if (input.maxDiscountRp != null && !wholeAbove(input.maxDiscountRp, 1))
+    issues.push({ field: 'maxDiscountRp', issue: 'POSITIVE_INTEGER' });
+  if (input.quota !== undefined && !wholeAbove(input.quota, 1))
+    issues.push({ field: 'totalUsageLimit', issue: 'POSITIVE_INTEGER' });
+  if (input.validUntil instanceof Date && Number.isNaN(input.validUntil.getTime()))
+    issues.push({ field: 'activeUntil', issue: 'INVALID_DATE' });
+  return issues;
+}
+
+export function normalizeVoucherCode(code: string) {
+  return (code ?? '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+}
+
+/**
+ * `Voucher.discountType` adalah kolom teks bebas (data impor bisa berisi "PERCENT", "percentage", dsb).
+ * Satu pengenal untuk perhitungan dan tampilan agar voucher persen tidak pernah dianggap nominal.
+ */
+export function isPercentageVoucherType(type: string | null | undefined): boolean {
+  return ['PERCENTAGE', 'PERCENT', 'PERSEN', '%'].includes((type ?? '').trim().toUpperCase());
+}
+
+export function calculateVoucherDiscount(input: {
+  priceRp: number;
+  discountType: string;
+  discountValue: number;
+  maxDiscountRp?: number | null;
+}) {
+  const isPercent = isPercentageVoucherType(input.discountType);
+  const raw = isPercent
+    ? Math.floor((input.priceRp * input.discountValue) / 100)
+    : input.discountValue;
+  const capped =
+    input.maxDiscountRp && input.maxDiscountRp > 0
+      ? Math.min(raw, input.maxDiscountRp)
+      : raw;
+  return Math.max(0, Math.min(capped, Math.max(0, input.priceRp)));
+}
+
+export type VoucherApplicabilityIssue =
+  | 'NOT_FOUND'
+  | 'INACTIVE'
+  | 'EXPIRED'
+  | 'MINIMUM_SPEND_NOT_MET'
+  | 'EXHAUSTED';
+
+export function checkVoucherApplicability(
+  voucher: {
+    active: boolean;
+    validUntil?: Date | string | null;
+    minSpendRp: number;
+    quota?: number | null;
+    usedCount: number;
+  } | null | undefined,
+  basisRp: number,
+  now: Date = new Date(),
+): { valid: true } | { valid: false; issue: VoucherApplicabilityIssue } {
+  if (!voucher) {
+    return { valid: false, issue: 'NOT_FOUND' };
+  }
+  if (!voucher.active) {
+    return { valid: false, issue: 'INACTIVE' };
+  }
+  if (voucher.validUntil && new Date(voucher.validUntil).getTime() <= now.getTime()) {
+    return { valid: false, issue: 'EXPIRED' };
+  }
+  if (basisRp < voucher.minSpendRp) {
+    return { valid: false, issue: 'MINIMUM_SPEND_NOT_MET' };
+  }
+  if (voucher.quota !== null && voucher.quota !== undefined && voucher.usedCount >= voucher.quota) {
+    return { valid: false, issue: 'EXHAUSTED' };
+  }
+  return { valid: true };
+}
+
+/**
+ * Pakai satu kuota voucher secara atomik: kenaikan hanya terjadi bila kuota belum habis pada saat
+ * UPDATE, sehingga dua pesanan bersamaan tidak bisa melewati batas. Dipanggil di transaksi pesanan.
+ */
+export async function pakaiKuotaVoucher(
+  tx: Prisma.TransactionClient,
+  voucher: { id: string; quota?: number | null },
+): Promise<void> {
+  const hasil = await tx.voucher.updateMany({
+    where:
+      voucher.quota === null || voucher.quota === undefined
+        ? { id: voucher.id }
+        : { id: voucher.id, usedCount: { lt: voucher.quota } },
+    data: { usedCount: { increment: 1 } },
+  });
+  if (hasil.count === 0) throw new ApiProblem('VOUCHER_QUOTA_EXHAUSTED', HttpStatus.CONFLICT);
+}
+
+/** Kembalikan kuota saat pesanan bervoucher batal/ditolak; tidak pernah di bawah 0. */
+export async function lepasKuotaVoucher(
+  tx: Prisma.TransactionClient,
+  voucherId: string | null | undefined,
+): Promise<void> {
+  if (!voucherId) return;
+  await tx.voucher.updateMany({
+    where: { id: voucherId, usedCount: { gt: 0 } },
+    data: { usedCount: { decrement: 1 } },
+  });
+}
 
 @Injectable()
 export class VoucherService {
   constructor(
     private readonly db: PrismaService,
     private readonly access: PackageAccessService,
-    private readonly idempotency: IdempotencyService,
     private readonly pricing: PackagePricingService,
+    private readonly idempotency: IdempotencyService,
+    private readonly auditService: AuditService,
   ) {}
 
   private requireRead(principal: SessionPrincipal) {
@@ -60,128 +271,41 @@ export class VoucherService {
       throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
   }
 
-  private requireManage(principal: SessionPrincipal, branchId?: string | null) {
+  private requireManage(principal: SessionPrincipal) {
     if (!principal.capabilities.includes('voucher:manage'))
       throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
-    if (branchId) this.access.scope(principal, branchId, ['voucher:manage']);
-  }
-
-  private parseDate(value: unknown, required = true) {
-    if (!value && !required) return null;
-    const date = new Date(String(value));
-    if (Number.isNaN(date.getTime()))
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    return date;
-  }
-
-  private validateInput(input: VoucherInput, partial = false) {
-    const code = normalizeVoucherCode(input.code);
-    if (!partial && (!code || !/^[A-Z0-9][A-Z0-9_-]{2,63}$/u.test(code)))
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    if (!partial && !input.name?.trim())
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    if (
-      input.discountType &&
-      !(['PERCENTAGE', 'FIXED_AMOUNT'] as string[]).includes(input.discountType)
-    )
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    if (
-      input.discountValue !== undefined &&
-      (!Number.isInteger(input.discountValue) || input.discountValue < 1)
-    )
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    if (
-      input.discountType === 'PERCENTAGE' &&
-      input.discountValue !== undefined &&
-      input.discountValue > 100
-    )
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    for (const value of [
-      input.minimumPurchaseRp,
-      input.maxDiscountRp,
-      input.totalUsageLimit,
-      input.perCustomerUsageLimit,
-    ]) {
-      if (value !== undefined && value !== null && (!Number.isInteger(value) || value < 0))
-        throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    }
-    const from = input.activeFrom ? this.parseDate(input.activeFrom) : undefined;
-    const until = input.activeUntil ? this.parseDate(input.activeUntil, false) : undefined;
-    if (from && until && from >= until)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    return { code, from, until };
-  }
-
-  private async ensureScope(
-    principal: SessionPrincipal,
-    branchId: string | null | undefined,
-    packageIds: string[] = [],
-    classTypeId?: string | null,
-  ) {
-    if (branchId) this.access.scope(principal, branchId, ['voucher:manage']);
-    if (packageIds.length) {
-      const packages = await this.db.package.findMany({
-        where: { id: { in: packageIds } },
-        select: {
-          id: true,
-          branchScopes: { where: { active: true }, select: { branchId: true } },
-        },
-      });
-      if (
-        packages.length !== packageIds.length ||
-        (branchId &&
-          packages.some((item) => !item.branchScopes.some((scope) => scope.branchId === branchId)))
-      )
-        throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-      for (const item of packages)
-        for (const scope of item.branchScopes)
-          this.access.scope(principal, scope.branchId, ['voucher:manage']);
-    }
-    if (classTypeId) {
-      const classType = await this.db.classType.findUnique({
-        where: { id: classTypeId },
-        select: { branchScopes: { where: { active: true }, select: { branchId: true } } },
-      });
-      if (
-        !classType ||
-        (branchId && !classType.branchScopes.some((scope) => scope.branchId === branchId))
-      )
-        throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-      if (!branchId)
-        for (const scope of classType.branchScopes)
-          this.access.scope(principal, scope.branchId, ['voucher:manage']);
-    }
   }
 
   private view(voucher: any) {
+    const isPercent = isPercentageVoucherType(voucher.discountType);
+    const status = deriveVoucherStatus(voucher);
     return {
       id: voucher.id,
       code: voucher.code,
-      name: voucher.name,
-      description: voucher.description,
-      status: voucher.status,
-      discountType: voucher.discountType,
-      discountValue: voucher.discountValue,
-      maxDiscountRp: voucher.maxDiscountRp,
-      minimumPurchaseRp: voucher.minimumPurchaseRp,
-      activeFrom: voucher.activeFrom,
-      activeUntil: voucher.activeUntil,
-      totalUsageLimit: voucher.totalUsageLimit,
-      perCustomerUsageLimit: voucher.perCustomerUsageLimit,
-      redeemedCount: voucher._count?.redemptions ?? voucher.redemptions?.length ?? 0,
-      branch: voucher.branch ? { id: voucher.branch.id, name: voucher.branch.name } : null,
-      classType: voucher.classType
-        ? { id: voucher.classType.id, name: voucher.classType.name }
-        : null,
-      packageIds: voucher.packages?.map((item: any) => item.packageId) ?? [],
-      packages:
-        voucher.packages?.map((item: any) => ({
-          id: item.packageId,
-          name: item.package?.name ?? item.packageId,
-        })) ?? [],
-      version: voucher.version,
+      name: voucher.name ?? '',
+      description: voucher.description ?? '',
+      status,
+      discountType: isPercent ? 'PERCENTAGE' : 'FIXED_AMOUNT',
+      discountValue: voucher.discountValue ?? 0,
+      maxDiscountRp: voucher.maxDiscountRp ?? null,
+      minimumPurchaseRp: voucher.minSpendRp ?? 0,
+      minSpendRp: voucher.minSpendRp ?? 0,
+      activeFrom: voucher.createdAt,
+      activeUntil: voucher.validUntil ?? null,
+      validUntil: voucher.validUntil ?? null,
+      totalUsageLimit: voucher.quota ?? null,
+      quota: voucher.quota ?? null,
+      perCustomerUsageLimit: null,
+      redeemedCount: voucher.usedCount ?? 0,
+      usedCount: voucher.usedCount ?? 0,
+      branch: null,
+      classType: null,
+      packageIds: [],
+      packages: [],
+      auditActivity: [],
+      version: 1,
       createdAt: voucher.createdAt,
-      updatedAt: voucher.updatedAt,
+      updatedAt: voucher.createdAt,
     };
   }
 
@@ -192,6 +316,8 @@ export class VoucherService {
       status?: string;
       branchId?: string;
       cursor?: string;
+      page?: number;
+      pageSize?: number;
       limit?: string;
       from?: string;
       until?: string;
@@ -199,109 +325,71 @@ export class VoucherService {
     } = {},
   ) {
     this.requireRead(principal);
-    if (query.includeHistorical && !principal.capabilities.includes('migration:read'))
-      throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
-    if (query.branchId) this.access.scope(principal, query.branchId, ['voucher:read']);
-    const limit = Math.min(50, Math.max(1, Number(query.limit ?? 20)));
-    if (!Number.isInteger(limit)) throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const scope = this.access.branchScope(principal, 'voucher:read');
-    const q = query.q?.trim();
-    const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
-    if ((query.from && !dateOnly.test(query.from)) || (query.until && !dateOnly.test(query.until)))
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const from = query.from ? new Date(`${query.from}T00:00:00.000Z`) : undefined;
-    const until = query.until ? new Date(`${query.until}T23:59:59.999Z`) : undefined;
-    if (from && until && from > until)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    if (query.status && !Object.values(VoucherStatus).includes(query.status as VoucherStatus))
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const scopeWhere: Prisma.VoucherWhereInput = {
-      AND: [
-        ...(query.includeHistorical ? [] : [{ historical: false }]),
-        ...(q
-          ? [{ OR: [{ code: { contains: q.toUpperCase() } }, { name: { contains: q } }] }]
-          : []),
-        ...(query.branchId
-          ? [{ branchId: query.branchId }]
-          : scope.all
-            ? []
-            : [{ OR: [{ branchId: { in: scope.included } }, { branchId: null }] }]),
-        ...(until || from
-          ? [
-              {
-                activeFrom: until ? { lte: until } : undefined,
-                activeUntil: from ? { gt: from } : undefined,
-              },
-            ]
-          : []),
-      ],
-    };
-    const baseWhere: Prisma.VoucherWhereInput = {
-      ...scopeWhere,
-      ...(query.status ? { status: query.status as VoucherStatus } : {}),
-    };
-    let cursorWhere: Prisma.VoucherWhereInput = {};
-    if (query.cursor) {
-      const cursor = await this.db.voucher.findFirst({
-        where: { id: query.cursor, ...baseWhere },
-        select: { id: true, createdAt: true },
-      });
-      if (!cursor) throw new ApiProblem('INVALID_CURSOR', HttpStatus.BAD_REQUEST);
-      cursorWhere = {
-        OR: [
-          { createdAt: { lt: cursor.createdAt } },
-          { createdAt: cursor.createdAt, id: { lt: cursor.id } },
-        ],
-      };
-    }
-    const where: Prisma.VoucherWhereInput = { AND: [baseWhere, cursorWhere] };
-    const summaryRows = await this.db.voucher.groupBy({
-      by: ['status'],
-      where: scopeWhere,
-      _count: { _all: true },
-    });
-    const items = await this.db.voucher.findMany({
-      where,
+    const limit = query.pageSize ? Math.min(Number(query.pageSize), 100) : (query.limit ? Math.min(Number(query.limit), 100) : PAGE_SIZE);
+
+    // Status tampilan diturunkan dari beberapa kolom (tidak bisa difilter di SQL), dan tabel
+    // voucher kecil, jadi filter status + ringkasan + cursor dihitung di memori.
+    const rows = await this.db.voucher.findMany({
+      where: query.q?.trim()
+        ? {
+            OR: [
+              { code: { contains: query.q.trim() } },
+              { name: { contains: query.q.trim() } },
+            ],
+          }
+        : {},
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
-      include: {
-        branch: { select: { id: true, name: true } },
-        classType: { select: { id: true, name: true } },
-        packages: { select: { packageId: true, package: { select: { name: true } } } },
-        _count: { select: { redemptions: true } },
-      },
     });
-    const hasMore = items.length > limit;
-    const page = items.slice(0, limit);
+    const page = paginateVouchers(rows, {
+      status: query.status,
+      cursor: query.cursor,
+      page: query.page,
+      limit,
+    });
+
     return {
-      items: page.map((item) => this.view(item)),
-      summary: Object.fromEntries(summaryRows.map((row) => [row.status, row._count._all])),
-      page: { hasMore, nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null },
+      items: page.items.map((v) => this.view(v)),
+      nextCursor: page.nextCursor,
+      total: page.total,
+      totalPages: page.totalPages,
+      currentPage: page.page,
+      pageSize: page.pageSize,
+      page: query.page != null
+        ? {
+            hasMore: page.hasMore,
+            nextCursor: page.nextCursor,
+            current: page.page,
+            total: page.total,
+            totalPages: page.totalPages,
+            pageSize: page.pageSize,
+          }
+        : { hasMore: page.hasMore, nextCursor: page.nextCursor },
+      summary: page.summary,
     };
   }
 
   async detail(principal: SessionPrincipal, id: string) {
     this.requireRead(principal);
-    const [voucher, auditActivity] = await Promise.all([
-      this.db.voucher.findUnique({
-        where: { id },
-        include: {
-          branch: { select: { id: true, name: true } },
-          classType: { select: { id: true, name: true } },
-          packages: { select: { packageId: true, package: { select: { name: true } } } },
-          _count: { select: { redemptions: true } },
+    const voucher = await this.db.voucher.findUnique({
+      where: { id },
+      include: {
+        purchases: {
+          select: { id: true, invoiceNumber: true, totalAmountRp: true, createdAt: true },
+          take: 10,
+          orderBy: { createdAt: 'desc' },
         },
-      }),
-      this.db.auditLog.findMany({
-        where: { objectType: 'Voucher', objectId: id },
-        orderBy: { occurredAt: 'desc' },
-        take: 20,
-        select: { id: true, action: true, occurredAt: true },
-      }),
-    ]);
+      },
+    });
     if (!voucher) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-    if (voucher.branchId) this.access.scope(principal, voucher.branchId, ['voucher:read']);
-    return { ...this.view(voucher), auditActivity };
+    return {
+      ...this.view(voucher),
+      redemptions: (voucher.purchases ?? []).map((p: any) => ({
+        id: p.id,
+        orderId: p.id,
+        orderNumber: p.invoiceNumber,
+        redeemedAt: p.createdAt,
+      })),
+    };
   }
 
   async create(
@@ -310,106 +398,81 @@ export class VoucherService {
     key: string,
     correlationId: string,
   ) {
-    this.requireManage(principal, input.branchId);
-    if (!key || (input.reason?.trim().length ?? 0) < 3)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const parsed = this.validateInput(input);
-    await this.ensureScope(principal, input.branchId, input.packageIds, input.classTypeId);
-    const result = await this.idempotency.execute(
+    this.requireManage(principal);
+    const code = normalizeVoucherCode(input.code);
+    const name = (input.name ?? '').trim();
+    if (!code || !name) throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
+
+    return this.idempotency.execute(
       {
-        scope: `voucher-create:${principal.userId}`,
+        scope: `voucher-create:${code}`,
         key,
         payload: input,
         ttlMs: 86_400_000,
         leaseMs: 30_000,
       },
       async (tx) => {
+        const existing = await tx.voucher.findUnique({ where: { code } });
+        if (existing) throw new ApiProblem('RESOURCE_EXISTS', HttpStatus.CONFLICT);
+
+        const discountType = input.discountType === 'PERCENTAGE' ? 'PERCENTAGE' : 'NOMINAL';
+        const discountValue = Number(input.discountValue ?? 0);
+        const minSpendRp = Number(input.minimumPurchaseRp ?? 0);
+        const maxDiscountRp = input.maxDiscountRp ? Number(input.maxDiscountRp) : null;
+        const quota = Number(input.totalUsageLimit ?? 100);
+        const validUntil = input.activeUntil ? new Date(input.activeUntil) : null;
+        const issues = voucherNumberIssues({
+          discountType,
+          discountValue,
+          minSpendRp,
+          maxDiscountRp,
+          quota,
+          validUntil,
+        });
+        if (issues.length)
+          throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, issues);
+
         const created = await tx.voucher.create({
           data: {
             id: newId(),
-            code: parsed.code,
-            name: input.name.trim(),
-            description: input.description?.trim() || null,
-            discountType: input.discountType,
-            discountValue: input.discountValue,
-            maxDiscountRp: input.maxDiscountRp ?? null,
-            minimumPurchaseRp: input.minimumPurchaseRp ?? 0,
-            activeFrom: parsed.from!,
-            activeUntil: parsed.until,
-            totalUsageLimit: input.totalUsageLimit ?? null,
-            perCustomerUsageLimit: input.perCustomerUsageLimit ?? null,
-            branchId: input.branchId ?? null,
-            classTypeId: input.classTypeId ?? null,
-            createdById: principal.userId,
-            packages: input.packageIds?.length
-              ? { create: input.packageIds.map((packageId) => ({ id: newId(), packageId })) }
-              : undefined,
-          },
-          include: { packages: true },
-        });
-        await tx.auditLog.create({
-          data: {
-            id: newId(),
-            actorType: 'USER',
-            actorId: principal.userId,
-            branchId: input.branchId ?? null,
-            action: 'voucher.created',
-            objectType: 'Voucher',
-            objectId: created.id,
-            correlationId,
-            afterMasked: { code: created.code, status: created.status, reasonPresent: true },
+            code,
+            name,
+            discountType,
+            discountValue,
+            minSpendRp,
+            maxDiscountRp,
+            quota,
+            usedCount: 0,
+            validUntil,
+            active: true,
           },
         });
-        return { status: 201, body: this.view(created) as Prisma.InputJsonValue };
+
+        this.auditService.record({
+          action: 'VOUCHER_CREATED',
+          resourceType: 'Voucher',
+          resourceId: created.id,
+          actorUserId: principal.userId,
+          correlationId,
+        });
+
+        return {
+          status: HttpStatus.CREATED,
+          body: this.view(created) as unknown as Prisma.InputJsonValue,
+        };
       },
     );
-    return result.body;
   }
 
   async update(
     principal: SessionPrincipal,
     id: string,
-    input: Partial<VoucherInput> & {
-      expectedVersion: number;
-      reason: string;
-    },
+    input: Partial<VoucherInput> & { expectedVersion?: number },
     key: string,
     correlationId: string,
   ) {
     this.requireManage(principal);
-    if (!key || !Number.isInteger(input.expectedVersion) || input.reason?.trim().length < 3)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const current = await this.db.voucher.findUnique({
-      where: { id },
-      include: { packages: { select: { packageId: true } } },
-    });
-    if (!current) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-    this.requireManage(principal, current.branchId);
-    const merged: VoucherInput = {
-      code: input.code ?? current.code,
-      name: input.name ?? current.name,
-      description: input.description ?? current.description ?? undefined,
-      discountType: input.discountType ?? current.discountType,
-      discountValue: input.discountValue ?? current.discountValue,
-      maxDiscountRp:
-        input.maxDiscountRp === undefined ? current.maxDiscountRp : input.maxDiscountRp,
-      minimumPurchaseRp: input.minimumPurchaseRp ?? current.minimumPurchaseRp,
-      activeFrom: input.activeFrom ?? current.activeFrom.toISOString(),
-      activeUntil:
-        input.activeUntil === undefined ? current.activeUntil?.toISOString() : input.activeUntil,
-      totalUsageLimit:
-        input.totalUsageLimit === undefined ? current.totalUsageLimit : input.totalUsageLimit,
-      perCustomerUsageLimit:
-        input.perCustomerUsageLimit === undefined
-          ? current.perCustomerUsageLimit
-          : input.perCustomerUsageLimit,
-      branchId: input.branchId === undefined ? current.branchId : input.branchId,
-      classTypeId: input.classTypeId === undefined ? current.classTypeId : input.classTypeId,
-      packageIds: input.packageIds ?? current.packages.map((item) => item.packageId),
-    };
-    const parsed = this.validateInput(merged);
-    await this.ensureScope(principal, merged.branchId, merged.packageIds, merged.classTypeId);
-    const result = await this.idempotency.execute(
+    return this.idempotency.execute(
       {
         scope: `voucher-update:${id}`,
         key,
@@ -418,274 +481,244 @@ export class VoucherService {
         leaseMs: 30_000,
       },
       async (tx) => {
-        const changed = await tx.voucher.updateMany({
-          where: { id, version: input.expectedVersion },
-          data: {
-            code: parsed.code,
-            name: merged.name.trim(),
-            description: merged.description?.trim() || null,
-            discountType: merged.discountType,
-            discountValue: merged.discountValue,
-            maxDiscountRp: merged.maxDiscountRp ?? null,
-            minimumPurchaseRp: merged.minimumPurchaseRp ?? 0,
-            activeFrom: parsed.from!,
-            activeUntil: parsed.until,
-            totalUsageLimit: merged.totalUsageLimit ?? null,
-            perCustomerUsageLimit: merged.perCustomerUsageLimit ?? null,
-            branchId: merged.branchId ?? null,
-            classTypeId: merged.classTypeId ?? null,
-            version: { increment: 1 },
-          },
+        const voucher = await tx.voucher.findUnique({ where: { id } });
+        if (!voucher) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+
+        const effectiveType: 'PERCENTAGE' | 'NOMINAL' =
+          input.discountType !== undefined
+            ? input.discountType === 'PERCENTAGE'
+              ? 'PERCENTAGE'
+              : 'NOMINAL'
+            : isPercentageVoucherType(voucher.discountType)
+              ? 'PERCENTAGE'
+              : 'NOMINAL';
+        const issues = voucherNumberIssues({
+          discountType: effectiveType,
+          discountValue:
+            input.discountValue !== undefined
+              ? Number(input.discountValue)
+              : input.discountType !== undefined
+                ? voucher.discountValue
+                : undefined,
+          minSpendRp:
+            input.minimumPurchaseRp !== undefined ? Number(input.minimumPurchaseRp) : undefined,
+          maxDiscountRp: input.maxDiscountRp ? Number(input.maxDiscountRp) : null,
+          quota: input.totalUsageLimit !== undefined ? Number(input.totalUsageLimit) : undefined,
+          validUntil: input.activeUntil ? new Date(input.activeUntil) : undefined,
         });
-        if (changed.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-        await tx.voucherPackageScope.deleteMany({ where: { voucherId: id } });
-        if (merged.packageIds?.length)
-          await tx.voucherPackageScope.createMany({
-            data: merged.packageIds.map((packageId) => ({
-              id: newId(),
-              voucherId: id,
-              packageId,
-            })),
-          });
-        await tx.auditLog.create({
-          data: {
-            id: newId(),
-            actorType: 'USER',
-            actorId: principal.userId,
-            branchId: merged.branchId ?? null,
-            action: 'voucher.updated',
-            objectType: 'Voucher',
-            objectId: id,
-            correlationId,
-            afterMasked: { code: parsed.code, reasonPresent: true },
-          },
-        });
-        const updated = await tx.voucher.findUniqueOrThrow({
+        if (issues.length)
+          throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, issues);
+
+        const updated = await tx.voucher.update({
           where: { id },
-          include: {
-            branch: { select: { id: true, name: true } },
-            classType: { select: { id: true, name: true } },
-            packages: { select: { packageId: true, package: { select: { name: true } } } },
-            _count: { select: { redemptions: true } },
+          data: {
+            name: input.name !== undefined ? input.name.trim() : undefined,
+            discountType:
+              input.discountType !== undefined
+                ? input.discountType === 'PERCENTAGE'
+                  ? 'PERCENTAGE'
+                  : 'NOMINAL'
+                : undefined,
+            discountValue:
+              input.discountValue !== undefined ? Number(input.discountValue) : undefined,
+            minSpendRp:
+              input.minimumPurchaseRp !== undefined
+                ? Number(input.minimumPurchaseRp)
+                : undefined,
+            maxDiscountRp:
+              input.maxDiscountRp !== undefined
+                ? input.maxDiscountRp
+                  ? Number(input.maxDiscountRp)
+                  : null
+                : undefined,
+            quota:
+              input.totalUsageLimit !== undefined ? Number(input.totalUsageLimit) : undefined,
+            validUntil:
+              input.activeUntil !== undefined
+                ? input.activeUntil
+                  ? new Date(input.activeUntil)
+                  : null
+                : undefined,
           },
         });
-        return { status: 200, body: this.view(updated) as Prisma.InputJsonValue };
+
+        this.auditService.record({
+          action: 'VOUCHER_UPDATED',
+          resourceType: 'Voucher',
+          resourceId: id,
+          actorUserId: principal.userId,
+          correlationId,
+        });
+
+        return {
+          status: HttpStatus.OK,
+          body: this.view(updated) as unknown as Prisma.InputJsonValue,
+        };
       },
     );
-    return result.body;
   }
 
   async transition(
     principal: SessionPrincipal,
     id: string,
     status: VoucherStatus,
-    input: { expectedVersion: number; reason: string },
+    body: { expectedVersion?: number; reason?: string },
     key: string,
     correlationId: string,
   ) {
     this.requireManage(principal);
-    if (!key || !Number.isInteger(input.expectedVersion) || input.reason?.trim().length < 3)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const result = await this.idempotency.execute(
+    // Alasan opsional; bila diisi harus 3–500 karakter.
+    const reason = optionalReason(body?.reason) ?? '';
+    return this.idempotency.execute(
       {
         scope: `voucher-transition:${id}`,
         key,
-        payload: { status, ...input },
+        payload: { status, ...body },
         ttlMs: 86_400_000,
         leaseMs: 30_000,
       },
       async (tx) => {
-        const current = await tx.voucher.findUnique({ where: { id } });
-        if (!current) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-        this.requireManage(principal, current.branchId);
-        if (current.status === 'ARCHIVED')
-          throw new ApiProblem('VOUCHER_ARCHIVED', HttpStatus.CONFLICT);
-        if (status === 'PAUSED' && current.status !== 'ACTIVE')
-          throw new ApiProblem('VOUCHER_INVALID_STATUS', HttpStatus.CONFLICT);
-        if (status === 'ACTIVE') {
-          const now = new Date();
-          if (
-            current.status === 'EXPIRED' ||
-            current.status === 'EXHAUSTED' ||
-            (current.activeUntil && current.activeUntil <= now)
-          )
-            throw new ApiProblem('VOUCHER_INVALID_STATUS', HttpStatus.CONFLICT);
-          const claimed = await tx.voucherRedemption.count({
-            where: { voucherId: id, releasedAt: null },
-          });
-          if (current.totalUsageLimit !== null && claimed >= current.totalUsageLimit)
-            throw new ApiProblem('VOUCHER_EXHAUSTED', HttpStatus.CONFLICT);
-        }
-        const updated = await tx.voucher.updateMany({
-          where: { id, version: input.expectedVersion },
-          data: { status, version: { increment: 1 } },
+        const voucher = await tx.voucher.findUnique({ where: { id } });
+        if (!voucher) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+
+        // Jeda = sementara (`active=false`); Arsip = permanen dan tersembunyi (`archivedAt`).
+        // Mengaktifkan kembali juga membuka arsip.
+        const updated = await tx.voucher.update({
+          where: { id },
+          data:
+            status === 'ARCHIVED'
+              ? { active: false, archivedAt: voucher.archivedAt ?? new Date() }
+              : status === 'ACTIVE'
+                ? { active: true, archivedAt: null }
+                : { active: false },
         });
-        if (updated.count !== 1) throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
-        await tx.auditLog.create({
-          data: {
-            id: newId(),
-            actorType: 'USER',
-            actorId: principal.userId,
-            branchId: current.branchId,
-            action: `voucher.${status.toLowerCase()}`,
-            objectType: 'Voucher',
-            objectId: id,
-            correlationId,
-            afterMasked: { status, reasonPresent: true },
-          },
+
+        await this.auditService.catat(tx, {
+          action: `VOUCHER_${status}`,
+          objectType: 'Voucher',
+          objectId: id,
+          actorId: principal.userId,
+          correlationId,
+          reason: reason || null,
+          beforeMasked: { active: voucher.active, archived: Boolean(voucher.archivedAt) },
+          afterMasked: { active: updated.active, archived: Boolean(updated.archivedAt) },
         });
+
         return {
-          status: 200,
-          body: this.view({
-            ...current,
-            status,
-            version: current.version + 1,
-          }) as Prisma.InputJsonValue,
+          status: HttpStatus.OK,
+          body: this.view(updated) as unknown as Prisma.InputJsonValue,
         };
       },
     );
-    return result.body;
   }
 
-  async redemptions(principal: SessionPrincipal, id: string, cursor?: string, rawLimit?: string) {
-    const voucher = await this.detail(principal, id);
-    const limit = Math.min(50, Math.max(1, Number(rawLimit ?? 20)));
-    if (!Number.isInteger(limit)) throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-    const rows = await this.db.voucherRedemption.findMany({
-      where: { voucherId: id },
-      orderBy: [{ redeemedAt: 'desc' }, { id: 'desc' }],
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      take: limit + 1,
+  async redemptions(
+    principal: SessionPrincipal,
+    id: string,
+    _cursor?: string,
+    _rawLimit?: string,
+  ) {
+    this.requireRead(principal);
+    const voucher = await this.db.voucher.findUnique({
+      where: { id },
       include: {
-        customer: { select: { displayName: true } },
-        purchase: {
-          select: {
-            id: true,
-            status: true,
+        purchases: {
+          include: {
+            user: { select: { id: true, displayName: true } },
+            package: { select: { id: true, name: true } },
             branch: { select: { id: true, name: true } },
-            package: { select: { name: true } },
           },
+          orderBy: { createdAt: 'desc' },
+          take: PAGE_SIZE,
         },
       },
     });
-    const hasMore = rows.length > limit;
-    const page = rows.slice(0, limit);
+    if (!voucher) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+
+    const items = (voucher.purchases ?? []).map((p: any) => ({
+      id: p.id,
+      customer: {
+        id: p.user?.id ?? '',
+        displayName: p.user?.displayName ?? 'Pelanggan',
+      },
+      purchase: {
+        id: p.id,
+        status: p.status,
+        branch: { id: p.branch?.id ?? '', name: p.branch?.name ?? 'Unknown' },
+        package: { name: p.package?.name ?? 'Unknown' },
+      },
+      discountRp: p.discountRp ?? 0,
+      redeemedAt: p.createdAt,
+      releasedAt: null,
+    }));
+
     return {
       voucher: { id: voucher.id, code: voucher.code },
-      items: page.map((row) => ({
-        id: row.id,
-        customer: { displayName: row.customer.displayName },
-        purchase: row.purchase,
-        discountRp: row.discountRp,
-        redeemedAt: row.redeemedAt,
-        releasedAt: row.releasedAt,
-      })),
-      page: { hasMore, nextCursor: hasMore ? page.at(-1)?.id : null },
+      items,
+      page: { hasMore: false, nextCursor: null },
     };
   }
 
   async preview(
     principal: SessionPrincipal,
-    input: { packageId: string; branchId: string; classTypeId: string; code: string },
+    input: { packageId: string; branchId: string; classTypeId?: string; code: string },
   ) {
-    this.access.requireVerifiedCustomer(principal);
-    if (!principal.capabilities.includes('voucher:redeem'))
-      throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
-    const pkg = await this.db.package.findFirst({
+    await this.access.requireVerifiedCustomer(principal);
+    const pkg = await this.db.paket.findFirst({
       where: { id: input.packageId, status: 'ACTIVE' },
-      include: {
-        promotions: {
-          where: { status: 'ACTIVE' },
-          orderBy: [{ activeFrom: 'desc' }],
-          take: 1,
-        },
-      },
     });
     if (!pkg) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
 
-    // Jenis kelas checkout wajib berasal dari pilihan customer.
-    // Package.classTypeId tidak lagi menjadi fallback voucher modern.
-    const effectiveBranchId =
-      typeof input.branchId === 'string' ? input.branchId.trim() : '';
-    const effectiveClassTypeId =
-      typeof input.classTypeId === 'string' ? input.classTypeId.trim() : '';
-
-    if (!effectiveBranchId || !effectiveClassTypeId)
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.BAD_REQUEST);
-
-    const [branch, packageBranchScope, packageClassTypeScope, classTypeBranchScope] =
-      await Promise.all([
-        this.db.branch.findFirst({
-          where: { id: effectiveBranchId, active: true },
-          select: { id: true },
-        }),
-        this.db.packageBranchScope.findFirst({
-          where: { packageId: pkg.id, branchId: effectiveBranchId, active: true },
-          select: { id: true },
-        }),
-        this.db.packageClassTypeScope.findFirst({
-          where: { packageId: pkg.id, classTypeId: effectiveClassTypeId, active: true },
-          select: { id: true },
-        }),
-        this.db.classTypeBranchScope.findFirst({
-          where: {
-            branchId: effectiveBranchId,
-            classTypeId: effectiveClassTypeId,
-            active: true,
-          },
-          select: { id: true },
-        }),
-      ]);
-
-    if (!branch || !packageBranchScope || !packageClassTypeScope || !classTypeBranchScope)
-      throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
-
     const code = normalizeVoucherCode(input.code);
     const now = new Date();
-    const activePromotion = pkg.promotions.find(
-      (item) => item.activeFrom <= now && item.activeUntil > now,
-    );
-    const packagePricing = this.pricing.calculate(pkg.priceRp, activePromotion, now);
-    const voucher = await this.db.voucher.findFirst({
-      where: {
-        code,
-        status: 'ACTIVE',
-        activeFrom: { lte: now },
-        OR: [{ activeUntil: null }, { activeUntil: { gt: now } }],
-        AND: [
-          { OR: [{ branchId: null }, { branchId: effectiveBranchId }] },
-          { OR: [{ classTypeId: null }, { classTypeId: effectiveClassTypeId }] },
-          { OR: [{ packages: { none: {} } }, { packages: { some: { packageId: pkg.id } } }] },
-        ],
-      },
-      include: { _count: { select: { redemptions: { where: { releasedAt: null } } } } },
+    const existing = await this.db.voucher.findFirst({
+      where: { code },
     });
-    if (!voucher) throw new ApiProblem('VOUCHER_INVALID', HttpStatus.UNPROCESSABLE_ENTITY);
-    if (packagePricing.effectivePriceRp < voucher.minimumPurchaseRp)
-      throw new ApiProblem('VOUCHER_MINIMUM_NOT_MET', HttpStatus.UNPROCESSABLE_ENTITY);
-    const customerUsage = await this.db.voucherRedemption.count({
-      where: { voucherId: voucher.id, customerUserId: principal.userId, releasedAt: null },
-    });
-    if (voucher.totalUsageLimit !== null && voucher._count.redemptions >= voucher.totalUsageLimit)
-      throw new ApiProblem('VOUCHER_EXHAUSTED', HttpStatus.UNPROCESSABLE_ENTITY);
-    if (voucher.perCustomerUsageLimit !== null && customerUsage >= voucher.perCustomerUsageLimit)
-      throw new ApiProblem('VOUCHER_CUSTOMER_LIMIT', HttpStatus.UNPROCESSABLE_ENTITY);
+
+    const promoted = this.pricing.calculate(pkg.priceRp, await this.pricing.activePromotion(this.db, pkg.id));
+    const baseRp = promoted.effectivePriceRp;
+
+    const check = checkVoucherApplicability(existing, baseRp, now);
+    if (!check.valid) {
+      const codeMap: Record<VoucherApplicabilityIssue, string> = {
+        NOT_FOUND: 'VOUCHER_INVALID',
+        INACTIVE: 'VOUCHER_INACTIVE',
+        EXPIRED: 'VOUCHER_EXPIRED',
+        MINIMUM_SPEND_NOT_MET: 'VOUCHER_MINIMUM_NOT_MET',
+        EXHAUSTED: 'VOUCHER_EXHAUSTED',
+      };
+      throw new ApiProblem(codeMap[check.issue], HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+
+    const voucher = existing!;
+
     const discountRp = calculateVoucherDiscount({
-      priceRp: packagePricing.effectivePriceRp,
+      priceRp: baseRp,
       discountType: voucher.discountType,
       discountValue: voucher.discountValue,
       maxDiscountRp: voucher.maxDiscountRp,
     });
+
+    const effectiveDiscountType = isPercentageVoucherType(voucher.discountType)
+      ? 'PERCENTAGE'
+      : 'FIXED_AMOUNT';
+
     return {
       valid: true,
       voucherId: voucher.id,
       code: voucher.code,
-      packagePriceRp: pkg.priceRp,
-      packagePromotionDiscountRp: packagePricing.promotion?.discountRp ?? 0,
-      promotionalPriceRp: packagePricing.effectivePriceRp,
-      baseAmountRp: packagePricing.effectivePriceRp,
+      name: voucher.name,
+      discountType: effectiveDiscountType,
+      discountValue: voucher.discountValue,
       discountRp,
-      priceAfterDiscountRp: packagePricing.effectivePriceRp - discountRp,
+      packagePriceRp: pkg.priceRp,
+      packagePromotionDiscountRp: Math.max(0, pkg.priceRp - baseRp),
+      promotionalPriceRp: baseRp,
+      baseAmountRp: baseRp,
+      finalPriceRp: baseRp - discountRp,
+      priceAfterDiscountRp: baseRp - discountRp,
+      packageId: pkg.id,
+      voucher: this.view(voucher),
     };
   }
 }

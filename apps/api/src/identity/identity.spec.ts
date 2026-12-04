@@ -1,9 +1,8 @@
 import { HttpStatus } from '@nestjs/common';
+import { OAuth2Client } from 'google-auth-library';
 import { PolicyService } from './policy.service';
 import {
   ConfigGatedGoogleProvider,
-  ConfigGatedOtpProvider,
-  ConfigGatedProofProvider,
 } from './provider-adapters';
 import { ApiProblem, digest, safeEqual } from './security';
 import { IdentityService } from './identity.service';
@@ -30,7 +29,6 @@ describe('identity security foundation', () => {
       'OWNER',
       'SUPER_OWNER',
       'FINANCE',
-      'OPS',
     ] as const;
     const capabilities = policy.capabilities(roles.map((role) => ({ role, branchId: 'branch-a' })));
     expect(capabilities).toEqual(
@@ -126,7 +124,7 @@ describe('identity security foundation', () => {
         expect.arrayContaining(['class-slot:read', 'class-slot:manage', 'attendance:manage']),
       );
     }
-    for (const role of ['FINANCE', 'OPS'] as const) {
+    for (const role of ['FINANCE'] as const) {
       expect(capabilities(role)).not.toContain('class-slot:read');
       expect(capabilities(role)).not.toContain('class-slot:manage');
     }
@@ -149,9 +147,6 @@ describe('identity security foundation', () => {
       code: 'CONFIGURATION_REQUIRED',
       status: HttpStatus.SERVICE_UNAVAILABLE,
     });
-    await expect(new ConfigGatedOtpProvider().send('+628123456789')).rejects.toBeInstanceOf(
-      ApiProblem,
-    );
   });
 
   it('allows deterministic synthetic adapters only outside production', async () => {
@@ -165,11 +160,6 @@ describe('identity security foundation', () => {
     await expect(
       new ConfigGatedGoogleProvider().verify('opaque-test-token', 'nonce'),
     ).resolves.toMatchObject({ provider: 'GOOGLE' });
-    const otp = await new ConfigGatedOtpProvider().send('+628123456789');
-    expect(otp.proofHash).toBe(digest(`${digest('+628123456789')}:123456`));
-    const proofs = new ConfigGatedProofProvider();
-    expect(proofs.verify('RECOVERY', digest('user-1'), 'recovery-proof')).toBe(true);
-    expect(proofs.verify('RECOVERY', digest('user-1'), 'wrong')).toBe(false);
   });
 
   it('rotates refresh tokens within one family and revokes reused families', async () => {
@@ -189,9 +179,11 @@ describe('identity security foundation', () => {
     };
     const db = {
       auditLog: { create: jest.fn().mockResolvedValue({}) },
-      branch: { findMany: jest.fn().mockResolvedValue([]) },
+      cabang: { findMany: jest.fn().mockResolvedValue([]) },
       userSession: {
         findUnique: jest.fn().mockResolvedValue(activeSession),
+        // Awal keluarga sesi (batas sesi staf): baru saja login.
+        findFirst: jest.fn().mockResolvedValue({ createdAt: new Date() }),
         update: jest.fn().mockResolvedValue({}),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         create: jest.fn().mockResolvedValue({}),
@@ -206,8 +198,6 @@ describe('identity security foundation', () => {
       db as never,
       new PolicyService(),
       new ConfigGatedGoogleProvider(),
-      new ConfigGatedOtpProvider(),
-      new ConfigGatedProofProvider(),
       { consume: jest.fn() } as never,
       { sendAction: jest.fn() } as never,
     );
@@ -235,15 +225,18 @@ describe('identity security foundation', () => {
       AUTH_SYNTHETIC_ENABLED: 'true',
     };
     const tx = {
-      identity: { findUnique: jest.fn().mockResolvedValue(null) },
+      user: { findUnique: jest.fn().mockResolvedValue(null) },
+      identitas: { findUnique: jest.fn().mockResolvedValue(null) },
       userInvitation: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const service = new IdentityService(
-      { $transaction: (callback: (client: typeof tx) => unknown) => callback(tx) } as never,
+      {
+        user: tx.user,
+        userInvitation: tx.userInvitation,
+        $transaction: (callback: (client: typeof tx) => unknown) => callback(tx),
+      } as never,
       new PolicyService(),
       new ConfigGatedGoogleProvider(),
-      new ConfigGatedOtpProvider(),
-      new ConfigGatedProofProvider(),
       { consume: jest.fn() } as never,
       { sendAction: jest.fn() } as never,
     );
@@ -256,12 +249,102 @@ describe('identity security foundation', () => {
     expect(tx.userInvitation.findFirst).toHaveBeenCalled();
   });
 
+  it('automatically registers public customer via Google when channel is WEB', async () => {
+    process.env = {
+      ...original,
+      NODE_ENV: 'test',
+      AUTH_SYNTHETIC_ENABLED: 'true',
+    };
+    const createdUser = {
+      id: 'new-user-1',
+      email: 'new-customer@example.test',
+      displayName: 'new-customer',
+      role: 'CUSTOMER',
+      status: 'ACTIVE',
+    };
+    const tx = {
+      user: {
+        findUnique: jest.fn().mockImplementation(({ where }: { where: { email?: string; id?: string } }) => {
+          if (where.email) return Promise.resolve(null);
+          if (where.id) return Promise.resolve(createdUser);
+          return Promise.resolve(null);
+        }),
+        create: jest.fn().mockResolvedValue(createdUser),
+      },
+      userInvitation: { findFirst: jest.fn().mockResolvedValue(null) },
+      userSession: {
+        create: jest.fn().mockResolvedValue({ id: 'session-1' }),
+      },
+      cabang: { findMany: jest.fn().mockResolvedValue([]) },
+      profilPengguna: { findUnique: jest.fn().mockResolvedValue(null) },
+    };
+    const service = new IdentityService(
+      {
+        user: tx.user,
+        userInvitation: tx.userInvitation,
+        userSession: tx.userSession,
+        cabang: tx.cabang,
+        profilPengguna: tx.profilPengguna,
+        $transaction: (callback: (client: typeof tx) => unknown) => callback(tx),
+      } as never,
+      new PolicyService(),
+      new ConfigGatedGoogleProvider(),
+      { consume: jest.fn() } as never,
+      { sendAction: jest.fn() } as never,
+    );
+    const session = await service.authenticateGoogle(
+      { idToken: 'new-customer@example.test', nonce: 'nonce', channel: 'WEB' },
+      'correlation',
+    );
+    expect(session).toBeDefined();
+    expect(tx.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          email: 'new-customer@example.test',
+          role: 'CUSTOMER',
+          status: 'ACTIVE',
+        }),
+      }),
+    );
+  });
+
+  it('verifies real Google JWT idToken via OAuth2Client and extracts legitimate email even when synthetic is enabled', async () => {
+    process.env = {
+      ...original,
+      NODE_ENV: 'test',
+      AUTH_SYNTHETIC_ENABLED: 'true',
+      GOOGLE_CLIENT_ID: 'test-google-client-id',
+    };
+    const spy = jest.spyOn(OAuth2Client.prototype, 'verifyIdToken').mockResolvedValue({
+      getPayload: () => ({
+        sub: 'google-sub-12345',
+        email: 'real.user@gmail.com',
+        email_verified: true,
+        name: 'Real User',
+        nonce: 'valid-nonce',
+      }),
+    } as never);
+
+    const provider = new ConfigGatedGoogleProvider();
+    const fakeJwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.valid-signature';
+    const verified = await provider.verify(fakeJwt, 'valid-nonce');
+
+    expect(verified.email).toBe('real.user@gmail.com');
+    expect(verified.displayName).toBe('Real User');
+    expect(verified.subjectHash).toBe(digest('google:google-sub-12345'));
+    expect(spy).toHaveBeenCalledWith({
+      idToken: fakeJwt,
+      audience: 'test-google-client-id',
+    });
+    spy.mockRestore();
+  });
+
   it('updates permitted staff profile fields with versioning and without revoking sessions', async () => {
     const role = {
       role: 'ADMIN' as const,
       branchId: 'branch-a',
       sourceAssignmentId: null,
-      branch: { id: 'branch-a', code: 'JKT', name: 'Jakarta' },
+      cabang: { id: 'branch-a', code: 'JKT', name: 'Jakarta' },
     };
     const before = {
       id: 'staff-1',
@@ -283,6 +366,7 @@ describe('identity security foundation', () => {
       user: {
         findUnique: jest.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(after),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        update: jest.fn().mockResolvedValue(after),
       },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
       userSession: { updateMany: jest.fn() },
@@ -316,8 +400,8 @@ describe('identity security foundation', () => {
       phoneE164: '+628123456789',
       version: 3,
     });
-    expect(db.user.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'staff-1', version: 2 } }),
+    expect(db.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'staff-1' } }),
     );
     expect(db.userSession.updateMany).not.toHaveBeenCalled();
     expect(db.auditLog.create).toHaveBeenCalledWith(
@@ -354,8 +438,9 @@ describe('identity security foundation', () => {
       user: {
         findUnique: jest.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(after),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        update: jest.fn().mockResolvedValue(after),
       },
-      branch: { findFirst: jest.fn().mockResolvedValue({ id: 'branch-jkt' }) },
+      cabang: { findFirst: jest.fn().mockResolvedValue({ id: 'branch-jkt' }) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
       $transaction: (callback: (client: unknown) => unknown) => callback(db),
     };
@@ -378,9 +463,9 @@ describe('identity security foundation', () => {
       preferredBranch: { id: 'branch-jkt' },
       version: 5,
     });
-    expect(db.user.updateMany).toHaveBeenCalledWith(
+    expect(db.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'customer-1', version: 4, status: 'ACTIVE' },
+        where: { id: 'customer-1' },
         data: expect.objectContaining({ preferredBranchId: 'branch-jkt' }),
       }),
     );
@@ -393,7 +478,7 @@ describe('identity security foundation', () => {
 
   it('issues a private one-time self-view authorization only for the customer document owner', async () => {
     const db = {
-      identityVerificationDocument: {
+      dokumenVerifikasiIdentitas: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'document-1',
           userId: 'customer-1',
@@ -401,17 +486,13 @@ describe('identity security foundation', () => {
           objectKey: 'identity/customer-1/selfie/document-1',
         }),
       },
-      identityDocumentViewAuthorization: {
+      otorisasiLihatDokumenIdentitas: {
         create: jest.fn().mockResolvedValue({ id: 'authorization-1' }),
       },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
     };
     const storage = { exists: jest.fn().mockResolvedValue(true) };
-    const service = new IdentityDocumentAccessService(
-      db as never,
-      new PolicyService(),
-      storage as never,
-    );
+    const service = new IdentityDocumentAccessService(new PolicyService(), db as never);
     const principal = {
       sessionId: 'session-1',
       userId: 'customer-1',
@@ -423,10 +504,10 @@ describe('identity security foundation', () => {
       url: '/api/v1/identity-verification-files/authorization-1/content',
       expiresAt: expect.any(String),
     });
-    expect(db.identityVerificationDocument.findFirst).toHaveBeenCalledWith(
+    expect(db.dokumenVerifikasiIdentitas.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ userId: 'customer-1' }) }),
     );
-    expect(db.identityDocumentViewAuthorization.create).toHaveBeenCalledWith(
+    expect(db.otorisasiLihatDokumenIdentitas.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           viewerId: 'customer-1',
@@ -446,16 +527,12 @@ describe('identity security foundation', () => {
   it('refuses reviewer authorization unless the active file is finalized and clean', async () => {
     const findUnique = jest.fn();
     const db = {
-      identityVerificationDocument: { findUnique },
-      identityDocumentViewAuthorization: { create: jest.fn() },
+      dokumenVerifikasiIdentitas: { findUnique },
+      otorisasiLihatDokumenIdentitas: { create: jest.fn() },
       auditLog: { create: jest.fn() },
     };
     const storage = { exists: jest.fn().mockResolvedValue(true) };
-    const service = new IdentityDocumentAccessService(
-      db as never,
-      new PolicyService(),
-      storage as never,
-    );
+    const service = new IdentityDocumentAccessService(new PolicyService(), db as never);
     const principal = {
       sessionId: 'review-session',
       userId: 'reviewer-1',
@@ -484,13 +561,13 @@ describe('identity security foundation', () => {
         service.authorizeReview(principal, baseline.id, 'correlation-1'),
       ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     }
-    expect(db.identityDocumentViewAuthorization.create).not.toHaveBeenCalled();
+    expect(db.otorisasiLihatDokumenIdentitas.create).not.toHaveBeenCalled();
   });
 
   it('revalidates document lifecycle when a one-time reviewer authorization is consumed', async () => {
     const db = {
-      identityVerificationDocument: { findUnique: jest.fn() },
-      identityDocumentViewAuthorization: {
+      dokumenVerifikasiIdentitas: { findUnique: jest.fn() },
+      otorisasiLihatDokumenIdentitas: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'authorization-1',
           viewerId: 'reviewer-1',
@@ -512,11 +589,7 @@ describe('identity security foundation', () => {
       auditLog: { create: jest.fn() },
     };
     const storage = { read: jest.fn() };
-    const service = new IdentityDocumentAccessService(
-      db as never,
-      new PolicyService(),
-      storage as never,
-    );
+    const service = new IdentityDocumentAccessService(new PolicyService());
     await expect(
       service.read(
         {
@@ -530,7 +603,7 @@ describe('identity security foundation', () => {
         'correlation-1',
       ),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    expect(db.identityDocumentViewAuthorization.updateMany).not.toHaveBeenCalled();
+    expect(db.otorisasiLihatDokumenIdentitas.updateMany).not.toHaveBeenCalled();
     expect(storage.read).not.toHaveBeenCalled();
     expect(db.auditLog.create).not.toHaveBeenCalled();
   });
@@ -573,7 +646,7 @@ describe('identity security foundation', () => {
       },
     });
     const db = {
-      identityVerificationDocument: {
+      dokumenVerifikasiIdentitas: {
         groupBy,
         count,
         findMany: jest
@@ -622,7 +695,7 @@ describe('identity security foundation', () => {
 
   it('reports scan-incomplete documents separately from stale decisions', async () => {
     const db = {
-      identityVerificationDocument: {
+      dokumenVerifikasiIdentitas: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'document-1',
           replacedById: null,
@@ -633,7 +706,7 @@ describe('identity security foundation', () => {
         }),
       },
     };
-    const service = new IdentityDocumentWorkflowService(db as never, new PolicyService());
+    const service = new IdentityDocumentWorkflowService();
     await expect(
       service.decideIdentityDocument(
         {
@@ -652,6 +725,7 @@ describe('identity security foundation', () => {
   });
 
   it('rate limits only on hashed subject counters', async () => {
+    delete process.env.RATE_LIMIT_DISABLED;
     const upsert = jest.fn().mockResolvedValue({ attempts: 6 });
     const limiter = new RateLimitService({ rateLimitCounter: { upsert } } as never);
     await expect(limiter.consume('OTP_REQUEST', digest('+62800000000'))).rejects.toMatchObject({
@@ -659,4 +733,55 @@ describe('identity security foundation', () => {
     });
     expect(JSON.stringify(upsert.mock.calls)).not.toContain('+62800000000');
   });
+
+  it('sessionMe retrieves all active branches when admin/coach has preferredBranchId: null', async () => {
+    const branches = [
+      { id: 'branch-jkt', code: 'DD-JKT', name: 'Daily Dose Jakarta', timezone: 'Asia/Jakarta' },
+      { id: 'branch-bsd', code: 'DD-BSD', name: 'Daily Dose BSD', timezone: 'Asia/Jakarta' },
+    ];
+    const db = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'admin-1',
+          displayName: 'Global Admin',
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          preferredBranchId: null,
+        }),
+      },
+      cabang: {
+        findMany: jest.fn().mockResolvedValue(branches),
+      },
+    };
+    const identityService = new IdentityService(
+      db as never,
+      new PolicyService(),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await (identityService as any).sessionMe('admin-1', new Date(Date.now() + 3600000));
+    expect(result.capabilities).toContain('branch:all');
+    expect(result.branches).toHaveLength(2);
+    expect(db.cabang.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { active: true },
+      }),
+    );
+  });
 });
+
+describe('mobile-only auth paths stay removed', () => {
+  it('has no OTP, account-recovery or account-link handlers (the recovery verify once issued a session for any user id without proof)', async () => {
+    const { IdentityController } = await import('./identity.controller');
+    const { IdentityService: Service } = await import('./identity.service');
+    for (const name of ['requestOtp', 'verifyOtp', 'requestRecovery', 'verifyRecovery', 'linkIdentity', 'authenticateProof']) {
+      expect((Service.prototype as unknown as Record<string, unknown>)[name]).toBeUndefined();
+      expect((IdentityController.prototype as unknown as Record<string, unknown>)[name]).toBeUndefined();
+    }
+  });
+});
+

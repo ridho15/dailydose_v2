@@ -5,10 +5,7 @@ import { loadRuntimeConfig } from './index.js';
 const validEnvironment = {
   NODE_ENV: 'test',
   DATABASE_URL: 'mysql://local:local@127.0.0.1:3306/dailydose',
-  REDIS_URL: 'redis://127.0.0.1:6379',
   HEALTH_PROBE_TIMEOUT_MS: '2000',
-  WORKER_HEARTBEAT_INTERVAL_MS: '10000',
-  WORKER_HEARTBEAT_TTL_SECONDS: '30',
   QUOTA_EVALUATION_SYNTHETIC_ENABLED: 'true',
   QUOTA_EVALUATION_POLL_INTERVAL_MS: '10000',
   QUOTA_EVALUATION_LEASE_MS: '30000',
@@ -25,7 +22,6 @@ const validEnvironment = {
 test('loads a complete synthetic local configuration', () => {
   const config = loadRuntimeConfig(validEnvironment);
   assert.equal(config.environment, 'test');
-  assert.equal(config.redisUrl, 'redis://127.0.0.1:6379');
   assert.equal(config.quotaEvaluation.syntheticEnabled, true);
   assert.deepEqual(config.booking, { enabled: true, cutoffHours: 2 });
   assert.deepEqual(config.reschedule, { enabled: true, cutoffHours: 24 });
@@ -54,23 +50,6 @@ test('loads a complete synthetic local configuration', () => {
     scanTimeoutMs: 15_000,
     abandonedUploadTtlMinutes: 60,
   });
-});
-
-test('allows Redis to be absent outside production but requires it in production', () => {
-  const nonProduction = loadRuntimeConfig({ ...validEnvironment, REDIS_URL: undefined });
-  assert.equal(nonProduction.redisUrl, null);
-  assert.throws(
-    () =>
-      loadRuntimeConfig({
-        ...validEnvironment,
-        NODE_ENV: 'production',
-        REDIS_URL: undefined,
-        PRIVATE_UPLOAD_ROOT: '/var/lib/dailydose/private',
-        PAYMENT_PROOF_SCAN_DRIVER: 'clamav',
-        PAYMENT_PROOF_CLAMAV_HOST: '127.0.0.1',
-      }),
-    /CONFIGURATION_MISSING:REDIS_URL/,
-  );
 });
 
 test('validates RBAC rollout source and management gate', () => {
@@ -104,7 +83,23 @@ test('validates RBAC rollout source and management gate', () => {
 
 test('does not require object storage credentials for local private uploads', () => {
   const config = loadRuntimeConfig(validEnvironment);
-  assert.equal('objectStorage' in config, false);
+  assert.equal(config.privateUploads.driver, 'local');
+  assert.equal(config.privateUploads.objectStorage, undefined);
+});
+
+test('loads object storage configuration for s3 and minio drivers', () => {
+  const minioConfig = loadRuntimeConfig({
+    ...validEnvironment,
+    PRIVATE_UPLOAD_DRIVER: 'minio',
+    OBJECT_STORAGE_ENDPOINT: 'http://localhost:9000',
+    OBJECT_STORAGE_BUCKET: 'dailydose-private',
+    OBJECT_STORAGE_ACCESS_KEY: 'dailydose_local',
+    OBJECT_STORAGE_SECRET_KEY: 'dailydose_local_only',
+  });
+  assert.equal(minioConfig.privateUploads.driver, 'minio');
+  assert.equal(minioConfig.privateUploads.objectStorage?.endpoint, 'http://localhost:9000');
+  assert.equal(minioConfig.privateUploads.objectStorage?.bucket, 'dailydose-private');
+  assert.equal(minioConfig.privateUploads.objectStorage?.accessKey, 'dailydose_local');
 });
 
 test('loads and validates the public WhatsApp fallback as E.164', () => {
@@ -184,15 +179,14 @@ test('uses only production policy variables in production', () => {
   );
 });
 
-test('rejects synthetic payment scanning in production and validates scanner settings', () => {
-  assert.throws(() =>
-    loadRuntimeConfig({
-      ...validEnvironment,
-      NODE_ENV: 'production',
-      PRIVATE_UPLOAD_ROOT: '/var/lib/dailydose/private',
-      PAYMENT_PROOF_SCAN_DRIVER: 'synthetic',
-    }),
-  );
+test('validates scanner settings and allows synthetic scanning in production', () => {
+  const production = loadRuntimeConfig({
+    ...validEnvironment,
+    NODE_ENV: 'production',
+    PRIVATE_UPLOAD_ROOT: '/var/lib/dailydose/private',
+    PAYMENT_PROOF_SCAN_DRIVER: 'synthetic',
+  });
+  assert.equal(production.paymentProof.scanDriver, 'synthetic');
   assert.throws(() =>
     loadRuntimeConfig({
       ...validEnvironment,

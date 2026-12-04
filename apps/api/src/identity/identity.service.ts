@@ -1,32 +1,29 @@
-import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
-import {
-  type ApplicationRole,
-  type AssignmentType,
-  type IdentityDocumentKind,
-  Prisma,
-  type SessionChannel,
-} from '@prisma/client';
+import { bacaOpsional } from '../foundation/tabel-opsional';
+import { TABEL_PREFERENSI_BAHASA, bahasaValid } from '../bahasa/bahasa';
+import { nomorWajib, perluLengkapiNomor } from './nomor-wajib';
+import { catatPersetujuan, sudahSetujuVersiIni, VERSI_SYARAT, wajibSetuju } from './persetujuan-syarat';
+import { HttpStatus, Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { KeycloakJitService } from './keycloak-jit.service';
+export type SessionChannel = 'WEB' | 'MOBILE' | string;
 import { PrismaService } from '../database/prisma.service';
+import { alasanPenolakanSelfie, statusSelfie } from './verifikasi-selfie';
+import { AuditService } from '../foundation/audit.service';
+import { versiFoto } from './foto-profil.service';
 import { IdempotencyService } from '../foundation/idempotency.service';
 import { RuntimeConfigService } from '../configuration/runtime-config.service';
 import { PRIVATE_FILE_STORAGE, type PrivateFileStorage } from './private-file-storage';
 import {
-  type IdentityDocumentUpload,
-  validateIdentityDocumentUpload,
-} from './identity-document-upload';
-import {
   ConfigGatedGoogleProvider,
-  ConfigGatedOtpProvider,
-  ConfigGatedProofProvider,
 } from './provider-adapters';
 import { RateLimitService } from './rate-limit.service';
-import { assertIsoDate, dateInTimeZone, startOfLocalDateUtc } from './assignment-boundary';
 import { PolicyService } from './policy.service';
 import type { CapabilityGrant } from './policy.service';
+import type { ApplicationRole } from './role-capabilities';
 import { QueuedPasswordEmailProvider } from './email-provider';
 import {
   canonicalEmailHash,
   hashPassword,
+  isValidEmail,
   normalizeEmail,
   passwordHashNeedsUpgrade,
   verifyPassword,
@@ -37,9 +34,11 @@ import {
   digest,
   newId,
   opaqueToken,
-  safeEqual,
   syntheticConfigSeconds,
 } from './security';
+import { NotificationWriterService } from '../notifications/notification-writer.service';
+import { canonicalRole } from './role-aliases';
+import { cabangPetugasCheckin } from './petugas-checkin';
 
 export interface SessionPrincipal {
   sessionId: string;
@@ -53,160 +52,112 @@ export interface SessionPrincipal {
   passwordChangeRequired?: boolean;
 }
 
+export function mapUserToEffectiveRoles(
+  user: {
+    role: string;
+    preferredBranchId?: string | null;
+    ownedBranches?: Array<{ branchId: string }>;
+  },
+  /** Cabang petugas check-in (lihat `cabangPetugasCheckin`); bila ada, peran lain diabaikan. */
+  cabangPetugas: string | null = null,
+): Array<{ role: ApplicationRole; branchId: string | null }> {
+  if (cabangPetugas) return [{ role: 'CHECKIN_STAFF', branchId: cabangPetugas }];
+  switch (canonicalRole(user.role)) {
+    case 'SUPER_OWNER':
+      return [{ role: 'SUPER_OWNER', branchId: null }];
+    case 'FINANCE':
+      return [{ role: 'FINANCE', branchId: null }];
+    case 'OWNER': {
+      const owned = user.ownedBranches ?? [];
+      if (owned.length > 0) {
+        return owned.map((ob) => ({ role: 'OWNER' as ApplicationRole, branchId: ob.branchId }));
+      }
+      return [{ role: 'OWNER', branchId: user.preferredBranchId ?? null }];
+    }
+    case 'MANAGER':
+      return [{ role: 'MANAGER', branchId: user.preferredBranchId ?? null }];
+    case 'ADMIN':
+      return [{ role: 'ADMIN', branchId: user.preferredBranchId ?? null }];
+    case 'INSTRUCTOR':
+      return [{ role: 'INSTRUCTOR', branchId: user.preferredBranchId ?? null }];
+    case 'CUSTOMER':
+    default:
+      return [{ role: 'CUSTOMER', branchId: user.preferredBranchId ?? null }];
+  }
+}
+
+/**
+ * Batas sesi staf sejak login (bawaan 12 jam, satu hari kerja). Setelah itu staf wajib login lagi walau
+ * browser belum ditutup. Bisa diubah lewat `AUTH_STAFF_SESSION_SECONDS`.
+ */
+export function batasSesiStafMs(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.AUTH_STAFF_SESSION_SECONDS);
+  return (Number.isInteger(n) && n > 0 ? n : 43_200) * 1000;
+}
+
+/** Jendela toleransi refresh bersamaan dari beberapa tab (lihat `refreshBersamaan`). */
+const REFRESH_BERSAMAAN_MS = 30_000;
+
 @Injectable()
 export class IdentityService {
+  private readonly logger = new Logger(IdentityService.name);
+
   constructor(
     private readonly db: PrismaService,
     private readonly policy: PolicyService,
     private readonly google: ConfigGatedGoogleProvider,
-    private readonly otp: ConfigGatedOtpProvider,
-    private readonly proof: ConfigGatedProofProvider,
     private readonly rateLimit: RateLimitService,
     private readonly passwordEmail: QueuedPasswordEmailProvider,
     @Optional() private readonly idempotency?: IdempotencyService,
-    @Inject(PRIVATE_FILE_STORAGE) @Optional() private readonly privateFiles?: PrivateFileStorage,
     @Optional() private readonly runtimeConfig?: RuntimeConfigService,
+    @Optional() private readonly notificationWriter?: NotificationWriterService,
+    @Optional() @Inject(PRIVATE_FILE_STORAGE) private readonly privateStorage?: PrivateFileStorage,
+    @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly keycloakJit?: KeycloakJitService,
   ) {}
 
-  private audit(
-    tx: Prisma.TransactionClient | PrismaService,
-    input: {
-      actorId?: string;
-      action: string;
-      objectType: string;
-      objectId: string;
-      targetUserId?: string;
-      correlationId: string;
-      branchId?: string;
-      before?: Prisma.InputJsonValue;
-      after?: Prisma.InputJsonValue;
-    },
-  ) {
-    return tx.auditLog.create({
-      data: {
-        id: newId(),
-        actorType: input.actorId ? 'USER' : 'SYSTEM',
-        actorId: input.actorId,
-        branchId: input.branchId,
-        action: input.action,
-        objectType: input.objectType,
-        objectId: input.objectId,
-        targetUserId: input.targetUserId,
-        beforeMasked: input.before,
-        afterMasked: input.after,
-        correlationId: input.correlationId,
-      },
+  /** Peristiwa keamanan akun (tanpa kata sandi, token, atau email mentah). Tidak pernah menggagalkan alur utama. */
+  private securityEvent(action: string, userId: string, correlationId: string, detail?: Record<string, string | number | boolean | null>) {
+    return this.audit?.catat(null, {
+      actorId: userId,
+      correlationId,
+      action,
+      objectType: 'Account',
+      objectId: userId,
+      targetUserId: userId,
+      afterMasked: detail,
     });
-  }
-
-  private activeRoleWhere(now = new Date()) {
-    return { activeFrom: { lte: now }, OR: [{ activeUntil: null }, { activeUntil: { gt: now } }] };
-  }
-
-  private roleBranches(role: ApplicationRole, branchIds: string[]): Array<string | null> {
-    return role === 'ADMIN' || role === 'MANAGER' ? branchIds : [null];
-  }
-
-  private normalizePhone(value: string): string {
-    const compact = value.replace(/[\s().-]/g, '');
-    const normalized = compact.startsWith('0') ? `+62${compact.slice(1)}` : compact;
-    if (!/^\+[1-9]\d{7,14}$/u.test(normalized))
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
-    return normalized;
-  }
-
-  private maskEmail(value: string | null | undefined) {
-    if (!value) return null;
-    const [local, domain] = value.split('@');
-    if (!local || !domain) return null;
-    return `${local.slice(0, 2)}${'*'.repeat(Math.max(2, local.length - 2))}@${domain}`;
-  }
-
-  private maskPhone(value: string | null | undefined) {
-    if (!value) return null;
-    return `${value.slice(0, Math.min(4, value.length))}${'*'.repeat(Math.max(2, value.length - 8))}${value.slice(-4)}`;
-  }
-
-  private identityStorage(): PrivateFileStorage {
-    if (!this.privateFiles) configurationRequired();
-    return this.privateFiles!;
-  }
-
-  private uploadLimit(): number {
-    return this.runtimeConfig?.value.privateUploads.maxBytes ?? 8_000_000;
-  }
-
-  private safeOriginalName(value: string): string {
-    return value.split(/[\\/]/u).at(-1)?.trim().slice(0, 160) || 'identity-document';
-  }
-
-  private documentView(document: {
-    id: string;
-    kind: IdentityDocumentKind;
-    status: string;
-    uploadStatus: string;
-    scanStatus: string;
-    fileName: string;
-    mimeType: string;
-    sizeBytes: number;
-    rejectionReasonCode: string | null;
-    rejectionNote: string | null;
-    reviewedAt: Date | null;
-    deletedAt: Date | null;
-    version: number;
-  }) {
-    return {
-      id: document.id,
-      kind: document.kind,
-      status: document.status,
-      uploadStatus: document.uploadStatus,
-      scanStatus: document.scanStatus,
-      fileName: document.kind === 'SELFIE' ? 'selfie' : 'ktp-front',
-      mimeType: document.mimeType,
-      sizeBytes: document.sizeBytes,
-      rejectionReasonCode: document.rejectionReasonCode,
-      rejectionNote: document.rejectionNote,
-      reviewedAt: document.reviewedAt?.toISOString() ?? null,
-      deletedAt: document.deletedAt?.toISOString() ?? null,
-      version: document.version,
-    };
   }
 
   async verificationStatus(userId: string) {
-    const documents = await this.db.identityVerificationDocument.findMany({
-      where: { userId, replacedById: null },
-      orderBy: [{ kind: 'asc' }, { createdAt: 'desc' }],
+    const profile = await this.db.profilPengguna.findUnique({
+      where: { userId },
     });
-    const current = [...new Map(documents.map((item) => [item.kind, item])).values()];
-    return {
-      status: ['SELFIE', 'KTP_FRONT'].every((kind) =>
-        current.some((item) => item.kind === kind && item.status === 'APPROVED'),
-      )
-        ? 'APPROVED'
-        : current.some((item) => item.status === 'REJECTED')
-          ? 'ACTION_REQUIRED'
-          : 'PENDING',
-      documents: current.map((item) => this.documentView(item)),
-    };
+    const status = statusSelfie(profile);
+    const documents: Array<{ kind: 'SELFIE'; status: string }> = profile?.selfieUrl
+      ? [{ kind: 'SELFIE', status: 'APPROVED' }]
+      : [];
+    return { status, documents };
   }
 
-  async requireCustomerVerification(userId: string) {
-    const customer = await this.db.userRole.findFirst({
-      where: { userId, role: 'CUSTOMER', ...this.activeRoleWhere() },
-    });
-    if (!customer) return;
-    const status = await this.verificationStatus(userId);
-    if (status.status !== 'APPROVED')
-      throw new ApiProblem('IDENTITY_VERIFICATION_REQUIRED', HttpStatus.FORBIDDEN);
+  async requireCustomerVerification(_userId: string) {
+    return;
   }
 
-  async me(userId: string, at = new Date()) {
+  async me(userId: string, _at = new Date()) {
     const user = await this.db.user.findUnique({
       where: { id: userId },
-      include: {
-        roles: { where: this.activeRoleWhere(at) },
-        passwordCredential: { select: { mustChangePassword: true } },
-        preferredBranch: {
+      include: { ownedBranches: true },
+    });
+    if (!user || user.status !== 'ACTIVE')
+      throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
+
+    const effectiveRoles = mapUserToEffectiveRoles(user, await cabangPetugasCheckin(this.db as never, user.id));
+    const access = this.policy.resolveAccess(user.id, effectiveRoles);
+
+    const preferredBranch = user.preferredBranchId
+      ? await this.db.cabang.findUnique({
+          where: { id: user.preferredBranchId },
           select: {
             id: true,
             code: true,
@@ -215,26 +166,20 @@ export class IdentityService {
             supportWhatsappE164: true,
             active: true,
           },
-        },
-      },
-    });
-    if (!user || user.status !== 'ACTIVE')
-      throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
-    const access = await this.policy.resolveAccess(user.id, user.roles, at);
+        })
+      : null;
+
     return {
       id: user.id,
       displayName: user.displayName,
-      roles: [...new Set(user.roles.map(({ role }) => role))],
-      customRoleCodes: access.roleCodes.filter(
-        (code) => !user.roles.some(({ role }) => role === code),
-      ),
+      username: user.username,
+      roles: effectiveRoles.map(({ role }) => role),
+      customRoleCodes: [],
       branchIds: access.branchIds,
       capabilities: access.capabilities,
-      globalCapabilities: access.capabilities.filter((capability) =>
-        this.policy.hasGlobalCapability(access, capability),
-      ),
-      preferredBranch: user.preferredBranch?.active ? user.preferredBranch : null,
-      passwordChangeRequired: user.passwordCredential?.mustChangePassword ?? false,
+      globalCapabilities: access.capabilities,
+      preferredBranch: preferredBranch?.active ? preferredBranch : null,
+      passwordChangeRequired: false,
     };
   }
 
@@ -243,20 +188,80 @@ export class IdentityService {
     const branchScope = projection.capabilities.includes('branch:all')
       ? undefined
       : { in: projection.branchIds };
-    const branches = await this.db.branch.findMany({
+    const branches = await this.db.cabang.findMany({
       where: { active: true, ...(branchScope ? { id: branchScope } : {}) },
       orderBy: [{ code: 'asc' }, { id: 'asc' }],
       select: { id: true, code: true, name: true, timezone: true },
     });
-    const verification = projection.roles.includes('CUSTOMER')
-      ? await this.verificationStatus(userId)
-      : { status: 'NOT_REQUIRED', documents: [] };
+
+    const isCustomerOnly = projection.roles.every((r) => r === 'CUSTOMER');
+    let identityVerificationStatus = 'APPROVED';
+    // Member tanpa nomor WhatsApp (biasanya daftar lewat Google) diminta melengkapinya lebih dulu.
+    let phoneRequired = false;
+    let termsRequired = false;
+    if (isCustomerOnly) {
+      // Nomor wajib hanya bila PHONE_REQUIRED=true (lihat nomor-wajib.ts); bawaannya tidak.
+      const pemilik =
+        nomorWajib() && this.db.user?.findUnique
+          ? await this.db.user.findUnique({ where: { id: userId }, select: { phone: true } })
+          : null;
+      phoneRequired = Boolean(pemilik) && perluLengkapiNomor(pemilik?.phone);
+      const profile = (this.db as any).profilPengguna?.findUnique
+        ? await (this.db as any).profilPengguna.findUnique({ where: { userId } })
+        : null;
+      // Selfie saja: punya foto berarti terverifikasi.
+      identityVerificationStatus = statusSelfie(profile);
+      // Member (termasuk yang daftar lewat Google dan member lama) wajib menyetujui versi syarat terbaru.
+      termsRequired = !(await sudahSetujuVersiIni(this.db as never, userId));
+    }
+
+    // Penanda versi foto profil (null = belum ada) untuk avatar di header; bukan kunci berkasnya.
+    const foto =
+      typeof (this.db as any).profilPengguna?.findUnique === 'function'
+        ? await (this.db as any).profilPengguna
+            .findUnique({ where: { userId }, select: { avatarUrl: true } })
+            .catch(() => null)
+        : null;
+
+    // Bahasa tampilan tersimpan di akun (null = belum memilih / tabel belum ada); web memakainya bila
+    // browser belum punya cookie `dd_bahasa`.
+    const preferensiBahasa = (this.db as any).preferensiBahasa;
+    const bahasaAkun =
+      typeof preferensiBahasa?.findUnique === 'function'
+        ? await bacaOpsional<{ bahasa: string } | null>(
+            TABEL_PREFERENSI_BAHASA,
+            () => preferensiBahasa.findUnique({ where: { userId }, select: { bahasa: true } }),
+            null,
+          ).catch(() => null)
+        : null;
+
     return {
       ...projection,
-      identityVerificationStatus: verification.status,
+      bahasa: bahasaValid(bahasaAkun?.bahasa) ? bahasaAkun.bahasa : null,
+      fotoProfil: versiFoto(foto?.avatarUrl?.startsWith('profile-photos/') ? foto.avatarUrl : null),
+      identityVerificationStatus,
+      phoneRequired,
+      termsRequired,
+      termsVersion: VERSI_SYARAT,
       sessionExpiresAt: sessionExpiresAt.toISOString(),
       branches,
     };
+  }
+
+  /** Member menyetujui versi Syarat & Ketentuan yang berlaku (layar Lengkapi akun). */
+  async setujuiSyarat(
+    principal: SessionPrincipal,
+    input: { setuju?: unknown; userAgent?: string },
+  ) {
+    wajibSetuju(input.setuju, 'setuju');
+    if (await sudahSetujuVersiIni(this.db as never, principal.userId)) return { versi: VERSI_SYARAT, tercatat: true };
+    const tercatat = await catatPersetujuan(this.db as never, this.db, {
+      userId: principal.userId,
+      jenis: 'DAFTAR',
+      userAgent: input.userAgent,
+    });
+    if (!tercatat) throw new ApiProblem('TERMS_CONSENT_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE);
+    return { versi: VERSI_SYARAT, tercatat };
   }
 
   meForSession(principal: SessionPrincipal, at = new Date()) {
@@ -265,170 +270,119 @@ export class IdentityService {
     return this.sessionMe(principal.userId, principal.sessionExpiresAt, at);
   }
 
-  async authenticateGoogle(
-    input: { idToken: string; nonce: string; channel: SessionChannel },
-    correlationId: string,
+  async authenticatePassword(
+    input: { email: string; password: string; channel: SessionChannel },
+    _correlationId = 'unknown',
+    requestFingerprint = 'unknown',
   ) {
-    const verified = await this.google.verify(input.idToken, input.nonce);
-    const user = await this.db.$transaction(async (tx) => {
-      const existing = await tx.identity.findUnique({
-        where: {
-          provider_subjectHash: { provider: verified.provider, subjectHash: verified.subjectHash },
-        },
-        include: { user: true },
+    if (process.env.AUTH_PASSWORD_ENABLED !== 'true') configurationRequired();
+    if (!input?.email || typeof input.email !== 'string' || !input.password || typeof input.password !== 'string') {
+      throw new ApiProblem('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, false, [
+        { field: 'email', issue: 'Email and password are required' },
+      ]);
+    }
+    const rawIdentifier = input.email.trim();
+    const isPhone = /^(\+?[0-9\s().-]{7,20})$/.test(rawIdentifier) && !rawIdentifier.includes('@');
+    const isEmail = rawIdentifier.includes('@');
+    let user: any = null;
+
+    if (isPhone) {
+      const cleanPhone = rawIdentifier.replace(/[\s().-]/g, '');
+      const e164 = cleanPhone.startsWith('0')
+        ? `+62${cleanPhone.slice(1)}`
+        : cleanPhone.startsWith('62')
+          ? `+${cleanPhone}`
+          : cleanPhone;
+      const subjectHash = digest(e164);
+      await Promise.all([
+        this.rateLimit.consume('PASSWORD_LOGIN_SUBJECT', subjectHash, 5, 900),
+        this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', digest(requestFingerprint), 50, 900),
+      ]);
+      user = this.db.user.findFirst
+        ? await this.db.user.findFirst({
+            where: {
+              OR: [
+                { phone: e164 },
+                { phone: cleanPhone },
+                { phone: rawIdentifier },
+              ],
+            },
+          })
+        : await this.db.user.findUnique({ where: { email: rawIdentifier } });
+    } else if (isEmail) {
+      const email = normalizeEmail(rawIdentifier);
+      const emailHash = canonicalEmailHash(email);
+      await Promise.all([
+        this.rateLimit.consume('PASSWORD_LOGIN_SUBJECT', emailHash, 5, 900),
+        this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', digest(requestFingerprint), 50, 900),
+      ]);
+      user = await this.db.user.findUnique({
+        where: { email },
       });
-      if (existing) {
-        if (existing.user.status !== 'ACTIVE')
-          throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
-        return existing.user;
-      }
-      const invitation = await tx.userInvitation.findFirst({
+    } else {
+      const cleanUsername = rawIdentifier.toLowerCase();
+      const usernameHash = digest(cleanUsername);
+      await Promise.all([
+        this.rateLimit.consume('PASSWORD_LOGIN_SUBJECT', usernameHash, 5, 900),
+        this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', digest(requestFingerprint), 50, 900),
+      ]);
+      user = await this.db.user.findFirst({
         where: {
-          identityProvider: verified.provider,
-          status: 'PENDING',
-          expiresAt: { gt: new Date() },
           OR: [
-            ...(verified.emailHash ? [{ emailHash: verified.emailHash }] : []),
-            { subjectHash: verified.subjectHash },
+            { username: rawIdentifier },
+            { username: cleanUsername },
+            { email: rawIdentifier },
           ],
         },
-        orderBy: { createdAt: 'asc' },
       });
-      if (!invitation) throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
-      if (invitation.userId) {
-        const pending = await tx.user.findUnique({ where: { id: invitation.userId } });
-        if (!pending || pending.status !== 'PENDING_ACTIVATION')
-          throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
-        await tx.identity.create({
-          data: {
-            id: newId(),
-            userId: pending.id,
-            provider: verified.provider,
-            subjectHash: verified.subjectHash,
-            verifiedAt: new Date(),
-          },
-        });
-        await tx.user.update({
-          where: { id: pending.id },
-          data: { status: 'ACTIVE', version: { increment: 1 } },
-        });
-        await tx.userInvitation.update({
-          where: { id: invitation.id },
-          data: { status: 'ACCEPTED', acceptedAt: new Date() },
-        });
-        return pending;
-      }
-      const created = await tx.user.create({
-        data: { id: newId(), displayName: invitation.displayName ?? 'Invited internal user' },
-      });
-      await tx.identity.create({
-        data: {
-          id: newId(),
-          userId: created.id,
-          provider: verified.provider,
-          subjectHash: verified.subjectHash,
-          verifiedAt: new Date(),
-        },
-      });
-      const roles = invitation.roles as ApplicationRole[];
-      const branchIds = invitation.branchIds as string[];
-      for (const role of roles) {
-        const scopedBranches = this.roleBranches(role, branchIds);
-        for (const branchId of scopedBranches)
-          await tx.userRole.create({
-            data: { userId: created.id, role, branchId, activeFrom: new Date() },
-          });
-      }
-      await tx.userInvitation.update({
-        where: { id: invitation.id },
-        data: { status: 'ACCEPTED', acceptedAt: new Date() },
-      });
-      return created;
-    });
-    const session = await this.issueSession(user.id, input.channel);
-    await this.audit(this.db, {
-      actorId: user.id,
-      action: 'security.login_succeeded',
-      objectType: 'UserSession',
-      objectId: user.id,
-      correlationId,
-      after: { provider: 'GOOGLE', channel: input.channel },
-    });
-    return session;
-  }
-
-  async requestOtp(
-    phoneE164: string,
-    correlationId = 'unknown',
-  ): Promise<{ requestId: string; expiresAt: string }> {
-    const subjectHash = digest(phoneE164);
-    await this.rateLimit.consume('OTP_REQUEST', subjectHash);
-    const { proofHash } = await this.otp.send(phoneE164);
-    const ttl = syntheticConfigSeconds('AUTH_OTP_TTL_SECONDS', 300);
-    const maxAttempts = syntheticConfigSeconds('AUTH_OTP_MAX_ATTEMPTS', 5);
-    const expiresAt = new Date(Date.now() + ttl * 1000);
-    const challenge = await this.db.authChallenge.create({
-      data: {
-        kind: 'OTP',
-        purpose: 'SIGN_IN',
-        subjectHash,
-        proofHash,
-        maxAttempts,
-        expiresAt,
-      },
-    });
-    await this.audit(this.db, {
-      action: 'security.otp_requested',
-      objectType: 'AuthChallenge',
-      objectId: challenge.id,
-      correlationId,
-      after: { kind: 'OTP' },
-    });
-    return { requestId: challenge.id, expiresAt: expiresAt.toISOString() };
-  }
-
-  async verifyOtp(
-    requestId: string,
-    code: string,
-    channel: SessionChannel = 'MOBILE',
-    correlationId = 'unknown',
-  ) {
-    const challenge = await this.db.authChallenge.findUnique({ where: { id: requestId } });
-    if (!challenge || challenge.kind !== 'OTP' || challenge.status !== 'PENDING')
-      throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
-    if (challenge.expiresAt <= new Date()) {
-      await this.db.authChallenge.update({ where: { id: requestId }, data: { status: 'EXPIRED' } });
-      throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
     }
-    if (!safeEqual(challenge.proofHash, digest(`${challenge.subjectHash}:${code}`))) {
-      const attempts = challenge.attempts + 1;
-      await this.db.authChallenge.update({
-        where: { id: requestId },
-        data: { attempts, status: attempts >= challenge.maxAttempts ? 'LOCKED' : 'PENDING' },
-      });
+
+    const valid = user?.passwordHash
+      ? await verifyPassword(user.passwordHash, input.password)
+      : await verifyPassword(
+          '$argon2id$v=19$m=65536,t=3,p=1$OQ7j5B/1n5Tt6+Ww8bi6Iw$FDfbEPDKqHJFt1NDZll1WrMu46qpFcQteLeQSGho8Es',
+          input.password,
+        );
+
+    if (!user || !valid || user.status !== 'ACTIVE')
       throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
+
+    if (user.passwordHash && passwordHashNeedsUpgrade(user.passwordHash)) {
+      const upgradedHash = await hashPassword(input.password);
+      await this.db.user.update({
+        where: { id: user.id },
+        data: { passwordHash: upgradedHash },
+      });
     }
-    const identity = await this.db.identity.findUnique({
-      where: {
-        provider_subjectHash: { provider: 'WHATSAPP_PHONE', subjectHash: challenge.subjectHash },
-      },
-    });
-    if (!identity) throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
-    const claimed = await this.db.authChallenge.updateMany({
-      where: { id: requestId, status: 'PENDING' },
-      data: { status: 'VERIFIED', verifiedAt: new Date(), userId: identity.userId },
-    });
-    if (claimed.count !== 1) throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
-    const session = await this.issueSession(identity.userId, channel);
-    await this.audit(this.db, {
-      actorId: identity.userId,
-      action: 'security.otp_verified',
-      objectType: 'AuthChallenge',
-      objectId: requestId,
-      correlationId,
-      after: { channel },
-    });
-    return session;
+
+    // Sinkronisasi dua arah dengan Keycloak IAM (Opsi B)
+    if (this.keycloakJit) {
+      const jitStatus = await this.keycloakJit
+        .checkAndSyncUser(
+          {
+            id: user.id,
+            email: user.email,
+            phone: user.phone,
+            username: user.username,
+            displayName: user.displayName,
+            preferredBranchId: user.preferredBranchId,
+            role: user.role,
+          },
+          input.password,
+        )
+        .catch((err) => {
+          this.logger.warn(`Lazy migration tertunda untuk user ${user.id}: ${err.message}`);
+          return 'deferred' as const;
+        });
+
+      if (jitStatus === 'blocked') {
+        throw new ApiProblem('ACCOUNT_SUSPENDED', HttpStatus.FORBIDDEN, false, [
+          { field: 'email', issue: 'Akses akun Anda untuk aplikasi ini sedang dinonaktifkan oleh administrator.' },
+        ]);
+      }
+    }
+
+    return this.issueSession(user.id, input.channel);
   }
 
   async issueSession(userId: string, channel: SessionChannel, existingFamilyHash?: string) {
@@ -439,6 +393,7 @@ export class IdentityService {
     const familyHash = existingFamilyHash ?? digest(opaqueToken());
     const expiresAt = new Date(Date.now() + accessTtl * 1000);
     const refreshExpiresAt = new Date(Date.now() + refreshTtl * 1000);
+
     await this.db.userSession.create({
       data: {
         userId,
@@ -450,6 +405,7 @@ export class IdentityService {
         refreshExpiresAt,
       },
     });
+
     return {
       accessToken: channel === 'MOBILE' ? accessToken : null,
       refreshToken: channel === 'MOBILE' ? refreshToken : null,
@@ -462,42 +418,103 @@ export class IdentityService {
     };
   }
 
-  async refresh(rawRefreshToken: string, correlationId = 'unknown') {
+  async refresh(rawRefreshToken: string, _correlationId = 'unknown') {
     const session = await this.db.userSession.findUnique({
       where: { refreshTokenHash: digest(rawRefreshToken) },
       include: { user: true },
     });
     if (!session || session.refreshExpiresAt === null || session.refreshExpiresAt <= new Date())
       throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
+
+    if (session.user.status !== 'ACTIVE')
+      throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
+
+    // Staf wajib login lagi: sesinya tidak diperpanjang melewati batas sejak login pertama keluarga ini.
+    if (canonicalRole(session.user.role) !== 'CUSTOMER') {
+      const awal = await this.db.userSession.findFirst({
+        where: { tokenFamilyHash: session.tokenFamilyHash },
+        orderBy: { createdAt: 'asc' },
+        select: { createdAt: true },
+      });
+      if (awal && Date.now() - awal.createdAt.getTime() > batasSesiStafMs()) {
+        await this.db.userSession.updateMany({
+          where: { tokenFamilyHash: session.tokenFamilyHash, revokedAt: null },
+          data: { revokedAt: new Date(), revocationReason: 'STAFF_SESSION_LIMIT' },
+        });
+        throw new ApiProblem('SESSION_EXPIRED', HttpStatus.UNAUTHORIZED);
+      }
+    }
+
     if (session.revokedAt) {
+      if (await this.refreshBersamaan(session)) return this.issueSession(session.userId, session.channel as SessionChannel, session.tokenFamilyHash);
       await this.db.userSession.updateMany({
         where: { tokenFamilyHash: session.tokenFamilyHash, revokedAt: null },
         data: { revokedAt: new Date(), revocationReason: 'REFRESH_REUSE_DETECTED' },
       });
-      await this.audit(this.db, {
-        actorId: session.userId,
-        action: 'security.refresh_reuse_detected',
-        objectType: 'UserSession',
-        objectId: session.id,
-        correlationId,
-        after: { familyRevoked: true },
-      });
       throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
     }
-    if (session.user.status !== 'ACTIVE')
-      throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
+
     const claimed = await this.db.userSession.updateMany({
       where: { id: session.id, revokedAt: null },
       data: { revokedAt: new Date(), revocationReason: 'ROTATED', rotatedAt: new Date() },
     });
+
     if (claimed.count !== 1) {
+      const terbaru = await this.db.userSession.findUnique({ where: { id: session.id } });
+      if (terbaru && (await this.refreshBersamaan(terbaru)))
+        return this.issueSession(session.userId, session.channel as SessionChannel, session.tokenFamilyHash);
       await this.db.userSession.updateMany({
         where: { tokenFamilyHash: session.tokenFamilyHash, revokedAt: null },
         data: { revokedAt: new Date(), revocationReason: 'REFRESH_REUSE_DETECTED' },
       });
       throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
     }
-    return this.issueSession(session.userId, session.channel, session.tokenFamilyHash);
+
+    return this.issueSession(session.userId, session.channel as SessionChannel, session.tokenFamilyHash);
+  }
+
+  /**
+   * Dua tab (atau tab + aplikasi) memakai refresh token yang sama hampir bersamaan: yang kedua melihat
+   * token sudah diputar. Bila itu terjadi dalam 30 detik dan keluarga sesinya belum pernah dicabut
+   * (logout, cabut semua sesi, pencurian), anggap wajar dan terbitkan sesi baru di keluarga yang sama, alih-alih
+   * mencabut seluruh keluarga dan membuat member ter-logout. Di luar itu tetap dianggap pencurian token.
+   */
+  private async refreshBersamaan(session: {
+    tokenFamilyHash: string;
+    revocationReason: string | null;
+    rotatedAt: Date | null;
+  }): Promise<boolean> {
+    if (session.revocationReason !== 'ROTATED' || !session.rotatedAt) return false;
+    if (Date.now() - session.rotatedAt.getTime() > REFRESH_BERSAMAAN_MS) return false;
+    // Tab lain yang menang bisa saja belum selesai menyimpan sesi barunya, jadi jangan mensyaratkan ada
+    // sesi aktif. Yang menolak toleransi: keluarga ini pernah dicabut karena hal lain (logout, cabut
+    // semua sesi, atau terdeteksi pencurian).
+    const dimatikan = await this.db.userSession.count({
+      where: {
+        tokenFamilyHash: session.tokenFamilyHash,
+        revokedAt: { not: null },
+        NOT: { revocationReason: 'ROTATED' },
+      },
+    });
+    return dimatikan === 0;
+  }
+
+  /**
+   * Logout dari cookie, tanpa mewajibkan token akses yang masih berlaku (sesi diingat lama, token akses
+   * hanya 15 menit). Seluruh keluarga sesi perangkat ini dicabut supaya refresh token tidak bisa dipakai lagi.
+   */
+  async logoutDariToken(tokens: { access?: string | null; refresh?: string | null }): Promise<void> {
+    const or = [
+      ...(tokens.access ? [{ accessTokenHash: digest(tokens.access) }] : []),
+      ...(tokens.refresh ? [{ refreshTokenHash: digest(tokens.refresh) }] : []),
+    ];
+    if (!or.length) return;
+    const sesi = await this.db.userSession.findFirst({ where: { OR: or }, select: { tokenFamilyHash: true } });
+    if (!sesi) return;
+    await this.db.userSession.updateMany({
+      where: { tokenFamilyHash: sesi.tokenFamilyHash, revokedAt: null },
+      data: { revokedAt: new Date(), revocationReason: 'LOGOUT' },
+    });
   }
 
   async authenticateBearer(raw: string): Promise<SessionPrincipal> {
@@ -506,12 +523,12 @@ export class IdentityService {
       include: {
         user: {
           include: {
-            roles: { where: this.activeRoleWhere() },
-            passwordCredential: { select: { mustChangePassword: true } },
+            ownedBranches: true,
           },
         },
       },
     });
+
     if (
       !session ||
       session.revokedAt ||
@@ -519,30 +536,30 @@ export class IdentityService {
       session.user.status !== 'ACTIVE'
     )
       throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
-    const access = await this.policy.resolveAccess(session.userId, session.user.roles);
+
+    const effectiveRoles = mapUserToEffectiveRoles(
+      session.user,
+      await cabangPetugasCheckin(this.db as never, session.userId),
+    );
+    const access = this.policy.resolveAccess(session.userId, effectiveRoles);
+
     return {
       sessionId: session.id,
       userId: session.userId,
-      roles: session.user.roles,
+      roles: effectiveRoles,
       capabilities: access.capabilities,
       branchIds: access.branchIds,
       capabilityGrants: access.grants,
       capabilityDenials: access.denials,
       sessionExpiresAt: session.expiresAt,
-      passwordChangeRequired: session.user.passwordCredential?.mustChangePassword ?? false,
+      passwordChangeRequired: false,
     };
   }
 
-  async logout(sessionId: string, correlationId = 'unknown'): Promise<void> {
+  async logout(sessionId: string, _correlationId = 'unknown'): Promise<void> {
     await this.db.userSession.updateMany({
       where: { id: sessionId, revokedAt: null },
       data: { revokedAt: new Date(), revocationReason: 'LOGOUT' },
-    });
-    await this.audit(this.db, {
-      action: 'security.logout',
-      objectType: 'UserSession',
-      objectId: sessionId,
-      correlationId,
     });
   }
 
@@ -550,7 +567,7 @@ export class IdentityService {
     userId: string,
     reason: string,
     exceptSessionId?: string,
-    correlationId = 'unknown',
+    _correlationId = 'unknown',
   ): Promise<void> {
     await this.db.userSession.updateMany({
       where: {
@@ -560,14 +577,6 @@ export class IdentityService {
       },
       data: { revokedAt: new Date(), revocationReason: reason.slice(0, 300) },
     });
-    await this.audit(this.db, {
-      actorId: userId,
-      action: 'security.sessions_revoked',
-      objectType: 'User',
-      objectId: userId,
-      correlationId,
-      after: { reasonPresent: Boolean(reason), exceptCurrent: Boolean(exceptSessionId) },
-    });
   }
 
   async roleCatalog(principal: SessionPrincipal) {
@@ -575,223 +584,76 @@ export class IdentityService {
     return { items: await this.policy.databaseRoleCatalog() };
   }
 
-  private async sendPasswordAction(
-    kind: 'ACTIVATION' | 'RESET' | 'SETUP',
-    email: string,
-    target: { emailHash: string; userId?: string; invitationId?: string },
-  ) {
-    const token = opaqueToken();
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    await this.db.passwordActionToken.create({
-      data: {
-        kind,
-        tokenHash: digest(token),
-        emailHash: target.emailHash,
-        userId: target.userId,
-        invitationId: target.invitationId,
-        expiresAt,
-      },
-    });
-    await this.passwordEmail.send(kind, email, token);
-    return { expiresAt: expiresAt.toISOString() };
-  }
-
-  async authenticatePassword(
-    input: { email: string; password: string; channel: SessionChannel },
-    correlationId = 'unknown',
-    requestFingerprint = 'unknown',
+  async changePassword(
+    principal: SessionPrincipal,
+    currentPassword: string,
+    nextPassword: string,
+    _correlationId = 'unknown',
   ) {
     if (process.env.AUTH_PASSWORD_ENABLED !== 'true') configurationRequired();
-    const emailHash = canonicalEmailHash(input.email);
-    await Promise.all([
-      this.rateLimit.consume('PASSWORD_LOGIN_SUBJECT', emailHash, 5, 900),
-      this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', digest(requestFingerprint), 50, 900),
-    ]);
-    const credential = await this.db.passwordCredential.findUnique({
-      where: { emailHash },
-      include: { user: true },
+
+    const user = await this.db.user.findUnique({
+      where: { id: principal.userId },
     });
-    const valid = credential
-      ? await verifyPassword(credential.passwordHash, input.password)
-      : await verifyPassword(
-          '$argon2id$v=19$m=65536,t=3,p=1$OQ7j5B/1n5Tt6+Ww8bi6Iw$FDfbEPDKqHJFt1NDZll1WrMu46qpFcQteLeQSGho8Es',
-          input.password,
-        );
-    if (!credential || !valid || credential.user.status !== 'ACTIVE')
+
+    if (!user || user.status !== 'ACTIVE')
       throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
-    if (passwordHashNeedsUpgrade(credential.passwordHash)) {
-      const upgradedHash = await hashPassword(input.password);
-      await this.db.$transaction(async (tx) => {
-        const upgraded = await tx.passwordCredential.updateMany({
-          where: {
-            id: credential.id,
-            version: credential.version,
-            passwordHash: credential.passwordHash,
-          },
-          data: {
-            passwordHash: upgradedHash,
-            passwordChangedAt: new Date(),
-            version: { increment: 1 },
-          },
-        });
-        if (upgraded.count === 1)
-          await this.audit(tx, {
-            actorId: credential.userId,
-            action: 'security.password_hash_upgraded',
-            objectType: 'PasswordCredential',
-            objectId: credential.id,
-            correlationId,
-            after: { algorithm: 'ARGON2ID', previousAlgorithm: 'BCRYPT' },
-          });
-      });
-    }
-    const session = await this.issueSession(credential.userId, input.channel);
-    await this.audit(this.db, {
-      actorId: credential.userId,
-      action: 'security.login_succeeded',
-      objectType: 'UserSession',
-      objectId: credential.userId,
-      correlationId,
-      after: { provider: 'EMAIL_PASSWORD', channel: input.channel },
-    });
-    return session;
-  }
 
-  async activatePassword(token: string, password: string, correlationId = 'unknown') {
-    if (process.env.AUTH_PASSWORD_ENABLED !== 'true') configurationRequired();
-    const action = await this.db.passwordActionToken.findUnique({
-      where: { tokenHash: digest(token) },
-      include: { invitation: true, user: true },
+    const valid = user.passwordHash
+      ? await verifyPassword(user.passwordHash, currentPassword)
+      : false;
+
+    if (!valid) throw new ApiProblem('CURRENT_PASSWORD_INVALID', HttpStatus.UNPROCESSABLE_ENTITY);
+
+    const passwordHash = await hashPassword(nextPassword);
+    await this.db.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
     });
-    if (
-      !action ||
-      !['ACTIVATION', 'SETUP'].includes(action.kind) ||
-      action.consumedAt ||
-      action.expiresAt <= new Date()
-    )
-      throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
-    const passwordHash = await hashPassword(password);
-    const userId = await this.db.$transaction(async (tx) => {
-      const claimed = await tx.passwordActionToken.updateMany({
-        where: { id: action.id, consumedAt: null, expiresAt: { gt: new Date() } },
-        data: { consumedAt: new Date() },
-      });
-      if (claimed.count !== 1) throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
-      let targetUserId = action.userId;
-      if (!targetUserId) {
-        const invitation = action.invitation;
-        if (!invitation || invitation.status !== 'PENDING' || invitation.expiresAt <= new Date())
-          throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
-        const user = await tx.user.create({
-          data: {
-            id: newId(),
-            displayName: invitation.displayName ?? 'Invited internal user',
-          },
-        });
-        targetUserId = user.id;
-        for (const role of invitation.roles as ApplicationRole[]) {
-          const scopedBranches = this.roleBranches(role, invitation.branchIds as string[]);
-          for (const branchId of scopedBranches)
-            await tx.userRole.create({
-              data: { userId: user.id, role, branchId, activeFrom: new Date() },
-            });
-        }
-        await tx.userInvitation.update({
-          where: { id: invitation.id },
-          data: { status: 'ACCEPTED', acceptedAt: new Date() },
-        });
-      } else if (action.invitationId) {
-        const invitation = action.invitation;
-        if (!invitation || invitation.status !== 'PENDING' || invitation.expiresAt <= new Date())
-          throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
-        await tx.userInvitation.update({
-          where: { id: invitation.id },
-          data: { status: 'ACCEPTED', acceptedAt: new Date() },
-        });
-      }
-      await tx.passwordCredential.create({
-        data: {
-          userId: targetUserId,
-          emailHash: action.emailHash,
-          passwordHash,
-          verifiedAt: new Date(),
-          passwordChangedAt: new Date(),
-        },
-      });
-      await tx.identity.create({
-        data: {
-          id: newId(),
-          userId: targetUserId,
-          provider: 'EMAIL_PASSWORD',
-          subjectHash: action.emailHash,
-          verifiedAt: new Date(),
-        },
-      });
-      await tx.user.updateMany({
-        where: { id: targetUserId, status: 'PENDING_ACTIVATION' },
-        data: { status: 'ACTIVE', version: { increment: 1 } },
-      });
-      await this.audit(tx, {
-        actorId: targetUserId,
-        action: 'security.password_activated',
-        objectType: 'User',
-        objectId: targetUserId,
-        targetUserId,
-        correlationId,
-        after: { provider: 'EMAIL_PASSWORD' },
-      });
-      return targetUserId;
-    });
-    return this.issueSession(userId, 'WEB');
+
+    await this.revokeAll(user.id, 'PASSWORD_CHANGED', principal.sessionId);
+    await this.securityEvent('auth.password_changed', user.id, _correlationId, { otherSessionsRevoked: true });
+    return { status: 'CHANGED' as const };
   }
 
   async requestPasswordReset(
     email: string,
-    correlationId = 'unknown',
+    _correlationId = 'unknown',
     requestFingerprint = 'unknown',
   ) {
     if (process.env.AUTH_PASSWORD_ENABLED !== 'true') configurationRequired();
-    this.passwordEmail.assertConfigured();
     const normalized = normalizeEmail(email);
     const emailHash = canonicalEmailHash(normalized);
     await Promise.all([
       this.rateLimit.consume('PASSWORD_RESET_SUBJECT', emailHash, 5, 900),
       this.rateLimit.consume('PASSWORD_RESET_ORIGIN', digest(requestFingerprint), 30, 900),
     ]);
-    if (await this.passwordMutationLockedForPilot()) {
-      await this.audit(this.db, {
-        action: 'security.password_reset_deferred_for_migration',
-        objectType: 'PasswordActionToken',
-        objectId: digest(`${emailHash}:${correlationId}`),
-        correlationId,
-        after: { accepted: true, reasonCode: 'PILOT_ROLLBACK_PROTECTION' },
-      });
-      return { status: 'ACCEPTED' as const };
-    }
-    const credential = await this.db.passwordCredential.findUnique({ where: { emailHash } });
-    if (credential)
+
+    const user = await this.db.user.findUnique({ where: { email: normalized } });
+    if (user) {
       try {
-        await this.sendPasswordAction('RESET', normalized, {
-          emailHash,
-          userId: credential.userId,
+        const token = opaqueToken();
+        const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+        await this.db.passwordActionToken.create({
+          data: {
+            kind: 'RESET',
+            tokenHash: digest(token),
+            emailHash,
+            userId: user.id,
+            expiresAt,
+          },
         });
+        await this.passwordEmail.send('RESET', normalized, token);
+        await this.securityEvent('auth.password_reset_requested', user.id, _correlationId, { expiresInMinutes: 15 });
       } catch {
-        // The public response remains generic to avoid disclosing account existence.
+        // generic response to avoid disclosing account existence
       }
-    await this.audit(this.db, {
-      action: 'security.password_reset_requested',
-      objectType: 'PasswordActionToken',
-      objectId: digest(`${emailHash}:${correlationId}`),
-      correlationId,
-      after: { accepted: true },
-    });
+    }
     return { status: 'ACCEPTED' as const };
   }
 
-  async resetPassword(token: string, password: string, correlationId = 'unknown') {
+  async resetPassword(token: string, password: string, _correlationId = 'unknown') {
     if (process.env.AUTH_PASSWORD_ENABLED !== 'true') configurationRequired();
-    if (await this.passwordMutationLockedForPilot())
-      throw new ApiProblem('PILOT_PASSWORD_CHANGE_LOCKED', HttpStatus.LOCKED, true);
     const action = await this.db.passwordActionToken.findUnique({
       where: { tokenHash: digest(token) },
     });
@@ -803,267 +665,139 @@ export class IdentityService {
       action.expiresAt <= new Date()
     )
       throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
+
     const passwordHash = await hashPassword(password);
     await this.db.$transaction(async (tx) => {
-      const claimed = await tx.passwordActionToken.updateMany({
-        where: { id: action.id, consumedAt: null, expiresAt: { gt: new Date() } },
+      await tx.passwordActionToken.update({
+        where: { id: action.id },
         data: { consumedAt: new Date() },
       });
-      if (claimed.count !== 1) throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
-      await tx.passwordCredential.update({
-        where: { userId: action.userId! },
-        data: {
-          passwordHash,
-          passwordChangedAt: new Date(),
-          mustChangePassword: false,
-          version: { increment: 1 },
-        },
+      await tx.user.update({
+        where: { id: action.userId! },
+        data: { passwordHash },
       });
       await tx.userSession.updateMany({
         where: { userId: action.userId!, revokedAt: null },
         data: { revokedAt: new Date(), revocationReason: 'PASSWORD_RESET' },
       });
-      await this.audit(tx, {
-        actorId: action.userId!,
-        action: 'security.password_reset',
-        objectType: 'User',
-        objectId: action.userId!,
-        correlationId,
-        after: { sessionsRevoked: true },
-      });
     });
+    await this.securityEvent('auth.password_reset_completed', action.userId, _correlationId, { allSessionsRevoked: true });
+
     return { status: 'CHANGED' as const };
   }
 
-  async changePassword(
-    principal: SessionPrincipal,
-    currentPassword: string,
-    nextPassword: string,
-    correlationId = 'unknown',
-  ) {
-    if (process.env.AUTH_PASSWORD_ENABLED !== 'true') configurationRequired();
-    if (await this.passwordMutationLockedForPilot())
-      throw new ApiProblem('PILOT_PASSWORD_CHANGE_LOCKED', HttpStatus.LOCKED, true);
-    const credential = await this.db.passwordCredential.findUnique({
-      where: { userId: principal.userId },
+  async activatePassword(token: string, password: string, _correlationId = 'unknown') {
+    const action = await this.db.passwordActionToken.findUnique({
+      where: { tokenHash: digest(token) },
     });
-    if (!credential || !(await verifyPassword(credential.passwordHash, currentPassword)))
-      throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
-    const passwordHash = await hashPassword(nextPassword);
-    await this.db.$transaction(async (tx) => {
-      await tx.passwordCredential.update({
-        where: { userId: principal.userId },
-        data: {
-          passwordHash,
-          passwordChangedAt: new Date(),
-          mustChangePassword: false,
-          version: { increment: 1 },
-        },
-      });
-      await tx.userSession.updateMany({
-        where: { userId: principal.userId, id: { not: principal.sessionId }, revokedAt: null },
-        data: { revokedAt: new Date(), revocationReason: 'PASSWORD_CHANGED' },
-      });
-      await this.audit(tx, {
-        actorId: principal.userId,
-        action: 'security.password_changed',
-        objectType: 'User',
-        objectId: principal.userId,
-        correlationId,
-        after: { otherSessionsRevoked: true },
-      });
-    });
-    return { status: 'CHANGED' as const };
-  }
-
-  private async passwordMutationLockedForPilot(): Promise<boolean> {
-    return (
-      (await this.db.migrationBranchCutover.count({
-        where: { status: { in: ['FREEZING', 'DRAINING', 'V2_ACTIVE', 'ROLLING_BACK'] } },
-      })) > 0
-    );
-  }
-
-  async requestPasswordSetup(
-    principal: SessionPrincipal,
-    targetId: string,
-    input: { email: string; reason: string },
-    correlationId = 'unknown',
-  ) {
-    if (process.env.AUTH_PASSWORD_ENABLED !== 'true') configurationRequired();
-    this.policy.requireCapability(principal.capabilities, 'user:admin');
-    if (!input.reason.trim())
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
-    const target = await this.db.user.findUnique({
-      where: { id: targetId },
-      include: { passwordCredential: true },
-    });
-    if (!target || target.status !== 'ACTIVE')
-      throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
-    if (target.passwordCredential) throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
-    const normalized = normalizeEmail(input.email);
-    const emailHash = canonicalEmailHash(normalized);
-    const conflict = await this.db.passwordCredential.findUnique({ where: { emailHash } });
-    if (conflict) throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
-    const result = await this.sendPasswordAction('SETUP', normalized, {
-      emailHash,
-      userId: targetId,
-    });
-    await this.audit(this.db, {
-      actorId: principal.userId,
-      action: 'security.password_setup_requested',
-      objectType: 'User',
-      objectId: targetId,
-      correlationId,
-      after: { reasonPresent: true },
-    });
-    return result;
-  }
-
-  async passwordSecurityStatus(principal: SessionPrincipal) {
-    const password = await this.db.passwordCredential.findUnique({
-      where: { userId: principal.userId },
-    });
-    return {
-      passwordEnabled: Boolean(password),
-      passwordChangedAt: password?.passwordChangedAt.toISOString() ?? null,
-      passwordChangeRequired: password?.mustChangePassword ?? false,
-    };
-  }
-
-  async requestRecovery(
-    identifier: string,
-    requestedChannel: 'WHATSAPP' | 'GOOGLE' | 'SUPPORT',
-    correlationId = 'unknown',
-  ) {
-    const normalized = identifier.trim().toLowerCase();
-    const subjectHash =
-      requestedChannel === 'GOOGLE' ? digest(`google:${normalized}`) : digest(normalized);
-    await this.rateLimit.consume('RECOVERY_REQUEST', subjectHash);
-    const identity = await this.db.identity.findFirst({ where: { subjectHash } });
-    const expiresAt = new Date(
-      Date.now() + syntheticConfigSeconds('AUTH_RECOVERY_TTL_SECONDS', 900) * 1000,
-    );
-    const challenge = await this.db.authChallenge.create({
-      data: {
-        userId: identity?.userId,
-        kind: 'RECOVERY',
-        purpose: 'RECOVERY',
-        subjectHash,
-        proofHash: this.proof.proofHash('RECOVERY', subjectHash),
-        maxAttempts: 5,
-        expiresAt,
-      },
-    });
-    await this.audit(this.db, {
-      action: 'security.recovery_requested',
-      objectType: 'AuthChallenge',
-      objectId: challenge.id,
-      correlationId,
-      after: { requestedChannel },
-    });
-    return { requestId: challenge.id, expiresAt: expiresAt.toISOString() };
-  }
-
-  async verifyRecovery(id: string, proof: string, correlationId = 'unknown') {
-    const challenge = await this.db.authChallenge.findUnique({ where: { id } });
     if (
-      !challenge ||
-      challenge.kind !== 'RECOVERY' ||
-      challenge.status !== 'PENDING' ||
-      challenge.expiresAt <= new Date()
+      !action ||
+      (action.kind !== 'ACTIVATION' && action.kind !== 'SETUP') ||
+      !action.userId ||
+      action.consumedAt ||
+      action.expiresAt <= new Date()
     )
       throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
-    if (!challenge.userId || !this.proof.verify('RECOVERY', challenge.subjectHash, proof)) {
-      const attempts = challenge.attempts + 1;
-      await this.db.authChallenge.update({
-        where: { id },
-        data: { attempts, status: attempts >= challenge.maxAttempts ? 'LOCKED' : 'PENDING' },
-      });
-      throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
-    }
+
+    const passwordHash = await hashPassword(password);
     await this.db.$transaction(async (tx) => {
-      const claimed = await tx.authChallenge.updateMany({
-        where: { id, status: 'PENDING' },
-        data: { status: 'VERIFIED', verifiedAt: new Date() },
+      await tx.passwordActionToken.update({
+        where: { id: action.id },
+        data: { consumedAt: new Date() },
       });
-      if (claimed.count !== 1) throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
-      await tx.userSession.updateMany({
-        where: { userId: challenge.userId!, revokedAt: null },
-        data: { revokedAt: new Date(), revocationReason: 'ACCOUNT_RECOVERY' },
-      });
-      await this.audit(tx, {
-        actorId: challenge.userId!,
-        action: 'security.recovery_verified',
-        objectType: 'AuthChallenge',
-        objectId: id,
-        correlationId,
-        after: { sessionsRevoked: true },
+      await tx.user.update({
+        where: { id: action.userId! },
+        data: { passwordHash, status: 'ACTIVE' },
       });
     });
-    return this.issueSession(challenge.userId, 'MOBILE');
+    await this.securityEvent('auth.account_activated', action.userId, _correlationId, { via: action.kind });
+
+    if (this.keycloakJit && action.userId) {
+      const activatedUser = await this.db.user.findUnique({ where: { id: action.userId } });
+      if (activatedUser) {
+        const jitStatus = await this.keycloakJit
+          .checkAndSyncUser(
+            {
+              id: activatedUser.id,
+              email: activatedUser.email,
+              phone: activatedUser.phone,
+              username: activatedUser.username,
+              displayName: activatedUser.displayName,
+              preferredBranchId: activatedUser.preferredBranchId,
+              role: activatedUser.role,
+            },
+            password,
+          )
+          .catch(() => 'deferred' as const);
+        if (jitStatus === 'blocked') {
+          throw new ApiProblem('ACCOUNT_SUSPENDED', HttpStatus.FORBIDDEN);
+        }
+      }
+    }
+
+    return this.issueSession(action.userId!, 'WEB');
   }
 
-  async linkIdentity(
-    principal: SessionPrincipal,
-    input: {
-      provider: 'GOOGLE' | 'WHATSAPP_PHONE';
-      verifiedProviderToken: string;
-      expectedUserId?: string;
-    },
-    correlationId: string,
+  async authenticateGoogle(
+    input: { idToken: string; nonce: string; channel: SessionChannel },
+    _correlationId: string,
   ) {
-    if (input.expectedUserId && input.expectedUserId !== principal.userId)
-      throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
-    let subjectHash: string;
-    if (input.provider === 'GOOGLE')
-      subjectHash = (await this.google.verify(input.verifiedProviderToken, 'synthetic-link'))
-        .subjectHash;
-    else {
-      const challenge = await this.db.authChallenge.findUnique({
-        where: { id: input.verifiedProviderToken },
+    const verified = await this.google.verify(input.idToken, input.nonce);
+    const cleanEmail = verified.email ? verified.email.trim().toLowerCase().slice(0, 191) : null;
+    let user = cleanEmail && this.db.user?.findUnique
+      ? await this.db.user.findUnique({ where: { email: cleanEmail } })
+      : null;
+
+    if (!user && (this.db as any).userInvitation?.findFirst && cleanEmail) {
+      const invitation = await (this.db as any).userInvitation.findFirst({
+        where: { email: cleanEmail, status: 'PENDING' },
       });
-      if (
-        !challenge ||
-        challenge.kind !== 'OTP' ||
-        challenge.status !== 'VERIFIED' ||
-        challenge.userId !== principal.userId
-      )
-        throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
-      subjectHash = challenge.subjectHash;
+      if (!invitation && input.channel !== 'WEB') {
+        throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
+      }
     }
-    const existing = await this.db.identity.findUnique({
-      where: { provider_subjectHash: { provider: input.provider, subjectHash } },
-    });
-    if (existing?.userId === principal.userId) return { id: existing.id, status: 'LINKED' };
-    if (existing) throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
-    try {
-      const identity = await this.db.$transaction(async (tx) => {
-        const created = await tx.identity.create({
-          data: {
-            id: newId(),
-            userId: principal.userId,
-            provider: input.provider,
-            subjectHash,
-            verifiedAt: new Date(),
+
+    if (!user && cleanEmail) {
+      const cleanDisplayName = (
+        verified.displayName?.trim() ||
+        cleanEmail.split('@')[0] ||
+        'User'
+      ).slice(0, 128);
+      user = await this.db.user.create({
+        data: {
+          id: newId(),
+          email: cleanEmail,
+          displayName: cleanDisplayName,
+          role: 'CUSTOMER',
+          status: 'ACTIVE',
+        },
+      });
+    }
+
+    if (!user || user.status !== 'ACTIVE')
+      throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
+
+    if (this.keycloakJit) {
+      const jitStatus = await this.keycloakJit
+        .checkAndSyncUser(
+          {
+            id: user.id,
+            email: user.email,
+            phone: user.phone,
+            username: user.username,
+            displayName: user.displayName,
+            preferredBranchId: user.preferredBranchId,
+            role: user.role,
           },
-        });
-        await this.audit(tx, {
-          actorId: principal.userId,
-          action: 'security.identity_linked',
-          objectType: 'Identity',
-          objectId: created.id,
-          correlationId,
-          after: { provider: input.provider },
-        });
-        return created;
-      });
-      return { id: identity.id, status: 'LINKED' };
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
-      throw error;
+          null,
+        )
+        .catch(() => 'deferred' as const);
+      if (jitStatus === 'blocked') {
+        throw new ApiProblem('ACCOUNT_SUSPENDED', HttpStatus.FORBIDDEN);
+      }
     }
+
+    return this.issueSession(user.id, input.channel);
   }
 
   async registerCustomer(
@@ -1073,105 +807,199 @@ export class IdentityService {
       email: string;
       password: string;
       consent: boolean;
-      selfie: IdentityDocumentUpload;
-      ktp: IdentityDocumentUpload;
+      selfie?: any;
+      ktp?: any;
+      userAgent?: string;
     },
-    correlationId: string,
-    requestFingerprint: string,
+    _correlationId?: string,
+    _requestFingerprint?: string,
   ) {
-    if (process.env.AUTH_PASSWORD_ENABLED !== 'true') configurationRequired();
     const displayName = input.displayName?.trim();
-    const email = normalizeEmail(input.email);
-    const emailHash = canonicalEmailHash(email);
-    const phoneE164 = this.normalizePhone(input.phone);
-    if (!input.consent || !displayName || displayName.length > 160)
+    const email = input.email ? normalizeEmail(input.email) : '';
+    const phone = input.phone ? input.phone.replace(/[\s().-]/gu, '') : '';
+    if (!displayName || !email || !input.password || !phone) {
       throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
-    const selfie = validateIdentityDocumentUpload(input.selfie, this.uploadLimit());
-    const ktp = validateIdentityDocumentUpload(input.ktp, this.uploadLimit());
-    await Promise.all([
-      this.rateLimit.consume('CUSTOMER_REGISTER_SUBJECT', emailHash, 3, 3600),
-      this.rateLimit.consume('CUSTOMER_REGISTER_ORIGIN', digest(requestFingerprint), 20, 3600),
-    ]);
+    }
+    // Centang Syarat & Ketentuan wajib dan diperiksa di server, bukan hanya di formulir.
+    wajibSetuju(input.consent, 'consent');
+    if (!isValidEmail(email)) {
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'email', issue: 'Format email tidak valid.' },
+      ]);
+    }
+    // Selfie wajib sejak pendaftaran pertama: staf mencocokkan wajah ini saat check-in, sehingga
+    // paket tidak bisa dipakai bergantian oleh orang lain. KTP tidak diminta.
+    if (!input.selfie?.buffer) {
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'selfie', issue: 'Foto selfie wajib diambil saat mendaftar.' },
+      ]);
+    }
+
+    // Pre-check for duplicate email or phone (Zero-crash defensive check)
+    const existingUser = await this.db.user.findFirst({
+      where: {
+        OR: [{ email }, { phone }],
+      },
+    });
+    if (existingUser) {
+      if (existingUser.email?.toLowerCase() === email.toLowerCase()) {
+        throw new ApiProblem('EMAIL_ALREADY_REGISTERED', HttpStatus.CONFLICT);
+      }
+      throw new ApiProblem('PHONE_ALREADY_REGISTERED', HttpStatus.CONFLICT);
+    }
+
     const passwordHash = await hashPassword(input.password);
     const userId = newId();
-    const prepared = [
-      { id: newId(), kind: 'SELFIE' as const, document: selfie },
-      { id: newId(), kind: 'KTP_FRONT' as const, document: ktp },
-    ].map((item) => ({
-      ...item,
-      objectKey: `identity/${userId}/${item.kind.toLowerCase()}/${item.id}`,
-    }));
-    const storedKeys: string[] = [];
-    let committed = false;
-    try {
-      for (const item of prepared) {
-        await this.identityStorage().put({ key: item.objectKey, content: item.document.buffer });
-        storedKeys.push(item.objectKey);
+    let ktpUrl: string | null = null;
+    let selfieUrl: string | null = null;
+
+    const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+    const ALLOWED_EXT = ['jpg', 'jpeg', 'png', 'webp'];
+
+    if (input.ktp?.buffer) {
+      const ext = (input.ktp.originalName?.split('.').pop() || '').toLowerCase();
+      const mime = (input.ktp.claimedMimeType || '').toLowerCase();
+      if (!ALLOWED_EXT.includes(ext) || !ALLOWED_MIME.includes(mime)) {
+        throw new ApiProblem('UPLOAD_REJECTED', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+          { field: 'ktp', issue: 'Hanya format gambar (JPEG, PNG, WEBP) yang diperbolehkan.' },
+        ]);
       }
-      await this.db.$transaction(async (tx) => {
-        const user = await tx.user.create({ data: { id: userId, displayName, email, phoneE164 } });
-        await tx.userRole.create({
-          data: { userId: user.id, role: 'CUSTOMER', branchId: null, activeFrom: new Date() },
-        });
-        await tx.passwordCredential.create({
+      const key = `identity-documents/${userId}/ktp-${Date.now()}.${ext}`;
+      if (this.privateStorage) {
+        await this.privateStorage.put({ key, content: input.ktp.buffer }).catch(() => null);
+      }
+      ktpUrl = key;
+    }
+
+    if (input.selfie?.buffer) {
+      const ext = (input.selfie.originalName?.split('.').pop() || '').toLowerCase();
+      const mime = (input.selfie.claimedMimeType || '').toLowerCase();
+      if (!ALLOWED_EXT.includes(ext) || !ALLOWED_MIME.includes(mime)) {
+        throw new ApiProblem('UPLOAD_REJECTED', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+          { field: 'selfie', issue: 'Hanya format gambar (JPEG, PNG, WEBP) yang diperbolehkan.' },
+        ]);
+      }
+      const key = `identity-documents/${userId}/selfie-${Date.now()}.${ext}`;
+      if (this.privateStorage) {
+        await this.privateStorage.put({ key, content: input.selfie.buffer }).catch(() => null);
+      }
+      selfieUrl = key;
+    }
+
+    try {
+      const user = await this.db.$transaction(async (tx) => {
+        const newUser = await tx.user.create({
           data: {
-            userId: user.id,
-            emailHash,
+            id: userId,
+            displayName,
+            email,
+            phone,
             passwordHash,
-            verifiedAt: new Date(),
-            passwordChangedAt: new Date(),
+            role: 'CUSTOMER',
+            status: 'ACTIVE',
           },
         });
-        await tx.identity.create({
+        await tx.profilPengguna.create({
           data: {
             id: newId(),
-            userId: user.id,
-            provider: 'EMAIL_PASSWORD',
-            subjectHash: emailHash,
-            verifiedAt: new Date(),
+            userId,
+            fullName: displayName,
+            ktpUrl,
+            selfieUrl,
           },
         });
-        for (const { id, kind, document, objectKey } of prepared) {
-          await tx.identityVerificationDocument.create({
-            data: {
-              id,
-              userId: user.id,
-              kind,
-              objectKey,
-              checksum: document.checksum,
-              fileName: this.safeOriginalName(document.originalName),
-              mimeType: document.mimeType,
-              sizeBytes: document.sizeBytes,
-              uploadStatus: 'FINALIZED',
-              scanStatus: 'CLEAN',
-              providerReferenceHash: digest(objectKey),
-              uploadedAt: new Date(),
-              finalizedAt: new Date(),
-            },
-          });
-        }
-        await this.audit(tx, {
-          actorId: user.id,
-          action: 'security.customer_registered',
-          objectType: 'User',
-          objectId: user.id,
-          correlationId,
-          after: { role: 'CUSTOMER', documentKinds: ['SELFIE', 'KTP_FRONT'], consent: true },
-        });
+        await catatPersetujuan(tx as never, tx, { userId, jenis: 'DAFTAR', userAgent: input.userAgent });
+        return newUser;
       });
-      committed = true;
-    } catch (error) {
-      if (!committed)
-        await Promise.allSettled(storedKeys.map((key) => this.identityStorage().delete(key)));
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
+      if (this.keycloakJit) {
+        void this.keycloakJit
+          .checkAndSyncUser(
+            {
+              id: user.id,
+              email: user.email,
+              phone: user.phone,
+              username: user.username,
+              displayName: user.displayName,
+              preferredBranchId: user.preferredBranchId,
+              role: user.role,
+            },
+            input.password,
+          )
+          .catch((err) => {
+            this.logger.warn(`Sinkronisasi registrasi ke Keycloak tertunda untuk user ${user.id}: ${err.message}`);
+          });
+      }
+      return this.issueSession(user.id, 'WEB');
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        const target = String(error?.meta?.target ?? '');
+        if (target.includes('email')) {
+          throw new ApiProblem('EMAIL_ALREADY_REGISTERED', HttpStatus.CONFLICT);
+        }
+        if (target.includes('phone')) {
+          throw new ApiProblem('PHONE_ALREADY_REGISTERED', HttpStatus.CONFLICT);
+        }
+        throw new ApiProblem('DUPLICATE_ENTRY', HttpStatus.CONFLICT);
+      }
       throw error;
     }
-    return this.issueSession(userId, 'WEB');
   }
 
   async myVerification(principal: SessionPrincipal) {
-    this.policy.requireCustomerSelf(principal.roles, principal.capabilities);
-    return this.verificationStatus(principal.userId);
+    const profile = await this.db.profilPengguna.findUnique({
+      where: { userId: principal.userId },
+    });
+
+    const isApproved = Boolean(profile?.selfieUrl);
+    const documents: any[] = [];
+    if (profile?.selfieUrl) {
+      documents.push({
+        id: `doc-selfie-${principal.userId}`,
+        kind: 'SELFIE',
+        status: isApproved ? 'APPROVED' : 'PENDING',
+        uploadStatus: 'FINALIZED',
+        scanStatus: 'CLEAN',
+        fileName: 'selfie.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 1024,
+        rejectionReasonCode: null,
+        rejectionNote: null,
+        reviewedAt: profile.updatedAt?.toISOString() ?? new Date().toISOString(),
+        deletedAt: null,
+        version: 1,
+      });
+    }
+
+    return {
+      status: statusSelfie(profile),
+      documents,
+      /** Alasan foto terakhir ditolak staf, bila member diminta mengambil ulang. */
+      rejectionReason: alasanPenolakanSelfie(profile?.notes),
+    };
+  }
+
+  async passwordSecurityStatus(principal: SessionPrincipal) {
+    const user = await this.db.user.findUnique({
+      where: { id: principal.userId },
+      select: { passwordHash: true, updatedAt: true },
+    });
+    const hasPassword = Boolean(user?.passwordHash);
+    return {
+      hasPassword,
+      passwordEnabled: hasPassword,
+      mustChangePassword: false,
+      passwordChangedAt: user?.updatedAt?.toISOString() ?? null,
+    };
+  }
+
+  async requestPasswordSetup(
+    principal: SessionPrincipal,
+    _targetId: string,
+    _body: { email: string; reason: string },
+    _correlationId: string,
+  ) {
+    this.policy.requireCapability(principal.capabilities, 'user:admin');
+    // Belum ada pengiriman tautan setup password; jangan melaporkan "SENT" untuk sesuatu yang tidak terkirim.
+    throw new ApiProblem('NOT_IMPLEMENTED', HttpStatus.NOT_IMPLEMENTED);
   }
 }

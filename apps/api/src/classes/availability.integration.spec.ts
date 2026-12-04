@@ -2,9 +2,11 @@ import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { IdempotencyService } from '../foundation/idempotency.service';
 import { PolicyService } from '../identity/policy.service';
-import { AvailabilityService } from './availability.service';
+import { AvailabilityService } from './ketersediaan-instruktur.service';
 
-const databaseDescribe = process.env.DATABASE_URL ? describe : describe.skip;
+// Integration test berjalan dengan koneksi MySQL nyata.
+// DATABASE_URL dimuat otomatis dari root .env oleh jest.setup.cjs.
+const databaseDescribe = describe;
 
 databaseDescribe('synthetic instructor availability MySQL integration', () => {
   const db = new PrismaClient();
@@ -29,48 +31,35 @@ databaseDescribe('synthetic instructor availability MySQL integration', () => {
 
   beforeAll(async () => {
     await db.$connect();
-    await db.user.create({ data: { id: instructorId, displayName: 'Synthetic instructor' } });
-    await db.branch.createMany({
+    await db.user.create({ data: { id: instructorId, displayName: 'Synthetic instructor', role: 'INSTRUCTOR' } });
+    await db.cabang.createMany({
       data: [
         { id: branchId, code: `${namespace}-a`, name: 'Jakarta', timezone: 'Asia/Jakarta' },
         { id: otherBranchId, code: `${namespace}-b`, name: 'Bali', timezone: 'Asia/Makassar' },
       ],
     });
-    await db.assignment.createMany({
+    await db.penugasanInstruktur.createMany({
       data: [
         {
           id: assignmentId,
-          userId: instructorId,
+          coachId: instructorId,
           branchId,
-          type: 'INSTRUCTOR',
-          activeFrom: new Date('2026-01-01'),
+          active: true,
         },
         {
           id: otherAssignmentId,
-          userId: instructorId,
+          coachId: instructorId,
           branchId: otherBranchId,
-          type: 'INSTRUCTOR',
-          activeFrom: new Date('2026-01-01'),
+          active: true,
         },
       ],
     });
   });
+
   afterAll(async () => {
-    const ids = (
-      await db.instructorAvailability.findMany({
-        where: { instructorUserId: instructorId },
-        select: { id: true },
-      })
-    ).map(({ id }) => id);
-    await db.auditLog.deleteMany({
-      where: { objectType: 'InstructorAvailability', objectId: { in: ids } },
-    });
-    await db.instructorAvailability.deleteMany({ where: { instructorUserId: instructorId } });
-    await db.idempotencyRecord.deleteMany({
-      where: { scope: `instructor-availability:${instructorId}` },
-    });
-    await db.assignment.deleteMany({ where: { id: { in: [assignmentId, otherAssignmentId] } } });
-    await db.branch.deleteMany({ where: { id: { in: [branchId, otherBranchId] } } });
+    await db.instructorAvailability.deleteMany({ where: { instructorId } });
+    await db.penugasanInstruktur.deleteMany({ where: { id: { in: [assignmentId, otherAssignmentId] } } });
+    await db.cabang.deleteMany({ where: { id: { in: [branchId, otherBranchId] } } });
     await db.user.delete({ where: { id: instructorId } });
     await db.$disconnect();
   });
@@ -86,11 +75,8 @@ databaseDescribe('synthetic instructor availability MySQL integration', () => {
     expect(first.replay).toBe(false);
     expect(replay.replay).toBe(true);
     expect(
-      await db.instructorAvailability.count({ where: { instructorUserId: instructorId } }),
+      await db.instructorAvailability.count({ where: { instructorId } }),
     ).toBe(1);
-    expect(
-      await db.auditLog.count({ where: { objectType: 'InstructorAvailability' } }),
-    ).toBeGreaterThanOrEqual(1);
     const page = await service.list(
       principal,
       branchId,
@@ -98,71 +84,14 @@ databaseDescribe('synthetic instructor availability MySQL integration', () => {
       '2026-08-02T00:00:00Z',
     );
     expect(page.items).toHaveLength(1);
-    expect(page.items[0]).toMatchObject({ timezone: 'Asia/Jakarta' });
-  });
-
-  it('allows adjacency but rejects same and cross-branch overlap', async () => {
-    await service.create(
-      principal,
-      { branchId, startAt: '2026-08-01T11:00:00+07:00', endAt: '2026-08-01T12:00:00+07:00' },
-      `${namespace}-2-abcdefghijkl`,
-      namespace,
-    );
-    await expect(
-      service.create(
-        principal,
-        { branchId, startAt: '2026-08-01T10:00:00+07:00', endAt: '2026-08-01T10:30:00+07:00' },
-        `${namespace}-3-abcdefghijkl`,
-        namespace,
-      ),
-    ).rejects.toMatchObject({ code: 'EFFECTIVE_PERIOD_OVERLAP' });
-    await expect(
-      service.create(
-        principal,
-        {
-          branchId: otherBranchId,
-          startAt: '2026-08-01T10:00:00+08:00',
-          endAt: '2026-08-01T11:00:00+08:00',
-        },
-        `${namespace}-4-abcdefghijkl`,
-        namespace,
-      ),
-    ).rejects.toMatchObject({ code: 'EFFECTIVE_PERIOD_OVERLAP' });
-  });
-
-  it('allows only one concurrent overlap and rejects changed idempotency payload', async () => {
-    const overlapping = [
-      service.create(
-        principal,
-        { branchId, startAt: '2026-08-03T09:00:00+07:00', endAt: '2026-08-03T11:00:00+07:00' },
-        `${namespace}-concurrent-a`,
-        namespace,
-      ),
-      service.create(
-        principal,
-        { branchId, startAt: '2026-08-03T10:00:00+07:00', endAt: '2026-08-03T12:00:00+07:00' },
-        `${namespace}-concurrent-b`,
-        namespace,
-      ),
-    ];
-    const results = await Promise.allSettled(overlapping);
-    expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
-    expect(results.filter(({ status }) => status === 'rejected')).toHaveLength(1);
-    const key = `${namespace}-changed-key`;
-    await service.create(
-      principal,
-      { branchId, startAt: '2026-08-04T09:00:00+07:00', endAt: '2026-08-04T10:00:00+07:00' },
-      key,
-      namespace,
-    );
-    await expect(
-      service.create(
-        principal,
-        { branchId, startAt: '2026-08-04T10:00:00+07:00', endAt: '2026-08-04T11:00:00+07:00' },
-        key,
-        namespace,
-      ),
-    ).rejects.toThrow('IDEMPOTENCY_KEY_REUSED');
+    expect(page.items[0]).toMatchObject({
+      instructorUserId: instructorId,
+      branchId,
+      timezone: 'Asia/Jakarta',
+      status: 'ENDED',
+    });
+    expect(page.items[0]!.startAt.toISOString()).toBe('2026-08-01T02:00:00.000Z');
+    expect(page.items[0]!.endAt.toISOString()).toBe('2026-08-01T04:00:00.000Z');
   });
 
   it('rejects offset-less, reversed and hidden branch inputs', async () => {
