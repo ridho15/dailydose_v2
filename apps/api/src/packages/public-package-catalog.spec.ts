@@ -1,3 +1,4 @@
+import * as tabelOpsional from '../foundation/tabel-opsional';
 import { PublicPackageQueryService } from '../public-content/public-package-query.service';
 
 const branchId = '00000000-0000-4000-8000-000000000002';
@@ -171,5 +172,69 @@ describe('PublicPackageQueryService', () => {
         where: expect.objectContaining({ status: 'ACTIVE', packageId: { in: expect.any(Array) } }),
       }),
     );
+  });
+
+  it('menampilkan nama instruktur di katalog dan menyaring contoh jadwal detail untuk paket khusus instruktur', async () => {
+    const spy = jest.spyOn(tabelOpsional, 'tabelOpsionalAda').mockResolvedValue(true);
+    const pkgId = '00000000-0000-4000-8000-000000000004';
+    const rinaId = '00000000-0000-4000-8000-000000000011';
+    const dbKhusus: any = {
+      ...db,
+      cabang: {
+        ...db.cabang,
+        findFirst: jest.fn().mockResolvedValue({
+          id: branchId,
+          code: 'GG',
+          name: 'Green Garden',
+          timezone: 'Asia/Jakarta',
+          address: 'Jl. Panjang',
+          supportWhatsappE164: '+62811111111',
+        }),
+      },
+      paket: {
+        ...db.paket,
+        findFirst: jest.fn().mockResolvedValue({
+          id: pkgId,
+          branchId,
+          isMultiBranch: false,
+          code: 'PRIVATE-RINA',
+          name: 'Private Rina',
+          description: null,
+          sessionCount: 4,
+          validityDays: 30,
+          priceRp: 1200000,
+          createdAt: new Date('2026-07-27T00:00:00.000Z'),
+          classTypeId: 'ct-1',
+          classType: { id: 'ct-1', code: 'PRIVATE', name: 'Private Class' },
+          branch: { id: branchId, code: 'GG', name: 'Green Garden', timezone: 'Asia/Jakarta', address: 'Jl. Panjang', supportWhatsappE164: '+62811111111' },
+        }),
+      },
+      paketInstruktur: {
+        findMany: jest.fn().mockResolvedValue([{ packageId: pkgId, instructorId: rinaId }]),
+      },
+      user: {
+        findMany: jest.fn().mockResolvedValue([{ id: rinaId, displayName: 'Rina' }]),
+      },
+      slotKelas: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+    };
+    try {
+      const svc = new PublicPackageQueryService(dbKhusus);
+      const list = await svc.list(branchId);
+      expect(list.items[0]?.instructors).toEqual(['Rina']);
+
+      const detail = await svc.detail(pkgId);
+      expect(detail.instructors).toEqual(['Rina']);
+      expect(dbKhusus.slotKelas.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            instructorId: { in: [rinaId] },
+          }),
+        }),
+      );
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

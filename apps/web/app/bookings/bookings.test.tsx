@@ -126,7 +126,9 @@ describe('BookingView', () => {
 
   it('dynamically searches and selects a customer beyond initial 50 list', async () => {
     const member51 = { id: 'cust-51', displayName: 'Member Ke Lima Puluh Satu', phoneMasked: '0812999951' };
-    const searchCustomers = vi.fn().mockResolvedValue([member51]);
+    const searchCustomers = vi
+      .fn()
+      .mockImplementation(async (_branchId: string, q = '') => (q.includes('Lima Puluh Satu') ? [member51] : []));
     const getCustomerPackages = vi.fn().mockResolvedValue([
       { ...customerPackage, customerUserId: 'cust-51' },
     ]);

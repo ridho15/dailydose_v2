@@ -1344,7 +1344,7 @@ export class BookingsService {
         if (pkg.classTypeId && pkg.classTypeId !== slot.classTypeId) {
           throw new ApiProblem('PACKAGE_CLASS_TYPE_MISMATCH', HttpStatus.UNPROCESSABLE_ENTITY);
         }
-        await pastikanInstrukturPaket(tx, pkg.id, slot.instructorId);
+        await pastikanInstrukturPaket(tx, pkg.id, slot.instructorId, HttpStatus.UNPROCESSABLE_ENTITY);
         // Paket perpanjangan masa aktif (0 sesi) tidak bisa membayar kursi kelas; dijual lewat Jual paket.
         if (await adalahPaketPerpanjangan(tx, pkg.id)) {
           throw new ApiProblem('PACKAGE_EXTENSION_NOT_FOR_WALK_IN', HttpStatus.UNPROCESSABLE_ENTITY);
