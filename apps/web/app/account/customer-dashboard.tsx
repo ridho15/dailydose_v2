@@ -21,7 +21,7 @@ import {
   type PublicPackageCatalogClient,
 } from '../api-clients/public-package-catalog-client';
 import {
-  browserPublicClassCatalogClient,
+  browserMemberClassCatalogClient,
   type PublicClassCatalogClient,
   type PublicClassSlot,
 } from '../api-clients/public-class-catalog-client';
@@ -124,7 +124,7 @@ import { hrefPerpanjang } from './packages/packages-view';
 import type { UlasanInstrukturClient } from '@/api-clients/ulasan-instruktur-client';
 
 export function CustomerDashboard({
-  classCatalogClient = browserPublicClassCatalogClient,
+  classCatalogClient = browserMemberClassCatalogClient,
   packageCatalogClient = browserPublicPackageCatalogClient,
   bookingClient = browserBookingClient,
   muatQr,

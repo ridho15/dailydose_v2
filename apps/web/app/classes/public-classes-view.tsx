@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  browserMemberClassCatalogClient,
   browserPublicClassCatalogClient,
   publicCatalogFailure,
   type PublicBranch,
@@ -98,10 +99,13 @@ function durationLabel(startAt: string, endAt: string, bahasa: Bahasa) {
 
 export function PublicClassesView({
   client = browserPublicClassCatalogClient,
+  memberClient = browserMemberClassCatalogClient,
   ledgerClient = browserLedgerClient,
   bookingClient = browserBookingClient,
 }: {
   client?: PublicClassCatalogClient;
+  /** Untuk member login: jadwal disaring sesuai instruktur paketnya (paket khusus instruktur). */
+  memberClient?: PublicClassCatalogClient;
   ledgerClient?: LedgerClient;
   bookingClient?: BookingClient;
 }) {
@@ -111,6 +115,7 @@ export function PublicClassesView({
   const inCustomerShell = isCustomerOnlySession(session);
   const isCustomer = Boolean(session && inCustomerShell);
   const isStaff = Boolean(session && !isCustomerOnlySession(session));
+  const katalog = isCustomer ? memberClient : client;
   // Staf hanya diarahkan ke workspace (cutoff booking tidak relevan); customer/tamu mengikuti canBook.
   const isActionable = (slot: PublicClassSlot) => (isStaff ? slot.available > 0 : slot.canBook);
   const [branches, setBranches] = useState<PublicBranch[]>([]);
@@ -122,6 +127,7 @@ export function PublicClassesView({
   const [message, setMessage] = useState('');
   const [customerPackages, setCustomerPackages] = useState<LedgerBalance[]>([]);
   const [onlyEligible, setOnlyEligible] = useState(false);
+  const [instructorScope, setInstructorScope] = useState<string[] | null>(null);
   const [isStudioSheetOpen, setIsStudioSheetOpen] = useState(false);
   const [isTypeSheetOpen, setIsTypeSheetOpen] = useState(false);
   const [bookingSlot, setBookingSlot] = useState<PublicClassSlot | null>(null);
@@ -181,7 +187,7 @@ export function PublicClassesView({
   useEffect(() => {
     let active = true;
     setStatus('loading');
-    void client
+    void katalog
       .list({})
       .then((result) => {
         if (!active) return;
@@ -220,7 +226,7 @@ export function PublicClassesView({
     return () => {
       active = false;
     };
-  }, [client, session?.preferredBranch?.id]);
+  }, [katalog, session?.preferredBranch?.id]);
 
   useEffect(() => {
     if (branches.length > 0 && customerPackages.length > 0) {
@@ -246,9 +252,10 @@ export function PublicClassesView({
     try {
       const from = new Date();
       const until = new Date(from.getTime() + 14 * 86_400_000);
-      const result = await client.list({ branchId: selectedBranch, from, until });
+      const result = await katalog.list({ branchId: selectedBranch, from, until });
       setBranches(result.branches);
       setSlots(result.items);
+      setInstructorScope(result.instructorScope?.length ? result.instructorScope : null);
       setStatus('ready');
 
       const querySlot =
@@ -295,7 +302,7 @@ export function PublicClassesView({
     setStatus('loading');
     setMessage('');
     try {
-      const result = await client.list({});
+      const result = await katalog.list({});
       setBranches(result.branches);
       const query = new URLSearchParams(window.location.search);
       const requestedBranchId = query.get('branch');
@@ -456,6 +463,20 @@ export function PublicClassesView({
               {t(verificationBanner.action)} →
             </Link>
           </div>
+        )}
+
+        {isCustomer && instructorScope && (
+          <p
+            role="status"
+            className="mt-4 flex items-start gap-2.5 rounded-dd-md border border-dd-forest/20 bg-dd-forest-soft p-4 text-xs sm:text-sm text-dd-forest"
+          >
+            <Ticket className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {t('Paket Anda hanya berlaku di kelas {nama}, jadi jadwal hanya menampilkan kelas tersebut.', {
+                nama: instructorScope.join(', '),
+              })}
+            </span>
+          </p>
         )}
 
         {/* Customer Active Package Bar */}

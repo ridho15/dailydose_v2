@@ -21,7 +21,11 @@ export class PublicScheduleQueryService {
     return now < new Date(startAt.getTime() - effectiveCutoff * 3_600_000);
   }
 
-  async list(input: { branchId?: string; from?: string; until?: string }) {
+  /**
+   * `instrukturIds`: hanya untuk jadwal member yang paketnya khusus instruktur (lihat
+   * `cakupanInstrukturMember`); tanpa nilai = semua kelas, seperti katalog publik.
+   */
+  async list(input: { branchId?: string; from?: string; until?: string; instrukturIds?: string[] }) {
     if (input.branchId) assertPublicUuid(input.branchId, 'VALIDATION_ERROR');
     const { from, until } = publicScheduleRange(input.from, input.until);
 
@@ -63,6 +67,7 @@ export class PublicScheduleQueryService {
             branchId: input.branchId,
             status: { in: ['PUBLISHED', 'CONFIRMED'] },
             startAt: { gte: from, lt: until },
+            ...(input.instrukturIds ? { instructorId: { in: input.instrukturIds } } : {}),
           },
           select: {
             id: true,

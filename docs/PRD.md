@@ -208,6 +208,11 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     Booking yang sudah ada tidak dibatalkan bila daftar instruktur paket diubah atau instruktur kelas
     diganti. Nama instruktur tampil di katalog dan detail paket publik supaya member tahu sebelum membeli.
     Data di tabel baru `paket_instruktur` tanpa relasi.
+    Jadwal member (5 Desember 2026): bila semua paket aktif member yang bisa dipakai adalah paket khusus
+    instruktur, halaman Jadwal dan "Kelas minggu ini" di beranda member hanya menampilkan kelas instruktur
+    paket-paket itu, dengan keterangan nama instrukturnya. Disaring di server (`GET /me/class-schedule`,
+    wajib login). Member tanpa paket aktif, atau yang punya minimal satu paket untuk semua instruktur,
+    tetap melihat semua kelas; katalog publik tidak berubah.
 29. Bahasa tampilan (30 November 2026): Indonesia (bawaan), Inggris, dan Mandarin (aksara sederhana).
     Tombol bahasa selalu terlihat di header dan halaman login, bisa diganti kapan saja, pilihan
     disimpan 1 tahun di browser dan, untuk akun yang login, di akun (tabel `preferensi_bahasa`) supaya

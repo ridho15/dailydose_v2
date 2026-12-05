@@ -1,3 +1,4 @@
+import { JadwalMemberController } from './jadwal-member.controller';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module';
 import { PublicSiteConfigController } from './public-site-config.controller';
@@ -26,6 +27,7 @@ import { PublicMediaService } from './public-media.service';
     PublicProfileController,
     PublicContentManagementController,
     PublicMediaController,
+    JadwalMemberController,
   ],
   providers: [
     PublicSiteConfigService,

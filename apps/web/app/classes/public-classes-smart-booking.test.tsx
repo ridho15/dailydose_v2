@@ -104,7 +104,7 @@ describe('Customer Smart Booking on Public Classes Catalog', () => {
       decideAdjustment: vi.fn(),
     };
 
-    render(<PublicClassesView client={client} ledgerClient={mockLedgerClient} />);
+    render(<PublicClassesView memberClient={client} ledgerClient={mockLedgerClient} />);
 
     // 1. Active package banner should be visible and studio auto-selected from customer package
     expect(await screen.findByText(/Paket Aktif:/)).toBeVisible();
@@ -189,7 +189,7 @@ describe('Customer Smart Booking on Public Classes Catalog', () => {
       decideAdjustment: vi.fn(),
     };
 
-    render(<PublicClassesView client={client} ledgerClient={mockLedgerClient} />);
+    render(<PublicClassesView memberClient={client} ledgerClient={mockLedgerClient} />);
 
     // Both should be visible initially via auto-select
     expect(await screen.findByText('Group Reformer')).toBeVisible();
@@ -273,7 +273,7 @@ describe('Customer Smart Booking on Public Classes Catalog', () => {
 
     render(
       <PublicClassesView
-        client={client}
+        memberClient={client}
         ledgerClient={mockLedgerClient}
         bookingClient={mockBookingClient as any}
       />,
@@ -349,7 +349,7 @@ describe('Customer Smart Booking on Public Classes Catalog', () => {
 
       render(
         <PublicClassesView
-          client={client}
+          memberClient={client}
           ledgerClient={ledgerClient()}
           bookingClient={bookingClient as any}
         />,
@@ -386,7 +386,7 @@ describe('Customer Smart Booking on Public Classes Catalog', () => {
 
       render(
         <PublicClassesView
-          client={client}
+          memberClient={client}
           ledgerClient={ledgerClient()}
           bookingClient={bookingClient as any}
         />,
@@ -442,7 +442,7 @@ describe('Customer Smart Booking on Public Classes Catalog', () => {
       session.identityVerificationStatus = status;
       window.history.replaceState({}, '', '/classes?branch=branch-kemang&date=2026-07-25');
       try {
-        render(<PublicClassesView client={emptyCatalog()} ledgerClient={noPackages()} />);
+        render(<PublicClassesView memberClient={emptyCatalog()} ledgerClient={noPackages()} />);
         expect(await screen.findByText(message)).toBeVisible();
         const link = screen.getByRole('link', { name: new RegExp(action) });
         expect(link.getAttribute('href')).toMatch(href);
@@ -456,8 +456,29 @@ describe('Customer Smart Booking on Public Classes Catalog', () => {
       }
     });
 
+    it('member memakai jadwal member dan melihat batas instruktur paketnya', async () => {
+      window.history.replaceState({}, '', '/classes?branch=branch-kemang');
+      const publik = emptyCatalog();
+      const member: PublicClassCatalogClient = {
+        list: vi.fn().mockResolvedValue({
+          branches: [branchKemang],
+          range: { from: '2026-07-23T00:00:00.000Z', until: '2026-08-06T00:00:00.000Z' },
+          items: [],
+          instructorScope: ['Coach Rina', 'Coach Sari'],
+        }),
+      };
+      render(<PublicClassesView client={publik} memberClient={member} ledgerClient={noPackages()} />);
+      expect(
+        await screen.findByText(
+          'Paket Anda hanya berlaku di kelas Coach Rina, Coach Sari, jadi jadwal hanya menampilkan kelas tersebut.',
+        ),
+      ).toBeVisible();
+      expect(member.list).toHaveBeenCalledWith(expect.objectContaining({ branchId: 'branch-kemang' }));
+      expect(publik.list).not.toHaveBeenCalled();
+    });
+
     it('tidak menampilkan banner untuk akun yang sudah terverifikasi', async () => {
-      render(<PublicClassesView client={emptyCatalog()} ledgerClient={noPackages()} />);
+      render(<PublicClassesView memberClient={emptyCatalog()} ledgerClient={noPackages()} />);
       await screen.findByText(/Jadwal kelas/i);
       expect(screen.queryByText(/verifikasi identitas/i)).not.toBeInTheDocument();
     });

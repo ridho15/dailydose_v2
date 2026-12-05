@@ -712,6 +712,8 @@ yang diajar instruktur tertentu (Kelola Paket > Tambah/Ubah paket > "Khusus inst
 paket-instruktur; paket tanpa baris berlaku untuk semua instruktur, jadi semua paket lama tidak berubah. Dicek saat
 booking member, booking oleh staf, walk-in, pindah jam, dan ubah jadwal. Selama tabel ini belum dibuat, semua paket
 berlaku untuk semua instruktur dan memilih instruktur di form paket ditolak dengan pesan yang jelas.
+Member yang semua paket aktifnya khusus instruktur hanya melihat kelas instruktur tersebut di Jadwal dan beranda
+member (5 Desember 2026); tidak ada tabel tambahan untuk ini.
 
 ```sql
 CREATE TABLE `paket_instruktur` (

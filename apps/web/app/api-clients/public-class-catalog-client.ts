@@ -6,6 +6,7 @@ import {
   type PublicScheduleSummary,
 } from './public-api-client';
 import { appLoading } from '../components/app-loading';
+import { apiFetch } from '../lib/api-client';
 import { tr } from '../lib/bahasa';
 
 export type { PublicBranch };
@@ -25,19 +26,26 @@ export interface PublicClassCatalogResult {
   branches: PublicBranch[];
   items: PublicClassSlot[];
   range: { from: string; until: string };
+  /**
+   * Hanya dari jadwal member: nama instruktur bila semua paket aktif member khusus instruktur
+   * tertentu (jadwal sudah disaring server). `null`/tidak ada = semua kelas.
+   */
+  instructorScope?: string[] | null;
 }
 
 export interface PublicClassCatalogClient {
   list(input: { branchId?: string; from?: Date; until?: Date }): Promise<PublicClassCatalogResult>;
 }
 
-export const browserPublicClassCatalogClient: PublicClassCatalogClient = {
-  async list(input) {
-    const result = await appLoading.track(
-      publicGeneratedApi.classes.listPublicClassSchedule(input),
-      { label: 'Memuat jadwal…' },
-    );
-    return {
+type JadwalMentah = {
+  branches: PublicBranch[];
+  items: Array<any>;
+  range: { from: string; until: string };
+  instructorScope?: string[] | null;
+};
+
+function normalJadwal(result: JadwalMentah, input: { branchId?: string }): PublicClassCatalogResult {
+  return {
       branches: result.branches,
       items: result.items.map((item) => ({
         ...item,
@@ -50,7 +58,35 @@ export const browserPublicClassCatalogClient: PublicClassCatalogClient = {
         from: typeof result.range.from === 'string' ? result.range.from : (result.range.from as any).toISOString(),
         until: typeof result.range.until === 'string' ? result.range.until : (result.range.until as any).toISOString(),
       },
+      instructorScope: result.instructorScope ?? null,
     };
+}
+
+export const browserPublicClassCatalogClient: PublicClassCatalogClient = {
+  async list(input) {
+    const result = await appLoading.track(
+      publicGeneratedApi.classes.listPublicClassSchedule(input),
+      { label: 'Memuat jadwal…' },
+    );
+    return normalJadwal(result, input);
+  },
+};
+
+/**
+ * Jadwal untuk member yang login: sama dengan katalog publik, tetapi bila semua paket aktif member
+ * khusus instruktur tertentu, server hanya mengirim kelas instruktur tersebut.
+ */
+export const browserMemberClassCatalogClient: PublicClassCatalogClient = {
+  async list(input) {
+    const params = new URLSearchParams();
+    if (input.branchId) params.set('branchId', input.branchId);
+    if (input.from) params.set('from', input.from.toISOString());
+    if (input.until) params.set('until', input.until.toISOString());
+    const qs = params.toString();
+    const result = await apiFetch<JadwalMentah>(`/me/class-schedule${qs ? `?${qs}` : ''}`, {
+      label: tr('Memuat jadwal…'),
+    });
+    return normalJadwal(result, input);
   },
 };
 
