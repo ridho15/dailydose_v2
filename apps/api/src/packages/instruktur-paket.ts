@@ -86,10 +86,15 @@ export function instrukturDitolak(
 }
 
 /** Untuk jalur yang memeriksa satu paket (pindah jam, ubah jadwal, walk-in). */
-export async function pastikanInstrukturPaket(db: any, packageId: string | null | undefined, instructorId: string | null | undefined) {
+export async function pastikanInstrukturPaket(
+  db: any,
+  packageId: string | null | undefined,
+  instructorId: string | null | undefined,
+  status: HttpStatus = HttpStatus.CONFLICT,
+) {
   if (!packageId) return;
   const ditolak = instrukturDitolak((await instrukturPaket(db, [packageId])).get(packageId), instructorId);
-  if (ditolak) throw new ApiProblem(ditolak, HttpStatus.CONFLICT);
+  if (ditolak) throw new ApiProblem(ditolak, status);
 }
 
 export type InstrukturRingkas = { id: string; displayName: string };

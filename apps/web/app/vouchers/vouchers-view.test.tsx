@@ -260,10 +260,6 @@ describe('VouchersView CRUD Actions', () => {
     const submitBtn = screen.getByRole('button', { name: 'Simpan perubahan' });
     await user.click(submitBtn);
 
-    // Confirm dialog
-    const confirmBtns = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(confirmBtns[confirmBtns.length - 1]!);
-
     await waitFor(() => {
       expect(browserVoucherClient.update).toHaveBeenCalledWith(
         'v-1',

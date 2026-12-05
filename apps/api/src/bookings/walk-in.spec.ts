@@ -1,4 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
+import * as tabelOpsional from '../foundation/tabel-opsional';
 import { BookingsService } from './pemesanan-kelas.service';
 import { PolicyService } from '../identity/policy.service';
 
@@ -24,6 +25,8 @@ describe('BookingsService.walkIn (Fase 3: Alur Cepat Walk-In & Booking Kasir)', 
     activeBookingsCount?: number;
     existingDuplicate?: boolean;
     pkgBranchId?: string | null;
+    instructorId?: string | null;
+    allowedInstructorIds?: string[];
   }) {
     const now = new Date();
     const futureEnd = overrides?.slotEndAt ?? new Date(now.getTime() + 45 * 60 * 1000); // 45 mins later
@@ -42,6 +45,7 @@ describe('BookingsService.walkIn (Fase 3: Alur Cepat Walk-In & Booking Kasir)', 
       branchId,
       classTypeId: 'ct-1',
       studioId: 'std-1',
+      instructorId: overrides?.instructorId !== undefined ? overrides.instructorId : 'inst-1',
       startAt: new Date(now.getTime() - 15 * 60 * 1000), // Started 15 mins ago, ends in 45 mins
       endAt: futureEnd,
       status: overrides?.slotStatus ?? 'PUBLISHED',
@@ -75,6 +79,11 @@ describe('BookingsService.walkIn (Fase 3: Alur Cepat Walk-In & Booking Kasir)', 
       },
       paket: {
         findUnique: jest.fn(async () => mockPackage),
+      },
+      paketInstruktur: {
+        findMany: jest.fn(async () =>
+          (overrides?.allowedInstructorIds ?? []).map((instructorId) => ({ packageId, instructorId })),
+        ),
       },
       pemesananKelas: {
         count: jest.fn(async () => overrides?.activeBookingsCount ?? 2),
@@ -247,5 +256,36 @@ describe('BookingsService.walkIn (Fase 3: Alur Cepat Walk-In & Booking Kasir)', 
         'corr-walkin-4',
       ),
     ).rejects.toThrow('DUPLICATE_ACTIVE_BOOKING');
+  });
+
+  it('menolak walk-in dengan PACKAGE_INSTRUCTOR_MISMATCH (422) bila paket khusus instruktur lain', async () => {
+    const spy = jest.spyOn(tabelOpsional, 'tabelOpsionalAda').mockResolvedValue(true);
+    try {
+      const { service, tx } = createService({
+        instructorId: 'inst-1',
+        allowedInstructorIds: ['inst-2'],
+      });
+      await expect(
+        service.walkIn(
+          staffPrincipal as any,
+          {
+            branchId,
+            classSlotId: slotId,
+            customerUserId,
+            packageId,
+            paymentMethod: 'CASH',
+          },
+          'idemp-walkin-5',
+          'corr-walkin-5',
+        ),
+      ).rejects.toMatchObject({
+        code: 'PACKAGE_INSTRUCTOR_MISMATCH',
+        status: HttpStatus.UNPROCESSABLE_ENTITY,
+      });
+      expect(tx.pembelian.create).not.toHaveBeenCalled();
+      expect(tx.pemesananKelas.create).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

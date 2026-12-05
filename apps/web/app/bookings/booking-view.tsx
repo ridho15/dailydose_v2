@@ -468,14 +468,7 @@ export function BookingView({
   };
 
   const submit = async () => {
-    if (!selectedPackage || !selectedSlot || !selectedCustomer) return;
-    const accepted = await feedback.confirm({
-      tone: 'warning',
-      title: t('Buat booking manual?'),
-      message: t('{nama} akan memperoleh satu reservasi pada kelas terpilih dan saldo tersedia berkurang satu sesi.', { nama: selectedCustomer.displayName }),
-      confirmLabel: t('Buat booking'),
-    });
-    if (!accepted) return;
+    if (busy || !selectedPackage || !selectedSlot || !selectedCustomer) return;
     setBusy(true);
     setFailure(undefined);
     setMessage(undefined);

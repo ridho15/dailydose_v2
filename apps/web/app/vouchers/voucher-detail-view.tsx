@@ -347,16 +347,9 @@ export function VoucherDetailView({ id }: { id: string }) {
           onChange={() => setEditDirty(true)}
           onSubmit={async (event) => {
             event.preventDefault();
+            if (busy) return;
             // Capture FormData BEFORE any await to prevent loss of event.currentTarget
             const data = new FormData(event.currentTarget);
-            const accepted = await feedback.confirm({
-              tone: 'warning',
-              title: t('Simpan perubahan voucher?'),
-              message:
-                t('Pesanan lama tetap memakai snapshot sebelumnya. Perubahan hanya berlaku untuk pemakaian berikutnya.'),
-              confirmLabel: t('Simpan perubahan'),
-            });
-            if (!accepted) return;
             setBusy(true);
             setEditFailure('');
             // Safe date parser: returns ISO string or null for invalid/empty values

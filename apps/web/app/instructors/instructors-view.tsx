@@ -91,6 +91,7 @@ export function InstructorsView() {
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     if (!form.displayName.trim() || !form.email.trim()) {
       feedback.showToast({
         tone: 'danger',
@@ -99,14 +100,6 @@ export function InstructorsView() {
       });
       return;
     }
-
-    const accepted = await feedback.confirm({
-      tone: 'warning',
-      title: t('Daftarkan instruktur baru?'),
-      message: t('Akun coach baru untuk "{nama}" ({email}) akan dibuat dan siap ditugaskan ke kelas.', { nama: form.displayName, email: form.email }),
-      confirmLabel: t('Daftarkan Instruktur'),
-    });
-    if (!accepted) return;
 
     setBusy(true);
     try {

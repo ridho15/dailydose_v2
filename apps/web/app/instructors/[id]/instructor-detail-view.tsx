@@ -98,6 +98,7 @@ export function InstructorDetailView({ id }: { id: string }) {
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!editForm.displayName.trim()) {
       feedback.showToast({
         tone: 'danger',
@@ -105,14 +106,6 @@ export function InstructorDetailView({ id }: { id: string }) {
       });
       return;
     }
-
-    const accepted = await feedback.confirm({
-      tone: 'warning',
-      title: t('Simpan perubahan profil instruktur?'),
-      message: t('Perubahan nama, kontak, penugasan cabang, dan rekening payroll akan langsung diperbarui.'),
-      confirmLabel: t('Simpan Perubahan'),
-    });
-    if (!accepted) return;
 
     setBusy(true);
     try {

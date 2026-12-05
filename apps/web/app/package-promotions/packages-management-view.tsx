@@ -776,16 +776,8 @@ export function PackagesManagementView() {
           initialValues={duplicateTemplate}
           onDirty={() => setCreateDirty(true)}
           onSubmit={async (command) => {
+            if (busy) return;
             const isDuplicate = Boolean(duplicateTemplate);
-            const accepted = await feedback.confirm({
-              tone: 'warning',
-              title: isDuplicate ? t('Buat paket hasil duplikasi?') : t('Buat paket baru?'),
-              message: isDuplicate
-                ? t('Paket baru hasil duplikasi akan tersimpan sebagai konfigurasi aktif pada periode yang dipilih.')
-                : t('Paket akan tersimpan sebagai konfigurasi aktif pada periode yang dipilih.'),
-              confirmLabel: isDuplicate ? t('Duplikasi paket') : t('Buat paket'),
-            });
-            if (!accepted) return;
             setBusy(true);
             try {
               const created = await browserPackagePromotionClient.createPackage(command);
@@ -1467,6 +1459,7 @@ export function EditPackageModal({
         onChange={() => setDirty(true)}
         onSubmit={async (event) => {
           event.preventDefault();
+          if (busy) return;
           const data = new FormData(event.currentTarget);
           const name = String(data.get('name') || '').trim();
           const sessionCount = Number(data.get('sessionCount'));
@@ -1475,22 +1468,6 @@ export function EditPackageModal({
           const effectiveUntil = data.get('effectiveUntil') ? String(data.get('effectiveUntil')) : null;
           const reason = String(data.get('reason') || '').trim();
           const maksTeman = Number(data.get('maksTeman') || 0);
-
-          const commercialChanged =
-            sessionCount !== pkg.sessionCount ||
-            durationDays !== pkg.durationDays ||
-            priceRp !== pkg.priceRp;
-
-          const accepted = await feedback.confirm({
-            tone: 'warning',
-            title: t('Simpan perubahan paket?'),
-            message:
-              commercialChanged && !canEditCommercialInPlace
-                ? t('Perubahan harga/sesi akan dicatat sebagai revisi paket baru secara otomatis. Order lama tidak terpengaruh.')
-                : t('Perubahan metadata paket akan langsung disimpan pada katalog aktif.'),
-            confirmLabel: t('Simpan perubahan'),
-          });
-          if (!accepted) return;
 
           setBusy(true);
           setError('');

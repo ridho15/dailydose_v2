@@ -867,30 +867,9 @@ function PackageLifecycleEditor({
         onChange={() => setDirty(true)}
         onSubmit={async (event) => {
           event.preventDefault();
+          if (busy) return;
           const data = new FormData(event.currentTarget);
           const reason = String(data.get('reason'));
-          const action =
-            mode === 'revision'
-              ? t('membuat revisi komersial baru')
-              : mode === 'scopes'
-                ? t('mengganti cakupan paket')
-                : mode === 'lifecycle'
-                  ? pkg.status === 'ACTIVE'
-                    ? t('menonaktifkan paket')
-                    : t('mengaktifkan kembali paket')
-                  : t('memperbarui paket');
-          const accepted = await feedback.confirm({
-            tone: mode === 'lifecycle' && pkg.status === 'ACTIVE' ? 'danger' : 'warning',
-            title: t('Konfirmasi {action}', { action }),
-            message:
-              mode === 'revision'
-                ? t('Order lama tetap memakai snapshot harga sebelumnya. Periode paket saat ini akan ditutup pada tanggal revisi.')
-                : canEditCommercialInPlace
-                  ? t('Paket belum efektif dan belum digunakan, sehingga konfigurasi komersial dapat diperbarui langsung.')
-                  : t('Paket aktif atau terpakai hanya dapat mengubah metadata nama. Gunakan revisi untuk perubahan komersial.'),
-            confirmLabel: t('Lanjutkan'),
-          });
-          if (!accepted) return;
           setBusy(true);
           setFailure('');
           try {
@@ -1137,14 +1116,6 @@ function PromotionEditor({
             reason: String(data.get('reason')),
             ...(current ? { expectedVersion: current.version } : {}),
           };
-          const accepted = await feedback.confirm({
-            tone: 'warning',
-            title: current ? t('Simpan perubahan promo?') : t('Buat promo paket?'),
-            message:
-              t('Harga katalog dan checkout akan mengikuti promo pada periode aktif yang ditetapkan.'),
-            confirmLabel: current ? t('Simpan perubahan') : t('Buat promo'),
-          });
-          if (!accepted) return;
           setBusy(true);
           setFailure('');
           try {

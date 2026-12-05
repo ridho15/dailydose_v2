@@ -184,10 +184,6 @@ describe('PackagesManagementView duplicate feature', () => {
     const submitBtn = screen.getByRole('button', { name: 'Simpan perubahan' });
     await user.click(submitBtn);
 
-    // Confirm dialog button is the last one in DOM
-    const confirmBtns = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(confirmBtns[confirmBtns.length - 1]!);
-
     await waitFor(() => {
       expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
         'pkg-1',
@@ -219,8 +215,6 @@ describe('PackagesManagementView duplicate feature', () => {
     await user.type(teman, '2');
     await user.type(screen.getByLabelText('Alasan perubahan (Audit Log)'), 'Paket bisa bertiga');
     await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
-    const konfirmasi = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(konfirmasi[konfirmasi.length - 1]!);
     await waitFor(() =>
       expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
         'pkg-1',
@@ -259,12 +253,60 @@ describe('PackagesManagementView duplicate feature', () => {
     expect(screen.getByText('Paket ini hanya bisa dipakai di kelas yang diajar instruktur terpilih.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Alasan perubahan (Audit Log)'), 'Paket khusus Rina');
     await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
-    const konfirmasi = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(konfirmasi[konfirmasi.length - 1]!);
     await waitFor(() =>
       expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
         'pkg-1',
         expect.objectContaining({ allowedInstructorIds: ['ins-rina'] }),
+      ),
+    );
+  });
+
+  it('paket khusus instruktur: tampil di daftar paket dan dapat dikosongkan menjadi semua instruktur', async () => {
+    (browserPackagePromotionClient.packages as unknown as { mockResolvedValue(v: unknown): void }).mockResolvedValue({
+      items: [
+        {
+          id: 'pkg-1',
+          name: '10x Group Reformer',
+          businessKey: 'PKG-10X-GROUP',
+          sessionCount: 10,
+          durationDays: 60,
+          priceRp: 1500000,
+          effectiveState: 'ACTIVE',
+          effectiveFrom: '2026-01-01',
+          effectiveUntil: '2026-12-31',
+          isMultiBranch: true,
+          branchScopes: [],
+          classTypeScopes: [{ classTypeId: 'ct-reformer', active: true }],
+          allowedInstructors: [{ id: 'ins-rina', displayName: 'Rina Instruktur' }],
+        },
+      ],
+      summary: { ACTIVE: 1 },
+      page: { hasMore: false, nextCursor: null },
+    });
+    (browserPackagePromotionClient.updatePackage as unknown as { mockResolvedValue(v: unknown): void }).mockResolvedValue({
+      id: 'pkg-1',
+      version: 1,
+    });
+    mockInstrukturList.mockResolvedValue({ items: [], summary: { total: 0 }, page: { hasMore: false, nextCursor: null } });
+
+    const user = userEvent.setup();
+    render(
+      <AppFeedbackProvider>
+        <PackagesManagementView />
+      </AppFeedbackProvider>,
+    );
+
+    expect(await screen.findByText('Hanya kelas Rina Instruktur')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: /Pilihan tindakan untuk 10x Group Reformer/i })[0]!);
+    await user.click((await screen.findAllByRole('menuitem', { name: /Edit/i }))[0]!);
+    await user.click(await screen.findByRole('button', { name: 'Hapus Rina Instruktur' }));
+    expect(screen.getByText('Kosongkan bila paket bisa dipakai di kelas instruktur mana pun.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Alasan perubahan (Audit Log)'), 'Buka untuk semua instruktur');
+    await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
+    await waitFor(() =>
+      expect(browserPackagePromotionClient.updatePackage).toHaveBeenCalledWith(
+        'pkg-1',
+        expect.objectContaining({ allowedInstructorIds: [] }),
       ),
     );
   });
@@ -380,8 +422,6 @@ describe('PackagesManagementView duplicate feature', () => {
 
     await user.type(screen.getByLabelText('Alasan perubahan (Audit Log)'), 'Uji error asli dari API');
     await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
-    const confirmBtns = await screen.findAllByRole('button', { name: 'Simpan perubahan' });
-    await user.click(confirmBtns[confirmBtns.length - 1]!);
 
     expect(await screen.findByText('Tanggal berakhir tidak boleh lebih awal dari tanggal mulai.')).toBeInTheDocument();
     expect(promotionFailure).toHaveBeenCalled();

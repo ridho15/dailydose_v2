@@ -1100,27 +1100,25 @@ export function ClassSlotView({
             }}
             onUpdate={async (input) => {
               const hasBookings = (panel.slot.bookedCount ?? 0) > 0;
-              const accepted = await feedback.confirm({
-                tone: 'warning',
-                title: t('Simpan perubahan kelas?'),
-                message:
-                  hasBookings
-                    ? t('Perhatian: Ada {n} peserta yang sudah terdaftar di kelas ini. Perubahan jadwal atau tipe kelas akan memengaruhi tiket peserta tersebut. Lanjutkan penyimpanan?', { n: panel.slot.bookedCount })
-                    : t('Jadwal dan konfigurasi kapasitas akan dihitung ulang. Perubahan dicatat dalam audit.'),
-                confirmLabel: t('Simpan perubahan'),
-              });
-              if (accepted)
-                return await run(
-                  () =>
-                    client.update(panel.slot.id, {
-                      ...input,
-                      ...(panel.slot.status !== 'DRAFT'
-                        ? { expectedVersion: panel.slot.version }
-                        : {}),
-                    }),
-                  t('Perubahan kelas berhasil disimpan.'),
-                );
-              return false;
+              if (hasBookings) {
+                const accepted = await feedback.confirm({
+                  tone: 'warning',
+                  title: t('Simpan perubahan kelas?'),
+                  message: t('Perhatian: Ada {n} peserta yang sudah terdaftar di kelas ini. Perubahan jadwal atau tipe kelas akan memengaruhi tiket peserta tersebut. Lanjutkan penyimpanan?', { n: panel.slot.bookedCount }),
+                  confirmLabel: t('Simpan perubahan'),
+                });
+                if (!accepted) return false;
+              }
+              return await run(
+                () =>
+                  client.update(panel.slot.id, {
+                    ...input,
+                    ...(panel.slot.status !== 'DRAFT'
+                      ? { expectedVersion: panel.slot.version }
+                      : {}),
+                  }),
+                t('Perubahan kelas berhasil disimpan.'),
+              );
             }}
             onPublish={async () => {
               const accepted = await feedback.confirm({
