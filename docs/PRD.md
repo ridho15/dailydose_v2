@@ -201,6 +201,14 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     sesinya berakhir paling lama AUTH_STAFF_SESSION_SECONDS (bawaan 12 jam) sejak login walau browser
     tetap terbuka. Token akses 15 menit diperpanjang di latar belakang. Logout mencabut seluruh sesi
     perangkat itu walau token akses sudah habis.
+31. Pantau chat member (6 Desember 2026): Super Owner bisa melihat semua percakapan dan pertemanan antar
+    member di fitur Teman, termasuk isi chat (Workspace > Pantau chat member). Hanya Super Owner: izin
+    `member-chat:monitor` dan peran SUPER_OWNER dicek di server, Owner/Manager/Admin ditolak 403. Daftar
+    percakapan per pasangan member (jumlah pesan, pesan terakhir, status pertemanan, blokir), daftar
+    pertemanan (berteman, menunggu, ditolak, dibatalkan), saring per member, halaman 30 baris dan isi chat
+    50 pesan per halaman. Membuka chat tidak menandai pesan dibaca. Tanpa log audit (keputusan pemilik).
+    Member diberi tahu lewat S&K pasal 15 (versi 2026-12-06, member diminta menyetujui ulang); tidak ada
+    keterangan di halaman chat (keputusan pemilik). Tanpa tabel baru.
 30. Paket khusus instruktur (4 Desember 2026): Super Owner bisa membatasi paket supaya hanya bisa
     dipakai di kelas yang diajar instruktur tertentu (satu atau lebih). Kosong berarti semua instruktur
     (perilaku lama). Aturan dicek server di booking member, booking staf, walk-in, pindah jam, dan ubah

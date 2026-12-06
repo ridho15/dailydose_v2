@@ -727,6 +727,10 @@ CREATE TABLE `paket_instruktur` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+Pantau chat member (6 Desember 2026): halaman Super Owner untuk membaca semua percakapan dan pertemanan antar
+member. Tidak ada tabel baru. Syarat & Ketentuan naik ke versi 2026-12-06 (pasal 15 menyebut chat dapat dibaca
+Super Owner), jadi setiap member diminta menyetujui ulang sebelum bisa membeli paket atau booking berikutnya.
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

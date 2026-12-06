@@ -9,7 +9,7 @@ import { prisma } from './db-helper';
  */
 
 const PASSWORD = 'ridho123';
-const VERSI_SYARAT = '2026-11-25';
+const VERSI_SYARAT = '2026-12-06';
 const HARI = 86_400_000;
 
 test.describe('Bahasa tampilan dan aturan ingat login', () => {

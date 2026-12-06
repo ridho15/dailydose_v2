@@ -110,6 +110,68 @@ export const browserLaporanMemberClient: LaporanMemberClient = {
   tandaiSelesai: (laporan, catatan) => post(`/member-reports/${id(laporan)}/handle`, { catatan }, 'Menyimpan…'),
 };
 
+// ---------- Pantau chat member (Super Owner) ----------
+
+export interface MemberRingkas {
+  id: string;
+  nama: string;
+}
+
+export type StatusPertemanan = 'BERTEMAN' | 'MENUNGGU' | 'DITOLAK' | 'DIBATALKAN' | 'TIDAK_BERTEMAN';
+
+export interface PercakapanPantau {
+  a: MemberRingkas;
+  b: MemberRingkas;
+  jumlahPesan: number;
+  pesanTerakhir: { dariId: string; isi: string; dikirimPada: string } | null;
+  pertemanan: StatusPertemanan;
+  diblokirOleh: string[];
+}
+
+export interface PertemananPantau {
+  id: string;
+  pengajak: MemberRingkas;
+  diajak: MemberRingkas;
+  status: StatusPertemanan;
+  diajakPada: string;
+  dijawabPada: string | null;
+}
+
+export interface HalamanPantau<T> {
+  siap: boolean;
+  items: T[];
+  nextCursor: string | null;
+}
+
+export interface IsiChatPantau {
+  a: MemberRingkas;
+  b: MemberRingkas;
+  pesan: Array<{ id: string; dariId: string; isi: string; dikirimPada: string; dibacaPada: string | null }>;
+  nextCursor: string | null;
+}
+
+export interface PantauChatClient {
+  percakapan(input: { memberId?: string; cursor?: string }): Promise<HalamanPantau<PercakapanPantau>>;
+  pertemanan(input: { memberId?: string; cursor?: string }): Promise<HalamanPantau<PertemananPantau>>;
+  isi(a: string, b: string, cursor?: string): Promise<IsiChatPantau>;
+}
+
+const kueri = (input: Record<string, string | undefined>) => {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(input)) if (v) q.set(k, v);
+  const s = q.toString();
+  return s ? `?${s}` : '';
+};
+
+export const browserPantauChatClient: PantauChatClient = {
+  percakapan: (input) =>
+    apiFetch<HalamanPantau<PercakapanPantau>>(`/member-chats/conversations${kueri(input)}`, { label: 'Memuat percakapan…' }),
+  pertemanan: (input) =>
+    apiFetch<HalamanPantau<PertemananPantau>>(`/member-chats/friendships${kueri(input)}`, { label: 'Memuat pertemanan…' }),
+  isi: (a, b, cursor) =>
+    apiFetch<IsiChatPantau>(`/member-chats/conversations/${id(a)}/${id(b)}${kueri({ cursor })}`, { label: 'Memuat chat…' }),
+};
+
 /** Pesan galat dengan sebab dan langkah perbaikan. */
 export function sosialFailure(error: unknown, fallback: string): string {
   if (!(error instanceof ApiError)) return tr('Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.');

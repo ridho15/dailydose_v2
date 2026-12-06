@@ -8,7 +8,7 @@ import { ApiProblem } from './security';
  * apps/web/app/lib/syarat-ketentuan.ts. Menaikkan versi membuat member diminta menyetujui ulang
  * pada kunjungan berikutnya (lewat halaman Lengkapi akun) sebelum bisa membeli atau booking.
  */
-export const VERSI_SYARAT = '2026-11-25';
+export const VERSI_SYARAT = '2026-12-06';
 
 export type JenisPersetujuan = 'DAFTAR' | 'PEMBELIAN' | 'PEMBELIAN_STAF';
 

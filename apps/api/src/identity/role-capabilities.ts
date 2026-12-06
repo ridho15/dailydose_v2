@@ -17,6 +17,8 @@ const SUPER_OWNER_CAPABILITIES: readonly string[] = [
     'attendance:desk',
     // Laporan member (gangguan di fitur teman/chat): baca dan tandai selesai.
     'member-report:manage',
+    // Pantau chat member: semua pertemanan dan isi chat antar member. Hanya Super Owner.
+    'member-chat:monitor',
     // Stok minuman: lihat, catat masuk/keluar, kelola master barang.
     'inventory:read',
     'inventory:record',
