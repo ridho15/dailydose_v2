@@ -37,6 +37,13 @@ const LABEL_STATUS: Record<StatusPertemanan, { teks: string; tone: 'success' | '
   TIDAK_BERTEMAN: { teks: 'Tidak berteman lagi', tone: 'neutral' },
 };
 
+type Tab = 'AKTIF' | 'PERCAKAPAN' | 'PERTEMANAN';
+const TAB: ReadonlyArray<{ id: Tab; label: string }> = [
+  { id: 'AKTIF', label: 'Aktif 24 jam' },
+  { id: 'PERCAKAPAN', label: 'Semua percakapan' },
+  { id: 'PERTEMANAN', label: 'Pertemanan' },
+];
+
 type SearchCustomers = (q: string, cursor?: string) => Promise<{ items: SearchSelectOption[]; nextCursor?: string }>;
 
 const cariMemberBawaan: SearchCustomers = async (q, cursor) => {
@@ -68,7 +75,7 @@ export function PantauChatView({
   cariMember?: SearchCustomers;
 }) {
   const { t } = useBahasa();
-  const [tab, setTab] = useState<'PERCAKAPAN' | 'PERTEMANAN'>('PERCAKAPAN');
+  const [tab, setTab] = useState<Tab>('AKTIF');
   const [member, setMember] = useState<SearchSelectOption | undefined>();
   const [siap, setSiap] = useState(true);
   const [percakapan, setPercakapan] = useState<PercakapanPantau[] | null>(null);
@@ -87,8 +94,8 @@ export function PantauChatView({
       const nomor = ++permintaan.current;
       const input = { memberId: member?.id, cursor };
       try {
-        if (tab === 'PERCAKAPAN') {
-          const hasil = await client.percakapan(input);
+        if (tab !== 'PERTEMANAN') {
+          const hasil = await client.percakapan({ ...input, aktif: tab === 'AKTIF' });
           if (nomor !== permintaan.current) return;
           setSiap(hasil.siap);
           setPercakapan((lama) => (cursor && lama ? [...lama, ...hasil.items] : hasil.items));
@@ -140,7 +147,7 @@ export function PantauChatView({
     }
   };
 
-  const daftar = tab === 'PERCAKAPAN' ? percakapan : pertemanan;
+  const daftar = tab === 'PERTEMANAN' ? pertemanan : percakapan;
   const nama = (id: string) => (isi ? (id === isi.a.id ? isi.a.nama : isi.b.nama) : '');
 
   return (
@@ -172,16 +179,16 @@ export function PantauChatView({
         )}
       </div>
 
-      <div role="group" aria-label={t('Jenis data')} className="flex gap-2">
-        {(['PERCAKAPAN', 'PERTEMANAN'] as const).map((s) => (
+      <div role="group" aria-label={t('Jenis data')} className="flex flex-wrap gap-2">
+        {TAB.map((s) => (
           <button
-            key={s}
+            key={s.id}
             type="button"
-            aria-pressed={tab === s}
-            onClick={() => setTab(s)}
-            className={`inline-flex min-h-11 items-center rounded-dd-md border px-4 text-sm font-semibold ${tab === s ? 'border-dd-forest bg-dd-forest text-white' : 'border-dd-border-interactive bg-white text-dd-forest'}`}
+            aria-pressed={tab === s.id}
+            onClick={() => setTab(s.id)}
+            className={`inline-flex min-h-11 items-center rounded-dd-md border px-4 text-sm font-semibold ${tab === s.id ? 'border-dd-forest bg-dd-forest text-white' : 'border-dd-border-interactive bg-white text-dd-forest'}`}
           >
-            {s === 'PERCAKAPAN' ? t('Percakapan') : t('Pertemanan')}
+            {t(s.label)}
           </button>
         ))}
       </div>
@@ -198,7 +205,11 @@ export function PantauChatView({
         <Feedback kind="info">{t('Fitur teman member belum aktif di server (tabel belum dibuat). Hubungi pengembang.')}</Feedback>
       ) : daftar && daftar.length === 0 ? (
         <p className="m-0 rounded-dd-lg border border-dd-line bg-white p-5 text-[15px] text-dd-muted">
-          {tab === 'PERCAKAPAN'
+          {tab === 'AKTIF'
+            ? member
+              ? t('{nama} tidak berkirim pesan dalam 24 jam terakhir.', { nama: member.label })
+              : t('Tidak ada chat antar member dalam 24 jam terakhir.')
+            : tab === 'PERCAKAPAN'
             ? member
               ? t('{nama} belum pernah berkirim pesan dengan member lain.', { nama: member.label })
               : t('Belum ada percakapan antar member.')
@@ -206,7 +217,7 @@ export function PantauChatView({
               ? t('{nama} belum pernah mengajak atau diajak berteman.', { nama: member.label })
               : t('Belum ada ajakan berteman antar member.')}
         </p>
-      ) : tab === 'PERCAKAPAN' && percakapan ? (
+      ) : tab !== 'PERTEMANAN' && percakapan ? (
         <ul className="m-0 list-none space-y-3 p-0">
           {percakapan.map((c) => (
             <li key={`${c.a.id}|${c.b.id}`} className="rounded-dd-lg border border-dd-line bg-white p-4">
@@ -223,7 +234,20 @@ export function PantauChatView({
                   )}
                 </div>
               </div>
-              {c.pesanTerakhir && (
+              {c.pesanTerbaru ? (
+                <ol className="m-0 mt-3 list-none space-y-2 p-0 text-[15px]">
+                  {c.pesanTerbaru.map((p) => (
+                    <li
+                      key={p.id}
+                      className={`max-w-[85%] rounded-dd-md p-3 ${p.dariId === c.a.id ? 'bg-dd-surface-muted' : 'ml-auto bg-dd-forest-soft'}`}
+                    >
+                      <span className="block text-sm font-semibold text-dd-ink">{p.dariId === c.a.id ? c.a.nama : c.b.nama}</span>
+                      <span className="block whitespace-pre-wrap break-words text-dd-ink">{p.isi}</span>
+                      <span className="mt-1 block text-xs text-dd-muted">{waktu(p.dikirimPada)}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : c.pesanTerakhir && (
                 <p className="m-0 mt-2 line-clamp-2 break-words text-[15px] text-dd-ink">
                   <span className="font-semibold">{c.pesanTerakhir.dariId === c.a.id ? c.a.nama : c.b.nama}:</span>{' '}
                   {c.pesanTerakhir.isi}
@@ -231,11 +255,11 @@ export function PantauChatView({
               )}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-sm text-dd-muted">
-                  {t('{n} pesan', { n: c.jumlahPesan })}
+                  {tab === 'AKTIF' ? t('{n} pesan dalam 24 jam', { n: c.jumlahPesan }) : t('{n} pesan', { n: c.jumlahPesan })}
                   {c.pesanTerakhir ? ` · ${t('terakhir {waktu}', { waktu: waktu(c.pesanTerakhir.dikirimPada) })}` : ''}
                 </span>
                 <Button variant="secondary" onClick={() => void bukaChat(c.a, c.b)}>
-                  {t('Baca chat')}
+                  {tab === 'AKTIF' ? t('Baca chat lengkap') : t('Baca chat')}
                 </Button>
               </div>
             </li>

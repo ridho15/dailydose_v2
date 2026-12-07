@@ -209,6 +209,9 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     50 pesan per halaman. Membuka chat tidak menandai pesan dibaca. Tanpa log audit (keputusan pemilik).
     Member diberi tahu lewat S&K pasal 15 (versi 2026-12-06, member diminta menyetujui ulang); tidak ada
     keterangan di halaman chat (keputusan pemilik). Tanpa tabel baru.
+    Satu klik (7 Desember 2026): "Chat member" ada di menu utama Super Owner dan halaman langsung membuka
+    tab "Aktif 24 jam": pasangan yang berkirim pesan dalam 24 jam terakhir, masing-masing dengan 5 pesan
+    terbaru langsung terlihat tanpa membuka dialog.
 30. Paket khusus instruktur (4 Desember 2026): Super Owner bisa membatasi paket supaya hanya bisa
     dipakai di kelas yang diajar instruktur tertentu (satu atau lebih). Kosong berarti semua instruktur
     (perilaku lama). Aturan dicek server di booking member, booking staf, walk-in, pindah jam, dan ubah

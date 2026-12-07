@@ -702,6 +702,7 @@ export const MENU_PERAN: Record<PeranMenu, { utama: readonly MenuUtama[]; lainny
       { href: '/finance', label: 'Keuangan' },
       { href: '/workspace/packages', label: 'Paket & Promo' },
       { href: '/instructors', label: 'Instruktur & Staf' },
+      { href: '/workspace/pantau-chat', label: 'Chat member' },
     ],
     lainnyaLabel: 'Pengaturan',
   },

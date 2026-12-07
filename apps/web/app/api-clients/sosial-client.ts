@@ -124,6 +124,8 @@ export interface PercakapanPantau {
   b: MemberRingkas;
   jumlahPesan: number;
   pesanTerakhir: { dariId: string; isi: string; dikirimPada: string } | null;
+  /** Hanya di mode aktif: sampai 5 pesan terbaru, urut lama ke baru. */
+  pesanTerbaru?: Array<{ id: string; dariId: string; isi: string; dikirimPada: string }>;
   pertemanan: StatusPertemanan;
   diblokirOleh: string[];
 }
@@ -151,7 +153,8 @@ export interface IsiChatPantau {
 }
 
 export interface PantauChatClient {
-  percakapan(input: { memberId?: string; cursor?: string }): Promise<HalamanPantau<PercakapanPantau>>;
+  /** `aktif`: hanya percakapan dengan pesan dalam 24 jam terakhir, beserta 5 pesan terbaru. */
+  percakapan(input: { memberId?: string; cursor?: string; aktif?: boolean }): Promise<HalamanPantau<PercakapanPantau>>;
   pertemanan(input: { memberId?: string; cursor?: string }): Promise<HalamanPantau<PertemananPantau>>;
   isi(a: string, b: string, cursor?: string): Promise<IsiChatPantau>;
 }
@@ -164,8 +167,10 @@ const kueri = (input: Record<string, string | undefined>) => {
 };
 
 export const browserPantauChatClient: PantauChatClient = {
-  percakapan: (input) =>
-    apiFetch<HalamanPantau<PercakapanPantau>>(`/member-chats/conversations${kueri(input)}`, { label: 'Memuat percakapan…' }),
+  percakapan: ({ aktif, ...input }) =>
+    apiFetch<HalamanPantau<PercakapanPantau>>(`/member-chats/conversations${kueri({ ...input, aktif: aktif ? '1' : undefined })}`, {
+      label: 'Memuat percakapan…',
+    }),
   pertemanan: (input) =>
     apiFetch<HalamanPantau<PertemananPantau>>(`/member-chats/friendships${kueri(input)}`, { label: 'Memuat pertemanan…' }),
   isi: (a, b, cursor) =>

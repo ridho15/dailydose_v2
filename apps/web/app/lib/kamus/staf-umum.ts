@@ -1612,4 +1612,11 @@ export const KAMUS_STAF_UMUM: Record<string, EntriKamus> = {
   '{n} pesan': { en: '{n} messages', zh: '{n} 条消息' },
   'Data chat member belum dapat dimuat. Muat ulang halaman.': { en: 'Member chat data could not be loaded. Reload the page.', zh: '会员聊天数据无法加载。请重新加载页面。' },
   'Chat belum dapat dimuat. Coba lagi.': { en: 'The chat could not be loaded. Try again.', zh: '聊天无法加载。请重试。' },
+  'Aktif 24 jam': { en: 'Active 24 hours', zh: '24 小时内活跃' },
+  'Semua percakapan': { en: 'All conversations', zh: '所有对话' },
+  '{nama} tidak berkirim pesan dalam 24 jam terakhir.': { en: '{nama} has not sent or received messages in the last 24 hours.', zh: '{nama} 在过去 24 小时内没有收发消息。' },
+  'Tidak ada chat antar member dalam 24 jam terakhir.': { en: 'No chats between members in the last 24 hours.', zh: '过去 24 小时内会员之间没有聊天。' },
+  '{n} pesan dalam 24 jam': { en: '{n} messages in 24 hours', zh: '24 小时内 {n} 条消息' },
+  'Baca chat lengkap': { en: 'Read full chat', zh: '查看完整聊天' },
+  'Chat member': { en: 'Member chats', zh: '会员聊天' },
 };

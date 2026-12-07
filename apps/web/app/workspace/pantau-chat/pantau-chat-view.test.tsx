@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PantauChatClient } from '@/api-clients/sosial-client';
 import { AppFeedbackProvider } from '../../components/app-feedback';
-import { frontendPages } from '../../lib/frontend-pages';
+import { frontendPages, menuStaf } from '../../lib/frontend-pages';
 import { PantauChatView } from './pantau-chat-view';
 
 const ani = { id: 'a1', nama: 'Ani' };
@@ -62,7 +62,9 @@ describe('Pantau chat member (Super Owner)', () => {
         <PantauChatView client={client} cariMember={tanpaCari} />
       </AppFeedbackProvider>,
     );
+    await user.click(await screen.findByRole('button', { name: 'Semua percakapan' }));
     expect(await screen.findByText('2 pesan · terakhir', { exact: false })).toBeVisible();
+    expect(client.percakapan).toHaveBeenLastCalledWith({ memberId: undefined, cursor: undefined, aktif: false });
     expect(screen.getByText('Berteman')).toBeVisible();
     expect(screen.getAllByText('<b>sampai jumpa</b>')[0]).toBeVisible();
 
@@ -88,7 +90,7 @@ describe('Pantau chat member (Super Owner)', () => {
     expect(await screen.findByText('Diblokir oleh Ani')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Muat lebih banyak' }));
     expect(await screen.findByText('Citra')).toBeVisible();
-    expect(percakapan).toHaveBeenLastCalledWith({ memberId: undefined, cursor: 'k2' });
+    expect(percakapan).toHaveBeenLastCalledWith({ memberId: undefined, cursor: 'k2', aktif: true });
     expect(screen.queryByRole('button', { name: 'Muat lebih banyak' })).not.toBeInTheDocument();
   });
 
@@ -100,5 +102,38 @@ describe('Pantau chat member (Super Owner)', () => {
       />,
     );
     expect(await screen.findByText(/Fitur teman member belum aktif di server/)).toBeVisible();
+  });
+
+  it('satu klik: halaman langsung membuka chat aktif 24 jam dengan isi pesan terbaru', async () => {
+    const percakapan = vi.fn().mockResolvedValue({
+      siap: true,
+      items: [
+        {
+          a: ani,
+          b: budi,
+          jumlahPesan: 3,
+          pesanTerakhir: { dariId: 'b1', isi: 'oke sampai besok', dikirimPada: '2026-12-07T03:00:00.000Z' },
+          pesanTerbaru: [
+            { id: 'm1', dariId: 'a1', isi: 'besok kelas jam 7?', dikirimPada: '2026-12-07T02:00:00.000Z' },
+            { id: 'm2', dariId: 'b1', isi: 'oke sampai besok', dikirimPada: '2026-12-07T03:00:00.000Z' },
+          ],
+          pertemanan: 'BERTEMAN',
+          diblokirOleh: [],
+        },
+      ],
+      nextCursor: null,
+    });
+    render(<PantauChatView client={klien({ percakapan })} cariMember={tanpaCari} />);
+    expect(await screen.findByText('besok kelas jam 7?')).toBeVisible();
+    expect(screen.getByText('oke sampai besok')).toBeVisible();
+    expect(screen.getByText('3 pesan dalam 24 jam', { exact: false })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Aktif 24 jam' })).toHaveAttribute('aria-pressed', 'true');
+    expect(percakapan).toHaveBeenCalledWith({ memberId: undefined, cursor: undefined, aktif: true });
+  });
+
+  it('menu utama Super Owner memuat Chat member', () => {
+    const menu = menuStaf({ roles: ['SUPER_OWNER'], capabilities: ['member-chat:monitor'] });
+    expect(menu?.utama.map((m) => m.href)).toContain('/workspace/pantau-chat');
+    expect(menuStaf({ roles: ['OWNER'], capabilities: ['member-report:manage'] })?.utama.map((m) => m.href) ?? []).not.toContain('/workspace/pantau-chat');
   });
 });

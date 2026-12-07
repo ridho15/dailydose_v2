@@ -108,4 +108,25 @@ describe('PantauChatService', () => {
     expect(hasil.nextCursor).toEqual(expect.any(String));
     expect(db.pesanMember.updateMany).not.toHaveBeenCalled();
   });
+
+  it('mode aktif: hanya pesan 24 jam terakhir, dengan 5 pesan terbaru urut lama ke baru', async () => {
+    const now = new Date('2026-12-07T10:00:00.000Z');
+    const queryRaw = jest.fn().mockResolvedValue([{ a: A, b: B, terakhir: new Date('2026-12-07T09:00:00.000Z'), jumlah: BigInt(7) }]);
+    const findMany = jest.fn().mockResolvedValue(
+      [5, 4, 3, 2, 1].map((n) => ({ id: `m${n}`, pengirimId: n % 2 ? A : B, isi: `pesan ${n}`, createdAt: new Date(Date.UTC(2026, 11, 7, 8, n)) })),
+    );
+    const db = dbTiruan({ $queryRaw: queryRaw, pesanMember: { findMany, updateMany: jest.fn() } });
+    const service = new PantauChatService(db as never, new PolicyService());
+    const hasil = await service.daftarPercakapan(superOwner, { aktif: '1' }, now);
+    const nilaiSql = queryRaw.mock.calls[0].slice(1).flatMap((v: unknown) => (v && typeof v === 'object' && 'values' in v ? (v as { values: unknown[] }).values : [v]));
+    expect(nilaiSql).toContainEqual(new Date('2026-12-06T10:00:00.000Z'));
+    expect(findMany.mock.calls[0][0].take).toBe(5);
+    expect(hasil.items[0]).toMatchObject({ jumlahPesan: 7, pesanTerakhir: { isi: 'pesan 5' } });
+    expect(hasil.items[0]!.pesanTerbaru!.map((p) => p.isi)).toEqual(['pesan 1', 'pesan 2', 'pesan 3', 'pesan 4', 'pesan 5']);
+
+    await service.daftarPercakapan(superOwner, {}, now);
+    const nilaiBiasa = queryRaw.mock.calls[1].slice(1).flatMap((v: unknown) => (v && typeof v === 'object' && 'values' in v ? (v as { values: unknown[] }).values : [v]));
+    expect(nilaiBiasa).not.toContainEqual(new Date('2026-12-06T10:00:00.000Z'));
+    expect(findMany.mock.calls[1][0].take).toBe(1);
+  });
 });

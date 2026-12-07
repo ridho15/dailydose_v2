@@ -15,6 +15,9 @@ import { ApiProblem } from '../identity/security';
 export const CAP_PANTAU_CHAT = 'member-chat:monitor';
 const PER_HALAMAN = 30;
 const PESAN_PER_HALAMAN = 50;
+/** Mode "Aktif": percakapan dengan pesan dalam 24 jam terakhir, beserta 5 pesan terbaru per pasangan. */
+const JENDELA_AKTIF_MS = 24 * 3_600_000;
+const PRATINJAU_AKTIF = 5;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABEL = ['pertemanan', 'pesan_member', 'blokir_member'] as const;
 
@@ -30,6 +33,8 @@ export interface PercakapanRingkas {
   b: MemberRingkas;
   jumlahPesan: number;
   pesanTerakhir: { dariId: string; isi: string; dikirimPada: string } | null;
+  /** Hanya di mode aktif: sampai 5 pesan terbaru, urut lama ke baru. */
+  pesanTerbaru?: Array<{ id: string; dariId: string; isi: string; dikirimPada: string }>;
   pertemanan: StatusPertemanan;
   /** Nama member yang memblokir, bila ada. */
   diblokirOleh: string[];
@@ -113,13 +118,22 @@ export class PantauChatService {
   }
 
   /** Semua pasangan member yang pernah saling berkirim pesan, terbaru dulu. */
-  async daftarPercakapan(principal: SessionPrincipal, input: { memberId?: string; cursor?: string }) {
+  async daftarPercakapan(
+    principal: SessionPrincipal,
+    input: { memberId?: string; cursor?: string; aktif?: string },
+    now = new Date(),
+  ) {
     this.wajibSuperOwner(principal);
     const memberId = bacaId(input.memberId, 'memberId');
     const kursor = bacaKursor(input.cursor);
+    const aktif = input.aktif === '1' || input.aktif === 'true';
     if (!(await this.siap())) return { siap: false, items: [] as PercakapanRingkas[], nextCursor: null };
 
-    const saring = memberId ? Prisma.sql`WHERE pengirimId = ${memberId} OR penerimaId = ${memberId}` : Prisma.empty;
+    const syarat = [
+      ...(memberId ? [Prisma.sql`(pengirimId = ${memberId} OR penerimaId = ${memberId})`] : []),
+      ...(aktif ? [Prisma.sql`createdAt >= ${new Date(now.getTime() - JENDELA_AKTIF_MS)}`] : []),
+    ];
+    const saring = syarat.length ? Prisma.sql`WHERE ${Prisma.join(syarat, ' AND ')}` : Prisma.empty;
     const lanjut = kursor
       ? Prisma.sql`HAVING terakhir < ${kursor.waktu} OR (terakhir = ${kursor.waktu} AND CONCAT(a, '|', b) < ${kursor.id})`
       : Prisma.empty;
@@ -143,11 +157,12 @@ export class PantauChatService {
     const [terakhir, teman, blokir] = await Promise.all([
       Promise.all(
         pasangan.map(({ a, b }) =>
-          this.db.pesanMember.findFirst({
+          this.db.pesanMember.findMany({
             where: { OR: [{ pengirimId: a, penerimaId: b }, { pengirimId: b, penerimaId: a }] },
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            select: { pengirimId: true, isi: true, createdAt: true },
-          }),
+            take: aktif ? PRATINJAU_AKTIF : 1,
+            select: { id: true, pengirimId: true, isi: true, createdAt: true },
+          }) as Promise<Array<{ id: string; pengirimId: string; isi: string; createdAt: Date }>>,
         ),
       ),
       this.db.pertemanan.findMany({
@@ -164,13 +179,21 @@ export class PantauChatService {
     return {
       siap: true,
       items: halaman.map((r, i): PercakapanRingkas => {
-        const p = terakhir[i] as { pengirimId: string; isi: string; createdAt: Date } | null;
+        const daftar = terakhir[i] ?? [];
+        const p = daftar[0] ?? null;
         const kunci = kunciPasangan(r.a, r.b);
         return {
           a: this.ringkas(peta, r.a),
           b: this.ringkas(peta, r.b),
           jumlahPesan: Number(r.jumlah),
           pesanTerakhir: p ? { dariId: p.pengirimId, isi: p.isi, dikirimPada: p.createdAt.toISOString() } : null,
+          ...(aktif
+            ? {
+                pesanTerbaru: [...daftar]
+                  .reverse()
+                  .map((x) => ({ id: x.id, dariId: x.pengirimId, isi: x.isi, dikirimPada: x.createdAt.toISOString() })),
+              }
+            : {}),
           pertemanan: statusPertemanan(temanPer.get(kunci)),
           diblokirOleh: blokir
             .filter((x) => kunciPasangan(x.pemblokirId, x.diblokirId) === kunci)

@@ -10,8 +10,13 @@ export class PantauChatController {
 
   @Get('conversations')
   @Header('Cache-Control', 'private, no-store')
-  daftarPercakapan(@Req() req: AuthenticatedRequest, @Query('memberId') memberId?: string, @Query('cursor') cursor?: string) {
-    return this.pantau.daftarPercakapan(req.principal, { memberId, cursor });
+  daftarPercakapan(
+    @Req() req: AuthenticatedRequest,
+    @Query('memberId') memberId?: string,
+    @Query('cursor') cursor?: string,
+    @Query('aktif') aktif?: string,
+  ) {
+    return this.pantau.daftarPercakapan(req.principal, { memberId, cursor, aktif });
   }
 
   @Get('friendships')
