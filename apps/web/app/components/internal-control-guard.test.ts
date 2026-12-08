@@ -19,7 +19,7 @@ function productionViews(directory = resolve(process.cwd(), 'app')): Array<[stri
     const path = resolve(directory, entry.name);
     if (entry.isDirectory()) return productionViews(path);
     if (!entry.name.endsWith('.tsx') || entry.name.includes('.test.')) return [];
-    return [[path.slice(resolve(process.cwd(), 'app').length + 1), readFileSync(path, 'utf8')]];
+    return [[path.slice(resolve(process.cwd(), 'app').length + 1).replace(/\\/g, '/'), readFileSync(path, 'utf8')]];
   });
 }
 
