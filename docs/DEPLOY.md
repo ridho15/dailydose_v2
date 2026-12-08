@@ -731,6 +731,41 @@ Pantau chat member (6 Desember 2026): halaman Super Owner untuk membaca semua pe
 member. Tidak ada tabel baru. Syarat & Ketentuan naik ke versi 2026-12-06 (pasal 15 menyebut chat dapat dibaca
 Super Owner), jadi setiap member diminta menyetujui ulang sebelum bisa membeli paket atau booking berikutnya.
 
+Aset equipment (8 Desember 2026): daftar equipment per cabang dengan nomor aset dan stiker QR 50 x 30 mm
+(Workspace > Aset equipment). Admin dan Manager hanya menambah; Owner, Finance, dan Super Owner mengisi harga;
+Owner dan Super Owner mengubah dan menghapus (hapus lunak, nomor tidak dipakai ulang). Satu tabel baru tanpa relasi
+ke tabel lain. Selama tabel ini belum dibuat, halaman aset menampilkan "Fitur aset belum aktif di server" dan
+fitur lain tidak terpengaruh. Nomor aset otomatis melanjutkan nomor angka tertinggi (mis. 47393 menjadi 47394);
+nomor yang sudah tertempel di equipment bisa diisi manual.
+
+```sql
+CREATE TABLE `aset_peralatan` (
+    `id` CHAR(36) NOT NULL,
+    `kode` VARCHAR(20) NOT NULL,
+    `nama` VARCHAR(120) NOT NULL,
+    `merek` VARCHAR(60) NULL,
+    `model` VARCHAR(60) NULL,
+    `branchId` CHAR(36) NOT NULL,
+    `lokasi` VARCHAR(80) NULL,
+    `kondisi` VARCHAR(20) NOT NULL DEFAULT 'BAIK',
+    `tanggalBeli` DATE NULL,
+    `hargaRp` BIGINT NULL,
+    `catatan` VARCHAR(500) NULL,
+    `dibuatOleh` CHAR(36) NOT NULL,
+    `hargaDiubahOleh` CHAR(36) NULL,
+    `hargaDiubahPada` DATETIME(3) NULL,
+    `dihapusOleh` CHAR(36) NULL,
+    `dihapusPada` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    UNIQUE INDEX `aset_peralatan_kode_key`(`kode`),
+    INDEX `aset_peralatan_branchId_dihapusPada_createdAt_idx`(`branchId`, `dihapusPada`, `createdAt`),
+    INDEX `aset_peralatan_dihapusPada_createdAt_idx`(`dihapusPada`, `createdAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

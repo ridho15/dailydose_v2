@@ -87,6 +87,7 @@ const routeCapabilities: Array<[string, string[]]> = [
   ['/workspace/ulasan', ['instructor-review:read']],
   ['/workspace/laporan-member', ['member-report:manage']],
   ['/workspace/pantau-chat', ['member-chat:monitor']],
+  ['/workspace/aset', ['asset:read']],
   ['/workspace/availability', ['availability:self:read']],
   ['/workspace/payroll', ['attendance:self']],
   ['/operations', ['operations:read']],

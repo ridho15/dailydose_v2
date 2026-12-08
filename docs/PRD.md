@@ -201,6 +201,17 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     sesinya berakhir paling lama AUTH_STAFF_SESSION_SECONDS (bawaan 12 jam) sejak login walau browser
     tetap terbuka. Token akses 15 menit diperpanjang di latar belakang. Logout mencabut seluruh sesi
     perangkat itu walau token akses sudah habis.
+32. Aset equipment (8 Desember 2026): Workspace > Aset equipment mencatat equipment per cabang (nama,
+    merek, model, lokasi, kondisi, tanggal beli, catatan) dengan nomor aset dan stiker 50 x 30 mm berisi
+    logo, nomor, QR, dan nama equipment seperti label yang sudah tertempel di studio. QR membuka detail aset
+    di aplikasi (wajib login staf, aset cabang lain dijawab tidak ditemukan). Izin dicek di server:
+    Admin dan Manager `asset:read` + `asset:create` (tambah saja, tidak melihat harga, tidak bisa ubah atau
+    hapus); Owner dan Super Owner juga `asset:price` + `asset:manage`; Finance `asset:read` + `asset:price`
+    (hanya mengisi harga). Harga tidak dikirim server ke akun tanpa `asset:price`. Hapus lunak, nomor tidak
+    dipakai ulang, perubahan dicatat di audit log. Nomor otomatis = nomor angka tertinggi + 1 (5 digit),
+    atau diisi manual. Cetak lewat jendela cetak browser, satu label per halaman 50 x 30 mm. Satu tabel
+    baru `aset_peralatan` tanpa relasi. Asumsi yang belum dikonfirmasi pemilik: Manager disamakan dengan
+    Admin, harga disembunyikan dari Admin dan Manager, ukuran stiker 50 x 30 mm.
 31. Pantau chat member (6 Desember 2026): Super Owner bisa melihat semua percakapan dan pertemanan antar
     member di fitur Teman, termasuk isi chat (Workspace > Pantau chat member). Hanya Super Owner: izin
     `member-chat:monitor` dan peran SUPER_OWNER dicek di server, Owner/Manager/Admin ditolak 403. Daftar

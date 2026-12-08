@@ -1711,3 +1711,33 @@ model PreferensiBahasa {
 
   @@map("preferensi_bahasa")
 }
+
+/// Aset equipment per cabang (keputusan pemilik 8 Desember 2026). Tanpa relasi supaya tabel lama tidak
+/// berubah. Admin/Manager hanya menambah; Owner, Finance, dan Super Owner mengisi harga; Owner dan
+/// Super Owner mengubah data dan menghapus (hapus lunak, nomor aset tidak dipakai ulang).
+model AsetPeralatan {
+  id              String    @id @db.Char(36)
+  /// Nomor aset di label (mis. 47393). Diisi manual atau otomatis (nomor terbesar + 1).
+  kode            String    @unique @db.VarChar(20)
+  nama            String    @db.VarChar(120)
+  merek           String?   @db.VarChar(60)
+  model           String?   @db.VarChar(60)
+  branchId        String    @db.Char(36)
+  lokasi          String?   @db.VarChar(80)
+  /// BAIK | PERLU_PERBAIKAN | RUSAK
+  kondisi         String    @default("BAIK") @db.VarChar(20)
+  tanggalBeli     DateTime? @db.Date
+  hargaRp         BigInt?
+  catatan         String?   @db.VarChar(500)
+  dibuatOleh      String    @db.Char(36)
+  hargaDiubahOleh String?   @db.Char(36)
+  hargaDiubahPada DateTime?
+  dihapusOleh     String?   @db.Char(36)
+  dihapusPada     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([branchId, dihapusPada, createdAt])
+  @@index([dihapusPada, createdAt])
+  @@map("aset_peralatan")
+}

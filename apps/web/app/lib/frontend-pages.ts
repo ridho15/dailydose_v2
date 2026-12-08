@@ -375,6 +375,20 @@ export const frontendPages: FrontendPageDefinition[] = [
     roleRelevance: ['SUPER_OWNER', 'OWNER', 'ADMIN', 'MANAGER', 'FINANCE'],
   },
   {
+    href: '/workspace/aset',
+    label: 'Aset equipment',
+    shortLabel: 'Aset',
+    description:
+      'Daftar equipment per cabang dengan nomor aset dan label QR. Admin dan Manager menambah, Owner dan Finance mengisi harga.',
+    group: 'Operasional Studio',
+    capabilities: ['asset:read'],
+    mutationCapabilities: ['asset:create', 'asset:price', 'asset:manage'],
+    priority: 4,
+    branchScope: 'global',
+    accent: 'info',
+    roleRelevance: ['SUPER_OWNER', 'OWNER', 'ADMIN', 'MANAGER', 'FINANCE'],
+  },
+  {
     href: '/workspace/koreksi-jam',
     label: 'Koreksi jam instruktur',
     shortLabel: 'Koreksi jam',
@@ -691,6 +705,7 @@ export const MENU_PERAN: Record<PeranMenu, { utama: readonly MenuUtama[]; lainny
       { href: '/workspace', label: 'Beranda' },
       { href: '/workspace/branch-performance', label: 'Laporan' },
       { href: '/workspace/classes', label: 'Jadwal' },
+      { href: '/workspace/aset', label: 'Aset' },
     ],
     lainnyaLabel: 'Lainnya',
   },
