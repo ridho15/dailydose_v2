@@ -20,11 +20,14 @@ describe('hrGroupEnabled', () => {
 });
 
 describe('hrGroupStartHref', () => {
-  it('membawa tujuan setelah masuk sebagai returnTo', () => {
+  it('membawa tujuan setelah masuk sebagai returnTo dan opsional idp', () => {
     expect(hrGroupStartHref('/bookings/new?slot=1')).toBe(
       '/api/v1/auth/hr-group/start?returnTo=%2Fbookings%2Fnew%3Fslot%3D1',
     );
     expect(hrGroupStartHref('')).toBe('/api/v1/auth/hr-group/start?returnTo=%2Fworkspace');
+    expect(hrGroupStartHref('/account', 'google')).toBe(
+      '/api/v1/auth/hr-group/start?returnTo=%2Faccount&idp=google',
+    );
   });
 });
 

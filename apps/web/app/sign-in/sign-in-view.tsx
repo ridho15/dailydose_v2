@@ -18,6 +18,7 @@ import { useReturnTo } from '../lib/return-to';
 import { BrandMark } from '../components/public/brand-mark';
 import { GoogleIdentityButton } from '../components/auth/google-identity-button';
 import { googleClientId } from '../lib/google-client-id';
+import { clearSessionHint } from '@/api-clients/session-client';
 import { hrGroupErrorMessage, hrGroupStartHref } from '../lib/hr-group';
 import { useBahasa } from '../lib/bahasa';
 import { PilihBahasa } from '../components/pilih-bahasa';
@@ -57,7 +58,9 @@ export function SignInView({
   const [hrGroupErrorCode, setHrGroupErrorCode] = useState<string | null>(null);
   const hrGroupError = hrGroupErrorMessage(hrGroupErrorCode);
   useEffect(() => {
-    setHrGroupErrorCode(new URLSearchParams(window.location.search).get('hrg_error'));
+    const err = new URLSearchParams(window.location.search).get('hrg_error');
+    if (err) clearSessionHint();
+    setHrGroupErrorCode(err);
   }, []);
 
   const complete = useCallback(async () => {
@@ -296,7 +299,7 @@ export function SignInView({
             </div>
           )}
           {googleEnabled && (
-            <GoogleIdentityButton client={client} onComplete={complete} onFailure={fail} />
+            <GoogleIdentityButton returnTo={returnTo || '/workspace'} />
           )}
           {hrGroupEnabled && (
             <a

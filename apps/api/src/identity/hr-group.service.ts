@@ -107,8 +107,8 @@ export class HrGroupService {
     return value;
   }
 
-  /** URL otorisasi (code + PKCE S256 + state + nonce) dan isi cookie alur. */
-  async beginLogin(config: HrGroupConfig, returnTo: unknown) {
+  /** URL otorisasi (code + PKCE S256 + state + nonce + opsional kc_idp_hint) dan isi cookie alur. */
+  async beginLogin(config: HrGroupConfig, returnTo: unknown, idpHint?: string) {
     const discovery = await this.discover(config);
     const flow: HrgFlow = {
       state: randomToken(),
@@ -118,7 +118,7 @@ export class HrGroupService {
       exp: Math.floor(Date.now() / 1000) + HRG_FLOW_TTL_SECONDS,
     };
     const url = new URL(discovery.authorization_endpoint);
-    url.search = new URLSearchParams({
+    const params = new URLSearchParams({
       response_type: 'code',
       client_id: config.clientId,
       redirect_uri: config.redirectUri,
@@ -127,7 +127,9 @@ export class HrGroupService {
       nonce: flow.nonce,
       code_challenge: pkceChallenge(flow.verifier),
       code_challenge_method: 'S256',
-    }).toString();
+    });
+    if (idpHint) params.set('kc_idp_hint', idpHint);
+    url.search = params.toString();
     return { url: url.toString(), flow };
   }
 

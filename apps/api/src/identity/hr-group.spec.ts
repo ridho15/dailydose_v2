@@ -2,6 +2,7 @@ import {
   hrGroupConfig,
   openFlow,
   phoneVariants,
+  safeIdpHint,
   safeReturnTo,
   sealFlow,
   signHrg,
@@ -446,5 +447,28 @@ describe('HrGroupController', () => {
     expect(out.location).toBe('/sign-in?hrg_error=ambiguous');
     expect(service.issueSession).not.toHaveBeenCalled();
     expect(out.cookies).toEqual([]);
+  });
+
+  it('safeIdpHint only allows google and forwards kc_idp_hint on start', async () => {
+    expect(safeIdpHint('google')).toBe('google');
+    expect(safeIdpHint('GOOGLE')).toBe('google');
+    expect(safeIdpHint('evil-idp')).toBeUndefined();
+    expect(safeIdpHint(undefined)).toBeUndefined();
+
+    Object.assign(process.env, ENV);
+    const service = {
+      beginLogin: jest.fn().mockResolvedValue({
+        url: 'https://akun.hrgroup.test/auth?kc_idp_hint=google',
+        flow: { state: 's', nonce: 'n', verifier: 'v', returnTo: '/account', exp: 9999999999 },
+      }),
+    };
+    const out = res();
+    await new HrGroupController(service as never).start('/account', out, 'google');
+    expect(service.beginLogin).toHaveBeenCalledWith(expect.anything(), '/account', 'google');
+    expect(out.location).toBe('https://akun.hrgroup.test/auth?kc_idp_hint=google');
+
+    const outBad = res();
+    await new HrGroupController(service as never).start('/account', outBad, 'evil');
+    expect(service.beginLogin).toHaveBeenLastCalledWith(expect.anything(), '/account', undefined);
   });
 });
