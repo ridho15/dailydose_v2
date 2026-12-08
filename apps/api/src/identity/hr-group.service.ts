@@ -49,6 +49,16 @@ export interface HrgClaims {
   roles?: string[];
 }
 
+const ROLE_PRIORITY: Record<string, number> = {
+  CUSTOMER: 1,
+  INSTRUCTOR: 2,
+  ADMIN: 3,
+  FINANCE: 3,
+  MANAGER: 4,
+  OWNER: 5,
+  SUPER_OWNER: 6,
+};
+
 export function mapKeycloakBaseRole(roles?: string[]): ApplicationRole | null {
   if (!roles || roles.length === 0) return null;
   if (roles.includes('super-owner') || roles.includes('SUPER_OWNER')) return 'SUPER_OWNER';
@@ -300,9 +310,14 @@ export class HrGroupService {
     let linked = false;
     if (createLink) linked = await this.saveLink(claims.sub, user.id, correlationId);
 
-    // Sinkronisasi base role dari Keycloak jika ada
+    // Jangan menurunkan role akun staf/owner lokal dengan role Keycloak yang lebih rendah (mis. bawaan `member`).
+    const localRole = canonicalRole(user.role);
     const mappedRole = mapKeycloakBaseRole(claims.roles);
-    if (mappedRole && user.role !== mappedRole) {
+    if (
+      mappedRole &&
+      mappedRole !== localRole &&
+      (ROLE_PRIORITY[mappedRole] ?? 0) > (ROLE_PRIORITY[localRole] ?? 0)
+    ) {
       await this.db.user.update({
         where: { id: user.id },
         data: { role: mappedRole as any },

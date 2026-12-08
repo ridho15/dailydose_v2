@@ -175,4 +175,50 @@ describe('KeycloakJitService (DailyDose - HRG_* Service Account)', () => {
       svc.checkAndSyncUser({ id: 'usr-dd-4', email: 'blocked@dd.local', displayName: 'Blocked' }, 'pw'),
     ).resolves.toBe('blocked');
   });
+
+  it('maps SUPER_OWNER to super-owner client role and falls back to studio-manager when absent', async () => {
+    const db = {
+      akunGrupTautan: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'lnk-dd-so' }),
+      },
+    } as any;
+
+    let assignedRole = '';
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/realms/hrgroup/protocol/openid-connect/token')) {
+        const params = new URLSearchParams(String(init?.body || ''));
+        return jsonRes({ access_token: params.get('grant_type') === 'client_credentials' ? 'sa-tok' : 'oidc-tok' });
+      }
+      if (url.includes('/admin/realms/hrgroup/users?')) return jsonRes([]);
+      if (url.includes('/admin/realms/hrgroup/clients?clientId=dailydose')) {
+        return jsonRes([{ id: 'client-dd-uuid', clientId: 'dailydose' }]);
+      }
+      if (url.endsWith('/roles/super-owner')) {
+        return new Response(null, { status: 404 });
+      }
+      if (url.endsWith('/roles/studio-manager')) {
+        return jsonRes({ id: 'role-dd-mgr', name: 'studio-manager' });
+      }
+      if (url.endsWith('/role-mappings/clients/client-dd-uuid') && init?.method === 'POST') {
+        const parsed = JSON.parse(String(init.body));
+        assignedRole = parsed?.[0]?.name || '';
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith('/admin/realms/hrgroup/users') && init?.method === 'POST') {
+        return new Response(null, {
+          status: 201,
+          headers: { Location: 'http://localhost:8080/admin/realms/hrgroup/users/kc-sub-so' },
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as any;
+
+    const svc = new KeycloakJitService(db);
+    await expect(
+      svc.migrateUserJit({ id: 'usr-so-1', email: 'owner@dailydose.local', displayName: 'Owner', role: 'SUPER_OWNER' }, 'Pass123!'),
+    ).resolves.toBe(true);
+    expect(assignedRole).toBe('studio-manager');
+  });
 });
