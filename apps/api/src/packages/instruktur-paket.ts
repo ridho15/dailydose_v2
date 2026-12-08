@@ -118,3 +118,33 @@ export async function instrukturPaketDenganNama(db: any, packageIds: readonly st
     ]),
   );
 }
+
+/**
+ * Cakupan jadwal member: bila SEMUA paket aktif yang masih bisa dipakai member (milik sendiri atau
+ * paket bersama tempat ia terdaftar) adalah paket khusus instruktur, jadwal hanya menampilkan kelas
+ * instruktur-instruktur itu. `null` = tanpa batasan: member tanpa paket aktif (masih bisa membeli
+ * paket lain) atau punya minimal satu paket yang berlaku untuk semua instruktur.
+ */
+export async function cakupanInstrukturMember(
+  db: any,
+  userId: string,
+  now = new Date(),
+): Promise<InstrukturRingkas[] | null> {
+  const paket: Array<{ packageId: string; purchaseId: string | null; purchase: { status: string } | null }> =
+    await db.paketPelanggan.findMany({
+      where: {
+        status: 'ACTIVE',
+        remainingSessions: { gt: 0 },
+        validUntil: { gt: now },
+        OR: [{ userId }, { package: { isShareable: true }, sharedMembers: { some: { userId } } }],
+      },
+      select: { packageId: true, purchaseId: true, purchase: { select: { status: true } } },
+    });
+  // Sama dengan aturan booking: paket dari pembelian yang belum lunas belum bisa dipakai.
+  const bisaDipakai = paket.filter((p) => !p.purchaseId || p.purchase?.status === 'PAID');
+  if (!bisaDipakai.length) return null;
+  const peta = await instrukturPaketDenganNama(db, bisaDipakai.map((p) => p.packageId));
+  if (bisaDipakai.some((p) => !peta.get(p.packageId)?.length)) return null;
+  const gabungan = new Map(bisaDipakai.flatMap((p) => peta.get(p.packageId)!).map((i) => [i.id, i]));
+  return [...gabungan.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, 'id'));
+}

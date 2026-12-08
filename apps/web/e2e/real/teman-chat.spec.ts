@@ -19,7 +19,7 @@ const SLOT = 'e2e00000-0000-4000-8000-0000000000c1';
 const PASSWORD = 'ridho123';
 const BASE_URL = process.env.DD_PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:32120';
 const EMAIL = { maya: 'customer.maya@dailydose.test', cindy: 'cindyedelene@gmail.com', manager: 'manager.gg@dailydose.test' };
-const VERSI_SYARAT = '2026-11-25';
+const VERSI_SYARAT = '2026-12-06';
 
 let id: { maya: string; cindy: string };
 

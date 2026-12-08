@@ -6,8 +6,8 @@ import { bahasaAktif, terjemahkan, type Bahasa, type Terjemah } from './bahasa';
  * (apps/api/src/identity/persetujuan-syarat.ts); setiap perubahan isi wajib menaikkan keduanya supaya
  * member diminta menyetujui ulang.
  */
-export const VERSI_SYARAT = '2026-11-25';
-export const BERLAKU_SEJAK = '25 November 2026';
+export const VERSI_SYARAT = '2026-12-06';
+export const BERLAKU_SEJAK = '6 Desember 2026';
 /** Ditampilkan di atas pasal bila bahasa tampilan bukan Indonesia (UU 24/2009: perjanjian wajib berbahasa Indonesia). */
 export const CATATAN_TERJEMAHAN_SYARAT =
   'Terjemahan ini disediakan untuk kemudahan. Bila ada perbedaan makna, versi bahasa Indonesia yang berlaku.';
@@ -186,6 +186,7 @@ export const PASAL_SYARAT: readonly PasalSyarat[] = [
     butir: [
       'Studio mengumpulkan dan menyimpan data Member (nama, nomor WhatsApp, email, foto selfie, bukti pembayaran, riwayat pembelian, pemesanan, dan kehadiran) untuk menjalankan layanan, keamanan, dan pencatatan keuangan, sebagaimana dijelaskan di Kebijakan Privasi.',
       'Foto selfie dipakai untuk mencocokkan wajah saat check-in dan mencegah penyalahgunaan Paket, hanya dapat dilihat staf Studio yang bertugas, tidak ditampilkan kepada member lain, dan disimpan selama akun aktif serta selama diperlukan untuk pencatatan.',
+      'Pesan chat antar Member di fitur Teman dan daftar pertemanan Member disimpan di sistem Studio dan dapat dibaca oleh Super Owner Studio untuk keamanan, penanganan laporan, dan pencegahan penyalahgunaan. Pesan tidak ditampilkan kepada member lain di luar percakapan tersebut.',
     ],
   },
   {

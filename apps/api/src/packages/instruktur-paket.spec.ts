@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { alasanPaketDitolak } from '../bookings/kelayakan-paket';
 import {
   bacaInstrukturPaket,
+  cakupanInstrukturMember,
   instrukturDitolak,
   instrukturPaket,
   pastikanInstrukturPaket,
@@ -85,5 +86,52 @@ describe('paket khusus instruktur', () => {
     const db = dbTiruan([{ packageId: PAKET, instructorId: RINA }]);
     await expect(pastikanInstrukturPaket(db, PAKET, SARI)).rejects.toMatchObject({ code: 'PACKAGE_INSTRUCTOR_MISMATCH' });
     await expect(pastikanInstrukturPaket(db, PAKET, RINA)).resolves.toBeUndefined();
+  });
+});
+
+describe('cakupan jadwal member (paket khusus instruktur)', () => {
+  const MAYA = id(50);
+  const PAKET_RINA = id(11);
+  const PAKET_BEBAS = id(12);
+  const PAKET_SARI = id(13);
+  const nama: Record<string, string> = { [RINA]: 'Rina', [SARI]: 'Sari' };
+  const db = (milik: Array<{ packageId: string; purchaseId?: string | null; purchase?: { status: string } | null }>, aturan: Array<{ packageId: string; instructorId: string }>) => ({
+    paketPelanggan: { findMany: jest.fn(async () => milik.map((m) => ({ purchaseId: null, purchase: null, ...m }))) },
+    paketInstruktur: { findMany: jest.fn(async ({ where }: any) => aturan.filter((r) => where.packageId.in.includes(r.packageId))) },
+    user: { findMany: jest.fn(async ({ where }: any) => where.id.in.map((x: string) => ({ id: x, displayName: nama[x] }))) },
+  });
+
+  it('member tanpa paket aktif melihat semua kelas (masih bisa membeli paket lain)', async () => {
+    expect(await cakupanInstrukturMember(db([], []), MAYA)).toBeNull();
+  });
+
+  it('semua paket khusus instruktur: hanya kelas instruktur-instruktur itu (gabungan)', async () => {
+    const hasil = await cakupanInstrukturMember(
+      db([{ packageId: PAKET_RINA }, { packageId: PAKET_SARI }], [
+        { packageId: PAKET_RINA, instructorId: RINA },
+        { packageId: PAKET_SARI, instructorId: SARI },
+      ]),
+      MAYA,
+    );
+    expect(hasil?.map((i) => i.displayName)).toEqual(['Rina', 'Sari']);
+  });
+
+  it('punya satu paket biasa: semua kelas tetap tampil', async () => {
+    const hasil = await cakupanInstrukturMember(
+      db([{ packageId: PAKET_RINA }, { packageId: PAKET_BEBAS }], [{ packageId: PAKET_RINA, instructorId: RINA }]),
+      MAYA,
+    );
+    expect(hasil).toBeNull();
+  });
+
+  it('paket biasa yang pembeliannya belum lunas tidak membuka semua kelas', async () => {
+    const hasil = await cakupanInstrukturMember(
+      db(
+        [{ packageId: PAKET_RINA }, { packageId: PAKET_BEBAS, purchaseId: 'p1', purchase: { status: 'PENDING' } }],
+        [{ packageId: PAKET_RINA, instructorId: RINA }],
+      ),
+      MAYA,
+    );
+    expect(hasil?.map((i) => i.id)).toEqual([RINA]);
   });
 });

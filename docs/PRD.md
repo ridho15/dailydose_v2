@@ -201,6 +201,28 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     sesinya berakhir paling lama AUTH_STAFF_SESSION_SECONDS (bawaan 12 jam) sejak login walau browser
     tetap terbuka. Token akses 15 menit diperpanjang di latar belakang. Logout mencabut seluruh sesi
     perangkat itu walau token akses sudah habis.
+32. Aset equipment (8 Desember 2026): Workspace > Aset equipment mencatat equipment per cabang (nama,
+    merek, model, lokasi, kondisi, tanggal beli, catatan) dengan nomor aset dan stiker 50 x 30 mm berisi
+    logo, nomor, QR, dan nama equipment seperti label yang sudah tertempel di studio. QR membuka detail aset
+    di aplikasi (wajib login staf, aset cabang lain dijawab tidak ditemukan). Izin dicek di server:
+    Admin dan Manager `asset:read` + `asset:create` (tambah saja, tidak melihat harga, tidak bisa ubah atau
+    hapus); Owner dan Super Owner juga `asset:price` + `asset:manage`; Finance `asset:read` + `asset:price`
+    (hanya mengisi harga). Harga tidak dikirim server ke akun tanpa `asset:price`. Hapus lunak, nomor tidak
+    dipakai ulang, perubahan dicatat di audit log. Nomor otomatis = nomor angka tertinggi + 1 (5 digit),
+    atau diisi manual. Cetak lewat jendela cetak browser, satu label per halaman 50 x 30 mm. Satu tabel
+    baru `aset_peralatan` tanpa relasi. Asumsi yang belum dikonfirmasi pemilik: Manager disamakan dengan
+    Admin, harga disembunyikan dari Admin dan Manager, ukuran stiker 50 x 30 mm.
+31. Pantau chat member (6 Desember 2026): Super Owner bisa melihat semua percakapan dan pertemanan antar
+    member di fitur Teman, termasuk isi chat (Workspace > Pantau chat member). Hanya Super Owner: izin
+    `member-chat:monitor` dan peran SUPER_OWNER dicek di server, Owner/Manager/Admin ditolak 403. Daftar
+    percakapan per pasangan member (jumlah pesan, pesan terakhir, status pertemanan, blokir), daftar
+    pertemanan (berteman, menunggu, ditolak, dibatalkan), saring per member, halaman 30 baris dan isi chat
+    50 pesan per halaman. Membuka chat tidak menandai pesan dibaca. Tanpa log audit (keputusan pemilik).
+    Member diberi tahu lewat S&K pasal 15 (versi 2026-12-06, member diminta menyetujui ulang); tidak ada
+    keterangan di halaman chat (keputusan pemilik). Tanpa tabel baru.
+    Satu klik (7 Desember 2026): "Chat member" ada di menu utama Super Owner dan halaman langsung membuka
+    tab "Aktif 24 jam": pasangan yang berkirim pesan dalam 24 jam terakhir, masing-masing dengan 5 pesan
+    terbaru langsung terlihat tanpa membuka dialog.
 30. Paket khusus instruktur (4 Desember 2026): Super Owner bisa membatasi paket supaya hanya bisa
     dipakai di kelas yang diajar instruktur tertentu (satu atau lebih). Kosong berarti semua instruktur
     (perilaku lama). Aturan dicek server di booking member, booking staf, walk-in, pindah jam, dan ubah
@@ -208,6 +230,11 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     Booking yang sudah ada tidak dibatalkan bila daftar instruktur paket diubah atau instruktur kelas
     diganti. Nama instruktur tampil di katalog dan detail paket publik supaya member tahu sebelum membeli.
     Data di tabel baru `paket_instruktur` tanpa relasi.
+    Jadwal member (5 Desember 2026): bila semua paket aktif member yang bisa dipakai adalah paket khusus
+    instruktur, halaman Jadwal dan "Kelas minggu ini" di beranda member hanya menampilkan kelas instruktur
+    paket-paket itu, dengan keterangan nama instrukturnya. Disaring di server (`GET /me/class-schedule`,
+    wajib login). Member tanpa paket aktif, atau yang punya minimal satu paket untuk semua instruktur,
+    tetap melihat semua kelas; katalog publik tidak berubah.
 29. Bahasa tampilan (30 November 2026): Indonesia (bawaan), Inggris, dan Mandarin (aksara sederhana).
     Tombol bahasa selalu terlihat di header dan halaman login, bisa diganti kapan saja, pilihan
     disimpan 1 tahun di browser dan, untuk akun yang login, di akun (tabel `preferensi_bahasa`) supaya

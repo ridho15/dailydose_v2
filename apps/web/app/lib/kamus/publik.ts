@@ -185,6 +185,7 @@ export const KAMUS_PUBLIK: Record<string, EntriKamus> = {
     zh: '版本 {versi} · 自 {tanggal} 起生效',
   },
   '25 November 2026': { en: '25 November 2026', zh: '2026年11月25日' },
+  '6 Desember 2026': { en: '6 December 2026', zh: '2026年12月6日' },
   'Yang paling penting:': { en: 'The most important points:', zh: '最重要的几点：' },
   'Studio berhak memotong, membekukan, atau membatalkan paket sesuai Pasal 7.': {
     en: 'The Studio may deduct, freeze, or cancel packages in accordance with Article 7.',
@@ -537,6 +538,10 @@ export const KAMUS_PUBLIK: Record<string, EntriKamus> = {
   'Foto selfie dipakai untuk mencocokkan wajah saat check-in dan mencegah penyalahgunaan Paket, hanya dapat dilihat staf Studio yang bertugas, tidak ditampilkan kepada member lain, dan disimpan selama akun aktif serta selama diperlukan untuk pencatatan.': {
     en: 'The selfie is used to match faces at check-in and prevent Package misuse, can only be seen by Studio staff on duty, is not shown to other members, and is kept while the account is active and for as long as needed for records.',
     zh: '自拍照用于签到时核对面部并防止套餐被滥用，仅当值门店员工可查看，不向其他会员展示，并在账户有效期间及记录所需期间内保存。',
+  },
+  'Pesan chat antar Member di fitur Teman dan daftar pertemanan Member disimpan di sistem Studio dan dapat dibaca oleh Super Owner Studio untuk keamanan, penanganan laporan, dan pencegahan penyalahgunaan. Pesan tidak ditampilkan kepada member lain di luar percakapan tersebut.': {
+    en: 'Chat messages between Members in the Friends feature and Members\' friend lists are stored in the Studio system and may be read by the Studio Super Owner for safety, handling reports, and preventing misuse. Messages are not shown to other members outside that conversation.',
+    zh: '会员之间在好友功能中的聊天消息及会员的好友名单保存在门店系统中，门店超级所有者可为安全、处理举报和防止滥用而查阅。消息不会向该对话以外的其他会员展示。',
   },
   '16. Batas Tanggung Jawab dan Keadaan Kahar': {
     en: '16. Limitation of Liability and Force Majeure',

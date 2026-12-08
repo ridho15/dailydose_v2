@@ -17,6 +17,13 @@ const SUPER_OWNER_CAPABILITIES: readonly string[] = [
     'attendance:desk',
     // Laporan member (gangguan di fitur teman/chat): baca dan tandai selesai.
     'member-report:manage',
+    // Pantau chat member: semua pertemanan dan isi chat antar member. Hanya Super Owner.
+    'member-chat:monitor',
+    // Aset equipment: lihat, tambah, isi harga, ubah dan hapus.
+    'asset:read',
+    'asset:create',
+    'asset:price',
+    'asset:manage',
     // Stok minuman: lihat, catat masuk/keluar, kelola master barang.
     'inventory:read',
     'inventory:record',
@@ -157,6 +164,9 @@ export const ROLE_CAPABILITIES: Record<ApplicationRole, readonly string[]> = {
     // Stok minuman cabang: lihat dan catat barang masuk/keluar (master barang tetap Manager).
     'inventory:read',
     'inventory:record',
+    // Aset equipment: lihat dan tambah saja (tanpa harga, tidak bisa ubah/hapus).
+    'asset:read',
+    'asset:create',
   ],
   MANAGER: [
     'checkin-staff:manage',
@@ -200,6 +210,9 @@ export const ROLE_CAPABILITIES: Record<ApplicationRole, readonly string[]> = {
     'identity-verification:read',
     'identity-verification:decide',
     'member-report:manage',
+    // Aset equipment: lihat dan tambah saja (tanpa harga, tidak bisa ubah/hapus).
+    'asset:read',
+    'asset:create',
   ],
   OWNER: [
     'automation:read',
@@ -222,6 +235,11 @@ export const ROLE_CAPABILITIES: Record<ApplicationRole, readonly string[]> = {
     'booking:late-cancel:decide',
     'inventory:read',
     'member-report:manage',
+    // Aset equipment: lihat, tambah, isi harga, ubah, dan hapus.
+    'asset:read',
+    'asset:create',
+    'asset:price',
+    'asset:manage',
   ],
   SUPER_OWNER: SUPER_OWNER_CAPABILITIES,
   // Hanya layar meja check-in: pindai QR, foto member hari itu, dan catat kehadiran manual.
@@ -241,5 +259,8 @@ export const ROLE_CAPABILITIES: Record<ApplicationRole, readonly string[]> = {
     'ledger:read',
     'ledger:adjust:read',
     'inventory:read',
+    // Aset equipment: lihat dan isi harga.
+    'asset:read',
+    'asset:price',
   ],
 };

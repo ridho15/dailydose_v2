@@ -17,6 +17,7 @@ import { EmailModule } from './email/email.module';
 import { LifecycleModule } from './lifecycle/lifecycle.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { SosialModule } from './sosial/sosial.module';
+import { AsetModule } from './aset/aset.module';
 import { BahasaModule } from './bahasa/bahasa.module';
 
 @Module({
@@ -39,6 +40,7 @@ import { BahasaModule } from './bahasa/bahasa.module';
     NotificationsModule,
     PublicContentModule,
     SosialModule,
+    AsetModule,
     BahasaModule,
   ],
 })

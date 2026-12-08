@@ -148,6 +148,10 @@ const auditActionLabels: Record<string, string> = {
   'checkin_staff.password_reset': 'Kata sandi petugas check-in diganti',
   'checkin_staff.deactivated': 'Akun petugas check-in dinonaktifkan',
   'checkin_staff.reactivated': 'Akun petugas check-in diaktifkan lagi',
+  'asset.created': 'Aset equipment ditambahkan',
+  'asset.updated': 'Aset equipment diubah',
+  'asset.price_set': 'Harga aset equipment diisi',
+  'asset.deleted': 'Aset equipment dihapus',
   'inventory.drink_created': 'Barang minuman ditambahkan',
   'inventory.drink_updated': 'Barang minuman diubah',
   'inventory.drink_masuk': 'Stok minuman masuk (dicatat sebagai pengeluaran)',
@@ -218,6 +222,7 @@ const auditObjectLabels: Record<string, string> = {
   CheckInToken: 'Token check-in',
   Booking: 'Booking',
   Account: 'Akun',
+  AsetPeralatan: 'Aset equipment',
 };
 
 export const hasAuditObjectLabel = (objectType: string) => objectType in auditObjectLabels;
