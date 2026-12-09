@@ -519,6 +519,25 @@ describe('LedgerService reads', () => {
     const result = await service.getPackageLedger(owner, packageId);
     expect(result.bookingHistory).toEqual([]);
     expect(result.balance.usage.usedSessions).toBe(0);
+    expect(result.balance.maksTeman).toBe(0);
+  });
+
+  it('returns maksTeman in balance when package allows bringing friends', async () => {
+    const { service, db } = setup();
+    const owner = principalFor(id(200), ['ledger:read'], []);
+    (db.paketPelanggan as unknown as { findUnique: jest.Mock }).findUnique.mockResolvedValue({
+      ...pkgRow({ packageId: id(40) }),
+      bookings: [],
+    });
+    (db as any).paketBawaTeman = { findMany: jest.fn().mockResolvedValue([{ packageId: id(40), maksTeman: 3 }]) };
+    const tabelOpsional = jest.requireActual('../foundation/tabel-opsional');
+    const spy = jest.spyOn(tabelOpsional, 'tabelOpsionalAda').mockResolvedValue(true);
+    try {
+      const result = await service.getPackageLedger(owner, packageId);
+      expect(result.balance.maksTeman).toBe(3);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

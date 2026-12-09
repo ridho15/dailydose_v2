@@ -3841,4 +3841,8 @@ export const KAMUS_PUBLIK: Record<string, EntriKamus> = {
   'Paket khusus instruktur dipakai di kelas instruktur lain': { en: 'An instructor-only package was used for another instructor’s class', zh: '指定教练配套被用于其他教练的课程' },
   'Paket yang hanya berlaku untuk kelas Instruktur A dipakai untuk memesan kelas yang diajar Instruktur B': { en: 'A package valid only for Instructor A’s classes was used to book a class taught by Instructor B', zh: '仅适用于教练 A 课程的配套被用于预订教练 B 授课的课程' },
   'Pilih kelas yang diajar instruktur yang tercantum di paket, atau minta Super Owner mengubah daftar instruktur paket di Kelola Paket.': { en: 'Choose a class taught by an instructor listed on the package, or ask the Super Owner to change the package’s instructor list in Manage Packages.', zh: '请选择配套所列教练授课的课程，或请 Super Owner 在配套管理中修改配套的教练名单。' },
+  'Bisa mengajak hingga {n} teman per kelas. Setiap kursi teman memakai 1 sesi paket Anda.': {
+    en: 'You can invite up to {n} friends per class. Each friend seat uses 1 session from your package.',
+    zh: '每节课最多可带 {n} 位朋友一起上课。每位朋友的名额将使用您套餐中的 1 节课。',
+  },
 };

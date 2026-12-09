@@ -897,4 +897,8 @@ export const KAMUS_MEMBER_AKUN: Record<string, EntriKamus> = {
     en: 'The proof can\'t be previewed yet. Try again once the check status is updated.',
     zh: '暂时无法预览凭证。请在审核状态更新后再试。',
   },
+  'Bisa bawa hingga {n} teman per kelas': {
+    en: 'Bring up to {n} friends per class',
+    zh: '每节课最多可带 {n} 位朋友',
+  },
 };

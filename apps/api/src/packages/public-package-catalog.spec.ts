@@ -237,4 +237,57 @@ describe('PublicPackageQueryService', () => {
       spy.mockRestore();
     }
   });
+
+  it('detail() mengembalikan maksTeman untuk paket bawa teman / shareable, dan 0 untuk paket biasa maupun perpanjangan', async () => {
+    const spy = jest.spyOn(tabelOpsional, 'tabelOpsionalAda').mockResolvedValue(true);
+    const pkgId = '00000000-0000-4000-8000-000000000004';
+    const baseBranch = {
+      id: branchId,
+      code: 'GG',
+      name: 'Green Garden',
+      timezone: 'Asia/Jakarta',
+      address: 'Jl. Panjang',
+      supportWhatsappE164: '+62811111111',
+    };
+    const basePkg = {
+      id: pkgId,
+      branchId,
+      isMultiBranch: false,
+      isShareable: false,
+      code: 'DUO-4',
+      name: 'Double Trouble Deal',
+      description: null,
+      sessionCount: 4,
+      validityDays: 30,
+      priceRp: 1200000,
+      createdAt: new Date('2026-07-27T00:00:00.000Z'),
+      classTypeId: 'ct-1',
+      classType: { id: 'ct-1', code: 'REFORMER', name: 'Reformer' },
+      branch: baseBranch,
+    };
+    const makeDbTeman = (pkgOver: Record<string, unknown>, maksRow?: number, isPerpanjangan = false): any => ({
+      ...db,
+      cabang: { ...db.cabang, findFirst: jest.fn().mockResolvedValue(baseBranch) },
+      paket: { ...db.paket, findFirst: jest.fn().mockResolvedValue({ ...basePkg, ...pkgOver }) },
+      paketBawaTeman: {
+        findMany: jest.fn().mockResolvedValue(maksRow !== undefined ? [{ packageId: pkgId, maksTeman: maksRow }] : []),
+      },
+      paketPerpanjangan: {
+        findMany: jest.fn().mockResolvedValue(isPerpanjangan ? [{ packageId: pkgId }] : []),
+        findUnique: jest.fn().mockResolvedValue(isPerpanjangan ? { packageId: pkgId } : null),
+      },
+      slotKelas: { findMany: jest.fn().mockResolvedValue([]) },
+    });
+
+    try {
+      expect((await new PublicPackageQueryService(makeDbTeman({}, 2)).detail(pkgId)).maksTeman).toBe(2);
+      expect((await new PublicPackageQueryService(makeDbTeman({})).detail(pkgId)).maksTeman).toBe(0);
+      expect((await new PublicPackageQueryService(makeDbTeman({ isShareable: true })).detail(pkgId)).maksTeman).toBe(1);
+      expect(
+        (await new PublicPackageQueryService(makeDbTeman({ sessionCount: 0 }, 2, true)).detail(pkgId)).maksTeman,
+      ).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

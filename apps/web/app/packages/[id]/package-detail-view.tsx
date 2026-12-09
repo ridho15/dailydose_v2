@@ -106,6 +106,18 @@ export function PackageDetailView({
               </div>
             </section>
           ) : null}
+          {!item.perpanjanganMasaAktif && (item.maksTeman ?? 0) > 0 ? (
+            <section className="ed-wrap pt-8" aria-label={t('Bawa teman')}>
+              <div className="border border-ed-line bg-ed-tint p-5">
+                <p className="ed-eyebrow text-ed-green">{t('Bawa teman')}</p>
+                <p className="mt-1 text-sm text-ed-ink">
+                  {t('Bisa mengajak hingga {n} teman per kelas. Setiap kursi teman memakai 1 sesi paket Anda.', {
+                    n: item.maksTeman ?? 0,
+                  })}
+                </p>
+              </div>
+            </section>
+          ) : null}
           {item.promotion && (
             <section className="ed-wrap pt-8" aria-label={t('Promo paket aktif')}>
               <div className="flex flex-col gap-4 rounded-none border border-ed-line bg-ed-tint p-6 sm:flex-row sm:items-center sm:justify-between">

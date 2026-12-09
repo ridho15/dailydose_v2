@@ -15,7 +15,7 @@ import { cabangPublik } from '../foundation/tampilan-publik';
 import { paketBerlakuDi } from './cabang-paket';
 import { alasanPaketDitolak } from './kelayakan-paket';
 import { instrukturPaket, pastikanInstrukturPaket } from '../packages/instruktur-paket';
-import { bookingTeman, maksTemanPaket } from '../packages/bawa-teman';
+import { bookingTeman, maksTemanEfektif, maksTemanPaket } from '../packages/bawa-teman';
 import { adalahPaketPerpanjangan } from '../packages/perpanjangan-masa-aktif';
 import { catatModalPaket } from '../packages/modal-sesi.service';
 import { tertahanPerPaket } from '../packages/sesi-terpesan';
@@ -549,9 +549,7 @@ export class BookingsService {
       .filter((item) => item.available > 0)
       .filter((item) => {
         if (!punyaKursiSendiri) return true;
-        const bawaTemanMaks = maksTeman.get(item.packageId) ?? 0;
-        const isShareable = Boolean((item as any).isShareable);
-        const maks = isShareable && bawaTemanMaks < 1 ? 1 : bawaTemanMaks;
+        const maks = maksTemanEfektif(maksTeman.get(item.packageId), Boolean((item as any).isShareable));
         return maks > temanAda;
       })
       .map((item) => (punyaKursiSendiri ? { ...item, kursiTeman: true } : item));
@@ -1023,10 +1021,10 @@ export class BookingsService {
           // kursinya sendiri dan memesan lagi, booking baru itu kursinya sendiri, bukan teman tambahan.
           const temanAda = await jumlahKursiTeman(tx, customerUserId, slot.id);
           if (sudahDiKelas - temanAda > 0) {
-            const bawaTemanMaks =
-              (await maksTemanPaket(tx, [customerPackage.packageId])).get(customerPackage.packageId) ?? 0;
-            const isShareable = Boolean(customerPackage.package?.isShareable);
-            const maks = isShareable && bawaTemanMaks < 1 ? 1 : bawaTemanMaks;
+            const maks = maksTemanEfektif(
+              (await maksTemanPaket(tx, [customerPackage.packageId])).get(customerPackage.packageId),
+              Boolean(customerPackage.package?.isShareable),
+            );
             if (temanAda >= maks) throw new ApiProblem('DUPLICATE_ACTIVE_BOOKING', HttpStatus.CONFLICT);
             kursiTeman = true;
           }
@@ -1106,9 +1104,10 @@ export class BookingsService {
         const namaTemanBaru = input.namaTeman?.trim().slice(0, 128) ?? '';
         let kursiTemanTambahan = 0;
         if (!kursiTeman && namaTemanBaru) {
-          const bawaTemanMaks =
-            (await maksTemanPaket(tx, [customerPackage.packageId])).get(customerPackage.packageId) ?? 0;
-          const maks = customerPackage.package?.isShareable && bawaTemanMaks < 1 ? 1 : bawaTemanMaks;
+          const maks = maksTemanEfektif(
+            (await maksTemanPaket(tx, [customerPackage.packageId])).get(customerPackage.packageId),
+            Boolean(customerPackage.package?.isShareable),
+          );
           if (maks < 1) throw new ApiProblem('FRIEND_SEAT_NOT_ALLOWED', HttpStatus.CONFLICT);
           // Kursi teman yang sudah ada (mis. kursi member sendiri dibatalkan lalu dipesan lagi) tidak
           // digandakan: nama itu milik teman yang sudah terdaftar.
