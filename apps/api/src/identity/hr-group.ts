@@ -19,6 +19,13 @@ export const HRG_FLOW_COOKIE = 'dd_hrg_flow';
 export const HRG_COOKIE_PATH = '/api/v1/auth/hr-group';
 export const HRG_FLOW_TTL_SECONDS = 600;
 export const HRG_SIGNATURE_WINDOW_SECONDS = 300;
+const ALLOWED_IDP_HINTS = new Set(['google']);
+
+export function safeIdpHint(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim().toLowerCase();
+  return ALLOWED_IDP_HINTS.has(trimmed) ? trimmed : undefined;
+}
 
 export function hrGroupConfig(env: NodeJS.ProcessEnv = process.env): HrGroupConfig | null {
   if (env.HRG_ENABLED?.trim() !== 'true') return null;

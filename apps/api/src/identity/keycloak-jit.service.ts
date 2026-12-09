@@ -170,13 +170,24 @@ export class KeycloakJitService {
 
   private resolveTargetRoleName(localRole?: string): string {
     const r = (localRole || '').trim().toUpperCase();
-    if (['SUPER_OWNER', 'OWNER', 'SUPERADMIN', 'ADMIN', 'MANAGER'].includes(r)) {
-      return 'studio-manager';
+    switch (r) {
+      case 'SUPER_OWNER':
+      case 'SUPERADMIN':
+        return 'super-owner';
+      case 'OWNER':
+        return 'owner';
+      case 'MANAGER':
+        return 'studio-manager';
+      case 'ADMIN':
+        return 'admin';
+      case 'FINANCE':
+        return 'finance';
+      case 'INSTRUCTOR':
+      case 'COACH':
+        return 'instructor';
+      default:
+        return 'member';
     }
-    if (['INSTRUCTOR', 'COACH'].includes(r)) {
-      return 'instructor';
-    }
-    return 'member';
   }
 
   private async resolveClientMeta(
@@ -218,6 +229,9 @@ export class KeycloakJitService {
     }
 
     let targetRole = this.clientMetaCache.rolesByName[roleName] || null;
+    if (!targetRole && ['super-owner', 'owner', 'admin', 'finance'].includes(roleName)) {
+      return this.resolveClientMeta(token, 'studio-manager');
+    }
     if (!targetRole && roleName !== 'member') {
       return this.resolveClientMeta(token, 'member');
     }

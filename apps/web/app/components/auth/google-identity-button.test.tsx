@@ -1,48 +1,20 @@
 import { render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GOOGLE_CLIENT_ID_BAWAAN, googleClientId } from '../../lib/google-client-id';
+import { describe, expect, it } from 'vitest';
 import { GoogleIdentityButton } from './google-identity-button';
-import type { IdentityClient } from '@/api-clients/identity-client';
 
-describe('GoogleIdentityButton', () => {
-  const originalEnv = process.env;
-  const mockClient = {
-    signInWithGoogleToken: vi.fn().mockResolvedValue(undefined),
-  } as unknown as IdentityClient;
-
-  beforeEach(() => {
-    process.env = { ...originalEnv };
+describe('GoogleIdentityButton (via HR Group Keycloak OIDC)', () => {
+  it('mengarahkan tombol Lanjutkan dengan Google ke endpoint HR Group Keycloak dengan idp=google', () => {
+    render(<GoogleIdentityButton returnTo="/workspace" />);
+    const link = screen.getByRole('link', { name: 'Lanjutkan dengan Google' });
+    expect(link).toHaveAttribute('href', '/api/v1/auth/hr-group/start?returnTo=%2Fworkspace&idp=google');
+    expect(document.querySelector('script[data-google-identity]')).toBeNull();
   });
 
-  afterEach(() => {
-    process.env = originalEnv;
-    vi.restoreAllMocks();
-  });
-
-  it('uses the studio Client ID when NEXT_PUBLIC_GOOGLE_CLIENT_ID is not configured', () => {
-    delete process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-    expect(googleClientId()).toBe(GOOGLE_CLIENT_ID_BAWAAN);
-    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = '';
-    expect(googleClientId()).toBe(GOOGLE_CLIENT_ID_BAWAAN);
-    const { container } = render(
-      <GoogleIdentityButton
-        client={mockClient}
-        onComplete={vi.fn()}
-        onFailure={vi.fn()}
-      />,
-    );
-    expect(container.querySelector('div')).toBeInTheDocument();
-  });
-
-  it('renders container when NEXT_PUBLIC_GOOGLE_CLIENT_ID is configured', () => {
-    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
-    const { container } = render(
-      <GoogleIdentityButton
-        client={mockClient}
-        onComplete={vi.fn()}
-        onFailure={vi.fn()}
-      />,
-    );
-    expect(container.querySelector('div')).toBeInTheDocument();
+  it('mendukung teks Daftar dengan Google dan membaca returnTo dari URL bila tidak diberikan', () => {
+    window.history.replaceState({}, '', '/register?returnTo=%2Fclasses');
+    render(<GoogleIdentityButton text="signup_with" />);
+    const link = screen.getByRole('link', { name: 'Daftar dengan Google' });
+    expect(link).toHaveAttribute('href', '/api/v1/auth/hr-group/start?returnTo=%2Fclasses&idp=google');
+    window.history.replaceState({}, '', '/');
   });
 });

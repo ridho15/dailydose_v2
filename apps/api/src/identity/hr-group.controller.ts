@@ -14,6 +14,7 @@ import {
   hrGroupConfig,
   openFlow,
   readCookie,
+  safeIdpHint,
   sealFlow,
   verifyHrgSignature,
 } from './hr-group';
@@ -43,11 +44,15 @@ export class HrGroupController {
   ) {}
 
   @Get('auth/hr-group/start')
-  async start(@Query('returnTo') returnTo: string | undefined, @Res() response: Response) {
+  async start(
+    @Query('returnTo') returnTo: string | undefined,
+    @Res() response: Response,
+    @Query('idp') idp?: string,
+  ) {
     const config = hrGroupConfig();
     if (!config) throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
     try {
-      const { url, flow } = await this.hrGroup.beginLogin(config, returnTo);
+      const { url, flow } = await this.hrGroup.beginLogin(config, returnTo, safeIdpHint(idp));
       response.cookie(HRG_FLOW_COOKIE, sealFlow(flow, config.clientSecret), {
         ...flowCookieOptions(),
         maxAge: HRG_FLOW_TTL_SECONDS * 1000,

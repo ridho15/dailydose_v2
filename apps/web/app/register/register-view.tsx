@@ -8,7 +8,6 @@ import { Button } from '../components/actions';
 import { FieldError, FormField, TextInput, editorialControlClassName } from '../components/forms';
 import { Feedback } from '../ui';
 import { verificationClient } from '@/api-clients/identity-verification-client';
-import { browserIdentityClient } from '@/api-clients/identity-client';
 import { useSessionContext } from '../session-context';
 import { useReturnTo } from '../lib/return-to';
 import { GoogleIdentityButton } from '../components/auth/google-identity-button';
@@ -124,23 +123,9 @@ export function RegisterView() {
   const [errors, setErrors] = useState<RegisterErrors>({});
   const formRef = useRef<HTMLFormElement>(null);
   const session = useSessionContext();
-  const { withReturnTo } = useReturnTo();
+  const { returnTo, withReturnTo } = useReturnTo();
   const loading = state === 'loading';
   const googleEnabled = Boolean(googleClientId());
-
-  const handleGoogleComplete = async () => {
-    if (session) {
-      const searchParams = new URLSearchParams(window.location.search);
-      const destination =
-        searchParams.get('returnTo') || searchParams.get('returnUrl') || '/account';
-      await session.completeSignIn(destination);
-    }
-  };
-
-  const handleGoogleFailure = () => {
-    setState('error');
-    setMessage('Pendaftaran dengan Google belum berhasil. Anda bisa memakai formulir di bawah ini.');
-  };
 
   const clearRequestError = () => {
     if (state === 'error') setState('idle');
@@ -203,10 +188,8 @@ export function RegisterView() {
               {t('Cara tercepat untuk bergabung')}
             </p>
             <GoogleIdentityButton
-              client={browserIdentityClient}
               text="signup_with"
-              onComplete={handleGoogleComplete}
-              onFailure={handleGoogleFailure}
+              returnTo={returnTo || '/account'}
             />
           </div>
           <div className="flex items-center gap-4 text-[13px] font-bold text-ed-muted before:h-px before:flex-1 before:bg-ed-line after:h-px after:flex-1 after:bg-ed-line">
