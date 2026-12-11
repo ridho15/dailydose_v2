@@ -27,5 +27,6 @@ import { PindahJamService } from './pindah-jam.service';
     PembatalanTerlambatMemberService,
     PindahJamService,
   ],
+  exports: [ReschedulesService, PembatalanTerlambatService],
 })
 export class BookingsModule {}

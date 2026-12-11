@@ -98,6 +98,6 @@ import { StokMinumanService } from './stok-minuman.service';
     TargetService,
     PaymentExpirationWorkerService,
   ],
-  exports: [LedgerService, FinanceService, PaymentExpirationWorkerService],
+  exports: [LedgerService, FinanceService, PaymentExpirationWorkerService, KotakTindakanService],
 })
 export class PackagesModule {}

@@ -803,6 +803,55 @@ Sebelum menyalakan: buat tabel `akun_grup_tautan` (SQL di atas), isi keenam vari
 ulang khusus; tombol membaca env server saat halaman diminta), lalu coba masuk dengan satu akun uji. Aktivitasnya
 tercatat di audit dengan kode `auth.hrg_login`, `auth.hrg_linked`, dan `auth.hrg_customer_created`.
 
+## Agen persetujuan Lorium (LRMagent)
+
+API untuk agen AI "Lorium" (dijalankan LRMagent di server lain) membaca dan memutus pengajuan yang biasanya diputus
+manusia di kotak "Perlu tindakan": pembatalan terlambat (`cancel`), reschedule (`reschedule`), dan penyesuaian sesi
+(`session_adjustment`). Verifikasi pembayaran (transfer, penjualan langsung) **tidak** dibuka untuk agen. Fitur **mati**
+(semua endpoint 404) sampai kedua variabel terisi di `.env.production`, lalu API di-restart.
+
+| Variabel | Isi |
+| --- | --- |
+| `AGENT_APPROVAL_TOKEN` | rahasia acak minimal 32 karakter (`openssl rand -hex 32`); disimpan juga di LRMagent. Kurang dari 32 karakter = fitur mati |
+| `AGENT_APPROVAL_ACTOR_USER_ID` | id (UUID) akun pemilik yang dipinjam agen, mis. akun Super Owner Reyner. Keputusan memakai hak akun ini: cabang di luar cakupannya dijawab 404, dan akun nonaktif membuat endpoint menjawab 503 `AGENT_ACTOR_UNAVAILABLE` |
+
+Rotasi token: ganti nilainya di server dan di LRMagent, lalu restart API. Token ini bukan sesi login: dipakai di rute
+lain dijawab 401. Jalur `/api/v1/agent/approvals/` dikecualikan dari cek `Origin` produksi (server-ke-server, tanpa cookie).
+
+Endpoint (`Authorization: Bearer <AGENT_APPROVAL_TOKEN>`, JSON, `Cache-Control: no-store`):
+
+- `GET /api/v1/agent/approvals?status=pending` → `{ "items": [Request] }`, urut dari yang paling lama, maksimal 100 per jenis.
+  Hanya `status=pending` (atau tanpa `status`) yang didukung; nilai lain 422.
+- `GET /api/v1/agent/approvals/{id}` → `Request` (juga untuk pengajuan yang sudah diputus).
+- `POST /api/v1/agent/approvals/{id}/approve` badan `{ "note"?, "approvedBy", "code", "expectedVersion"? }` → `{ "ok": true, "request": Request }`.
+- `POST /api/v1/agent/approvals/{id}/reject` badan `{ "reason", "approvedBy", "code", "expectedVersion"?, "reasonCode"? }` → `{ "ok": true, "request": Request }`.
+  `reasonCode` (kode domain): reschedule `TARGET_UNAVAILABLE`/`OUTSIDE_POLICY`/`OUT_OF_SCOPE`/`OTHER` (bawaan `OTHER`);
+  penyesuaian sesi **wajib** `INVALID_EVIDENCE`/`DUPLICATE_REQUEST`/`OUT_OF_SCOPE`; pembatalan tidak memakainya.
+  Untuk pembatalan yang ditolak, `reason` dikirim ke member di notifikasinya (sama seperti catatan staf).
+
+Validasi: kolom tak dikenal 422 `UNKNOWN_FIELD`; `approvedBy` 1–80 karakter; `code` 1–40 karakter `[A-Za-z0-9_.-]`;
+`note`/`reason` maksimal 500 karakter (`reason` wajib saat reject). Pengajuan yang sudah tidak pending dijawab
+409 `REQUEST_NOT_PENDING` (detail `status`), `expectedVersion` yang berbeda 409 `REQUEST_VERSION_MISMATCH`. Konflik dari
+service domain tetap diteruskan (mis. 409 `CLASS_CAPACITY_FULL`, `RESCHEDULE_ALREADY_DECIDED`, `ADJUSTMENT_VERSION_CONFLICT`).
+Galat memakai format `{ "error": { code, message, correlationId, details, retryable } }` tanpa stack trace.
+
+`Request`: `id`, `type`, `status` (`pending`/`approved`/`rejected`/`cancelled`), `createdAt`, `updatedAt` (perubahan
+terakhir pengajuan, booking, atau paketnya), `requestedBy {name, role}`, `branch {id, name}`, `member {id, name}`,
+`booking {id, status, isGuestSeat, classType, className, startAt, endAt, participants[{name, isGuest}], seats}` (null untuk
+penyesuaian tanpa booking; `startAt`/`endAt` ISO dengan offset zona cabang; `participants`/`seats` = rombongan member di
+kelas itu, termasuk kursi teman), `target {classType, className, startAt, branch}` (hanya reschedule), `package {id, name,
+classType, branch, active, startsAt, expiresAt, sessionsTotal, sessionsLeft, sessionsLeftAfter}`, `reason`,
+`history30d {cancellationsByMember, lateCancellationsByMember, cancellationsRequestedByAdmin}` (30 hari terakhir, di luar
+pengajuan ini), dan `version` (string hex opak; berubah bila data pengajuan, booking, kelas, atau paketnya berubah).
+`classType` = modalitas kelas (`GROUP`, `PRIVATE`, `DUET`, `SEMI_PRIVATE`).
+
+Keputusan dijalankan lewat service yang sama dengan kotak "Perlu tindakan" (`PembatalanTerlambatService.putuskan`,
+`ReschedulesService.decide`, `LedgerService.decideAdjustment`), jadi ledger sesi, notifikasi member, dan audit domainnya
+sama. Tiap keputusan juga mencatat audit `agent_approval.approved`/`agent_approval.rejected` dengan `actorId` akun pemilik,
+`reason` = catatan/alasan, dan detail `actor: "Lorium atas persetujuan <approvedBy>"`, `code`, `requestId`, `type`.
+Batas laju: 120 baca/menit, 30 keputusan/menit, dan 10 token salah per alamat per 15 menit (429 `RATE_LIMITED`);
+penghitungnya di memori proses API.
+
 ## Kembali ke versi sebelumnya
 
 ```bash
