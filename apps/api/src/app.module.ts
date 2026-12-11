@@ -19,6 +19,7 @@ import { SchedulerModule } from './scheduler/scheduler.module';
 import { SosialModule } from './sosial/sosial.module';
 import { AsetModule } from './aset/aset.module';
 import { BahasaModule } from './bahasa/bahasa.module';
+import { AgentApprovalsModule } from './agent/agent-approvals.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { BahasaModule } from './bahasa/bahasa.module';
     SosialModule,
     AsetModule,
     BahasaModule,
+    AgentApprovalsModule,
   ],
 })
 export class AppModule {}
