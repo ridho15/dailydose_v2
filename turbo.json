@@ -35,7 +35,15 @@
     "SMTP_RATE_LIMIT_PER_HOUR",
     "NOTIFICATION_ENCRYPTION_KEY",
     "EMAIL_RECIPIENT_OVERRIDE",
-    "RESEND_API_KEY"
+    "RESEND_API_KEY",
+    "HRG_ENABLED",
+    "HRG_ISSUER",
+    "HRG_CLIENT_ID",
+    "HRG_CLIENT_SECRET",
+    "HRG_REDIRECT_URI",
+    "HRG_BRIDGE_SECRET",
+    "AGENT_APPROVAL_TOKEN",
+    "AGENT_APPROVAL_ACTOR_USER_ID"
   ],
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },

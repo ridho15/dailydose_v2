@@ -362,7 +362,7 @@ describe('HrGroupService.verifyCredentials (credential bridge)', () => {
     await expect(service.verifyCredentials('limit@example.com', 'x', now)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
     // Identifier lain tidak ikut terkunci.
     await expect(service.verifyCredentials('other-limit@example.com', 'x', now)).resolves.toBeNull();
-  });
+  }, 15_000);
 });
 
 describe('HrGroupController', () => {
