@@ -95,6 +95,19 @@ export function batasSesiStafMs(env: Record<string, string | undefined> = proces
   return (Number.isInteger(n) && n > 0 ? n : 43_200) * 1000;
 }
 
+/**
+ * Peran yang "diingat" (tetap masuk setelah browser ditutup, tanpa batas sesi staf): member (keputusan pemilik
+ * 30 November 2026) dan Super Owner (keputusan pemilik 12 Desember 2026). Peran staf lain wajib login lagi.
+ */
+export const PERAN_DIINGAT: ReadonlySet<string> = new Set(['CUSTOMER', 'SUPER_OWNER']);
+
+/** Sesi diingat bila akunnya Super Owner, atau semua perannya member. */
+export function sesiDiingat(roles: readonly string[]): boolean {
+  const kanon = roles.map((r) => canonicalRole(r));
+  if (kanon.includes('SUPER_OWNER')) return true;
+  return kanon.length > 0 && kanon.every((r) => r === 'CUSTOMER');
+}
+
 /** Jendela toleransi refresh bersamaan dari beberapa tab (lihat `refreshBersamaan`). */
 const REFRESH_BERSAMAAN_MS = 30_000;
 
@@ -430,7 +443,8 @@ export class IdentityService {
       throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
 
     // Staf wajib login lagi: sesinya tidak diperpanjang melewati batas sejak login pertama keluarga ini.
-    if (canonicalRole(session.user.role) !== 'CUSTOMER') {
+    // Member dan Super Owner diingat (lihat `PERAN_DIINGAT`).
+    if (!PERAN_DIINGAT.has(canonicalRole(session.user.role))) {
       const awal = await this.db.userSession.findFirst({
         where: { tokenFamilyHash: session.tokenFamilyHash },
         orderBy: { createdAt: 'asc' },

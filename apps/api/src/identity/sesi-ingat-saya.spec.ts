@@ -62,7 +62,7 @@ const sesi = (o: Partial<Sesi>): Sesi => ({
   ...o,
 });
 
-describe('Ingat saya: cookie permanen untuk member saja', () => {
+describe('Ingat saya: cookie permanen untuk member dan Super Owner', () => {
   const pasang = (roles: string[]) => {
     const cookies: Array<[string, string, Record<string, unknown>]> = [];
     const response = { cookie: (n: string, v: string, o: Record<string, unknown>) => cookies.push([n, v, o]) } as never;
@@ -71,15 +71,19 @@ describe('Ingat saya: cookie permanen untuk member saja', () => {
     return { cookies, body };
   };
 
-  it('staf (admin, manager, instruktur, petugas): cookie sesi browser, hilang saat browser ditutup', () => {
-    for (const roles of [['ADMIN'], ['MANAGER'], ['SUPER_OWNER'], ['INSTRUCTOR'], ['CHECKIN_STAFF'], ['CUSTOMER', 'ADMIN']]) {
+  it('staf (admin, manager, owner, finance, instruktur, petugas): cookie sesi browser, hilang saat browser ditutup', () => {
+    for (const roles of [['ADMIN'], ['MANAGER'], ['OWNER'], ['FINANCE'], ['INSTRUCTOR'], ['CHECKIN_STAFF'], ['CUSTOMER', 'ADMIN'], []]) {
       const { cookies } = pasang(roles);
       expect(cookies.map((c) => c[0])).toEqual(['dd_session', 'dd_refresh']);
       for (const [, , o] of cookies) expect(o.maxAge).toBeUndefined();
     }
   });
 
-  it('member: kedua cookie bertahan sampai refresh token habis (bukan cookie sesi browser)', () => {
+  it('member dan Super Owner: kedua cookie bertahan sampai refresh token habis (bukan cookie sesi browser)', () => {
+    for (const roles of [['SUPER_OWNER'], ['SUPERADMIN']]) {
+      const { cookies } = pasang(roles);
+      for (const [, , o] of cookies) expect(o.maxAge as number).toBeGreaterThan(30 * 86_400_000 - 5_000);
+    }
     const { cookies, body } = pasang(['CUSTOMER']);
     expect(cookies.map((c) => c[0])).toEqual(['dd_session', 'dd_refresh']);
     for (const [, , o] of cookies) {
@@ -150,9 +154,20 @@ describe('Staf wajib login lagi', () => {
     await expect(baru.service.refresh('r1')).resolves.toEqual({ baru: true });
   });
 
-  it('member tidak dibatasi 12 jam', async () => {
+  it('member dan Super Owner tidak dibatasi 12 jam', async () => {
     const { service } = setup([sesi({ createdAt: new Date(Date.now() - 40 * 86_400_000) })]);
     await expect(service.refresh('r1')).resolves.toEqual({ baru: true });
+    for (const role of ['SUPER_OWNER', 'SUPERADMIN']) {
+      const so = setup([sesi({ user: { status: 'ACTIVE', role }, createdAt: new Date(Date.now() - 20 * 86_400_000) })]);
+      await expect(so.service.refresh('r1')).resolves.toEqual({ baru: true });
+    }
+  });
+
+  it('owner dan finance tetap dibatasi 12 jam', async () => {
+    for (const role of ['OWNER', 'FINANCE']) {
+      const x = setup([sesi({ user: { status: 'ACTIVE', role }, createdAt: new Date(Date.now() - 13 * 3_600_000) })]);
+      await expect(x.service.refresh('r1')).rejects.toMatchObject({ response: 'SESSION_EXPIRED' });
+    }
   });
 
   it('batas bisa diatur lewat AUTH_STAFF_SESSION_SECONDS', () => {
