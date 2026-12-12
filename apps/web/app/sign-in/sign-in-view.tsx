@@ -183,7 +183,7 @@ export function SignInView({
               setHrGroupErrorCode(null);
               setState('loading');
               void client
-                .signInWithPassword(String(form.get('email')), String(form.get('password')))
+                .signInWithPassword(String(form.get('email')), String(form.get('password')), form.get('ingatSaya') === 'on')
                 .then(complete)
                 .catch(fail);
             }}
@@ -227,8 +227,16 @@ export function SignInView({
               </div>
             </label>
 
-            <div className="flex items-center justify-between gap-4 pt-1 text-xs">
-              <Link className="font-bold text-ed-forest hover:underline" href="/forgot-password">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1 text-xs">
+              <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-[13px] font-bold text-ed-ink">
+                <input
+                  className="size-[18px] shrink-0 accent-dd-forest focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#09371f]"
+                  name="ingatSaya"
+                  type="checkbox"
+                />
+                {t('Ingat saya')}
+              </label>
+              <Link className="inline-flex min-h-[44px] items-center font-bold text-ed-forest hover:underline" href="/forgot-password">
                 {t('Lupa password?')}
               </Link>
             </div>

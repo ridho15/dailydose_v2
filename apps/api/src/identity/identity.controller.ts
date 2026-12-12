@@ -25,7 +25,7 @@ export type SessionChannel = 'WEB' | 'MOBILE' | string;
 export type IdentityDocumentKind = 'SELFIE' | 'KTP_FRONT';
 import { Public, SelfService } from './route-access';
 import { AuthGuard, type AuthenticatedRequest } from './auth.guard';
-import { IdentityService, sesiDiingat } from './identity.service';
+import { IdentityService, semuaPeranMember } from './identity.service';
 import { ApiProblem } from './security';
 import { HttpStatus } from '@nestjs/common';
 import { CustomerProfileService } from './customer-profile.service';
@@ -46,21 +46,21 @@ const multipartLimits = { fileSize: 8_000_000, files: 2 };
 /**
  * Cookie sesi web (HttpOnly) dari `issueSession`; token tidak ikut di body respons.
  *
- * "Ingat saya" selalu aktif untuk MEMBER (keputusan pemilik 30 November 2026) dan SUPER OWNER (keputusan
- * pemilik 12 Desember 2026): kedua cookie bertahan sampai refresh token habis (`AUTH_REFRESH_TTL_SECONDS`),
- * bukan hilang saat browser/aplikasi ditutup. Setiap refresh memperpanjang masa itu. Staf lain tidak diingat:
- * cookie sesi browser, dan sesinya dibatasi `AUTH_STAFF_SESSION_SECONDS` sejak login (lihat
- * `IdentityService.refresh`).
+ * "Ingat saya": kedua cookie bertahan sampai refresh token habis (`AUTH_REFRESH_TTL_SECONDS`), bukan hilang saat
+ * browser/aplikasi ditutup, dan setiap refresh memperpanjang masa itu. Berlaku bila kotak "Ingat saya" dicentang
+ * saat login (semua peran, keputusan pemilik 12 Desember 2026) atau akunnya member (selalu diingat, keputusan
+ * pemilik 30 November 2026). Selain itu cookie sesi browser, dan sesi staf dibatasi `AUTH_STAFF_SESSION_SECONDS`
+ * sejak login (lihat `IdentityService.refresh`).
  */
 export function pasangCookieSesi(
   response: Response,
   session: Awaited<ReturnType<IdentityService['issueSession']>>,
 ) {
-  // Member dan Super Owner diingat. Staf lain (admin, manager, owner, finance, instruktur, petugas) memakai
-  // cookie sesi browser: hilang saat browser ditutup, jadi wajib login lagi.
+  // Tanpa "Ingat saya", staf memakai cookie sesi browser: hilang saat browser ditutup, jadi wajib login lagi.
   const roles = (session.user as { roles?: string[] } | undefined)?.roles ?? [];
+  const diingat = session.ingatSaya === true || semuaPeranMember(roles);
   const sisa = Date.parse(session.refreshExpiresAt) - Date.now();
-  const maxAge = sesiDiingat(roles) && Number.isFinite(sisa) && sisa > 0 ? sisa : undefined;
+  const maxAge = diingat && Number.isFinite(sisa) && sisa > 0 ? sisa : undefined;
   if (session.webCookieToken)
     response.cookie('dd_session', session.webCookieToken, {
       httpOnly: true,
@@ -119,7 +119,7 @@ export class IdentityController {
   async authenticatePassword(
     @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response,
-    @Body() body: { email: string; password: string; channel: SessionChannel },
+    @Body() body: { email: string; password: string; channel: SessionChannel; ingatSaya?: unknown },
   ) {
     return this.deliverSession(
       response,

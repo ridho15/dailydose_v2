@@ -201,9 +201,11 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     sesinya berakhir paling lama AUTH_STAFF_SESSION_SECONDS (bawaan 12 jam) sejak login walau browser
     tetap terbuka. Token akses 15 menit diperpanjang di latar belakang. Logout mencabut seluruh sesi
     perangkat itu walau token akses sudah habis.
-    Revisi 12 Desember 2026: SUPER OWNER juga selalu diingat seperti member (cookie bertahan sampai
-    AUTH_REFRESH_TTL_SECONDS, tidak kena batas 12 jam staf). Staf lain tetap wajib login lagi. Di perangkat
-    bersama, Super Owner wajib klik Keluar karena login tidak hilang saat browser ditutup.
+    Revisi 12 Desember 2026: kotak "Ingat saya" di halaman login (password) untuk semua akun, tidak
+    dicentang secara bawaan. Dicentang: cookie bertahan sampai AUTH_REFRESH_TTL_SECONDS dan sesi staf tidak
+    kena batas 12 jam. Tidak dicentang: aturan di atas (member tetap selalu diingat). Penanda disimpan di
+    server (awalan `i` pada `tokenFamilyHash`), tanpa kolom atau tabel baru. Login Google/HR Group tidak
+    punya kotak ini. Di perangkat bersama, jangan centang "Ingat saya".
 32. Aset equipment (8 Desember 2026): Workspace > Aset equipment mencatat equipment per cabang (nama,
     merek, model, lokasi, kondisi, tanggal beli, catatan) dengan nomor aset dan stiker 50 x 30 mm berisi
     logo, nomor, QR, dan nama equipment seperti label yang sudah tertempel di studio. QR membuka detail aset

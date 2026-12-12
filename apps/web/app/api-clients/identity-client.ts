@@ -115,7 +115,8 @@ export interface AuditExportSummary {
 
 export interface IdentityClient {
   signIn(syntheticEmail?: string): Promise<void>;
-  signInWithPassword(email: string, password: string): Promise<void>;
+  /** `ingatSaya`: tetap login walau browser ditutup (member selalu diingat). */
+  signInWithPassword(email: string, password: string, ingatSaya?: boolean): Promise<void>;
   signInWithGoogleToken(idToken: string, nonce: string): Promise<void>;
   activatePassword(token: string, password: string): Promise<void>;
   requestPasswordReset(email: string): Promise<void>;
@@ -305,10 +306,10 @@ export const browserIdentityClient: IdentityClient = {
       }),
     });
   },
-  async signInWithPassword(email, password) {
+  async signInWithPassword(email, password, ingatSaya = false) {
     await request('/auth/password/sessions', {
       method: 'POST',
-      body: JSON.stringify({ email, password, channel: 'WEB' }),
+      body: JSON.stringify({ email, password, channel: 'WEB', ingatSaya }),
     });
   },
   async signInWithGoogleToken(idToken, nonce) {
