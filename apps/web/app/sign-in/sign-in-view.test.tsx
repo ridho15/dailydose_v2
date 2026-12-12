@@ -63,6 +63,23 @@ describe('SignInView (Poin 15)', () => {
     expect((await axe(view.container)).violations).toHaveLength(0);
   });
 
+  it('Remember me: unchecked by default, sent to the server as chosen', async () => {
+    const user = userEvent.setup();
+    const client = createMockClient();
+    (client.signInWithPassword as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+    render(<SignInView client={client} />);
+    const kotak = screen.getByRole('checkbox', { name: 'Remember me' });
+    expect(kotak).not.toBeChecked();
+    expect(screen.queryByText(/owner/i)).toBeNull();
+    await user.type(screen.getByLabelText(/Email, username, or WhatsApp/i), 'superowner@dailydose.test');
+    await user.type(screen.getByLabelText('Password'), 'rahasia-123');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(client.signInWithPassword).toHaveBeenLastCalledWith('superowner@dailydose.test', 'rahasia-123', false));
+    await user.click(kotak);
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(client.signInWithPassword).toHaveBeenLastCalledWith('superowner@dailydose.test', 'rahasia-123', true));
+  });
+
   it('allows password visibility to be toggled', async () => {
     const user = userEvent.setup();
     const client = createMockClient();

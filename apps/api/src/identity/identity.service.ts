@@ -96,16 +96,16 @@ export function batasSesiStafMs(env: Record<string, string | undefined> = proces
 }
 
 /**
- * Peran yang "diingat" (tetap masuk setelah browser ditutup, tanpa batas sesi staf): member (keputusan pemilik
- * 30 November 2026) dan Super Owner (keputusan pemilik 12 Desember 2026). Peran staf lain wajib login lagi.
+ * "Ingat saya" dicentang saat login: keluarga sesi ditandai dengan awalan `i` pada `tokenFamilyHash` (hash
+ * sha256 biasa hanya berisi 0-9a-f). Tanda dibuat server, tidak bisa dipasang dari browser, dan ikut ke setiap
+ * sesi hasil refresh karena keluarganya sama. Tanpa kolom atau tabel baru.
  */
-export const PERAN_DIINGAT: ReadonlySet<string> = new Set(['CUSTOMER', 'SUPER_OWNER']);
+export const keluargaIngatBaru = (): string => `i${digest(opaqueToken()).slice(1)}`;
+export const keluargaDiingat = (familyHash: string | null | undefined): boolean => Boolean(familyHash?.startsWith('i'));
 
-/** Sesi diingat bila akunnya Super Owner, atau semua perannya member. */
-export function sesiDiingat(roles: readonly string[]): boolean {
-  const kanon = roles.map((r) => canonicalRole(r));
-  if (kanon.includes('SUPER_OWNER')) return true;
-  return kanon.length > 0 && kanon.every((r) => r === 'CUSTOMER');
+/** Member selalu diingat (keputusan pemilik 30 November 2026), dicentang atau tidak. */
+export function semuaPeranMember(roles: readonly string[]): boolean {
+  return roles.length > 0 && roles.every((r) => canonicalRole(r) === 'CUSTOMER');
 }
 
 /** Jendela toleransi refresh bersamaan dari beberapa tab (lihat `refreshBersamaan`). */
@@ -284,7 +284,7 @@ export class IdentityService {
   }
 
   async authenticatePassword(
-    input: { email: string; password: string; channel: SessionChannel },
+    input: { email: string; password: string; channel: SessionChannel; ingatSaya?: unknown },
     _correlationId = 'unknown',
     requestFingerprint = 'unknown',
   ) {
@@ -395,15 +395,15 @@ export class IdentityService {
       }
     }
 
-    return this.issueSession(user.id, input.channel);
+    return this.issueSession(user.id, input.channel, undefined, input.ingatSaya === true);
   }
 
-  async issueSession(userId: string, channel: SessionChannel, existingFamilyHash?: string) {
+  async issueSession(userId: string, channel: SessionChannel, existingFamilyHash?: string, ingatSaya = false) {
     const accessTtl = syntheticConfigSeconds('AUTH_ACCESS_TTL_SECONDS', 900);
     const refreshTtl = syntheticConfigSeconds('AUTH_REFRESH_TTL_SECONDS', 2_592_000);
     const accessToken = opaqueToken();
     const refreshToken = opaqueToken();
-    const familyHash = existingFamilyHash ?? digest(opaqueToken());
+    const familyHash = existingFamilyHash ?? (ingatSaya ? keluargaIngatBaru() : digest(opaqueToken()));
     const expiresAt = new Date(Date.now() + accessTtl * 1000);
     const refreshExpiresAt = new Date(Date.now() + refreshTtl * 1000);
 
@@ -428,6 +428,8 @@ export class IdentityService {
       refreshExpiresAt: refreshExpiresAt.toISOString(),
       webCookieToken: channel === 'WEB' ? accessToken : null,
       webRefreshToken: channel === 'WEB' ? refreshToken : null,
+      /** "Ingat saya" dicentang saat login keluarga sesi ini. */
+      ingatSaya: keluargaDiingat(familyHash),
     };
   }
 
@@ -442,9 +444,9 @@ export class IdentityService {
     if (session.user.status !== 'ACTIVE')
       throw new ApiProblem('SESSION_REVOKED', HttpStatus.UNAUTHORIZED);
 
-    // Staf wajib login lagi: sesinya tidak diperpanjang melewati batas sejak login pertama keluarga ini.
-    // Member dan Super Owner diingat (lihat `PERAN_DIINGAT`).
-    if (!PERAN_DIINGAT.has(canonicalRole(session.user.role))) {
+    // Staf wajib login lagi: sesinya tidak diperpanjang melewati batas sejak login pertama keluarga ini,
+    // kecuali "Ingat saya" dicentang saat login. Member selalu diingat.
+    if (canonicalRole(session.user.role) !== 'CUSTOMER' && !keluargaDiingat(session.tokenFamilyHash)) {
       const awal = await this.db.userSession.findFirst({
         where: { tokenFamilyHash: session.tokenFamilyHash },
         orderBy: { createdAt: 'asc' },
