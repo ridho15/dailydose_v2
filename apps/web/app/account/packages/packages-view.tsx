@@ -192,6 +192,11 @@ function KartuPaket({
                 : t('Paket bersama milik {nama}', { nama: item.customer?.displayName ?? t('member lain') })}
             </p>
           )}
+          {(item.maksTeman ?? 0) > 0 && (
+            <p className="m-0 mt-1 text-xs font-medium text-dd-forest">
+              {t('Bisa bawa hingga {n} teman per kelas', { n: item.maksTeman ?? 0 })}
+            </p>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <p className="m-0 text-[32px] font-semibold leading-none tabular-nums text-dd-forest">

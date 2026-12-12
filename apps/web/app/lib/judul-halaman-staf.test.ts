@@ -30,7 +30,7 @@ function titleSource(pagePath: string) {
 }
 
 const pages = pageFiles(appDir)
-  .map((file) => path.relative(appDir, file))
+  .map((file) => path.relative(appDir, file).replace(/\\/g, '/'))
   .filter((file) => file !== 'page.tsx') // beranda publik memakai judul bawaan situs
   .sort();
 

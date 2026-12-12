@@ -251,4 +251,17 @@ describe('Paket Saya: paket berakhir yang masih bersisa sesi', () => {
       '/checkout?package=pkg-ext-2&branch=branch-2&target=cp-aktif-lama',
     );
   });
+
+  it('menampilkan informasi maksTeman pada kartu paket member hanya ketika paket boleh bawa teman', async () => {
+    setup({
+      items: [
+        paket({ id: 'cp-teman', packageName: 'Double Trouble Deal', maksTeman: 2 }),
+        paket({ id: 'cp-biasa', packageName: 'Paket Solo 4', maksTeman: 0 }),
+      ],
+    });
+    const aktif = await screen.findByRole('region', { name: 'Paket aktif' });
+    expect(within(aktif).getByText('Bisa bawa hingga 2 teman per kelas')).toBeVisible();
+    expect(within(aktif).queryByText(/Bisa bawa hingga 0 teman/)).toBeNull();
+    expect(within(aktif).getAllByText(/Bisa bawa hingga/).length).toBe(1);
+  });
 });

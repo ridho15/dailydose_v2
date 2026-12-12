@@ -16,6 +16,12 @@ type Db = {
   };
 };
 
+/** Batas kursi teman efektif per kelas: `paket_bawa_teman.maksTeman`, atau minimal 1 untuk paket shareable. */
+export function maksTemanEfektif(maksTabel: number | undefined, isShareable: boolean): number {
+  const dasar = maksTabel ?? 0;
+  return isShareable && dasar < 1 ? 1 : dasar;
+}
+
 /** Jumlah kursi teman per paket (0 bila paket tidak dicentang). */
 export async function maksTemanPaket(
   db: Db,

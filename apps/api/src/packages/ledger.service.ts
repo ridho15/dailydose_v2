@@ -10,7 +10,7 @@ import {
 } from '../bookings/pembatalan-terlambat';
 import { AdjustRequestStatus, Prisma, SessionMutationType } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
-import { maksTemanPaket } from './bawa-teman';
+import { maksTemanEfektif, maksTemanPaket } from './bawa-teman';
 import { AuditService } from '../foundation/audit.service';
 import type { SessionPrincipal } from '../identity/identity.service';
 import { PolicyService } from '../identity/policy.service';
@@ -290,9 +290,7 @@ export class LedgerService {
     const tertahan = await tertahanPerPaket(this.db, pageRows.map((row) => row.id));
     const items = pageRows.map((row) => {
       const reserved = tertahan.get(row.id) ?? 0;
-      const bawaTemanMaks = temanPaket.get(row.packageId) ?? 0;
-      const isShareable = Boolean((row.package as any)?.isShareable);
-      const maksTeman = isShareable && bawaTemanMaks < 1 ? 1 : bawaTemanMaks;
+      const maksTeman = maksTemanEfektif(temanPaket.get(row.packageId), Boolean((row.package as any)?.isShareable));
       return {
         ...this.balanceView(row, reserved),
         /** Kursi teman yang boleh ditambahkan per kelas (paket "bawa teman" atau paket shareable/family/duet); 0 bila tidak. */
@@ -513,9 +511,13 @@ export class LedgerService {
       };
     });
 
+    const temanPaket = await maksTemanPaket(this.db, [pkg.packageId]);
+    const maksTeman = maksTemanEfektif(temanPaket.get(pkg.packageId), Boolean((pkg.package as any)?.isShareable));
+
     return {
       balance: {
         ...this.balanceView(pkg, menahan.length),
+        maksTeman,
         sessionCountSnapshot: pkg.totalSessions,
         usage: {
           initialSessions: pkg.totalSessions,

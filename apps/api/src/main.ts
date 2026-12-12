@@ -22,6 +22,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { json, raw, urlencoded } from 'express';
 
 const HRG_VERIFY_PATH = '/api/v1/integrations/hr-group/verify-credentials';
+const AGENT_APPROVALS_PATH = '/api/v1/agent/approvals/';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, {
@@ -41,7 +42,9 @@ async function bootstrap(): Promise<void> {
       !['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
       process.env.NODE_ENV === 'production' &&
       // Panggilan server-ke-server dari Akun HR Group (tanpa Origin); diamankan HMAC di controllernya.
-      request.path !== HRG_VERIFY_PATH
+      request.path !== HRG_VERIFY_PATH &&
+      // Agen Lorium (LRMagent) memanggil server-ke-server dengan token Bearer khusus, tanpa cookie.
+      !request.path.startsWith(AGENT_APPROVALS_PATH)
     ) {
       const configured = process.env.PUBLIC_WEB_BASE_URL?.trim();
       const expectedOrigin = configured ? new URL(configured).origin : null;

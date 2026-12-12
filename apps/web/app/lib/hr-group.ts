@@ -10,8 +10,10 @@ export function hrGroupEnabled(env: Record<string, string | undefined> = process
   return env.HRG_ENABLED?.trim() === 'true' && REQUIRED.every((key) => Boolean(env[key]?.trim()));
 }
 
-export function hrGroupStartHref(returnTo: string): string {
-  return `/api/v1/auth/hr-group/start?returnTo=${encodeURIComponent(returnTo || '/workspace')}`;
+export function hrGroupStartHref(returnTo: string, idp?: 'google'): string {
+  const params = new URLSearchParams({ returnTo: returnTo || '/workspace' });
+  if (idp) params.set('idp', idp);
+  return `/api/v1/auth/hr-group/start?${params.toString()}`;
 }
 
 /** Pesan untuk `?hrg_error=<kode>` dari callback API. */

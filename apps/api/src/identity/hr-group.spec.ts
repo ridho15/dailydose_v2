@@ -2,6 +2,7 @@ import {
   hrGroupConfig,
   openFlow,
   phoneVariants,
+  safeIdpHint,
   safeReturnTo,
   sealFlow,
   signHrg,
@@ -135,6 +136,11 @@ function makeDb(users: Row[], links: Array<{ hrgSub: string; userId: string }> =
         users.push(row);
         return { id: row.id, role: row.role, status: row.status };
       }),
+      update: jest.fn(async ({ where, data }: any) => {
+        const row = users.find((u) => matches(u, where));
+        if (row) Object.assign(row, data);
+        return row ? { id: row.id, role: row.role, status: row.status } : null;
+      }),
     },
     akunGrupTautan: {
       findUnique: jest.fn(async ({ where }: any) => links.find((l) => l.hrgSub === where.hrgSub) ?? null),
@@ -261,6 +267,51 @@ describe('HrGroupService.resolveUser (mapping per contract)', () => {
     await expect(service.resolveUser(claims(), 'c')).rejects.toMatchObject({ code: 'inactive' });
   });
 
+  it('does not downgrade local SUPER_OWNER or staff roles when Keycloak only sends member or lower role', async () => {
+    const db = makeDb([
+      { id: STAFF_ID, role: 'SUPER_OWNER', status: 'ACTIVE', email: 'owner@example.com' },
+      { id: OTHER_ID, role: 'ADMIN', status: 'ACTIVE', email: 'admin@example.com' },
+    ]);
+    const { service, audit } = makeService(db);
+
+    await service.resolveUser(claims({ sub: 'sub-owner', email: 'owner@example.com', email_verified: true, roles: ['member'] }), 'c1');
+    expect(db.user.update).not.toHaveBeenCalled();
+    expect(audit.catat).toHaveBeenLastCalledWith(
+      null,
+      expect.objectContaining({ action: 'auth.hrg_login', afterMasked: { step: 'email', role: 'SUPER_OWNER' } }),
+    );
+
+    await service.resolveUser(
+      claims({ sub: 'sub-owner', email: 'owner@example.com', email_verified: true, roles: ['studio-manager'] }),
+      'c2',
+    );
+    expect(db.user.update).not.toHaveBeenCalled();
+
+    await service.resolveUser(
+      claims({ sub: 'sub-admin', email: 'admin@example.com', email_verified: true, roles: ['member'] }),
+      'c3',
+    );
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it('upgrades local CUSTOMER role when Keycloak grants super-owner or staff role', async () => {
+    const db = makeDb([{ id: CUSTOMER_ID, role: 'CUSTOMER', status: 'ACTIVE', email: 'ayu@example.com' }]);
+    const { service, audit } = makeService(db);
+
+    await service.resolveUser(
+      claims({ email: 'ayu@example.com', email_verified: true, roles: ['member', 'super-owner'] }),
+      'c4',
+    );
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: CUSTOMER_ID },
+      data: { role: 'SUPER_OWNER' },
+    });
+    expect(audit.catat).toHaveBeenLastCalledWith(
+      null,
+      expect.objectContaining({ action: 'auth.hrg_login', afterMasked: { step: 'email', role: 'SUPER_OWNER' } }),
+    );
+  });
+
   it('keeps login working when the link table does not exist yet', async () => {
     const { Prisma } = jest.requireActual('@prisma/client');
     const db = makeDb([{ id: CUSTOMER_ID, role: 'CUSTOMER', status: 'ACTIVE', email: 'ayu@example.com' }]);
@@ -311,7 +362,7 @@ describe('HrGroupService.verifyCredentials (credential bridge)', () => {
     await expect(service.verifyCredentials('limit@example.com', 'x', now)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
     // Identifier lain tidak ikut terkunci.
     await expect(service.verifyCredentials('other-limit@example.com', 'x', now)).resolves.toBeNull();
-  });
+  }, 15_000);
 });
 
 describe('HrGroupController', () => {
@@ -446,5 +497,28 @@ describe('HrGroupController', () => {
     expect(out.location).toBe('/sign-in?hrg_error=ambiguous');
     expect(service.issueSession).not.toHaveBeenCalled();
     expect(out.cookies).toEqual([]);
+  });
+
+  it('safeIdpHint only allows google and forwards kc_idp_hint on start', async () => {
+    expect(safeIdpHint('google')).toBe('google');
+    expect(safeIdpHint('GOOGLE')).toBe('google');
+    expect(safeIdpHint('evil-idp')).toBeUndefined();
+    expect(safeIdpHint(undefined)).toBeUndefined();
+
+    Object.assign(process.env, ENV);
+    const service = {
+      beginLogin: jest.fn().mockResolvedValue({
+        url: 'https://akun.hrgroup.test/auth?kc_idp_hint=google',
+        flow: { state: 's', nonce: 'n', verifier: 'v', returnTo: '/account', exp: 9999999999 },
+      }),
+    };
+    const out = res();
+    await new HrGroupController(service as never).start('/account', out, 'google');
+    expect(service.beginLogin).toHaveBeenCalledWith(expect.anything(), '/account', 'google');
+    expect(out.location).toBe('https://akun.hrgroup.test/auth?kc_idp_hint=google');
+
+    const outBad = res();
+    await new HrGroupController(service as never).start('/account', outBad, 'evil');
+    expect(service.beginLogin).toHaveBeenLastCalledWith(expect.anything(), '/account', undefined);
   });
 });

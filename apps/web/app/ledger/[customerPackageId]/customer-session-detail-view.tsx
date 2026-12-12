@@ -238,6 +238,11 @@ export function CustomerSessionDetailView({ id }: { id: string }) {
             <p className="mt-1 text-sm text-dd-muted">
               {t('Aktif {activationDate} · berakhir {expiryAt}', { activationDate: formatDate(balance.activationDate), expiryAt: formatDate(balance.expiryAt) })}
             </p>
+            {(balance.maksTeman ?? 0) > 0 && (
+              <p className="mt-1 text-xs font-medium text-dd-forest">
+                {t('Bisa bawa hingga {n} teman per kelas', { n: balance.maksTeman ?? 0 })}
+              </p>
+            )}
           </div>
           <Badge
             tone={

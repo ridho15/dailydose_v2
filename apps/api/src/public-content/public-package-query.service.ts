@@ -6,6 +6,7 @@ import { assertPublicUuid } from './public-query.validation';
 import { PackagePricingService } from '../packages/kalkulasi-harga-paket.service';
 import { branchPublicLocation } from '../master/branch-location';
 import { masaJualPaket, sedangDijual } from '../packages/masa-jual';
+import { maksTemanEfektif, maksTemanPaket } from '../packages/bawa-teman';
 import { instrukturPaketDenganNama } from '../packages/instruktur-paket';
 import {
   MAKS_PERPANJANGAN,
@@ -239,6 +240,12 @@ export class PublicPackageQueryService {
     const classTypes = [classType];
     const perpanjangan = await adalahPaketPerpanjangan(this.db, item.id);
     const extensionDays = perpanjangan ? hariPerpanjangan(item) : null;
+    const maksTeman = perpanjangan
+      ? 0
+      : maksTemanEfektif(
+          (await maksTemanPaket(this.db, [item.id])).get(item.id),
+          Boolean((item as any).isShareable),
+        );
     const priced = this.pricing.calculate(
       item.priceRp,
       await this.pricing.activePromotion(this.db, item.id, now),
@@ -255,6 +262,7 @@ export class PublicPackageQueryService {
       effectiveUntil: null,
       perpanjanganMasaAktif: perpanjangan,
       extensionDays,
+      maksTeman,
       instructors: instruktur.map((i) => i.displayName),
       publicProfile: {
         summary: perpanjangan
