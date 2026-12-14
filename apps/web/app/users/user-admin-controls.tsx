@@ -69,21 +69,37 @@ export function RoleSelection({
                   <strong className="block text-sm text-dd-ink">{roleLabel(item.role)}</strong>
                   <span
                     className={`rounded px-2 py-0.5 text-[13px] font-bold ${
-                      item.scope === 'BRANCH'
-                        ? 'bg-dd-forest/10 text-dd-forest'
-                        : 'bg-dd-surface-muted text-dd-muted'
+                      item.scope === 'GLOBAL'
+                        ? 'bg-dd-surface-muted text-dd-muted'
+                        : 'bg-dd-forest/10 text-dd-forest'
                     }`}
                   >
-                    {item.scope === 'BRANCH' ? t('Per Cabang') : t('Semua Cabang')}
+                    {item.scope === 'BRANCH'
+                      ? t('Per Cabang')
+                      : item.scope === 'BRANCH_OPTIONAL'
+                        ? t('Semua atau satu cabang')
+                        : t('Semua Cabang')}
                   </span>
                 </span>
                 <small className="mt-1 block text-xs leading-5 text-dd-muted">
                   {item.scope === 'BRANCH'
                     ? t('Staf ditugaskan pada satu studio/cabang spesifik.')
-                    : t('Akses berlaku secara global di seluruh cabang studio.')}
+                    : item.scope === 'BRANCH_OPTIONAL'
+                      ? t('Kosongkan cabang untuk semua cabang. Pilih satu cabang untuk Finance cabang: hanya melihat laporan cabang itu, tidak bisa mengubah data.')
+                      : t('Akses berlaku secara global di seluruh cabang studio.')}
                 </small>
               </span>
             </label>
+            {selected && item.scope === 'BRANCH_OPTIONAL' && (
+              <SearchSelect
+                wrapperClassName="mt-3 pl-7"
+                label={t('Cabang untuk {role} (opsional)', { role: roleLabel(item.role) })}
+                value={value[item.role] ?? ''}
+                placeholder={t('Semua cabang')}
+                options={branches.map((branch) => ({ id: branch.id, label: branch.name }))}
+                onChange={(branchId) => onChange({ ...value, [item.role]: branchId ?? '' })}
+              />
+            )}
             {selected && item.scope === 'BRANCH' && (
               <SearchSelect
                 wrapperClassName="mt-3 pl-7"
@@ -107,7 +123,7 @@ export function rolesFromSelection(catalog: RoleCatalogItem[], value: RoleSelect
     .filter(({ role }) => value[role] !== undefined)
     .map(({ role, scope }) => ({
       role,
-      branchId: scope === 'BRANCH' ? value[role] || null : null,
+      branchId: scope === 'GLOBAL' ? null : value[role] || null,
     }));
 }
 
@@ -120,6 +136,7 @@ export function InviteUserDrawer({
   branches,
   roles,
   submitting,
+  error,
   onClose,
   onSubmit,
 }: {
@@ -127,9 +144,12 @@ export function InviteUserDrawer({
   branches: { id: string; code: string; name: string }[];
   roles: RoleCatalogItem[];
   submitting?: boolean;
+  /** Pesan galat simpan yang ditampilkan di dalam form (mis. username sudah dipakai). */
+  error?: string;
   onClose(): void;
   onSubmit(input: {
     email: string;
+    username?: string;
     displayName: string;
     phone?: string;
     password?: string;
@@ -165,7 +185,8 @@ export function InviteUserDrawer({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     void onSubmit({
-      email: String(data.get('email')),
+      email: String(data.get('email') ?? '').trim(),
+      username: String(data.get('username') ?? '').trim() || undefined,
       displayName: String(data.get('displayName')),
       phone: String(data.get('phone') || '').trim() || undefined,
       password: password.trim() || undefined,
@@ -228,7 +249,12 @@ export function InviteUserDrawer({
         onChange={() => setDirty(true)}
         onSubmit={submit}
       >
-        <p className="text-sm leading-6 text-dd-muted">{t('Buat akun staf baru untuk operasional studio. Pengguna langsung aktif dan dapat segera login dengan email serta kata sandi yang ditentukan.')}</p>
+        <p className="text-sm leading-6 text-dd-muted">{t('Buat akun staf baru untuk operasional studio. Pengguna langsung aktif dan bisa login dengan username atau email, serta kata sandi yang ditentukan.')}</p>
+        {error && (
+          <p role="alert" className="rounded-dd-md border border-dd-danger/30 bg-dd-danger-soft p-3 text-sm font-medium text-dd-danger">
+            {error}
+          </p>
+        )}
         <TextInput
           label={t('Nama Lengkap')}
           name="displayName"
@@ -238,13 +264,24 @@ export function InviteUserDrawer({
           required
         />
         <TextInput
-          label={t('Alamat Email')}
+          label={t('Username')}
+          name="username"
+          placeholder={t('contoh: finance.untar')}
+          autoComplete="off"
+          autoCapitalize="none"
+          minLength={3}
+          maxLength={30}
+          pattern="[A-Za-z0-9_.\-]{3,30}"
+          title={t('3-30 karakter: huruf, angka, titik, garis bawah, atau tanda minus.')}
+        />
+        <TextInput
+          label={t('Alamat Email (Opsional)')}
           name="email"
           type="email"
           placeholder={t('contoh: sarah@dailydose.test')}
           autoComplete="off"
-          required
         />
+        <p className="-mt-3 text-xs text-dd-muted">{t('Isi username atau email (minimal salah satu). Tanpa email, kata sandi awal wajib diisi.')}</p>
         <TextInput
           label={t('Nomor WhatsApp / HP (Opsional)')}
           name="phone"

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import type { ApplicationRole } from './role-capabilities';
-import { ROLE_CAPABILITIES } from './role-capabilities';
+import { izinPeran, ROLE_CAPABILITIES } from './role-capabilities';
 import { ApiProblem } from './security';
 
 export { ROLE_CAPABILITIES } from './role-capabilities';
@@ -109,7 +109,7 @@ export class PolicyService {
 
   capabilities(roles: readonly EffectiveRole[]): string[] {
     const caps = roles.flatMap(({ role, branchId }) => {
-      const roleCaps = [...(ROLE_CAPABILITIES[role] || [])];
+      const roleCaps = [...izinPeran(role, branchId)];
       if (branchId === null && isStaffRole(role)) {
         roleCaps.push('branch:all');
       }
@@ -120,7 +120,7 @@ export class PolicyService {
 
   private staticAccess(roles: readonly EffectiveRole[]): EffectiveAccess {
     const grants = roles.flatMap(({ role, branchId }) => {
-      const caps = [...(ROLE_CAPABILITIES[role] || [])];
+      const caps = [...izinPeran(role, branchId)];
       if (branchId === null && isStaffRole(role)) {
         caps.push('branch:all');
       }
@@ -179,7 +179,12 @@ export class PolicyService {
       readOnly: !ROLE_CAPABILITIES[role].some((capability) =>
         /:(manage|create|request|decide|review|revoke|recover|export)$/.test(capability),
       ),
-      scope: branchScoped.has(role) ? ('BRANCH' as const) : ('GLOBAL' as const),
+      // Finance: tanpa cabang = semua cabang; dengan cabang = Finance cabang (hanya baca).
+      scope: branchScoped.has(role)
+        ? ('BRANCH' as const)
+        : role === 'FINANCE'
+          ? ('BRANCH_OPTIONAL' as const)
+          : ('GLOBAL' as const),
     }));
   }
 

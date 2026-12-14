@@ -1,3 +1,4 @@
+import { peranKeuanganSemuaCabang } from '../identity/role-capabilities';
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
@@ -88,16 +89,14 @@ export class FinanceService {
   private punyaAksesSemuaCabang(principal: SessionPrincipal) {
     return (
       principal.capabilities.includes('branch:all') ||
-      principal.roles.some((r) => ['SUPER_OWNER', 'FINANCE'].includes(r.role as string))
+      peranKeuanganSemuaCabang(principal.roles)
     );
   }
 
   private ensureBranchAccess(principal: SessionPrincipal, targetBranchId?: string) {
     const isGlobal =
       principal.capabilities.includes('branch:all') ||
-      principal.roles.some((r) =>
-        ['SUPER_OWNER', 'FINANCE'].includes(r.role as string),
-      );
+      peranKeuanganSemuaCabang(principal.roles);
     if (isGlobal) return;
 
     if (!targetBranchId || !principal.branchIds.includes(targetBranchId)) {
@@ -119,9 +118,7 @@ export class FinanceService {
 
     const isGlobal =
       principal.capabilities.includes('branch:all') ||
-      principal.roles.some((r) =>
-        ['SUPER_OWNER', 'FINANCE'].includes(r.role as string),
-      );
+      peranKeuanganSemuaCabang(principal.roles);
 
     const branchFilter = input.branchId
       ? { branchId: input.branchId }
@@ -167,7 +164,9 @@ export class FinanceService {
         id: p.id,
         orderNumber: p.invoiceNumber,
         invoiceNumber: p.invoiceNumber,
+        packageId: p.package.id,
         packageName: p.package.name,
+        packageSessionCount: p.package.sessionCount,
         customerName: p.user.displayName,
         totalAmountRp: p.totalAmountRp,
         paymentMethod: p.paymentMethod,
@@ -188,9 +187,7 @@ export class FinanceService {
 
     const isGlobal =
       principal.capabilities.includes('branch:all') ||
-      principal.roles.some((r) =>
-        ['SUPER_OWNER', 'FINANCE'].includes(r.role as string),
-      );
+      peranKeuanganSemuaCabang(principal.roles);
 
     const branchFilter = input.branchId
       ? { branchId: input.branchId }
@@ -339,9 +336,7 @@ export class FinanceService {
 
     const isGlobal =
       principal.capabilities.includes('branch:all') ||
-      principal.roles.some((r) =>
-        ['SUPER_OWNER', 'FINANCE'].includes(r.role as string),
-      );
+      peranKeuanganSemuaCabang(principal.roles);
 
     const branchFilter = input.branchId
       ? { branchId: input.branchId }
@@ -404,6 +399,11 @@ export class FinanceService {
    * dibayar dari kas payroll simpanan dan hanya ditampilkan sebagai informasi.
    */
   async profitReport(principal: SessionPrincipal, input: FinanceQuery) {
+    return (await this.hitungLaba(principal, input)).ringkasan;
+  }
+
+  /** Laba beserta laporan sumbernya, supaya rincian laba memakai angka yang persis sama. */
+  private async hitungLaba(principal: SessionPrincipal, input: FinanceQuery) {
     this.policy.requireCapability(principal.capabilities, 'finance:read');
     this.ensureBranchAccess(principal, input.branchId);
     const range = financeRange(input);
@@ -411,7 +411,7 @@ export class FinanceService {
 
     const isGlobal =
       principal.capabilities.includes('branch:all') ||
-      principal.roles.some((r) => ['SUPER_OWNER', 'FINANCE'].includes(r.role as string));
+      peranKeuanganSemuaCabang(principal.roles);
 
     const branchIds = input.branchId ? [input.branchId] : isGlobal ? null : principal.branchIds;
     const [omsetRes, realtimeRes, otherCostRes, modal, minuman] = await Promise.all([
@@ -436,7 +436,7 @@ export class FinanceService {
     const netProfitRealtimeRp = grossProfitRp - otherCostRp;
     const margin = (value: number) => (omsetRp > 0 ? Math.round((value / omsetRp) * 1000) / 10 : 0);
 
-    return {
+    const ringkasan = {
       period: range.label,
       from: range.from,
       until: range.until,
@@ -457,6 +457,146 @@ export class FinanceService {
       otherCostRp,
       netProfitRealtimeRp,
       netMarginPercent: margin(netProfitRealtimeRp),
+    };
+    return { ringkasan, omsetRes, realtimeRes, otherCostRes, modal };
+  }
+
+  /**
+   * Laba satu cabang satu bulan beserta rinciannya (14 Desember 2026, untuk Finance cabang). Angkanya
+   * diambil dari perhitungan yang sama dengan laporan laba, lalu dicocokkan:
+   * laba = pendapatan paket + penjualan minuman − modal sesi − pengeluaran.
+   * Fee instruktur per kelas ikut ditampilkan, tetapi tidak mengurangi laba (dibayar dari kas payroll
+   * simpanan yang diisi modal sesi).
+   */
+  async rincianLabaCabang(principal: SessionPrincipal, input: { branchId?: string; period?: string }) {
+    this.policy.requireCapability(principal.capabilities, 'finance:read');
+    const period = input.period ?? new Date().toISOString().slice(0, 7);
+    if (!MONTH.test(period))
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'period', issue: 'INVALID' },
+      ]);
+    const global = this.punyaAksesSemuaCabang(principal);
+    // Finance cabang tidak perlu memilih: cabangnya sendiri.
+    const branchId = input.branchId || (!global && principal.branchIds.length === 1 ? principal.branchIds[0] : undefined);
+    if (!branchId)
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'branchId', issue: 'REQUIRED' },
+      ]);
+    this.ensureBranchAccess(principal, branchId);
+    const cabang = await this.db.cabang.findUnique({ where: { id: branchId }, select: { id: true, name: true } });
+    if (!cabang) throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
+
+    const { ringkasan, omsetRes, realtimeRes, otherCostRes, modal } = await this.hitungLaba(principal, {
+      branchId,
+      period,
+    });
+
+    // Pendapatan dan modal per paket. Paket yang hanya punya modal (lunas lalu dibatalkan bulan ini)
+    // tetap ditulis supaya jumlah modal per paket sama dengan modal terjual.
+    const perPaket = new Map<
+      string,
+      { packageId: string; nama: string; transaksi: number; sesi: number; pendapatanRp: number }
+    >();
+    for (const t of omsetRes.transactions) {
+      const baris = perPaket.get(t.packageId) ?? {
+        packageId: t.packageId,
+        nama: t.packageName,
+        transaksi: 0,
+        sesi: 0,
+        pendapatanRp: 0,
+      };
+      baris.transaksi += 1;
+      baris.sesi += t.packageSessionCount ?? 0;
+      baris.pendapatanRp += t.totalAmountRp;
+      perPaket.set(t.packageId, baris);
+    }
+    const tanpaNama = [...modal.modalTerjualPerPaket.keys()].filter((id) => !perPaket.has(id));
+    const namaLain: { id: string; name: string }[] = tanpaNama.length
+      ? await this.db.paket.findMany({ where: { id: { in: tanpaNama } }, select: { id: true, name: true } })
+      : [];
+    for (const id of tanpaNama)
+      perPaket.set(id, {
+        packageId: id,
+        nama: namaLain.find((p) => p.id === id)?.name ?? '-',
+        transaksi: 0,
+        sesi: 0,
+        pendapatanRp: 0,
+      });
+    const paket = [...perPaket.values()]
+      .map((b) => ({
+        ...b,
+        pendapatanPerSesiRp: b.sesi > 0 ? Math.round(b.pendapatanRp / b.sesi) : null,
+        sesiModal: modal.sesiTerjualPerPaket.get(b.packageId) ?? 0,
+        modalRp: modal.modalTerjualPerPaket.get(b.packageId) ?? 0,
+      }))
+      .sort((a, b) => b.pendapatanRp - a.pendapatanRp || a.nama.localeCompare(b.nama));
+
+    const pengeluaranPerKategori = Object.entries(otherCostRes.byCategory)
+      .map(([kategori, v]) => ({ kategori, jumlah: v.count, amountRp: v.amountRp }))
+      .sort((a, b) => b.amountRp - a.amountRp);
+
+    const jumlah = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0);
+    const labaDariRincian =
+      jumlah(paket, (p) => p.pendapatanRp) +
+      ringkasan.penjualanMinumanRp -
+      ringkasan.modalSesiRp -
+      jumlah(pengeluaranPerKategori, (k) => k.amountRp);
+    const cek = {
+      pendapatanPaket: jumlah(paket, (p) => p.pendapatanRp) === ringkasan.omsetRp,
+      // Hanya aturan paket terjual yang punya modal per paket; bulan lama memakai sesi terpakai.
+      modalPerPaket:
+        ringkasan.metodeModal === 'PEMAKAIAN' ||
+        jumlah(paket, (p) => p.modalRp) === ringkasan.modalTerjualRp,
+      pengeluaran: jumlah(pengeluaranPerKategori, (k) => k.amountRp) === ringkasan.otherCostRp,
+      laba: labaDariRincian === ringkasan.netProfitRealtimeRp,
+    };
+
+    return {
+      period: ringkasan.period,
+      from: ringkasan.from,
+      until: ringkasan.until,
+      cabang,
+      laba: {
+        pendapatanPaketRp: ringkasan.omsetRp,
+        penjualanMinumanRp: ringkasan.penjualanMinumanRp,
+        modalSesiRp: ringkasan.modalSesiRp,
+        pengeluaranRp: ringkasan.otherCostRp,
+        labaRp: ringkasan.netProfitRealtimeRp,
+      },
+      cocok: Object.values(cek).every(Boolean),
+      cek,
+      paket,
+      modal: {
+        metode: ringkasan.metodeModal,
+        sesiTerjual: ringkasan.sesiTerjual,
+        modalTerjualRp: ringkasan.modalTerjualRp,
+        modalBalikRp: ringkasan.modalBalikRp,
+        sesiTerpakai: ringkasan.sesiTerpakai,
+        sesiTanpaModal: ringkasan.sesiTanpaModal,
+        modalSesiRp: ringkasan.modalSesiRp,
+      },
+      pengeluaranPerKategori,
+      pengeluaran: otherCostRes.items.map((i) => ({
+        id: i.id,
+        tanggal: i.incurredOn,
+        kategori: i.category,
+        keterangan: i.description,
+        amountRp: i.amountRp,
+      })),
+      feeInstruktur: {
+        totalRp: realtimeRes.totalInstructorCostRp,
+        koreksiJamRp: realtimeRes.adjustmentRp,
+        kelasTarifBelumDipasang: realtimeRes.unconfiguredClassCount,
+        sesi: realtimeRes.sessions.map((k) => ({
+          slotId: k.slotId,
+          mulai: k.startAt,
+          kelas: k.classTypeName,
+          instruktur: k.instructorName,
+          jam: k.teachingHours,
+          feePerJamRp: k.feePerJamRp,
+          feeRp: k.feeRp,
+        })),
+      },
     };
   }
 
@@ -733,9 +873,7 @@ export class FinanceService {
 
     const isGlobal =
       principal.capabilities.includes('branch:all') ||
-      principal.roles.some((r) =>
-        ['SUPER_OWNER', 'FINANCE'].includes(r.role as string),
-      );
+      peranKeuanganSemuaCabang(principal.roles);
     const branchFilter = input.branchId
       ? { branchId: input.branchId }
       : isGlobal

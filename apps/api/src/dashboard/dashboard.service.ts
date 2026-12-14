@@ -1,3 +1,4 @@
+import { peranKeuanganSemuaCabang } from '../identity/role-capabilities';
 import { siapkanHonorBertingkat } from '../packages/tarif-bertingkat';
 import { AWALAN_PAKET_V1 } from '../packages/perpanjangan-masa-aktif';
 import { HttpStatus, Injectable } from '@nestjs/common';
@@ -973,7 +974,8 @@ export class DashboardService {
         changePercent: null,
       },
     ];
-    const showPaymentFlow = roles.some((role) => ['SUPER_OWNER', 'FINANCE'].includes(role));
+    // Finance cabang hanya baca: antrean pembayaran dan anomali tidak ditampilkan.
+    const showPaymentFlow = peranKeuanganSemuaCabang(principal.roles);
     const metricKeys = [
       ...(showFinance
         ? ['gross-sales', 'revenue', 'instructor-realtime', 'gross-profit', 'other-cost', 'profit']

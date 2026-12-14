@@ -767,6 +767,26 @@ CREATE TABLE `aset_peralatan` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
+## Finance cabang (14 Desember 2026)
+
+Tidak ada tabel atau env baru. Akun Finance yang kolom `preferredBranchId`-nya terisi menjadi Finance
+cabang (hanya cabang itu, hanya baca) begitu versi ini jalan. Sebelum deploy, periksa akun Finance yang
+sudah ada:
+
+```sql
+SELECT id, email, username, preferredBranchId FROM `user` WHERE role = 'FINANCE';
+```
+
+Finance yang seharusnya tetap melihat semua cabang wajib `preferredBranchId` kosong. Bila ada yang terisi
+dan itu bukan Finance cabang, kosongkan untuk akun tersebut saja:
+
+```sql
+UPDATE `user` SET preferredBranchId = NULL WHERE id = '<id akun finance>' AND role = 'FINANCE';
+```
+
+Membuat Finance cabang: Pengguna > Buat pengguna internal, isi Username, centang Finance, lalu pilih
+cabangnya. Email boleh dikosongkan; kata sandi awal wajib bila email kosong.
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

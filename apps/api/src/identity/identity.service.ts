@@ -66,7 +66,8 @@ export function mapUserToEffectiveRoles(
     case 'SUPER_OWNER':
       return [{ role: 'SUPER_OWNER', branchId: null }];
     case 'FINANCE':
-      return [{ role: 'FINANCE', branchId: null }];
+      // Finance dengan cabang = Finance cabang (hanya cabang itu, hanya baca); tanpa cabang = semua cabang.
+      return [{ role: 'FINANCE', branchId: user.preferredBranchId ?? null }];
     case 'OWNER': {
       const owned = user.ownedBranches ?? [];
       if (owned.length > 0) {

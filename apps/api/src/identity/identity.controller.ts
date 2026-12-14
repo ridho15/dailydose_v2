@@ -679,7 +679,8 @@ export class IdentityController {
     @Req() request: AuthenticatedRequest,
     @Body()
     body: {
-      email: string;
+      email?: string | null;
+      username?: string | null;
       displayName?: string;
       phone?: string;
       phoneE164?: string;

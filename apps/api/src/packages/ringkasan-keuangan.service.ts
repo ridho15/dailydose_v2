@@ -1,3 +1,4 @@
+import { peranKeuanganSemuaCabang } from '../identity/role-capabilities';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { idDenganNota } from './nota-pengeluaran';
 import { penjualanMinuman } from './stok-minuman.service';
@@ -161,7 +162,7 @@ export class RingkasanKeuanganService {
   private global(principal: SessionPrincipal) {
     return (
       principal.capabilities.includes('branch:all') ||
-      principal.roles.some((r) => ['SUPER_OWNER', 'FINANCE'].includes(r.role as string))
+      peranKeuanganSemuaCabang(principal.roles)
     );
   }
 

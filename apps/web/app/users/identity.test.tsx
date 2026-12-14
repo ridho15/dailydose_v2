@@ -237,7 +237,7 @@ describe('identity UI', () => {
     expect((await screen.findAllByText('Staff Finance'))[0]).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Buat pengguna internal' }));
     await userEvent.type(screen.getByLabelText('Nama Lengkap'), 'Staff Baru');
-    await userEvent.type(screen.getByLabelText('Alamat Email'), 'staff@example.test');
+    await userEvent.type(screen.getByLabelText('Alamat Email (Opsional)'), 'staff@example.test');
     await userEvent.click(screen.getByRole('checkbox', { name: /Finance/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Simpan Pengguna & Aktifkan' }));
     expect(await screen.findByRole('status')).toHaveTextContent('berhasil');
@@ -245,12 +245,46 @@ describe('identity UI', () => {
       'staff@example.test',
       'Staff Baru',
       [{ role: 'FINANCE', branchId: null }],
-      { password: undefined, phone: undefined },
+      { password: undefined, phone: undefined, username: undefined },
     );
     expect(screen.getAllByRole('link', { name: 'Staff Finance' })[0]).toHaveAttribute(
       'href',
       '/users/user-1',
     );
+  });
+
+  it('Tambah Pengguna Baru: username langsung diisi, email boleh kosong, galat simpan tampil di form', async () => {
+    bahasaTes.kode = 'id';
+    const { ApiError } = await import('@/lib/api-client');
+    const fake = client({
+      listUsers: vi.fn().mockResolvedValue({
+        items: [],
+        page: { nextCursor: null, hasMore: false },
+        summary: { total: 0, active: 0, pendingActivation: 0, inactive: 0 },
+      }),
+      invite: vi
+        .fn()
+        .mockRejectedValueOnce(
+          new ApiError('conflict', 409, { code: 'IDENTITY_CONFLICT', details: [{ field: 'username', issue: 'ALREADY_EXISTS' }] }, 'IDENTITY_CONFLICT'),
+        )
+        .mockResolvedValueOnce('CREATED'),
+    });
+    render(<UsersView client={fake} capabilitiesOverride={['user:read', 'user:admin']} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Buat pengguna internal' }));
+    expect(screen.getByLabelText('Alamat Email (Opsional)')).not.toBeRequired();
+    await userEvent.type(screen.getByLabelText('Nama Lengkap'), 'Finance Untar');
+    await userEvent.type(screen.getByLabelText('Username'), 'finance.untar');
+    await userEvent.type(screen.getByPlaceholderText('Masukkan password atau klik Buat Sandi Acak'), 'rahasia-untar-1');
+    await userEvent.click(screen.getByRole('checkbox', { name: /Finance/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan Pengguna & Aktifkan' }));
+    expect(await screen.findByText('Username ini sudah dipakai akun lain. Pilih username lain.')).toBeVisible();
+    expect(fake.invite).toHaveBeenLastCalledWith('', 'Finance Untar', [{ role: 'FINANCE', branchId: null }], {
+      password: 'rahasia-untar-1',
+      phone: undefined,
+      username: 'finance.untar',
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan Pengguna & Aktifkan' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('berhasil');
   });
 
   it('keeps customer management separate from the internal user list', async () => {

@@ -206,6 +206,17 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     kena batas 12 jam. Tidak dicentang: aturan di atas (member tetap selalu diingat). Penanda disimpan di
     server (awalan `i` pada `tokenFamilyHash`), tanpa kolom atau tabel baru. Login Google/HR Group tidak
     punya kotak ini. Di perangkat bersama, jangan centang "Ingat saya".
+33. Finance cabang dan username staf (14 Desember 2026): akun Finance yang diberi cabang (kolom
+    `user.preferredBranchId`) adalah Finance cabang: hanya melihat keuangan cabang itu (`finance:read`,
+    `ledger:read`, tanpa `branch:all`), dan untuk awal tidak bisa mengubah data apa pun. Finance tanpa cabang
+    tetap semua cabang dengan izin lama. Semua cek "Finance = semua cabang" di server kini mensyaratkan
+    Finance tanpa cabang. Halaman baru Workspace > Laba cabang (`GET /finance/reports/branch-profit-detail`)
+    menampilkan laba satu cabang satu bulan: pendapatan per paket (terjual, sesi, per sesi, modal), modal
+    sesi, pengeluaran per kategori dan per item, dan fee instruktur per kelas. Laba = pendapatan paket +
+    penjualan minuman − modal sesi − pengeluaran, memakai perhitungan yang sama dengan laporan laba; server
+    mencocokkan setiap rincian dengan angka laba (`cocok`). Fee instruktur ditampilkan tetapi tidak
+    mengurangi laba (keputusan 16 November 2026). Form Tambah Pengguna Baru punya kolom Username; email
+    opsional bila username diisi, dan tanpa email kata sandi awal wajib. Tanpa tabel atau kolom baru.
 32. Aset equipment (8 Desember 2026): Workspace > Aset equipment mencatat equipment per cabang (nama,
     merek, model, lokasi, kondisi, tanggal beli, catatan) dengan nomor aset dan stiker 50 x 30 mm berisi
     logo, nomor, QR, dan nama equipment seperti label yang sudah tertempel di studio. QR membuka detail aset

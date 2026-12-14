@@ -82,6 +82,10 @@ export interface HasilModal {
   sesiTanpaModalPerCabang: Map<string, number>;
   /** Modal bersih per tanggal (`YYYY-MM-DD`, UTC), untuk tren harian. */
   perHari: Map<string, number>;
+  /** Modal paket terjual (sebelum pembalikan) per `packageId`, untuk rincian laba per paket. */
+  modalTerjualPerPaket: Map<string, number>;
+  /** Sesi paket terjual per `packageId`. */
+  sesiTerjualPerPaket: Map<string, number>;
 }
 
 function hasilKosong(metode: MetodeModal): HasilModal {
@@ -100,6 +104,8 @@ function hasilKosong(metode: MetodeModal): HasilModal {
     sesiTanpaModal: 0,
     sesiTanpaModalPerCabang: new Map(),
     perHari: new Map(),
+    modalTerjualPerPaket: new Map(),
+    sesiTerjualPerPaket: new Map(),
   };
 }
 
@@ -188,6 +194,7 @@ export interface SnapshotModal {
 
 type PembelianSumber = {
   id: string;
+  packageId?: string;
   branchId: string;
   paidAt: Date | null;
   package: { sessionCount: number; classTypeId: string | null } | null;
@@ -196,6 +203,7 @@ type PembelianSumber = {
 
 const PILIH_SUMBER = {
   id: true,
+  packageId: true,
   branchId: true,
   paidAt: true,
   package: { select: { sessionCount: true, classTypeId: true } },
@@ -346,6 +354,10 @@ async function hitungModalPaketTerjual(db: PrismaService, params: Rentang): Prom
     }
     hasil.modalTerjualRp += s.modalTotalRp;
     tambah(hasil.modalTerjualPerCabang, s.branchId, s.modalTotalRp);
+    if (p.packageId) {
+      tambah(hasil.modalTerjualPerPaket, p.packageId, s.modalTotalRp);
+      tambah(hasil.sesiTerjualPerPaket, p.packageId, s.sesi);
+    }
     tambah(hasil.perHari, hari(s.paidAt), s.modalTotalRp);
   }
 
@@ -410,6 +422,8 @@ function gabung(a: HasilModal, b: HasilModal): HasilModal {
     sesiTanpaModal: a.sesiTanpaModal + b.sesiTanpaModal,
     sesiTanpaModalPerCabang: peta(a.sesiTanpaModalPerCabang, b.sesiTanpaModalPerCabang),
     perHari: peta(a.perHari, b.perHari),
+    modalTerjualPerPaket: peta(a.modalTerjualPerPaket, b.modalTerjualPerPaket),
+    sesiTerjualPerPaket: peta(a.sesiTerjualPerPaket, b.sesiTerjualPerPaket),
   };
 }
 

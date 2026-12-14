@@ -264,3 +264,24 @@ export const ROLE_CAPABILITIES: Record<ApplicationRole, readonly string[]> = {
     'asset:price',
   ],
 };
+
+/**
+ * Finance cabang (14 Desember 2026): akun Finance yang `preferredBranchId`-nya terisi hanya melihat
+ * keuangan cabang itu, dan untuk awal hanya baca. Finance tanpa cabang tetap semua cabang dengan izin
+ * `ROLE_CAPABILITIES.FINANCE`.
+ */
+export const FINANCE_CABANG_CAPABILITIES: readonly string[] = ['finance:read', 'ledger:read'];
+
+/** Izin satu peran efektif: Finance yang terikat cabang memakai daftar hanya baca. */
+export function izinPeran(role: ApplicationRole, branchId: string | null): readonly string[] {
+  if (role === 'FINANCE' && branchId !== null) return FINANCE_CABANG_CAPABILITIES;
+  return ROLE_CAPABILITIES[role] ?? [];
+}
+
+/**
+ * Peran yang melihat keuangan semua cabang: Super Owner, dan Finance yang tidak terikat cabang.
+ * Finance cabang tidak termasuk walau nama perannya sama.
+ */
+export function peranKeuanganSemuaCabang(roles: readonly { role: string; branchId: string | null }[]): boolean {
+  return roles.some((r) => r.role === 'SUPER_OWNER' || (r.role === 'FINANCE' && r.branchId === null));
+}

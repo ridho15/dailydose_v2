@@ -60,7 +60,8 @@ export interface RoleCatalogItem {
   capabilities: string[];
   assignable: boolean;
   readOnly: boolean;
-  scope: 'GLOBAL' | 'BRANCH';
+  /** BRANCH_OPTIONAL: Finance; tanpa cabang = semua cabang, dengan cabang = Finance cabang (hanya baca). */
+  scope: 'GLOBAL' | 'BRANCH' | 'BRANCH_OPTIONAL';
 }
 
 export interface AuditSummary {
@@ -182,7 +183,8 @@ export interface IdentityClient {
     email: string,
     displayName: string,
     roles: { role: ApplicationRole; branchId?: string | null }[],
-    options?: { phone?: string; password?: string },
+    /** `username` bisa dipakai login; email boleh kosong bila username diisi. */
+    options?: { phone?: string; password?: string; username?: string },
   ): Promise<'CREATED' | 'EXISTS'>;
   resetPasswordDirect(id: string, newPassword: string): Promise<void>;
   requestPasswordSetup(id: string, email: string, reason?: string): Promise<void>;
@@ -459,7 +461,8 @@ export const browserIdentityClient: IdentityClient = {
     const result = await request('/users', {
       method: 'POST',
       body: JSON.stringify({
-        email,
+        email: email.trim() || null,
+        username: options.username?.trim() || null,
         displayName,
         roleAssignments: roles,
         phone: options.phone,
