@@ -105,6 +105,8 @@ export interface ClassSlotClient {
     status?: string;
     /** Hanya jadwalnya: lewati daftar tipe kelas, instruktur, dan studio (peran baca-saja tidak berhak atasnya). */
     slotsOnly?: boolean;
+    /** Hanya kelas yang diajar akun yang login (Jadwal Saya instruktur). */
+    mine?: boolean;
   }): Promise<ClassWorkspace>;
   getBranchStudios?(branchId: string): Promise<StudioOption[]>;
   create(input: {
@@ -264,6 +266,7 @@ export const browserClassSlotClient: ClassSlotClient = {
     if (input.from) params.set('from', input.from.toISOString());
     if (input.until) params.set('until', input.until.toISOString());
     if (input.status) params.set('status', input.status);
+    if (input.mine) params.set('mine', 'true');
     params.set('limit', '500');
 
     const [slots, branchWorkspaces] = await appLoading.track(

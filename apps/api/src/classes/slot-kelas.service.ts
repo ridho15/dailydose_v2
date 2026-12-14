@@ -276,6 +276,8 @@ export class ClassSlotService {
       cursor?: string;
       limit?: number;
       includeHistorical?: boolean;
+      /** Hanya kelas yang diajar pemanggil (Jadwal Saya instruktur), supaya batas 500 tidak terpakai kelas orang lain. */
+      mine?: boolean;
     },
   ) {
     this.policy.requireCapability(principal.capabilities, 'class-slot:read');
@@ -310,6 +312,7 @@ export class ClassSlotService {
     }
     const where: Prisma.SlotKelasWhereInput = {
       ...(input.branchId ? { branchId: input.branchId } : {}),
+      ...(input.mine ? { instructorId: principal.userId } : {}),
       ...(input.status ? { status: input.status as ClassSlotStatus } : defaultStatus),
       ...(from ? { endAt: { gt: from } } : {}),
       ...(until ? { startAt: { lt: until } } : {}),

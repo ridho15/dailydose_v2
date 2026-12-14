@@ -101,6 +101,16 @@ describe('ClassSlotService contract boundaries', () => {
     ]);
   });
 
+  it('mine=true mempersempit ke kelas yang diajar pemanggil, tanpa melonggarkan aturan lihat', async () => {
+    await service.list(instructor, { mine: true });
+    expect(lastWhere().instructorId).toBe(instructor.userId);
+    expect(lastWhere().AND).toEqual([
+      { OR: [{ status: 'PUBLISHED' }, { instructorId: instructor.userId }] },
+    ]);
+    await service.list(instructor, {});
+    expect(lastWhere()).not.toHaveProperty('instructorId');
+  });
+
   it('keeps read-only staff on published classes by default, widening only through an explicit filter', async () => {
     await service.list(owner, { branchId });
     expect(lastWhere()).toMatchObject({ status: 'PUBLISHED' });
