@@ -417,6 +417,19 @@ export const frontendPages: FrontendPageDefinition[] = [
     dashboardDeepLink: '/finance',
   },
   {
+    href: '/workspace/laba-cabang',
+    label: 'Laba cabang',
+    shortLabel: 'Laba cabang',
+    description: 'Laba satu cabang per bulan dengan rincian pendapatan paket, modal, pengeluaran, dan fee instruktur.',
+    group: 'Penjualan & Keuangan',
+    capabilities: ['finance:read'],
+    priority: 1,
+    branchScope: 'topbar',
+    accent: 'brand',
+    icon: 'circle-dollar-sign',
+    roleRelevance: ['SUPER_OWNER', 'OWNER', 'FINANCE'],
+  },
+  {
     href: '/workspace/branch-performance',
     label: 'Performa Cabang',
     shortLabel: 'Performa Cabang',
@@ -724,6 +737,7 @@ export const MENU_PERAN: Record<PeranMenu, { utama: readonly MenuUtama[]; lainny
   FINANCE: {
     utama: [
       { href: '/workspace', label: 'Beranda' },
+      { href: '/workspace/laba-cabang', label: 'Laba cabang' },
       { href: '/finance', label: 'Keuangan' },
       { href: '/workspace/vouchers', label: 'Voucher' },
       { href: '/workspace/paket-member', label: 'Paket member' },

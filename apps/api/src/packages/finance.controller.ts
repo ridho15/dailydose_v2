@@ -93,6 +93,16 @@ export class FinanceController {
     return this.finance.profitReport(req.principal, { branchId, from, until, period });
   }
 
+  /** Laba satu cabang satu bulan dengan rincian yang dicocokkan ke angka laba. */
+  @Get('finance/reports/branch-profit-detail')
+  rincianLabaCabang(
+    @Req() req: AuthenticatedRequest,
+    @Query('branchId') branchId?: string,
+    @Query('period') period?: string,
+  ) {
+    return this.finance.rincianLabaCabang(req.principal, { branchId, period });
+  }
+
   // ============================================================================
   // BIAYA OPERASIONAL LAIN (BERTANGGAL)
   // ============================================================================

@@ -168,6 +168,7 @@ export const KAMUS_DASAR: Record<string, EntriKamus> = {
   Sembunyikan: { en: 'Hide', zh: '隐藏' },
   Tampilkan: { en: 'Show', zh: '显示' },
   'Lupa password?': { en: 'Forgot password?', zh: '忘记密码？' },
+  'Ingat saya': { en: 'Remember me', zh: '记住我' },
   'Sedang masuk…': { en: 'Signing you in…', zh: '正在登录…' },
   Masuk: { en: 'Sign in', zh: '登录' },
   'Referensi: {ref}.': { en: 'Reference: {ref}.', zh: '参考编号：{ref}。' },

@@ -43,6 +43,22 @@ const failureCopy: Record<UiFailure, string> = {
   NOT_IMPLEMENTED: 'Fitur ini belum tersedia.',
 };
 
+/** Pesan per kolom untuk galat simpan di form Tambah Pengguna Baru (penyebab dan solusi). */
+const PESAN_TAMBAH: Record<string, string> = {
+  'username:EMAIL_OR_USERNAME_REQUIRED': 'Isi username atau email, minimal salah satu, supaya akun bisa login.',
+  'username:INVALID': 'Username hanya boleh 3-30 karakter: huruf, angka, titik, garis bawah, atau tanda minus.',
+  'username:ALREADY_EXISTS': 'Username ini sudah dipakai akun lain. Pilih username lain.',
+  'email:INVALID': 'Format email tidak valid. Periksa lagi, atau kosongkan dan pakai username.',
+  'email:ALREADY_EXISTS': 'Email ini sudah terdaftar di akun lain. Pakai email lain, atau kosongkan dan pakai username.',
+  'password:REQUIRED_WITHOUT_EMAIL': 'Tanpa email, kata sandi awal wajib diisi (minimal 8 karakter). Klik Buat Sandi Acak bila perlu.',
+};
+
+function pesanGagalTambah(error: unknown): string | undefined {
+  const data = (error as { data?: { details?: { field?: string; issue?: string }[] } })?.data;
+  const d = data?.details?.[0];
+  return d ? PESAN_TAMBAH[`${d.field}:${d.issue}`] : undefined;
+}
+
 const emptySummary: UserListSummary = { total: 0, active: 0, pendingActivation: 0, inactive: 0 };
 
 function queryValue(name: string) {
@@ -75,6 +91,7 @@ export function UsersView({
   const [summary, setSummary] = useState<UserListSummary>(emptySummary);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [inviteError, setInviteError] = useState<string | undefined>();
   const [failure, setFailure] = useState<UiFailure>();
   const [message, setMessage] = useState<string>();
   const [draftSearch, setDraftSearch] = useState(() => queryValue('search'));
@@ -478,14 +495,20 @@ export function UsersView({
         branches={branches}
         roles={assignable}
         submitting={submitting}
-        onClose={() => setInviteOpen(false)}
+        error={inviteError}
+        onClose={() => {
+          setInviteError(undefined);
+          setInviteOpen(false);
+        }}
         onSubmit={async (input) => {
           setSubmitting(true);
           setFailure(undefined);
+          setInviteError(undefined);
           try {
             const result = await client.invite(input.email, input.displayName, input.roles, {
               phone: input.phone,
               password: input.password,
+              username: input.username,
             });
             setMessage(
               result === 'EXISTS'
@@ -496,6 +519,7 @@ export function UsersView({
             await load();
           } catch (error) {
             setFailure(failureCode(error));
+            setInviteError(t(pesanGagalTambah(error) ?? failureCopy[failureCode(error)]));
           } finally {
             setSubmitting(false);
           }

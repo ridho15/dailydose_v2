@@ -1,3 +1,4 @@
+import { peranKeuanganSemuaCabang } from '../identity/role-capabilities';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import type { SessionPrincipal } from '../identity/identity.service';
@@ -84,7 +85,7 @@ export class RetentionService {
   private ensureBranchAccess(principal: SessionPrincipal, targetBranchId?: string) {
     const isGlobal =
       principal.capabilities.includes('branch:all') ||
-      principal.roles.some((r) => ['SUPER_OWNER', 'FINANCE'].includes(r.role as string));
+      peranKeuanganSemuaCabang(principal.roles);
     if (isGlobal) return;
 
     if (!targetBranchId || !principal.branchIds.includes(targetBranchId)) {

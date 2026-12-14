@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { pasangCookieSesi } from './identity.controller';
-import { batasSesiStafMs, IdentityService } from './identity.service';
+import { batasSesiStafMs, IdentityService, keluargaDiingat, keluargaIngatBaru } from './identity.service';
 import { PolicyService } from './policy.service';
 
 const digest = (v: string) => createHash('sha256').update(v).digest('hex');
@@ -62,36 +62,60 @@ const sesi = (o: Partial<Sesi>): Sesi => ({
   ...o,
 });
 
-describe('Ingat saya: cookie permanen untuk member dan Super Owner', () => {
-  const pasang = (roles: string[]) => {
+describe('Ingat saya: cookie permanen bila dicentang, atau akun member', () => {
+  const pasang = (roles: string[], ingatSaya = false) => {
     const cookies: Array<[string, string, Record<string, unknown>]> = [];
     const response = { cookie: (n: string, v: string, o: Record<string, unknown>) => cookies.push([n, v, o]) } as never;
     const habis = new Date(Date.now() + 30 * 86_400_000);
-    const body = pasangCookieSesi(response, { webCookieToken: 'akses', webRefreshToken: 'segar', refreshExpiresAt: habis.toISOString(), user: { roles } } as never);
+    const body = pasangCookieSesi(response, { webCookieToken: 'akses', webRefreshToken: 'segar', refreshExpiresAt: habis.toISOString(), user: { roles }, ingatSaya } as never);
     return { cookies, body };
   };
-
-  it('staf (admin, manager, owner, finance, instruktur, petugas): cookie sesi browser, hilang saat browser ditutup', () => {
-    for (const roles of [['ADMIN'], ['MANAGER'], ['OWNER'], ['FINANCE'], ['INSTRUCTOR'], ['CHECKIN_STAFF'], ['CUSTOMER', 'ADMIN'], []]) {
-      const { cookies } = pasang(roles);
-      expect(cookies.map((c) => c[0])).toEqual(['dd_session', 'dd_refresh']);
-      for (const [, , o] of cookies) expect(o.maxAge).toBeUndefined();
-    }
-  });
-
-  it('member dan Super Owner: kedua cookie bertahan sampai refresh token habis (bukan cookie sesi browser)', () => {
-    for (const roles of [['SUPER_OWNER'], ['SUPERADMIN']]) {
-      const { cookies } = pasang(roles);
-      for (const [, , o] of cookies) expect(o.maxAge as number).toBeGreaterThan(30 * 86_400_000 - 5_000);
-    }
-    const { cookies, body } = pasang(['CUSTOMER']);
+  const permanen = (cookies: Array<[string, string, Record<string, unknown>]>) => {
     expect(cookies.map((c) => c[0])).toEqual(['dd_session', 'dd_refresh']);
     for (const [, , o] of cookies) {
       expect(o.httpOnly).toBe(true);
       expect(o.maxAge as number).toBeGreaterThan(30 * 86_400_000 - 5_000);
       expect(o.maxAge as number).toBeLessThanOrEqual(30 * 86_400_000);
     }
+  };
+
+  it('staf tanpa centang (termasuk Super Owner): cookie sesi browser, hilang saat browser ditutup', () => {
+    for (const roles of [['ADMIN'], ['MANAGER'], ['OWNER'], ['FINANCE'], ['SUPER_OWNER'], ['INSTRUCTOR'], ['CHECKIN_STAFF'], ['CUSTOMER', 'ADMIN'], []]) {
+      const { cookies } = pasang(roles);
+      expect(cookies.map((c) => c[0])).toEqual(['dd_session', 'dd_refresh']);
+      for (const [, , o] of cookies) expect(o.maxAge).toBeUndefined();
+    }
+  });
+
+  it('semua peran yang mencentang Ingat saya: kedua cookie bertahan sampai refresh token habis', () => {
+    for (const roles of [['SUPER_OWNER'], ['ADMIN'], ['OWNER'], ['FINANCE'], ['INSTRUCTOR']]) permanen(pasang(roles, true).cookies);
+  });
+
+  it('member selalu diingat walau tidak dicentang; token tidak ikut di body', () => {
+    const { cookies, body } = pasang(['CUSTOMER']);
+    permanen(cookies);
     expect(JSON.stringify(body)).not.toMatch(/akses|segar/);
+  });
+
+  it('issueSession: centang membuat keluarga bertanda, tanpa centang tidak; refresh memakai keluarga lama', async () => {
+    jest.replaceProperty(process, 'env', { ...process.env, AUTH_ACCESS_TTL_SECONDS: '900', AUTH_REFRESH_TTL_SECONDS: '86400' });
+    const create = jest.fn().mockResolvedValue({});
+    const service = new IdentityService({ userSession: { create } } as never, new PolicyService(), {} as never, {} as never, {} as never);
+    jest.spyOn(service as never, 'sessionMe' as never).mockResolvedValue({ roles: ['ADMIN'] } as never);
+    const ya = await service.issueSession('u1', 'WEB', undefined, true);
+    const tidak = await service.issueSession('u1', 'WEB');
+    const lanjut = await service.issueSession('u1', 'WEB', create.mock.calls[0]![0].data.tokenFamilyHash);
+    expect([ya.ingatSaya, tidak.ingatSaya, lanjut.ingatSaya]).toEqual([true, false, true]);
+    expect(keluargaDiingat(create.mock.calls[1]![0].data.tokenFamilyHash)).toBe(false);
+    jest.restoreAllMocks();
+  });
+
+  it('tanda keluarga sesi: hanya keluarga Ingat saya yang berawalan i, hash biasa tidak pernah', () => {
+    const k = keluargaIngatBaru();
+    expect(k).toHaveLength(64);
+    expect(keluargaDiingat(k)).toBe(true);
+    expect(keluargaDiingat(digest('apa saja'))).toBe(false);
+    expect(keluargaDiingat(null)).toBe(false);
   });
 });
 
@@ -154,19 +178,17 @@ describe('Staf wajib login lagi', () => {
     await expect(baru.service.refresh('r1')).resolves.toEqual({ baru: true });
   });
 
-  it('member dan Super Owner tidak dibatasi 12 jam', async () => {
+  it('member tidak dibatasi 12 jam', async () => {
     const { service } = setup([sesi({ createdAt: new Date(Date.now() - 40 * 86_400_000) })]);
     await expect(service.refresh('r1')).resolves.toEqual({ baru: true });
-    for (const role of ['SUPER_OWNER', 'SUPERADMIN']) {
-      const so = setup([sesi({ user: { status: 'ACTIVE', role }, createdAt: new Date(Date.now() - 20 * 86_400_000) })]);
-      await expect(so.service.refresh('r1')).resolves.toEqual({ baru: true });
-    }
   });
 
-  it('owner dan finance tetap dibatasi 12 jam', async () => {
-    for (const role of ['OWNER', 'FINANCE']) {
-      const x = setup([sesi({ user: { status: 'ACTIVE', role }, createdAt: new Date(Date.now() - 13 * 3_600_000) })]);
-      await expect(x.service.refresh('r1')).rejects.toMatchObject({ response: 'SESSION_EXPIRED' });
+  it('staf mana pun yang mencentang Ingat saya tidak dibatasi 12 jam; tanpa centang tetap dibatasi', async () => {
+    for (const role of ['SUPER_OWNER', 'SUPERADMIN', 'OWNER', 'ADMIN', 'FINANCE']) {
+      const ingat = setup([sesi({ user: { status: 'ACTIVE', role }, tokenFamilyHash: keluargaIngatBaru(), createdAt: new Date(Date.now() - 20 * 86_400_000) })]);
+      await expect(ingat.service.refresh('r1')).resolves.toEqual({ baru: true });
+      const biasa = setup([sesi({ user: { status: 'ACTIVE', role }, tokenFamilyHash: digest('fam'), createdAt: new Date(Date.now() - 13 * 3_600_000) })]);
+      await expect(biasa.service.refresh('r1')).rejects.toMatchObject({ response: 'SESSION_EXPIRED' });
     }
   });
 

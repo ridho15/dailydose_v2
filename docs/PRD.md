@@ -201,9 +201,22 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     sesinya berakhir paling lama AUTH_STAFF_SESSION_SECONDS (bawaan 12 jam) sejak login walau browser
     tetap terbuka. Token akses 15 menit diperpanjang di latar belakang. Logout mencabut seluruh sesi
     perangkat itu walau token akses sudah habis.
-    Revisi 12 Desember 2026: SUPER OWNER juga selalu diingat seperti member (cookie bertahan sampai
-    AUTH_REFRESH_TTL_SECONDS, tidak kena batas 12 jam staf). Staf lain tetap wajib login lagi. Di perangkat
-    bersama, Super Owner wajib klik Keluar karena login tidak hilang saat browser ditutup.
+    Revisi 12 Desember 2026: kotak "Ingat saya" di halaman login (password) untuk semua akun, tidak
+    dicentang secara bawaan. Dicentang: cookie bertahan sampai AUTH_REFRESH_TTL_SECONDS dan sesi staf tidak
+    kena batas 12 jam. Tidak dicentang: aturan di atas (member tetap selalu diingat). Penanda disimpan di
+    server (awalan `i` pada `tokenFamilyHash`), tanpa kolom atau tabel baru. Login Google/HR Group tidak
+    punya kotak ini. Di perangkat bersama, jangan centang "Ingat saya".
+33. Finance cabang dan username staf (14 Desember 2026): akun Finance yang diberi cabang (kolom
+    `user.preferredBranchId`) adalah Finance cabang: hanya melihat keuangan cabang itu (`finance:read`,
+    `ledger:read`, tanpa `branch:all`), dan untuk awal tidak bisa mengubah data apa pun. Finance tanpa cabang
+    tetap semua cabang dengan izin lama. Semua cek "Finance = semua cabang" di server kini mensyaratkan
+    Finance tanpa cabang. Halaman baru Workspace > Laba cabang (`GET /finance/reports/branch-profit-detail`)
+    menampilkan laba satu cabang satu bulan: pendapatan per paket (terjual, sesi, per sesi, modal), modal
+    sesi, pengeluaran per kategori dan per item, dan fee instruktur per kelas. Laba = pendapatan paket +
+    penjualan minuman − modal sesi − pengeluaran, memakai perhitungan yang sama dengan laporan laba; server
+    mencocokkan setiap rincian dengan angka laba (`cocok`). Fee instruktur ditampilkan tetapi tidak
+    mengurangi laba (keputusan 16 November 2026). Form Tambah Pengguna Baru punya kolom Username; email
+    opsional bila username diisi, dan tanpa email kata sandi awal wajib. Tanpa tabel atau kolom baru.
 32. Aset equipment (8 Desember 2026): Workspace > Aset equipment mencatat equipment per cabang (nama,
     merek, model, lokasi, kondisi, tanggal beli, catatan) dengan nomor aset dan stiker 50 x 30 mm berisi
     logo, nomor, QR, dan nama equipment seperti label yang sudah tertempel di studio. QR membuka detail aset

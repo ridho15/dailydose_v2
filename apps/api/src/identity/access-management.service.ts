@@ -250,7 +250,13 @@ export class AccessManagementService {
         if (PROTECTED_ROLES.has(user.role))
           throw new ApiProblem('PROTECTED_ACCOUNT', HttpStatus.FORBIDDEN);
 
-        const effectiveBranchId = scope === 'BRANCH' ? (requestedBranchId ?? user.preferredBranchId) : user.preferredBranchId;
+        // Finance: cabang yang dikirim menentukan cakupannya (kosong = semua cabang), bukan sisa cabang peran lama.
+        const effectiveBranchId =
+          scope === 'BRANCH'
+            ? (requestedBranchId ?? user.preferredBranchId)
+            : scope === 'BRANCH_OPTIONAL'
+              ? requestedBranchId
+              : user.preferredBranchId;
         const updated = await tx.user.update({
           where: { id: userId },
           data: {

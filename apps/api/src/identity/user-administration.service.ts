@@ -533,7 +533,9 @@ export class UserAdministrationService {
   async inviteUser(
     principal: SessionPrincipal,
     input: {
-      email: string;
+      /** Opsional sejak 14 Desember 2026: staf boleh login dengan username saja. */
+      email?: string | null;
+      username?: string | null;
       displayName?: string;
       phone?: string;
       phoneE164?: string;
@@ -545,12 +547,35 @@ export class UserAdministrationService {
     _correlationId: string,
   ) {
     this.policy.requireCapability(principal.capabilities, 'user:admin');
-    const email = input.email?.trim().toLowerCase();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email))
-      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
+    const email = input.email?.trim().toLowerCase() || null;
+    const username = input.username?.trim().toLowerCase() || null;
+    // Akun wajib punya salah satu: email atau username, supaya bisa login.
+    if (!email && !username)
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'username', issue: 'EMAIL_OR_USERNAME_REQUIRED' },
+      ]);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email))
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'email', issue: 'INVALID' },
+      ]);
+    if (username && !/^[a-z0-9_.-]{3,30}$/u.test(username))
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'username', issue: 'INVALID' },
+      ]);
 
-    const existing = await this.db.user.findUnique({ where: { email } });
-    if (existing) throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT);
+    // Tanpa email tidak ada login Google atau reset lewat email: kata sandi awal wajib diisi.
+    if (!email && !input.password?.trim())
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'password', issue: 'REQUIRED_WITHOUT_EMAIL' },
+      ]);
+    if (email && (await this.db.user.findUnique({ where: { email } })))
+      throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT, false, [
+        { field: 'email', issue: 'ALREADY_EXISTS' },
+      ]);
+    if (username && (await this.db.user.findFirst({ where: { username }, select: { id: true } })))
+      throw new ApiProblem('IDENTITY_CONFLICT', HttpStatus.CONFLICT, false, [
+        { field: 'username', issue: 'ALREADY_EXISTS' },
+      ]);
 
     const roleName = input.roles?.[0] || input.roleAssignments?.[0]?.role || 'ADMIN';
     const role: Role = toDbRole(roleName);
@@ -582,8 +607,9 @@ export class UserAdministrationService {
       data: {
         id: newId(),
         email,
+        username,
         phone: phone || null,
-        displayName: input.displayName?.trim() || email.split('@')[0] || 'User',
+        displayName: input.displayName?.trim() || username || email?.split('@')[0] || 'User',
         passwordHash,
         role,
         preferredBranchId: branchId,

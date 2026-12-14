@@ -60,7 +60,8 @@ export interface RoleCatalogItem {
   capabilities: string[];
   assignable: boolean;
   readOnly: boolean;
-  scope: 'GLOBAL' | 'BRANCH';
+  /** BRANCH_OPTIONAL: Finance; tanpa cabang = semua cabang, dengan cabang = Finance cabang (hanya baca). */
+  scope: 'GLOBAL' | 'BRANCH' | 'BRANCH_OPTIONAL';
 }
 
 export interface AuditSummary {
@@ -115,7 +116,8 @@ export interface AuditExportSummary {
 
 export interface IdentityClient {
   signIn(syntheticEmail?: string): Promise<void>;
-  signInWithPassword(email: string, password: string): Promise<void>;
+  /** `ingatSaya`: tetap login walau browser ditutup (member selalu diingat). */
+  signInWithPassword(email: string, password: string, ingatSaya?: boolean): Promise<void>;
   signInWithGoogleToken(idToken: string, nonce: string): Promise<void>;
   activatePassword(token: string, password: string): Promise<void>;
   requestPasswordReset(email: string): Promise<void>;
@@ -181,7 +183,8 @@ export interface IdentityClient {
     email: string,
     displayName: string,
     roles: { role: ApplicationRole; branchId?: string | null }[],
-    options?: { phone?: string; password?: string },
+    /** `username` bisa dipakai login; email boleh kosong bila username diisi. */
+    options?: { phone?: string; password?: string; username?: string },
   ): Promise<'CREATED' | 'EXISTS'>;
   resetPasswordDirect(id: string, newPassword: string): Promise<void>;
   requestPasswordSetup(id: string, email: string, reason?: string): Promise<void>;
@@ -305,10 +308,10 @@ export const browserIdentityClient: IdentityClient = {
       }),
     });
   },
-  async signInWithPassword(email, password) {
+  async signInWithPassword(email, password, ingatSaya = false) {
     await request('/auth/password/sessions', {
       method: 'POST',
-      body: JSON.stringify({ email, password, channel: 'WEB' }),
+      body: JSON.stringify({ email, password, channel: 'WEB', ingatSaya }),
     });
   },
   async signInWithGoogleToken(idToken, nonce) {
@@ -458,7 +461,8 @@ export const browserIdentityClient: IdentityClient = {
     const result = await request('/users', {
       method: 'POST',
       body: JSON.stringify({
-        email,
+        email: email.trim() || null,
+        username: options.username?.trim() || null,
         displayName,
         roleAssignments: roles,
         phone: options.phone,

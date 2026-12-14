@@ -107,7 +107,7 @@ describe('menu staf per peran', () => {
     SUPER_OWNER: ['class-slot:read', 'customer:read', 'finance:reconcile', 'finance:read', 'package-promotion:read', 'assignment:read', 'master:read', 'user:admin', 'user:read', 'notification:manage', 'operations:read', 'voucher:read'],
     FINANCE: ['finance:read', 'finance:reconcile', 'voucher:read', 'ledger:read', 'payment:review', 'automation:read', 'package:read', 'ledger:adjust:read'],
   } as const;
-  const jumlah = { ADMIN: 4, MANAGER: 5, OWNER: 3, SUPER_OWNER: 6, FINANCE: 4 } as const;
+  const jumlah = { ADMIN: 4, MANAGER: 5, OWNER: 3, SUPER_OWNER: 6, FINANCE: 5 } as const;
 
   for (const peran of Object.keys(IZIN) as (keyof typeof IZIN)[]) {
     it(`${peran}: ${jumlah[peran]} menu utama dan sisa halaman di bagian terpisah`, () => {

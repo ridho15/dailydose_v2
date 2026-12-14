@@ -39,7 +39,7 @@ type RoleDraft = {
   code: string;
   displayName: string;
   description: string;
-  scope: 'GLOBAL' | 'BRANCH';
+  scope: 'GLOBAL' | 'BRANCH' | 'BRANCH_OPTIONAL';
   capabilityKeys: string[];
 };
 

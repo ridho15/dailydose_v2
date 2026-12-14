@@ -1,4 +1,5 @@
 import {
+  HttpStatus,
   Controller,
   Get,
   Post,
@@ -14,7 +15,14 @@ import { AutoCancelService } from '../classes/auto-cancel.service';
 import { WhatsAppGatewayService } from './whatsapp-gateway.service';
 import { ReminderScheduleService } from './reminder-schedule.service';
 import { PrismaService } from '../database/prisma.service';
-import { newId } from '../identity/security';
+import { ApiProblem, newId } from '../identity/security';
+
+/** Log WhatsApp memuat nomor member semua cabang: Finance cabang (hanya cabangnya) tidak boleh membukanya. */
+function tolakFinanceCabang(req: AuthenticatedRequest) {
+  const roles = req.principal?.roles ?? [];
+  if (roles.length > 0 && roles.every((r) => r.role === 'FINANCE' && r.branchId !== null))
+    throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
+}
 
 @Controller('operations')
 @UseGuards(AuthGuard, RolesGuard)
@@ -88,13 +96,14 @@ export class OperationsAutomationController {
   @Get('reminders/logs')
   @Roles('SUPER_OWNER', 'OWNER', 'MANAGER', 'FINANCE')
   async listReminderLogs(
-    @Req() _req: AuthenticatedRequest,
+    @Req() req: AuthenticatedRequest,
     @Query('phone') phone?: string,
     @Query('reminderType') reminderType?: string,
     @Query('status') status?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
+    tolakFinanceCabang(req);
     const pageNum = page ? Math.max(1, Number(page)) : 1;
     const limitNum = limit ? Math.max(1, Math.min(Number(limit), 100)) : 20;
 
@@ -130,7 +139,8 @@ export class OperationsAutomationController {
    */
   @Get('reminders/summary')
   @Roles('SUPER_OWNER', 'OWNER', 'MANAGER', 'FINANCE')
-  async getRemindersSummary(@Req() _req: AuthenticatedRequest) {
+  async getRemindersSummary(@Req() req: AuthenticatedRequest) {
+    tolakFinanceCabang(req);
     const recentLogs = await this.whatsapp.listLogs({ limit: 100 });
     const sentCount = recentLogs.filter((l) => l.status === 'SENT').length;
     const failedCount = recentLogs.filter((l) => l.status === 'FAILED').length;
