@@ -143,11 +143,12 @@ export class PaymentProofService {
       this.autoBukti?.jadwalkan(purchase.id, id);
 
       if (this.notificationWriter) {
-        // Notifikasi ke staf cabang (ADMIN, MANAGER, FINANCE)
+        // Notifikasi ke staf cabang yang bisa memverifikasi. Finance yang terikat cabang hanya baca,
+        // jadi tidak diberi tugas verifikasi; Finance semua cabang tidak punya cabang utama.
         void this.notificationWriter
           .writeForUsersInBranch(this.db, {
             branchId: purchase.branchId,
-            roles: ['ADMIN', 'MANAGER', 'FINANCE'],
+            roles: ['ADMIN', 'MANAGER'],
             eventKey: `payment.proof.uploaded:${purchase.id}:${id}`,
             category: 'PAYMENT',
             tone: 'INFO',
@@ -267,7 +268,7 @@ export class PaymentProofService {
       void this.notificationWriter
         .writeForUsersInBranch(this.db, {
           branchId: current.branchId,
-          roles: ['ADMIN', 'MANAGER', 'FINANCE'],
+          roles: ['ADMIN', 'MANAGER'],
           eventKey: `payment.proof.reuploaded:${current.id}:${nextId}`,
           category: 'PAYMENT',
           tone: 'INFO',
