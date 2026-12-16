@@ -206,6 +206,14 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     kena batas 12 jam. Tidak dicentang: aturan di atas (member tetap selalu diingat). Penanda disimpan di
     server (awalan `i` pada `tokenFamilyHash`), tanpa kolom atau tabel baru. Login Google/HR Group tidak
     punya kotak ini. Di perangkat bersama, jangan centang "Ingat saya".
+34. Kunci pembatalan kurang dari 12 jam per cabang (16 Desember 2026, pertama dipakai di Untar): Owner
+    atau Super Owner cabang menyalakan sakelar di halaman Cabang. Saat menyala, di bawah batas H-12 tidak
+    ada jalan membatalkan: member tidak bisa mengajukan batal (kartu booking menampilkan aturannya), admin
+    juga tidak bisa mengajukan atas nama member, termasuk izin sakit (galat `LATE_CANCELLATION_LOCKED`).
+    Kelas tetap berjalan dan diselesaikan otomatis; sesi member yang tidak datang terpotong (NO_SHOW).
+    Pembatalan sebelum H-12, ganti jadwal sebelum H-12, dan pindah jam di hari yang sama oleh admin tidak
+    berubah. Pengajuan yang sudah masuk sebelum sakelar menyala tetap bisa diputus. Disimpan di tabel lepas
+    `kunci_batal_cabang`; tanpa tabel, sakelar dianggap mati.
 33. Finance cabang dan username staf (14 Desember 2026): akun Finance yang diberi cabang (kolom
     `user.preferredBranchId`) adalah Finance cabang: hanya melihat keuangan cabang itu (`finance:read`,
     `ledger:read`, tanpa `branch:all`), dan untuk awal tidak bisa mengubah data apa pun. Finance tanpa cabang

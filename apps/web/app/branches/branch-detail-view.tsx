@@ -25,6 +25,7 @@ import { resolvePublicImageUrl } from '../lib/public-image-url';
 import { PaymentAccountsView } from '../master/payment-accounts-view';
 import { StudioVenueList } from '../master/studio-venue-list';
 import { BranchPublicProfileDrawer } from './branch-public-profile-drawer';
+import { KunciBatalPanel } from './kunci-batal-panel';
 import { useBranchLifecycle } from './use-branch-lifecycle';
 import { useBahasa, localeIntl } from '../lib/bahasa';
 
@@ -366,6 +367,11 @@ export function BranchDetailView({ id }: { id: string }) {
               : null,
           )
         }
+      />
+
+      <KunciBatalPanel
+        branchId={branch.id}
+        canManage={session?.status === 'authenticated' && session.hasCapability('branch:own', 'master:manage')}
       />
 
       <Panel className="p-5">

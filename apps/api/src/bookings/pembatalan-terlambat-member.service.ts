@@ -16,6 +16,7 @@ import {
 } from './pembatalan-terlambat';
 import { isCancellationEntitled } from './pemesanan-kelas.service';
 import { periksaBuktiPengajuan, simpanBuktiPengajuan, type BerkasUnggahan } from './bukti-pengajuan';
+import { kunciBatalAktif, pembatalanDikunci } from './kunci-batal';
 
 /**
  * Pengajuan pembatalan terlambat oleh member sendiri (keputusan pemilik 22 November 2026).
@@ -36,6 +37,8 @@ export type KodeAlasanMember = keyof typeof ALASAN_MEMBER | 'LAINNYA';
 export interface StatusPengajuanMember {
   /** Member boleh mengajukan sekarang (booking aktif, kelas belum mulai, sudah lewat batas H-12). */
   bisaMengajukan: boolean;
+  /** Cabang kelas ini mengunci pembatalan kurang dari H-12: tidak bisa diajukan, sesi terpotong bila tidak datang. */
+  dikunci: boolean;
   pengajuan: { id: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; diajukanPada: string } | null;
 }
 
@@ -74,9 +77,10 @@ export class PembatalanTerlambatMemberService {
     if (!UUID.test(bookingId)) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
     const booking = await this.db.pemesananKelas.findFirst({
       where: { id: bookingId, userId: principal.userId },
-      include: { classSlot: { select: { startAt: true } } },
+      include: { classSlot: { select: { startAt: true, branchId: true } } },
     });
     if (!booking) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+    const dikunci = await kunciBatalAktif(this.db, booking.classSlot.branchId);
     const terakhir = await this.db.sessionAdjustRequest.findFirst({
       where: { bookingId, reasonCode: KODE_PEMBATALAN_TERLAMBAT },
       orderBy: { createdAt: 'desc' },
@@ -85,6 +89,7 @@ export class PembatalanTerlambatMemberService {
     const menunggu = terakhir?.status === 'PENDING';
     return {
       bisaMengajukan:
+        !dikunci &&
         !menunggu &&
         booking.status === 'BOOKED' &&
         booking.classSlot.startAt > now &&
@@ -96,6 +101,7 @@ export class PembatalanTerlambatMemberService {
             diajukanPada: terakhir.createdAt.toISOString(),
           }
         : null,
+      dikunci,
     };
   }
 
@@ -132,6 +138,7 @@ export class PembatalanTerlambatMemberService {
         // Sebelum batas H-12 member membatalkan sendiri tanpa persetujuan; pengajuan tidak perlu.
         if (isCancellationEntitled(booking.classSlot.startAt, now, batas))
           throw new ApiProblem('SELF_CANCELLATION_AVAILABLE', HttpStatus.CONFLICT);
+        if (await kunciBatalAktif(tx, booking.classSlot.branchId)) throw pembatalanDikunci();
         const ada = await tx.sessionAdjustRequest.findFirst({
           where: { bookingId, reasonCode: KODE_PEMBATALAN_TERLAMBAT, status: 'PENDING' },
           select: { id: true },

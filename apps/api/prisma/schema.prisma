@@ -1292,6 +1292,18 @@ model BuktiSidik {
 /// Kapasitas kelas per cabang dan tipe kelas dari Data Master (Kuota & Kapasitas). Bila ada,
 /// dipakai untuk kelas baru dan kelas mendatang menggantikan kapasitas bawaan tipe kelas.
 /// Tanpa relasi Prisma; tabel lama tidak berubah.
+/// Cabang yang mengunci pembatalan kurang dari batas H-12: member dan admin tidak bisa mengajukan batal,
+/// kelas tetap berjalan, dan sesi member yang tidak datang terpotong. Tabel lepas tanpa relasi (Desember 2026).
+model KunciBatalCabang {
+  branchId    String   @id @db.Char(36)
+  aktif       Boolean  @default(true)
+  updatedById String?  @db.Char(36)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("kunci_batal_cabang")
+}
+
 model KapasitasKelasCabang {
   id          String   @id @default(uuid()) @db.Char(36)
   branchId    String   @db.Char(36)

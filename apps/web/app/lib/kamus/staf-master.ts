@@ -1120,4 +1120,92 @@ export const KAMUS_STAF_MASTER: Record<string, EntriKamus> = {
   'Format email tidak valid. Periksa lagi, atau kosongkan dan pakai username.': { en: 'Invalid email format. Check it again, or leave it empty and use a username.', zh: '邮箱格式无效。请再检查，或留空并使用用户名。' },
   'Email ini sudah terdaftar di akun lain. Pakai email lain, atau kosongkan dan pakai username.': { en: 'This email is already registered to another account. Use another email, or leave it empty and use a username.', zh: '该邮箱已注册到其他账户。请使用其他邮箱，或留空并使用用户名。' },
   'Tanpa email, kata sandi awal wajib diisi (minimal 8 karakter). Klik Buat Sandi Acak bila perlu.': { en: 'Without an email, an initial password is required (at least 8 characters). Click Generate Random Password if needed.', zh: '没有邮箱时必须设置初始密码（至少 8 个字符）。如有需要请点击生成随机密码。' },
+  "Kunci pembatalan kurang dari 12 jam?": {
+    en: "Lock cancellations under 12 hours?",
+    zh: "锁定 12 小时内的取消？",
+  },
+  "Buka lagi pengajuan pembatalan?": {
+    en: "Reopen cancellation requests?",
+    zh: "重新开放取消申请？",
+  },
+  "Member dan admin cabang ini tidak bisa lagi mengajukan batal kurang dari 12 jam sebelum kelas. Kelas tetap berjalan, dan sesi member yang tidak datang terpotong. Pengajuan yang sudah masuk tetap bisa diputus.": {
+    en: "Members and admins at this branch can no longer request a cancellation less than 12 hours before class. The class goes ahead, and members who do not attend lose the session. Requests already submitted can still be decided.",
+    zh: "本分店的会员和管理员将无法在课前 12 小时内申请取消。课程照常进行，未出席的会员将扣除课时。已提交的申请仍可审批。",
+  },
+  "Member dan admin bisa lagi mengajukan batal kurang dari 12 jam, dan Manager atau Owner yang memutuskan.": {
+    en: "Members and admins can again request cancellations less than 12 hours before class, decided by a Manager or Owner.",
+    zh: "会员和管理员可再次申请课前 12 小时内取消，由经理或所有者审批。",
+  },
+  "Kunci pembatalan": {
+    en: "Lock cancellations",
+    zh: "锁定取消",
+  },
+  "Buka pengajuan": {
+    en: "Reopen requests",
+    zh: "开放申请",
+  },
+  "Pembatalan kurang dari 12 jam dikunci": {
+    en: "Cancellations under 12 hours locked",
+    zh: "12 小时内的取消已锁定",
+  },
+  "Pengajuan pembatalan dibuka lagi": {
+    en: "Cancellation requests reopened",
+    zh: "取消申请已重新开放",
+  },
+  "Berlaku langsung untuk semua kelas di cabang ini.": {
+    en: "Applies immediately to every class at this branch.",
+    zh: "立即适用于本分店所有课程。",
+  },
+  "Member bisa mengajukan batal lagi dari kartu booking.": {
+    en: "Members can request a cancellation again from their booking card.",
+    zh: "会员可再次从预约卡申请取消。",
+  },
+  "Gagal menyimpan": {
+    en: "Could not save",
+    zh: "保存失败",
+  },
+  "Saat dikunci, member dan admin tidak bisa mengajukan batal kurang dari 12 jam sebelum kelas. Kelas tetap berjalan dan sesi member yang tidak datang terpotong.": {
+    en: "When locked, members and admins cannot request a cancellation less than 12 hours before class. The class goes ahead and members who do not attend lose the session.",
+    zh: "锁定后，会员和管理员无法在课前 12 小时内申请取消。课程照常进行，未出席的会员将扣除课时。",
+  },
+  "Dikunci": {
+    en: "Locked",
+    zh: "已锁定",
+  },
+  "Bisa diajukan": {
+    en: "Requests allowed",
+    zh: "可申请",
+  },
+  "Aturan pembatalan gagal dimuat. Periksa koneksi lalu muat ulang halaman.": {
+    en: "Could not load the cancellation rule. Check your connection and reload the page.",
+    zh: "无法加载取消规则。请检查网络后刷新页面。",
+  },
+  "Memuat aturan pembatalan…": {
+    en: "Loading cancellation rule…",
+    zh: "正在加载取消规则…",
+  },
+  "Fitur ini belum aktif di server: tabel kunci_batal_cabang belum dibuat. Jalankan SQL di docs/DEPLOY.md bagian \"Kunci pembatalan\".": {
+    en: "This feature is not active on the server yet: the kunci_batal_cabang table has not been created. Run the SQL in docs/DEPLOY.md, section \"Kunci pembatalan\".",
+    zh: "此功能尚未在服务器启用：尚未创建 kunci_batal_cabang 表。请运行 docs/DEPLOY.md 中“Kunci pembatalan”部分的 SQL。",
+  },
+  "Buka pengajuan pembatalan": {
+    en: "Reopen cancellation requests",
+    zh: "重新开放取消申请",
+  },
+  "Kunci pembatalan kurang dari 12 jam": {
+    en: "Lock cancellations under 12 hours",
+    zh: "锁定 12 小时内的取消",
+  },
+  "Tabel kunci_batal_cabang belum dibuat di server. Jalankan SQL di docs/DEPLOY.md bagian \"Kunci pembatalan\", lalu coba lagi.": {
+    en: "The kunci_batal_cabang table has not been created on the server. Run the SQL in docs/DEPLOY.md, section \"Kunci pembatalan\", then try again.",
+    zh: "服务器尚未创建 kunci_batal_cabang 表。请运行 docs/DEPLOY.md 中“Kunci pembatalan”部分的 SQL 后重试。",
+  },
+  "Hanya Owner atau Super Owner cabang ini yang bisa mengubah aturan pembatalan.": {
+    en: "Only this branch's Owner or Super Owner can change the cancellation rule.",
+    zh: "只有本分店的所有者或超级所有者可以更改取消规则。",
+  },
+  "Aturan pembatalan gagal disimpan. Periksa koneksi lalu coba lagi.": {
+    en: "Could not save the cancellation rule. Check your connection and try again.",
+    zh: "取消规则保存失败。请检查网络后重试。",
+  },
 };

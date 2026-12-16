@@ -133,6 +133,7 @@ describe('Pengajuan pembatalan kurang dari H-12 oleh member sendiri', () => {
     const status = await service.status(member(), bookingId);
     expect(status).toEqual({
       bisaMengajukan: false,
+      dikunci: false,
       pengajuan: { id: 'req-1', status: 'PENDING', diajukanPada: '2026-11-22T01:00:00.000Z' },
     });
   });

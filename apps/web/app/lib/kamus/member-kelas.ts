@@ -883,6 +883,10 @@ export const KAMUS_MEMBER_KELAS: Record<string, EntriKamus> = {
     en: 'This class can still be cancelled directly. Tap Cancel booking.',
     zh: '本课程仍可直接取消。请点按“取消预约”。',
   },
+  'Cabang ini tidak menerima pembatalan kurang dari 12 jam sebelum kelas. Kelas tetap berjalan dan sesi terpotong bila tidak hadir.': {
+    en: 'This branch does not accept cancellations less than 12 hours before class. The class goes ahead and the session is deducted if the member does not attend.',
+    zh: '本分店不接受课前 12 小时内的取消。课程照常进行，未出席将扣除课时。',
+  },
   'Pengajuan pembatalan untuk booking ini sudah terkirim dan menunggu keputusan.': {
     en: 'A cancellation request for this booking has already been sent and is awaiting a decision.',
     zh: '该预约的取消申请已提交，正在等待决定。',
