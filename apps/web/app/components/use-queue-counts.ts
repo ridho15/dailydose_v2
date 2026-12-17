@@ -7,6 +7,17 @@ import { isCheckinStaffOnlySession } from '../lib/session-audience';
 
 export type QueueCounts = Record<string, number>;
 
+/** Selaras dengan syarat baca `KotakTindakanService.daftar` agar akun baca-saja (mis. Finance cabang) tidak memicu 403. */
+const WORK_QUEUE_CAPABILITIES = [
+  'payment:decide',
+  'purchase:decide',
+  'reschedule:decide',
+  'booking:late-cancel:decide',
+  'ledger:adjust:decide',
+  'package:read',
+  'class-slot:read',
+] as const;
+
 /**
  * Jumlah keputusan yang menunggu pengguna ini (kotak masuk "Perlu tindakan"), untuk badge menu
  * Beranda. `tindakan` adalah totalnya; tiap jenis (TRANSFER, RESCHEDULE, …) juga tersedia.
@@ -17,10 +28,14 @@ export function useQueueCounts(enabled: boolean): QueueCounts {
   const session = context?.session;
   const activeBranchId = context?.activeBranchId;
   const [counts, setCounts] = useState<QueueCounts>({});
+  const bolehAntrean = Boolean(
+    session &&
+      !isCheckinStaffOnlySession(session) &&
+      WORK_QUEUE_CAPABILITIES.some((cap) => session.capabilities?.includes(cap)),
+  );
 
   useEffect(() => {
-    // Petugas Check-in tidak punya kotak keputusan (server menolak rutenya).
-    if (!enabled || !session || !browserWorkQueueClient.tindakan || isCheckinStaffOnlySession(session)) return;
+    if (!enabled || !bolehAntrean || !browserWorkQueueClient.tindakan) return;
     let active = true;
     browserWorkQueueClient
       .tindakan({ branchId: activeBranchId || undefined })
@@ -36,7 +51,7 @@ export function useQueueCounts(enabled: boolean): QueueCounts {
     return () => {
       active = false;
     };
-  }, [activeBranchId, enabled, session]);
+  }, [activeBranchId, bolehAntrean, enabled]);
 
-  return enabled ? counts : {};
+  return enabled && bolehAntrean ? counts : {};
 }
