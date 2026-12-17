@@ -105,6 +105,8 @@ export function AksiBooking({
   };
 
   const menunggu = pengajuan?.pengajuan?.status === 'PENDING';
+  // Cabang mengunci pembatalan < 12 jam: tidak ada tombol pengajuan, hanya penjelasan aturannya.
+  const dikunci = Boolean(batasLewat && pengajuan?.dikunci && !menunggu);
   const ditolak = pengajuan?.pengajuan?.status === 'REJECTED';
 
   return (
@@ -117,6 +119,11 @@ export function AksiBooking({
       {ditolak && !menunggu && (
         <p className="m-0 rounded-dd-lg border border-dd-line bg-dd-surface-muted p-3 text-base text-dd-ink" role="status">
           {t('Pengajuan pembatalan sebelumnya ditolak. Booking tetap terjadwal.')}
+        </p>
+      )}
+      {dikunci && (
+        <p className="m-0 rounded-dd-lg border border-dd-warning-line/60 bg-dd-warning-soft p-3 text-base text-dd-ink" role="status">
+          {t('Cabang ini tidak menerima pembatalan kurang dari 12 jam sebelum kelas. Kelas tetap berjalan, dan sesi tetap terpotong bila Anda tidak hadir.')}
         </p>
       )}
       <div className="grid gap-2 sm:grid-cols-3">
@@ -133,7 +140,7 @@ export function AksiBooking({
           </Button>
         )}
         {batasLewat ? (
-          !menunggu && (
+          !menunggu && !dikunci && (
             <Button
               variant="secondary"
               size="lg"
@@ -181,7 +188,7 @@ export function AksiBooking({
         galat={galat}
         setGalat={setGalat}
         onTutup={tutup}
-        onAjukanPembatalan={() => setTerbuka('ajukan')}
+        onAjukanPembatalan={dikunci ? undefined : () => setTerbuka('ajukan')}
         onSelesai={(hari, jam) => selesai(t('Jadwal sudah dipindah'), t('Booking Anda sekarang {hari} pukul {jam}.', { hari, jam }))}
       />
 
@@ -283,7 +290,7 @@ function GantiJadwal({
   onTutup,
   onAjukanPembatalan,
   onSelesai,
-}: LangkahProps & { onAjukanPembatalan(): void; onSelesai(hari: string, jam: string): void }) {
+}: LangkahProps & { onAjukanPembatalan?: () => void; onSelesai(hari: string, jam: string): void }) {
   const { t, bahasa } = useBahasa();
   const [opsi, setOpsi] = useState<CustomerRescheduleOptions | null>(null);
   const [dipilih, setDipilih] = useState('');
@@ -362,11 +369,15 @@ function GantiJadwal({
         {lewatBatas && (
           <div className="space-y-3">
             <p className="m-0 text-base text-dd-ink">
-              {t('Ganti jadwal hanya bisa sampai 12 jam sebelum kelas. Bila Anda tidak bisa hadir, ajukan pembatalan.')}
+              {onAjukanPembatalan
+                ? t('Ganti jadwal hanya bisa sampai 12 jam sebelum kelas. Bila Anda tidak bisa hadir, ajukan pembatalan.')
+                : t('Ganti jadwal hanya bisa sampai 12 jam sebelum kelas. Cabang ini tidak menerima pembatalan kurang dari 12 jam sebelum kelas. Kelas tetap berjalan, dan sesi tetap terpotong bila Anda tidak hadir.')}
             </p>
-            <Button variant="secondary" size="lg" fullWidth onClick={onAjukanPembatalan} className="text-base">
-              {t('Ajukan pembatalan')}
-            </Button>
+            {onAjukanPembatalan && (
+              <Button variant="secondary" size="lg" fullWidth onClick={onAjukanPembatalan} className="text-base">
+                {t('Ajukan pembatalan')}
+              </Button>
+            )}
           </div>
         )}
         {opsi && !lewatBatas && pilihan.length === 0 && (

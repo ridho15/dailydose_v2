@@ -157,6 +157,8 @@ export type KodeAlasanPembatalan = 'SAKIT' | 'PEKERJAAN' | 'KELUARGA' | 'LAINNYA
 
 export interface StatusPembatalanSaya {
   bisaMengajukan: boolean;
+  /** Cabang kelas ini mengunci pembatalan kurang dari 12 jam (sesi terpotong bila tidak datang). */
+  dikunci?: boolean;
   pengajuan: { id: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; diajukanPada: string } | null;
 }
 
@@ -1296,6 +1298,8 @@ const messages: Record<string, string> = {
     'Kelas mulai kurang dari 12 jam lagi, jadi pembatalan perlu disetujui Manager atau Owner. Ajukan pembatalan; sesi dikembalikan bila disetujui.',
   SELF_CANCELLATION_AVAILABLE: 'Kelas ini masih bisa dibatalkan langsung. Tekan Batalkan booking.',
   LATE_CANCELLATION_ALREADY_PENDING: 'Pengajuan pembatalan untuk booking ini sudah terkirim dan menunggu keputusan.',
+  LATE_CANCELLATION_LOCKED:
+    'Cabang ini tidak menerima pembatalan kurang dari 12 jam sebelum kelas. Kelas tetap berjalan dan sesi terpotong bila tidak hadir.',
   CLASS_ALREADY_STARTED: 'Kelas sudah dimulai, pembatalan tidak bisa diajukan lagi.',
   FRIEND_SEAT_NOT_ALLOWED: 'Paket ini tidak termasuk kursi teman. Booking untuk diri Anda saja, atau pakai paket bawa teman.',
   ATTENDANCE_RECORDED: 'Kehadiran sudah tercatat, booking tidak dapat dibatalkan.',

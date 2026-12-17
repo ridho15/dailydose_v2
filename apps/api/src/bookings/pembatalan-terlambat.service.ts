@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
+import { kunciBatalAktif, pembatalanDikunci } from './kunci-batal';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
@@ -130,6 +131,8 @@ export class PembatalanTerlambatService {
         // Kelas yang sudah dimulai bukan pembatalan lagi; koreksinya lewat Penyesuaian Sesi.
         if (booking.classSlot.startAt <= now)
           throw new ApiProblem('CLASS_ALREADY_STARTED', HttpStatus.CONFLICT);
+        // Cabang yang mengunci pembatalan < H-12 tidak menerima pengajuan dari admin juga.
+        if (await kunciBatalAktif(tx, booking.classSlot.branchId)) throw pembatalanDikunci();
         const ada = await tx.sessionAdjustRequest.findFirst({
           where: { bookingId, reasonCode: KODE_PEMBATALAN_TERLAMBAT, status: 'PENDING' },
           select: { id: true },

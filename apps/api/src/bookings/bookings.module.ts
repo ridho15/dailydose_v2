@@ -10,6 +10,8 @@ import { PembatalanTerlambatService } from './pembatalan-terlambat.service';
 import { PembatalanTerlambatMemberController } from './pembatalan-terlambat-member.controller';
 import { PembatalanTerlambatMemberService } from './pembatalan-terlambat-member.service';
 import { PindahJamService } from './pindah-jam.service';
+import { KunciBatalController } from './kunci-batal.controller';
+import { KunciBatalService } from './kunci-batal.service';
 
 @Module({
   imports: [IdentityModule],
@@ -18,6 +20,7 @@ import { PindahJamService } from './pindah-jam.service';
     ReschedulesController,
     UlasanInstrukturController,
     PembatalanTerlambatMemberController,
+    KunciBatalController,
   ],
   providers: [
     BookingsService,
@@ -26,6 +29,7 @@ import { PindahJamService } from './pindah-jam.service';
     PembatalanTerlambatService,
     PembatalanTerlambatMemberService,
     PindahJamService,
+    KunciBatalService,
   ],
   exports: [ReschedulesService, PembatalanTerlambatService],
 })

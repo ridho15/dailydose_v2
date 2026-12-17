@@ -787,6 +787,25 @@ UPDATE `user` SET preferredBranchId = NULL WHERE id = '<id akun finance>' AND ro
 Membuat Finance cabang: Pengguna > Buat pengguna internal, isi Username, centang Finance, lalu pilih
 cabangnya. Email boleh dikosongkan; kata sandi awal wajib bila email kosong.
 
+## Kunci pembatalan (16 Desember 2026)
+
+Satu tabel baru tanpa relasi; tabel lama tidak disentuh. Tanpa tabel ini aplikasi tetap jalan dengan
+aturan lama, dan panel "Pembatalan kurang dari 12 jam" di halaman Cabang memberi tahu tabelnya belum ada.
+
+```sql
+CREATE TABLE `kunci_batal_cabang` (
+    `branchId` CHAR(36) NOT NULL,
+    `aktif` BOOLEAN NOT NULL DEFAULT true,
+    `updatedById` CHAR(36) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    PRIMARY KEY (`branchId`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+Menyalakan untuk Untar: buka Cabang > Daily Dose Untar, klik "Kunci pembatalan kurang dari 12 jam".
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

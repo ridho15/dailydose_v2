@@ -687,7 +687,15 @@ export interface MenuUtama {
  * Menu utama per peran: hanya pekerjaan harian, maksimal enam. Halaman lain yang boleh dibuka
  * akun tidak hilang, tetapi dikumpulkan di bagian "Lainnya" (atau "Pengaturan" untuk Super Owner).
  */
-export const MENU_PERAN: Record<PeranMenu, { utama: readonly MenuUtama[]; lainnyaLabel: string }> = {
+export const MENU_PERAN: Record<
+  PeranMenu,
+  {
+    utama: readonly MenuUtama[];
+    lainnyaLabel: string;
+    /** Halaman yang tidak ditampilkan di menu peran ini, termasuk "Lainnya"; tautannya tetap bisa dibuka. */
+    sembunyikan?: readonly string[];
+  }
+> = {
   // Petugas Check-in (sales/OB): satu menu saja.
   CHECKIN_STAFF: {
     utama: [{ href: '/workspace/check-in', label: 'Check-in' }],
@@ -740,9 +748,10 @@ export const MENU_PERAN: Record<PeranMenu, { utama: readonly MenuUtama[]; lainny
       { href: '/workspace/laba-cabang', label: 'Laba cabang' },
       { href: '/finance', label: 'Keuangan' },
       { href: '/workspace/vouchers', label: 'Voucher' },
-      { href: '/workspace/paket-member', label: 'Paket member' },
     ],
     lainnyaLabel: 'Lainnya',
+    // Permintaan pemilik 15 Des 2026: menu Finance cukup Beranda, Laba cabang, Keuangan, Voucher.
+    sembunyikan: ['/workspace/paket-member', '/workspace/kas', '/workspace/branch-performance'],
   },
 };
 
@@ -767,7 +776,7 @@ export function menuStaf(session: { roles: readonly string[]; capabilities: read
     .filter((item): item is MenuUtama & { page: FrontendPageDefinition } =>
       Boolean(item.page && canReadPage(capabilities, item.page)),
     );
-  const dipakai = new Set(utama.map((item) => item.href));
+  const dipakai = new Set([...utama.map((item) => item.href), ...(MENU_PERAN[peran].sembunyikan ?? [])]);
   const lainnya = frontendPages
     .filter(
       (page) =>

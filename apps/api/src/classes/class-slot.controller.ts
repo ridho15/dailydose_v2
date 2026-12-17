@@ -31,6 +31,7 @@ export class ClassSlotController {
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
     @Query('includeHistorical') includeHistorical?: string,
+    @Query('mine') mine?: string,
   ) {
     return this.slots.list(req.principal, {
       branchId,
@@ -40,6 +41,7 @@ export class ClassSlotController {
       cursor,
       limit: limit ? Number(limit) : undefined,
       includeHistorical: includeHistorical === 'true',
+      mine: mine === 'true',
     });
   }
 

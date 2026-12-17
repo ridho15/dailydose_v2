@@ -523,6 +523,14 @@ export const KAMUS_MEMBER_AKUN: Record<string, EntriKamus> = {
   'Pindah ke jadwal ini': { en: 'Move to this time', zh: '改到此时段' },
   'Pilih jadwal dulu': { en: 'Choose a time first', zh: '请先选择时段' },
   'Mencari jadwal pengganti…': { en: 'Looking for other times…', zh: '正在查找可改期的时段…' },
+  'Cabang ini tidak menerima pembatalan kurang dari 12 jam sebelum kelas. Kelas tetap berjalan, dan sesi tetap terpotong bila Anda tidak hadir.': {
+    en: 'This branch does not accept cancellations less than 12 hours before class. The class goes ahead, and the session is still deducted if you do not attend.',
+    zh: '本分店不接受课前 12 小时内的取消。课程照常进行，未出席仍会扣除课时。',
+  },
+  'Ganti jadwal hanya bisa sampai 12 jam sebelum kelas. Cabang ini tidak menerima pembatalan kurang dari 12 jam sebelum kelas. Kelas tetap berjalan, dan sesi tetap terpotong bila Anda tidak hadir.': {
+    en: 'You can only reschedule up to 12 hours before class. This branch does not accept cancellations less than 12 hours before class. The class goes ahead, and the session is still deducted if you do not attend.',
+    zh: '只能在课前 12 小时之前改期。本分店不接受课前 12 小时内的取消。课程照常进行，未出席仍会扣除课时。',
+  },
   'Ganti jadwal hanya bisa sampai 12 jam sebelum kelas. Bila Anda tidak bisa hadir, ajukan pembatalan.': {
     en: 'You can only reschedule up to 12 hours before class. If you can\'t attend, request a cancellation.',
     zh: '只能在课前 12 小时之前改期。如果无法出席，请申请取消。',

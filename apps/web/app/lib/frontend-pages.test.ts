@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MENU_PERAN,
   canMutatePage,
   canReadPage,
   frontendPages,
@@ -107,7 +108,7 @@ describe('menu staf per peran', () => {
     SUPER_OWNER: ['class-slot:read', 'customer:read', 'finance:reconcile', 'finance:read', 'package-promotion:read', 'assignment:read', 'master:read', 'user:admin', 'user:read', 'notification:manage', 'operations:read', 'voucher:read'],
     FINANCE: ['finance:read', 'finance:reconcile', 'voucher:read', 'ledger:read', 'payment:review', 'automation:read', 'package:read', 'ledger:adjust:read'],
   } as const;
-  const jumlah = { ADMIN: 4, MANAGER: 5, OWNER: 3, SUPER_OWNER: 6, FINANCE: 5 } as const;
+  const jumlah = { ADMIN: 4, MANAGER: 5, OWNER: 3, SUPER_OWNER: 6, FINANCE: 4 } as const;
 
   for (const peran of Object.keys(IZIN) as (keyof typeof IZIN)[]) {
     it(`${peran}: ${jumlah[peran]} menu utama dan sisa halaman di bagian terpisah`, () => {
@@ -124,10 +125,21 @@ describe('menu staf per peran', () => {
           !p.capabilities.includes('customer:self') &&
           canReadPage([...IZIN[peran]], p),
       );
+      const disembunyikan = new Set(MENU_PERAN[peran].sembunyikan ?? []);
       for (const p of terbaca)
-        expect(utama.has(p.href) || menu.lainnya.some((l) => l.href === p.href)).toBe(true);
+        expect(utama.has(p.href) || disembunyikan.has(p.href) || menu.lainnya.some((l) => l.href === p.href)).toBe(true);
     });
   }
+
+  it('FINANCE: Paket member, Jurnal kas, dan Performa Cabang tidak tampil di menu', () => {
+    for (const capabilities of [IZIN.FINANCE, ['finance:read', 'ledger:read']]) {
+      const menu = menuStaf({ roles: ['FINANCE'], capabilities })!;
+      const semua = [...menu.utama, ...menu.lainnya].map((m) => m.href);
+      for (const href of ['/workspace/paket-member', '/workspace/kas', '/workspace/branch-performance'])
+        expect(semua).not.toContain(href);
+      expect(semua).toContain('/workspace/laba-cabang');
+    }
+  });
 
   it('akun berperan ganda memakai peran tertinggi; instruktur dan member tidak memakai menu staf', () => {
     expect(peranMenu(['ADMIN', 'OWNER'])).toBe('OWNER');

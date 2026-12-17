@@ -179,6 +179,33 @@ describe('InstructorTodayView (Tiket T-10 / Spesifikasi 5.4)', () => {
     }
   });
 
+  it('hanya menampilkan kelas milik instruktur yang login: kelas tanpa instruktur dan milik akun lain tidak ikut', async () => {
+    const client = {
+      ...mockSlotClient,
+      discover: vi.fn().mockResolvedValue({
+        ...mockWorkspace,
+        slots: [
+          mockWorkspace.slots[0]!,
+          { ...mockWorkspace.slots[1]!, id: 'slot-kosong', instructorUserId: null, classTypeId: 'type-2' },
+          { ...mockWorkspace.slots[1]!, id: 'slot-lain', instructorUserId: 'user-inst-2', classTypeId: 'type-2' },
+        ],
+      }),
+    } as unknown as ClassSlotClient;
+    render(
+      <InstructorTodayView
+        client={client}
+        bookingClient={mockBookingClient}
+        availabilityClient={mockAvailabilityClient}
+        initialDate={testDate}
+      />,
+    );
+    const daftar = await screen.findByRole('list', { name: 'Daftar kelas hari ini' });
+    expect(within(daftar).getAllByRole('button')).toHaveLength(1);
+    expect(within(daftar).getByText('Reformer Flow Level 1')).toBeVisible();
+    expect(within(daftar).queryByText('Reformer Intermediate')).toBeNull();
+    expect((client.discover as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toMatchObject({ mine: true });
+  });
+
   it('asks an instructor without a selfie to take one, and hides the prompt once saved', async () => {
     const user = userEvent.setup();
     const selfieClient = {

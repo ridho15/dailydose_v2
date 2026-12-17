@@ -148,6 +148,7 @@ export function InstructorTodayView({
         from,
         until,
         slotsOnly: true,
+        mine: true,
       });
       setWorkspace(result);
     } catch (err) {
@@ -235,13 +236,9 @@ export function InstructorTodayView({
   const todaySlots = useMemo(() => {
     if (!workspace?.slots) return [];
     return workspace.slots
-      .filter((slot) => {
-        // If instructor user ID matches session, or if slot has no instructor or belongs to user
-        if (slot.instructorUserId && session?.id) {
-          return slot.instructorUserId === session.id;
-        }
-        return true;
-      })
+      // Hanya kelas yang ditetapkan ke akun ini. Kelas tanpa instruktur bukan jadwal siapa pun,
+      // jadi tidak boleh muncul di Jadwal Saya (dulu ikut tampil sebagai kelas kosong).
+      .filter((slot) => Boolean(session?.id) && slot.instructorUserId === session?.id)
       .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   }, [session?.id, workspace?.slots]);
 

@@ -208,6 +208,27 @@ describe('BookingDetailView: ganti jadwal dan pembatalan member', () => {
     expect(screen.queryByRole('button', { name: 'Batalkan' })).not.toBeInTheDocument();
   });
 
+  it('cabang mengunci pembatalan < 12 jam: aturan ditampilkan, tidak ada tombol Ajukan pembatalan di kartu maupun dialog', async () => {
+    const user = userEvent.setup();
+    const client = makeClient({
+      ...eligible,
+      canRequest: false,
+      unavailableReason: 'RESCHEDULE_CUTOFF_PASSED',
+      supportAction: 'CONTACT_STUDIO',
+      targets: [],
+    });
+    client.cancellationOptions = vi.fn().mockResolvedValue(lewatBatas);
+    client.statusPembatalanSaya = vi.fn().mockResolvedValue({ bisaMengajukan: false, dikunci: true, pengajuan: null });
+    tampilkan(client);
+
+    expect(await screen.findByText(/Cabang ini tidak menerima pembatalan kurang dari 12 jam/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ajukan pembatalan' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ganti jadwal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ganti jadwal' });
+    expect(await within(dialog).findByText(/sesi tetap terpotong bila Anda tidak hadir/)).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: 'Ajukan pembatalan' })).not.toBeInTheDocument();
+  });
+
   it('menyebut batas dari cutoff API, bukan angka tetap', async () => {
     const client = makeClient(eligible);
     client.cancellationOptions = vi.fn().mockResolvedValue({ ...bolehBatal, cutoffAt: '2026-08-09T15:00:00Z' });
