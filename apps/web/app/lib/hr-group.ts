@@ -24,6 +24,8 @@ const hrGroupErrors: Record<string, string> = {
   ambiguous:
     'Nomor atau email HR Group Anda cocok dengan lebih dari satu akun Daily Dose. Hubungi studio agar kami bisa membereskannya.',
   inactive: 'Akun Daily Dose Anda tidak aktif. Silakan hubungi studio.',
+  no_branch:
+    'Akun staf Anda belum di-assign ke cabang mana pun, jadi belum bisa masuk dengan HR Group. Minta Owner atau Super Owner memilih cabang Anda di menu Pengguna.',
   server: 'Masuk dengan HR Group sedang tidak tersedia. Coba lagi nanti, atau masuk dengan kata sandi.',
 };
 

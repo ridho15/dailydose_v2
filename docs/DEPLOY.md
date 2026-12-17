@@ -830,8 +830,16 @@ Endpoint (semua lewat domain web, diteruskan ke API):
 - `GET /api/v1/auth/hr-group/callback`: tukar code, verifikasi `id_token` (RS256 lewat JWKS, `iss`, `aud`, `nonce`, `exp`),
   cocokkan user (tautan lokal, `hrg_links.dailydose`, nomor HP terverifikasi, email terverifikasi, lalu customer baru),
   buat sesi Daily Dose biasa, lalu memberi tahu `POST ${HRG_ISSUER}/api/links`. Kegagalan back-channel hanya dicatat
-  di log. Staf tidak pernah dibuat otomatis. Gagal: redirect ke `/sign-in?hrg_error=<kode>` dengan kode `cancelled`,
-  `state`, `token`, `ambiguous` (akun ganda, dicatat di audit `auth.hrg_ambiguous`), `inactive`, atau `server`.
+  di log. Gagal: redirect ke `/sign-in?hrg_error=<kode>` dengan kode `cancelled`, `state`, `token`, `ambiguous`
+  (akun ganda, dicatat di audit `auth.hrg_ambiguous`), `inactive`, `no_branch`, atau `server`.
+- **Peran dan cabang hanya dari Daily Dose** (17 Desember 2026). Login HR Group (termasuk akun yang dipakai di
+  hrd.hrgroup.id) hanya membuktikan siapa orangnya; peran dan cabang tetap yang diatur di menu Pengguna Daily Dose.
+  - Peran dari HR Group tidak pernah menaikkan peran lokal, dan akun baru dari HR Group selalu dibuat sebagai member.
+  - Staf yang belum di-assign ke cabang (Admin, Manager, Instruktur, Finance, Owner tanpa cabang) ditolak dengan
+    `no_branch`, karena staf tanpa cabang terbaca "semua cabang". Super Owner tetap bisa masuk.
+  - Izin tambahan dari client role HR Group tidak pernah meneruskan `branch:all`.
+  - Agar staf bisa masuk dengan akun HR Group: email (terverifikasi di HR Group) atau nomor HP akun HR Group harus
+    sama dengan akun staf di Daily Dose, dan cabangnya sudah dipilih di menu Pengguna.
 - `POST /api/v1/integrations/hr-group/verify-credentials`: dipanggil server Akun HR Group dengan header
   `X-HRG-Timestamp` dan `X-HRG-Signature`. Selisih waktu lebih dari 300 detik atau tanda tangan salah dijawab 401.
   Maksimal 10 percobaan per identifier per 15 menit (429). Hanya customer aktif yang dijawab; staf, user tidak ada,

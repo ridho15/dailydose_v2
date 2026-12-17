@@ -36,6 +36,7 @@ describe('hrGroupErrorMessage', () => {
     expect(hrGroupErrorMessage(null)).toBeNull();
     expect(hrGroupErrorMessage('ambiguous')).toContain('lebih dari satu akun Daily Dose');
     expect(hrGroupErrorMessage('cancelled')).toBe('Masuk dengan HR Group dibatalkan.');
+    expect(hrGroupErrorMessage('no_branch')).toContain('belum di-assign ke cabang');
     expect(hrGroupErrorMessage('<script>')).toBe(hrGroupErrorMessage('server'));
   });
 });

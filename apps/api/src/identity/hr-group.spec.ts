@@ -26,6 +26,7 @@ const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_ID = '22222222-2222-4222-8222-222222222222';
 const STAFF_ID = '33333333-3333-4333-8333-333333333333';
 const SUB = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const BRANCH_UNTAR = 'a1000000-0000-4000-8000-000000000004';
 
 describe('hrGroupConfig (feature flag)', () => {
   it('is off unless HRG_ENABLED=true', () => {
@@ -117,7 +118,7 @@ describe('phoneVariants', () => {
   });
 });
 
-type Row = { id: string; role: string; status: string; email?: string | null; phone?: string | null; passwordHash?: string | null; displayName?: string };
+type Row = { id: string; role: string; status: string; preferredBranchId?: string | null; ownedBranches?: Array<{ branchId: string }>; email?: string | null; phone?: string | null; passwordHash?: string | null; displayName?: string };
 
 function makeDb(users: Row[], links: Array<{ hrgSub: string; userId: string }> = []) {
   const matches = (user: Row, where: any) => {
@@ -204,7 +205,7 @@ describe('HrGroupService.resolveUser (mapping per contract)', () => {
   });
 
   it('step 3: staff matched by verified email signs in as that staff user with the local role', async () => {
-    const db = makeDb([{ id: STAFF_ID, role: 'ADMIN', status: 'ACTIVE', email: 'admin@example.com' }]);
+    const db = makeDb([{ id: STAFF_ID, role: 'ADMIN', status: 'ACTIVE', email: 'admin@example.com', preferredBranchId: BRANCH_UNTAR }]);
     const { service, audit } = makeService(db);
     await expect(
       service.resolveUser(claims({ email: 'admin@example.com', email_verified: true }), 'c'),
@@ -270,7 +271,7 @@ describe('HrGroupService.resolveUser (mapping per contract)', () => {
   it('does not downgrade local SUPER_OWNER or staff roles when Keycloak only sends member or lower role', async () => {
     const db = makeDb([
       { id: STAFF_ID, role: 'SUPER_OWNER', status: 'ACTIVE', email: 'owner@example.com' },
-      { id: OTHER_ID, role: 'ADMIN', status: 'ACTIVE', email: 'admin@example.com' },
+      { id: OTHER_ID, role: 'ADMIN', status: 'ACTIVE', email: 'admin@example.com', preferredBranchId: BRANCH_UNTAR },
     ]);
     const { service, audit } = makeService(db);
 
@@ -294,22 +295,55 @@ describe('HrGroupService.resolveUser (mapping per contract)', () => {
     expect(db.user.update).not.toHaveBeenCalled();
   });
 
-  it('upgrades local CUSTOMER role when Keycloak grants super-owner or staff role', async () => {
+  it('never raises a local role from HR Group roles: a member stays a member', async () => {
     const db = makeDb([{ id: CUSTOMER_ID, role: 'CUSTOMER', status: 'ACTIVE', email: 'ayu@example.com' }]);
     const { service, audit } = makeService(db);
-
     await service.resolveUser(
-      claims({ email: 'ayu@example.com', email_verified: true, roles: ['member', 'super-owner'] }),
+      claims({ email: 'ayu@example.com', email_verified: true, roles: ['member', 'super-owner', 'admin'] }),
       'c4',
     );
-    expect(db.user.update).toHaveBeenCalledWith({
-      where: { id: CUSTOMER_ID },
-      data: { role: 'SUPER_OWNER' },
-    });
+    expect(db.user.update).not.toHaveBeenCalled();
     expect(audit.catat).toHaveBeenLastCalledWith(
       null,
-      expect.objectContaining({ action: 'auth.hrg_login', afterMasked: { step: 'email', role: 'SUPER_OWNER' } }),
+      expect.objectContaining({ action: 'auth.hrg_login', afterMasked: { step: 'email', role: 'CUSTOMER' } }),
     );
+  });
+
+  it('a new account from an HR Group staff role is created as CUSTOMER, never as staff', async () => {
+    const db = makeDb([]);
+    const { service } = makeService(db);
+    await service.resolveUser(claims({ email: 'baru@example.com', email_verified: true, roles: ['admin', 'owner'] }), 'c');
+    expect(db.user.create.mock.calls[0]![0].data.role).toBe('CUSTOMER');
+  });
+
+  it.each(['ADMIN', 'MANAGER', 'INSTRUCTOR', 'FINANCE', 'OWNER'])(
+    '%s without an assigned branch cannot sign in with HR Group (would otherwise see every branch)',
+    async (role) => {
+      const db = makeDb([{ id: STAFF_ID, role, status: 'ACTIVE', email: 'staf@example.com', preferredBranchId: null, ownedBranches: [] }]);
+      const { service, audit } = makeService(db);
+      await expect(
+        service.resolveUser(claims({ email: 'staf@example.com', email_verified: true }), 'c'),
+      ).rejects.toMatchObject({ code: 'no_branch' });
+      expect(audit.catat).not.toHaveBeenCalledWith(null, expect.objectContaining({ action: 'auth.hrg_login' }));
+    },
+  );
+
+  it('an owner of specific branches signs in; a super owner signs in without a branch', async () => {
+    const db = makeDb([
+      { id: STAFF_ID, role: 'OWNER', status: 'ACTIVE', email: 'owner@example.com', ownedBranches: [{ branchId: BRANCH_UNTAR }] },
+      { id: OTHER_ID, role: 'SUPER_OWNER', status: 'ACTIVE', email: 'so@example.com' },
+    ]);
+    const { service } = makeService(db);
+    await expect(service.resolveUser(claims({ sub: 'a', email: 'owner@example.com', email_verified: true }), 'c')).resolves.toMatchObject({ userId: STAFF_ID });
+    await expect(service.resolveUser(claims({ sub: 'b', email: 'so@example.com', email_verified: true }), 'c')).resolves.toMatchObject({ userId: OTHER_ID });
+  });
+
+  it('drops branch:all from HR Group capability roles so access stays on the assigned branch', async () => {
+    const db = makeDb([{ id: STAFF_ID, role: 'ADMIN', status: 'ACTIVE', email: 'admin@example.com', preferredBranchId: BRANCH_UNTAR }]);
+    const policy = { setUserOverrides: jest.fn() };
+    const service = new HrGroupService(db as never, {} as never, new RateLimitService({} as never), { catat: jest.fn() } as never, policy as never);
+    await service.resolveUser(claims({ email: 'admin@example.com', email_verified: true, roles: ['branch:all', 'report:read'] }), 'c');
+    expect(policy.setUserOverrides).toHaveBeenCalledWith(STAFF_ID, ['report:read']);
   });
 
   it('keeps login working when the link table does not exist yet', async () => {

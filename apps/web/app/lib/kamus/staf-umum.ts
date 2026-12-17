@@ -243,6 +243,10 @@ export const KAMUS_STAF_UMUM: Record<string, EntriKamus> = {
     en: 'Your HR Group number or email matches more than one Daily Dose account. Please contact the studio so we can sort it out.',
     zh: '你的 HR Group 号码或邮箱对应多个 Daily Dose 账户，请联系门店以便我们处理。',
   },
+  'Akun staf Anda belum di-assign ke cabang mana pun, jadi belum bisa masuk dengan HR Group. Minta Owner atau Super Owner memilih cabang Anda di menu Pengguna.': {
+    en: 'Your staff account is not assigned to any branch yet, so it cannot sign in with HR Group. Ask an Owner or Super Owner to choose your branch in the Users menu.',
+    zh: '你的员工账户尚未分配到任何门店，因此还不能通过 HR Group 登录。请让 Owner 或 Super Owner 在“用户”菜单中为你选择门店。',
+  },
   'Akun Daily Dose Anda tidak aktif. Silakan hubungi studio.': {
     en: 'Your Daily Dose account is inactive. Please contact the studio.',
     zh: '你的 Daily Dose 账户未激活，请联系门店。',
