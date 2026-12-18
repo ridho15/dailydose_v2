@@ -57,6 +57,7 @@ function setup(o: { bisa?: boolean } = {}) {
       findMany: jest.fn(async () => [
         {
           id: 'b1',
+          classSlotId: 's1',
           user: { displayName: 'Sinta Dewi', phone: '0812' },
           classSlot: {
             startAt: new Date(NOW.getTime() + 23.5 * 3_600_000),
@@ -85,12 +86,15 @@ describe('PesanOtomatisMemberService', () => {
     expect(jenis).toEqual([
       [JENIS_AKUN_TERDAFTAR, 'gg', true],
       [`${JENIS_TERIMA_KASIH_BELI}:p1`, 'gg', true],
-      [`${JENIS_PENGINGAT_KELAS}:b1`, 'gg', true],
+      [`${JENIS_PENGINGAT_KELAS}:b1:s1:${NOW.getTime() + 23.5 * 3_600_000}`, 'gg', true],
     ]);
     expect(wa.sendMessage.mock.calls[0]![0].text).toContain('Halo Kak Sinta');
     expect(db.syaratTerkirimWa.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { purchaseId: 'p1' } }));
     // Hanya kejadian baru: akun dan pembelian 6 jam terakhir, kelas 23-24 jam lagi.
     expect(db.user.findMany.mock.calls[0][0].where.createdAt.gte).toEqual(new Date(NOW.getTime() - 6 * 3_600_000));
+    // Booking yang menunggu ubah jadwal atau pembatalan tidak diingatkan dengan jadwal lamanya.
+    expect(db.pemesananKelas.findMany.mock.calls[0][0].where.reschedules).toEqual({ none: { status: 'PENDING' } });
+    expect(db.pemesananKelas.findMany.mock.calls[0][0].where.adjustRequests).toEqual({ none: { status: 'PENDING' } });
     expect(db.pemesananKelas.findMany.mock.calls[0][0].where.classSlot.startAt).toEqual({
       gt: new Date(NOW.getTime() + 23 * 3_600_000),
       lte: new Date(NOW.getTime() + 24 * 3_600_000),

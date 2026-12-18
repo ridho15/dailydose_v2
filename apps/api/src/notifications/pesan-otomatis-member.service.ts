@@ -226,12 +226,17 @@ export class PesanOtomatisMemberService {
     return terkirim;
   }
 
-  /** Booking aktif yang kelasnya mulai 23-24 jam lagi (penjadwal berjalan tiap 15 menit). */
+  /**
+   * Booking aktif yang kelasnya mulai 23-24 jam lagi (penjadwal berjalan tiap 15 menit). Booking yang sedang
+   * menunggu ubah jadwal atau pembatalan dilewati. Kunci kirim memuat slot dan jam mulai: booking yang dipindah
+   * ke slot lain (ubah jadwal, pindah jam) atau slot yang jamnya diubah mendapat pengingat untuk jadwal barunya.
+   */
   async pengingatKelas(now: Date): Promise<number> {
     const bisa = this.jalur();
     const booking: Array<{
       id: string;
       userId?: string | null;
+      classSlotId?: string;
       user: { displayName: string; phone: string | null } | null;
       classSlot: {
         startAt: Date;
@@ -244,6 +249,8 @@ export class PesanOtomatisMemberService {
     }> = await this.db.pemesananKelas.findMany({
       where: {
         status: 'BOOKED',
+        reschedules: { none: { status: 'PENDING' } },
+        adjustRequests: { none: { status: 'PENDING' } },
         classSlot: {
           status: { in: ['PUBLISHED', 'CONFIRMED'] },
           startAt: { gt: new Date(now.getTime() + 23 * 3_600_000), lte: new Date(now.getTime() + 24 * 3_600_000) },
@@ -252,6 +259,7 @@ export class PesanOtomatisMemberService {
       select: {
         id: true,
         userId: true,
+        classSlotId: true,
         user: { select: { displayName: true, phone: true } },
         classSlot: {
           select: {
@@ -283,10 +291,10 @@ export class PesanOtomatisMemberService {
             zona: slot.branch?.timezone ?? 'Asia/Jakarta',
             cabang: slot.branch?.name ?? '',
           }),
-          reminderType: `${JENIS_PENGINGAT_KELAS}:${b.id}`,
+          reminderType: `${JENIS_PENGINGAT_KELAS}:${b.id}:${b.classSlotId ?? ''}:${slot.startAt.getTime()}`,
           branchId: slot.branchId,
           sentAt: now,
-          payload: { bookingId: b.id },
+          payload: { bookingId: b.id, classSlotId: b.classSlotId, startAt: slot.startAt.toISOString() },
         })
       )
         terkirim++;
