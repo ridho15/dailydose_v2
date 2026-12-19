@@ -4,9 +4,9 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../foundation/audit.service';
 import { bacaOpsional, tabelOpsionalAda } from '../foundation/tabel-opsional';
-import { IdentityService } from './identity.service';
+import { IdentityService, mapUserToEffectiveRoles } from './identity.service';
+import { cabangPetugasCheckin } from './petugas-checkin';
 import { PolicyService } from './policy.service';
-import type { ApplicationRole } from './role-capabilities';
 import { RateLimitService } from './rate-limit.service';
 import { canonicalRole } from './role-aliases';
 import { canonicalEmailHash, normalizeEmail, verifyPassword } from './credential-security';
@@ -30,7 +30,7 @@ const DUMMY_HASH =
   '$argon2id$v=19$m=65536,t=3,p=1$OQ7j5B/1n5Tt6+Ww8bi6Iw$FDfbEPDKqHJFt1NDZll1WrMu46qpFcQteLeQSGho8Es';
 
 /** Kode galat callback; web memetakan `?hrg_error=<kode>` ke pesan Indonesia. */
-export type HrgErrorCode = 'cancelled' | 'state' | 'token' | 'ambiguous' | 'inactive' | 'server';
+export type HrgErrorCode = 'cancelled' | 'state' | 'token' | 'ambiguous' | 'inactive' | 'no_branch' | 'server';
 
 export class HrgLoginError extends Error {
   constructor(readonly code: HrgErrorCode, detail?: string) {
@@ -47,28 +47,6 @@ export interface HrgClaims {
   email_verified?: boolean;
   hrg_links?: Record<string, string>;
   roles?: string[];
-}
-
-const ROLE_PRIORITY: Record<string, number> = {
-  CUSTOMER: 1,
-  INSTRUCTOR: 2,
-  ADMIN: 3,
-  FINANCE: 3,
-  MANAGER: 4,
-  OWNER: 5,
-  SUPER_OWNER: 6,
-};
-
-export function mapKeycloakBaseRole(roles?: string[]): ApplicationRole | null {
-  if (!roles || roles.length === 0) return null;
-  if (roles.includes('super-owner') || roles.includes('SUPER_OWNER')) return 'SUPER_OWNER';
-  if (roles.includes('owner') || roles.includes('OWNER')) return 'OWNER';
-  if (roles.includes('studio-manager') || roles.includes('MANAGER')) return 'MANAGER';
-  if (roles.includes('admin') || roles.includes('ADMIN')) return 'ADMIN';
-  if (roles.includes('finance') || roles.includes('FINANCE')) return 'FINANCE';
-  if (roles.includes('instructor') || roles.includes('INSTRUCTOR')) return 'INSTRUCTOR';
-  if (roles.includes('member') || roles.includes('CUSTOMER')) return 'CUSTOMER';
-  return null;
 }
 
 export type HrgMatchStep = 'link' | 'hrg_links' | 'phone' | 'email' | 'created';
@@ -307,27 +285,16 @@ export class HrGroupService {
     createLink: boolean,
   ) {
     if (user.status !== 'ACTIVE') throw new HrgLoginError('inactive');
+    // Peran dan cabang hanya dari Daily Dose (menu Pengguna). Staf tanpa cabang akan terbaca "semua cabang",
+    // jadi login HR Group ditolak sampai cabangnya di-assign. Super Owner memang semua cabang.
+    await this.wajibCabang(user);
     let linked = false;
     if (createLink) linked = await this.saveLink(claims.sub, user.id, correlationId);
 
-    // Jangan menurunkan role akun staf/owner lokal dengan role Keycloak yang lebih rendah (mis. bawaan `member`).
-    const localRole = canonicalRole(user.role);
-    const mappedRole = mapKeycloakBaseRole(claims.roles);
-    if (
-      mappedRole &&
-      mappedRole !== localRole &&
-      (ROLE_PRIORITY[mappedRole] ?? 0) > (ROLE_PRIORITY[localRole] ?? 0)
-    ) {
-      await this.db.user.update({
-        where: { id: user.id },
-        data: { role: mappedRole as any },
-      });
-      user.role = mappedRole;
-    }
-
-    // Injeksi capability overrides dari client roles Keycloak
+    // Izin tambahan dari client role HR Group berlaku tanpa cabang; `branch:all` tidak pernah diteruskan
+    // agar akses tetap terbatas pada cabang yang di-assign di Daily Dose.
     if (claims.roles && this.policy) {
-      const customCaps = claims.roles.filter((r) => r.includes(':'));
+      const customCaps = claims.roles.filter((r) => r.includes(':') && r !== 'branch:all');
       this.policy.setUserOverrides(user.id, customCaps);
     }
 
@@ -341,6 +308,20 @@ export class HrGroupService {
       afterMasked: { step, role: canonicalRole(user.role) },
     });
     return { userId: user.id, step, linked };
+  }
+
+  private async wajibCabang(user: LocalUser): Promise<void> {
+    const role = canonicalRole(user.role);
+    if (role === 'CUSTOMER' || role === 'SUPER_OWNER') return;
+    const detail = await this.db.user.findUnique({
+      where: { id: user.id },
+      select: { preferredBranchId: true, ownedBranches: { select: { branchId: true } } },
+    });
+    const peran = mapUserToEffectiveRoles(
+      { role: user.role, preferredBranchId: detail?.preferredBranchId ?? null, ownedBranches: detail?.ownedBranches ?? [] },
+      await cabangPetugasCheckin(this.db as never, user.id),
+    );
+    if (peran.some(({ branchId }) => !branchId)) throw new HrgLoginError('no_branch');
   }
 
   private async saveLink(sub: string, userId: string, correlationId: string): Promise<boolean> {
@@ -376,14 +357,14 @@ export class HrGroupService {
       (typeof claims.name === 'string' && claims.name.trim()) ||
       email?.split('@')[0] ||
       'Member HR Group';
-    const mappedRole = mapKeycloakBaseRole(claims.roles);
+    // Akun baru dari HR Group selalu member; staf dibuat dan di-assign cabangnya di menu Pengguna.
     return this.db.user.create({
       data: {
         id: newId(),
         displayName: displayName.slice(0, 128),
         phone: phoneFree ? phone : null,
         email: emailFree ? email : null,
-        role: (mappedRole ?? 'CUSTOMER') as any,
+        role: 'CUSTOMER',
         status: 'ACTIVE',
       },
       select: { id: true, role: true, status: true },
