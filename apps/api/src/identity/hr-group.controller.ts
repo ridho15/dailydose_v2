@@ -173,4 +173,64 @@ export class HrGroupController {
     const revoked = await (this.keycloakJit?.revokeLocalSessions(body.hrgSub || null, Boolean(body.all)) ?? 0);
     return response.status(200).json({ ok: true, revoked });
   }
+
+  @Post('integrations/hr-group/reset-rate-limit')
+  async resetRateLimit(@Req() request: HrgRequest, @Res() response: Response) {
+    const secrets = [
+      (process.env.HRG_BRIDGE_SECRET || '').trim(),
+      (process.env.HRG_CLIENT_SECRET || '').trim(),
+    ].filter((s, i, arr) => s.length > 0 && arr.indexOf(s) === i);
+
+    if (secrets.length === 0) {
+      return response.status(404).json({ error: 'not_found' });
+    }
+
+    const raw = Buffer.isBuffer(request.body)
+      ? request.body
+      : Buffer.from(JSON.stringify(request.body || {}), 'utf8');
+    const ts = request.header('x-hrg-timestamp');
+    const sig = request.header('x-hrg-signature');
+
+    const signatureValid = secrets.some((secret) => verifyHrgSignature(secret, ts, sig, raw) === 'ok');
+    if (!signatureValid) {
+      this.logger.warn('reset-rate-limit ditolak: tanda tangan HMAC tidak valid atau kedaluwarsa.');
+      return response.status(401).json({ error: 'invalid_signature' });
+    }
+
+    let body: {
+      identifiers?: unknown;
+      email?: unknown;
+      username?: unknown;
+      phone?: unknown;
+      clearOrigin?: unknown;
+    };
+    try {
+      body = JSON.parse(raw.toString('utf8'));
+    } catch {
+      return response.status(400).json({ error: 'invalid_request' });
+    }
+
+    const identifiers = Array.isArray(body?.identifiers)
+      ? body.identifiers.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      : [];
+    const email = typeof body?.email === 'string' ? body.email.trim() : '';
+    const username = typeof body?.username === 'string' ? body.username.trim() : '';
+    const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
+
+    if (identifiers.length === 0 && !email && !username && !phone) {
+      return response.status(400).json({ error: 'invalid_request' });
+    }
+
+    const result = await this.hrGroup.resetRateLimitForIdentifiers(
+      {
+        identifiers,
+        email: email || undefined,
+        username: username || undefined,
+        phone: phone || undefined,
+        clearOrigin: body?.clearOrigin === true,
+      },
+      request.correlationId ?? 'unknown',
+    );
+    return response.status(200).json(result);
+  }
 }

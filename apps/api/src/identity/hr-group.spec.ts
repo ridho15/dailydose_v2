@@ -521,4 +521,59 @@ describe('HrGroupController', () => {
     await new HrGroupController(service as never).start('/account', outBad, 'evil');
     expect(service.beginLogin).toHaveBeenLastCalledWith(expect.anything(), '/account', undefined);
   });
+
+  it('reset-rate-limit: clears subject & linked origin limits when HMAC signature is valid', async () => {
+    Object.assign(process.env, ENV);
+    const { canonicalEmailHash } = jest.requireActual('./credential-security');
+    const { digest } = jest.requireActual('./security');
+    const limiter = new RateLimitService({} as never);
+    const db = {
+      user: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'usr-taryuni', email: 'taryuni@hrgroup.local', username: 'taryuni_untar', phone: null },
+        ]),
+      },
+    };
+    const audit = { catat: jest.fn().mockResolvedValue(undefined) };
+    const service = new HrGroupService(db as never, {} as never, limiter, audit as never);
+    const controller = new HrGroupController(service);
+
+    const emailHash = canonicalEmailHash('taryuni@hrgroup.local');
+    const usernameHash = digest('taryuni_untar');
+    const originHash = digest('10.0.0.5:Mozilla');
+    limiter.recordSubjectOrigin(usernameHash, originHash);
+    for (let i = 0; i < 6; i += 1) {
+      await limiter.consume('PASSWORD_LOGIN_SUBJECT', usernameHash, 5, 900).catch(() => {});
+    }
+    await limiter.consume('PASSWORD_LOGIN_ORIGIN', originHash, 1, 900).catch(() => {});
+    await expect(limiter.consume('PASSWORD_LOGIN_SUBJECT', usernameHash, 5, 900)).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+    });
+
+    const badOut = res();
+    await controller.resetRateLimit(signed({ email: 'taryuni@hrgroup.local' }, 'wrong-secret'), badOut);
+    expect(badOut.statusCode).toBe(401);
+
+    const out = res();
+    await controller.resetRateLimit(signed({ email: 'taryuni@hrgroup.local', clearOrigin: true }), out);
+    expect(out.statusCode).toBe(200);
+    expect(out.body).toMatchObject({ ok: true, matchedUsers: 1 });
+
+    await expect(limiter.consume('PASSWORD_LOGIN_SUBJECT', usernameHash, 5, 900)).resolves.toBeUndefined();
+    await expect(limiter.consume('PASSWORD_LOGIN_SUBJECT', emailHash, 5, 900)).resolves.toBeUndefined();
+    await expect(limiter.consume('PASSWORD_LOGIN_ORIGIN', originHash, 1, 900)).resolves.toBeUndefined();
+  });
+
+  it('reset-rate-limit: returns 404 when secrets are missing and 400 when identifiers are empty', async () => {
+    delete process.env.HRG_BRIDGE_SECRET;
+    delete process.env.HRG_CLIENT_SECRET;
+    const out404 = res();
+    await new HrGroupController({} as never).resetRateLimit(signed({ email: 'a@b.c' }), out404);
+    expect(out404.statusCode).toBe(404);
+
+    Object.assign(process.env, ENV);
+    const out400 = res();
+    await new HrGroupController({} as never).resetRateLimit(signed({}), out400);
+    expect(out400.statusCode).toBe(400);
+  });
 });

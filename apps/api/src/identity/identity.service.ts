@@ -298,6 +298,8 @@ export class IdentityService {
     const rawIdentifier = input.email.trim();
     const isPhone = /^(\+?[0-9\s().-]{7,20})$/.test(rawIdentifier) && !rawIdentifier.includes('@');
     const isEmail = rawIdentifier.includes('@');
+    const originHash = digest(requestFingerprint);
+    let subjectHash = '';
     let user: any = null;
 
     if (isPhone) {
@@ -307,10 +309,11 @@ export class IdentityService {
         : cleanPhone.startsWith('62')
           ? `+${cleanPhone}`
           : cleanPhone;
-      const subjectHash = digest(e164);
+      subjectHash = digest(e164);
+      this.rateLimit.recordSubjectOrigin?.(subjectHash, originHash);
       await Promise.all([
         this.rateLimit.consume('PASSWORD_LOGIN_SUBJECT', subjectHash, 5, 900),
-        this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', digest(requestFingerprint), 50, 900),
+        this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', originHash, 50, 900),
       ]);
       user = this.db.user.findFirst
         ? await this.db.user.findFirst({
@@ -325,20 +328,22 @@ export class IdentityService {
         : await this.db.user.findUnique({ where: { email: rawIdentifier } });
     } else if (isEmail) {
       const email = normalizeEmail(rawIdentifier);
-      const emailHash = canonicalEmailHash(email);
+      subjectHash = canonicalEmailHash(email);
+      this.rateLimit.recordSubjectOrigin?.(subjectHash, originHash);
       await Promise.all([
-        this.rateLimit.consume('PASSWORD_LOGIN_SUBJECT', emailHash, 5, 900),
-        this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', digest(requestFingerprint), 50, 900),
+        this.rateLimit.consume('PASSWORD_LOGIN_SUBJECT', subjectHash, 5, 900),
+        this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', originHash, 50, 900),
       ]);
       user = await this.db.user.findUnique({
         where: { email },
       });
     } else {
       const cleanUsername = rawIdentifier.toLowerCase();
-      const usernameHash = digest(cleanUsername);
+      subjectHash = digest(cleanUsername);
+      this.rateLimit.recordSubjectOrigin?.(subjectHash, originHash);
       await Promise.all([
-        this.rateLimit.consume('PASSWORD_LOGIN_SUBJECT', usernameHash, 5, 900),
-        this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', digest(requestFingerprint), 50, 900),
+        this.rateLimit.consume('PASSWORD_LOGIN_SUBJECT', subjectHash, 5, 900),
+        this.rateLimit.consume('PASSWORD_LOGIN_ORIGIN', originHash, 50, 900),
       ]);
       user = await this.db.user.findFirst({
         where: {
@@ -351,17 +356,51 @@ export class IdentityService {
       });
     }
 
-    const valid = user?.passwordHash
+    let valid = user?.passwordHash
       ? await verifyPassword(user.passwordHash, input.password)
       : await verifyPassword(
           '$argon2id$v=19$m=65536,t=3,p=1$OQ7j5B/1n5Tt6+Ww8bi6Iw$FDfbEPDKqHJFt1NDZll1WrMu46qpFcQteLeQSGho8Es',
           input.password,
         );
 
+    let syncedFromKeycloak = false;
+    if (user && user.status === 'ACTIVE' && !valid && this.keycloakJit?.verifyDirectGrantAndSync) {
+      const kcFallback = await this.keycloakJit.verifyDirectGrantAndSync(
+        {
+          id: user.id,
+          email: user.email,
+          phone: user.phone,
+          username: user.username,
+          displayName: user.displayName,
+          preferredBranchId: user.preferredBranchId,
+          role: user.role,
+        },
+        input.password,
+      );
+      if (kcFallback === 'blocked') {
+        throw new ApiProblem('ACCOUNT_SUSPENDED', HttpStatus.FORBIDDEN, false, [
+          { field: 'email', issue: 'Akses akun Anda untuk aplikasi ini sedang dinonaktifkan oleh administrator.' },
+        ]);
+      }
+      if (kcFallback === 'verified') {
+        valid = true;
+        syncedFromKeycloak = true;
+        const freshHash = await hashPassword(input.password);
+        await this.db.user.update({
+          where: { id: user.id },
+          data: { passwordHash: freshHash },
+        });
+      }
+    }
+
     if (!user || !valid || user.status !== 'ACTIVE')
       throw new ApiProblem('AUTHENTICATION_REQUIRED', HttpStatus.UNAUTHORIZED);
 
-    if (user.passwordHash && passwordHashNeedsUpgrade(user.passwordHash)) {
+    if (subjectHash) {
+      await this.rateLimit.clear?.('PASSWORD_LOGIN_SUBJECT', subjectHash);
+    }
+
+    if (!syncedFromKeycloak && user.passwordHash && passwordHashNeedsUpgrade(user.passwordHash)) {
       const upgradedHash = await hashPassword(input.password);
       await this.db.user.update({
         where: { id: user.id },
@@ -370,7 +409,7 @@ export class IdentityService {
     }
 
     // Sinkronisasi dua arah dengan Keycloak IAM (Opsi B)
-    if (this.keycloakJit) {
+    if (this.keycloakJit && !syncedFromKeycloak) {
       const jitStatus = await this.keycloakJit
         .checkAndSyncUser(
           {

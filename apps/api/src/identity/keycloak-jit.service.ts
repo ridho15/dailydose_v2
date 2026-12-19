@@ -472,4 +472,66 @@ export class KeycloakJitService {
   async migrateUserJit(user: UserToMigrate, plainPassword: string): Promise<boolean> {
     return (await this.checkAndSyncUser(user, plainPassword)) === 'ok';
   }
+
+  /**
+   * Fallback verifikasi langsung ke Keycloak saat hash lokal kosong atau usang
+   * (misalnya pasca-reset password dari portal HRD/Keycloak).
+   */
+  async verifyDirectGrantAndSync(
+    user: UserToMigrate,
+    plainPassword: string,
+  ): Promise<'verified' | 'invalid' | 'blocked' | 'unavailable'> {
+    if (!this.clientSecret || !plainPassword) {
+      return 'unavailable';
+    }
+
+    try {
+      const existingLink = await this.db.akunGrupTautan.findFirst({
+        where: { userId: user.id },
+      });
+
+      const candidates = new Set<string>();
+      if (user.username?.trim()) candidates.add(user.username.trim().toLowerCase());
+      if (user.email?.trim()) candidates.add(user.email.trim().toLowerCase());
+
+      if (existingLink) {
+        const token = await this.getServiceToken();
+        if (token) {
+          const access = await this.checkKeycloakAccess(token, existingLink.hrgSub);
+          if (access === 'blocked') {
+            return 'blocked';
+          }
+          const userRes = await fetch(
+            `${this.baseUrl}/admin/realms/${this.realm}/users/${encodeURIComponent(existingLink.hrgSub)}`,
+            { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000) },
+          ).catch(() => null);
+          if (userRes?.ok) {
+            const kcUser = (await userRes.json()) as { username?: string; email?: string };
+            if (kcUser.username?.trim()) candidates.add(kcUser.username.trim().toLowerCase());
+            if (kcUser.email?.trim()) candidates.add(kcUser.email.trim().toLowerCase());
+          }
+        }
+      }
+
+      if (candidates.size === 0) {
+        return 'unavailable';
+      }
+
+      let sawInvalid = false;
+      for (const candidate of candidates) {
+        const grant = await this.triggerDirectGrantSession(candidate, plainPassword);
+        if (grant === 'ok') {
+          return 'verified';
+        }
+        if (grant === 'invalid_grant') {
+          sawInvalid = true;
+        }
+      }
+
+      return sawInvalid ? 'invalid' : 'unavailable';
+    } catch (err) {
+      this.logger.warn(`[KeycloakJIT] Fallback direct grant gagal: ${(err as Error).message}`);
+      return 'unavailable';
+    }
+  }
 }

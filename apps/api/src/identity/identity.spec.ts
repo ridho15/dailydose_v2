@@ -772,6 +772,90 @@ describe('identity security foundation', () => {
       }),
     );
   });
+
+  it('falls back to Keycloak Direct Grant when local passwordHash is null or stale and syncs fresh hash', async () => {
+    process.env.AUTH_PASSWORD_ENABLED = 'true';
+    process.env.AUTH_ACCESS_TTL_SECONDS = '900';
+    process.env.AUTH_REFRESH_TTL_SECONDS = '2592000';
+    delete process.env.RATE_LIMIT_DISABLED;
+
+    const limiter = new RateLimitService({} as never);
+    const update = jest.fn().mockResolvedValue({});
+    const db = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'usr-taryuni',
+          email: 'taryuni@hrgroup.local',
+          username: 'taryuni_untar',
+          displayName: 'Taryuni',
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          preferredBranchId: 'branch-jkt',
+          passwordHash: null,
+        }),
+        update,
+      },
+      userSession: {
+        create: jest.fn().mockResolvedValue({ id: 'sess-1' }),
+      },
+      cabang: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+    };
+    const keycloakJit = {
+      verifyDirectGrantAndSync: jest.fn().mockResolvedValue('verified'),
+      checkAndSyncUser: jest.fn(),
+    };
+
+    const identityService = new IdentityService(
+      db as never,
+      new PolicyService(),
+      new ConfigGatedGoogleProvider(),
+      limiter,
+      new (jest.requireActual('./email-provider').ResendPasswordEmailProvider)(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      keycloakJit as never,
+    );
+
+    // Exhaust 4 failed attempts first, then succeed via Keycloak fallback -> rate limit clears too.
+    keycloakJit.verifyDirectGrantAndSync.mockResolvedValueOnce('invalid').mockResolvedValueOnce('verified');
+    await expect(
+      identityService.authenticatePassword(
+        { email: 'taryuni@hrgroup.local', password: 'WrongPassword!', channel: 'WEB' },
+        'corr-1',
+        '1.2.3.4:TestUA',
+      ),
+    ).rejects.toMatchObject({ code: 'AUTHENTICATION_REQUIRED' });
+
+    const session = await identityService.authenticatePassword(
+      { email: 'taryuni@hrgroup.local', password: 'ResetPassword123!', channel: 'WEB' },
+      'corr-2',
+      '1.2.3.4:TestUA',
+    );
+    expect(session.user.id).toBe('usr-taryuni');
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'usr-taryuni' },
+        data: { passwordHash: expect.stringMatching(/^\$argon2id\$/u) },
+      }),
+    );
+    expect(keycloakJit.checkAndSyncUser).not.toHaveBeenCalled();
+
+    // Blocked in Keycloak throws ACCOUNT_SUSPENDED
+    keycloakJit.verifyDirectGrantAndSync.mockResolvedValueOnce('blocked');
+    await expect(
+      identityService.authenticatePassword(
+        { email: 'taryuni@hrgroup.local', password: 'OtherPassword123!', channel: 'WEB' },
+        'corr-3',
+        '1.2.3.4:TestUA',
+      ),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED' });
+  });
 });
 
 describe('mobile-only auth paths stay removed', () => {

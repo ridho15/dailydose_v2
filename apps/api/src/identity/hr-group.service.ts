@@ -9,7 +9,7 @@ import { PolicyService } from './policy.service';
 import type { ApplicationRole } from './role-capabilities';
 import { RateLimitService } from './rate-limit.service';
 import { canonicalRole } from './role-aliases';
-import { normalizeEmail, verifyPassword } from './credential-security';
+import { canonicalEmailHash, normalizeEmail, verifyPassword } from './credential-security';
 import { digest, newId } from './security';
 import {
   HRG_APP,
@@ -446,6 +446,107 @@ export class HrGroupService {
       // Daily Dose tidak menyimpan status verifikasi nomor/email; jangan klaim terverifikasi.
       phoneVerified: false,
       emailVerified: false,
+    };
+  }
+
+  /**
+   * Menghapus rate limit login untuk satu akun pegawai (dipanggil oleh portal HRD via HMAC).
+   * Mencakup email, username, dan nomor telepon yang tersimpan di DB lokal serta origin terkait.
+   */
+  async resetRateLimitForIdentifiers(
+    input: {
+      identifiers?: string[];
+      email?: string;
+      username?: string;
+      phone?: string;
+      clearOrigin?: boolean;
+    },
+    correlationId = 'unknown',
+  ): Promise<{ ok: true; matchedUsers: number; clearedSubjectKeys: number; clearedOriginKeys: number }> {
+    const rawInputs = [
+      ...(Array.isArray(input.identifiers) ? input.identifiers : []),
+      input.email,
+      input.username,
+      input.phone,
+    ]
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      .map((v) => v.trim());
+
+    const emails = new Set<string>();
+    const usernames = new Set<string>();
+    const phones = new Set<string>();
+
+    for (const raw of rawInputs) {
+      if (raw.includes('@')) {
+        emails.add(normalizeEmail(raw));
+      } else {
+        usernames.add(raw);
+        usernames.add(raw.toLowerCase());
+      }
+      const phone = /^\+?[0-9\s().-]{7,20}$/u.test(raw) ? toE164(raw) : null;
+      if (phone) {
+        for (const variant of phoneVariants(phone)) phones.add(variant);
+      }
+    }
+
+    const orFilters: Record<string, unknown>[] = [];
+    if (emails.size > 0) orFilters.push({ email: { in: [...emails] } });
+    if (usernames.size > 0) orFilters.push({ username: { in: [...usernames] } });
+    if (phones.size > 0) orFilters.push({ phone: { in: [...phones] } });
+
+    const matchedUsers =
+      orFilters.length > 0 && this.db.user?.findMany
+        ? await this.db.user.findMany({
+            where: { OR: orFilters },
+            select: { id: true, email: true, username: true, phone: true },
+          })
+        : [];
+
+    const allIdentifiers = new Set<string>(rawInputs);
+    for (const u of matchedUsers) {
+      if (u.email) allIdentifiers.add(u.email);
+      if (u.username) allIdentifiers.add(u.username);
+      if (u.phone) allIdentifiers.add(u.phone);
+    }
+
+    const subjectHashes = new Set<string>();
+    for (const id of allIdentifiers) {
+      const trimmed = id.trim();
+      if (!trimmed) continue;
+      if (trimmed.includes('@')) {
+        subjectHashes.add(canonicalEmailHash(normalizeEmail(trimmed)));
+        subjectHashes.add(digest(trimmed.toLowerCase()));
+      } else {
+        subjectHashes.add(digest(trimmed.toLowerCase()));
+        const e164 = /^\+?[0-9\s().-]{7,20}$/u.test(trimmed) ? toE164(trimmed) : null;
+        if (e164) subjectHashes.add(digest(e164));
+      }
+    }
+
+    const cleared = await this.rateLimit.clearLoginSubjects([...subjectHashes], true);
+    let extraOrigins = 0;
+    if (input.clearOrigin) {
+      extraOrigins = await this.rateLimit.clearAllOrigins();
+    }
+
+    await this.audit?.catat(null, {
+      correlationId,
+      action: 'auth.hrg_rate_limit_reset',
+      objectType: 'Account',
+      objectId: matchedUsers[0]?.id ?? 'identifier',
+      targetUserId: matchedUsers[0]?.id ?? undefined,
+      afterMasked: {
+        matchedUsers: matchedUsers.length,
+        clearedSubjectKeys: cleared.clearedSubjectKeys,
+        clearedOriginKeys: cleared.clearedOriginKeys + extraOrigins,
+      },
+    });
+
+    return {
+      ok: true,
+      matchedUsers: matchedUsers.length,
+      clearedSubjectKeys: cleared.clearedSubjectKeys,
+      clearedOriginKeys: cleared.clearedOriginKeys + extraOrigins,
     };
   }
 }

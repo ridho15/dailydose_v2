@@ -22,6 +22,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { json, raw, urlencoded } from 'express';
 
 const HRG_VERIFY_PATH = '/api/v1/integrations/hr-group/verify-credentials';
+const HRG_RESET_RATE_LIMIT_PATH = '/api/v1/integrations/hr-group/reset-rate-limit';
 const AGENT_APPROVALS_PATH = '/api/v1/agent/approvals/';
 
 async function bootstrap(): Promise<void> {
@@ -33,8 +34,9 @@ async function bootstrap(): Promise<void> {
     '/api/v1/uploads/payment-proofs/:id/content',
     raw({ type: 'application/octet-stream', limit: '12mb' }),
   );
-  // Credential bridge Akun HR Group: tanda tangan HMAC dihitung atas badan mentah, jadi jangan diurai di sini.
+  // Credential bridge & rate-limit reset Akun HR Group: tanda tangan HMAC dihitung atas badan mentah.
   app.use(HRG_VERIFY_PATH, raw({ type: () => true, limit: '16kb' }));
+  app.use(HRG_RESET_RATE_LIMIT_PATH, raw({ type: () => true, limit: '16kb' }));
   app.use(json({ limit: '10mb' }));
   app.use(urlencoded({ extended: true, limit: '10mb' }));
   app.use((request: Request, response: Response, next: NextFunction) => {
@@ -43,6 +45,7 @@ async function bootstrap(): Promise<void> {
       process.env.NODE_ENV === 'production' &&
       // Panggilan server-ke-server dari Akun HR Group (tanpa Origin); diamankan HMAC di controllernya.
       request.path !== HRG_VERIFY_PATH &&
+      request.path !== HRG_RESET_RATE_LIMIT_PATH &&
       // Agen Lorium (LRMagent) memanggil server-ke-server dengan token Bearer khusus, tanpa cookie.
       !request.path.startsWith(AGENT_APPROVALS_PATH)
     ) {
