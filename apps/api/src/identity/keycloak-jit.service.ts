@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { hashPassword, normalizeEmail } from './credential-security';
 import { newId } from './security';
 
 interface TokenCache {
@@ -532,6 +533,236 @@ export class KeycloakJitService {
     } catch (err) {
       this.logger.warn(`[KeycloakJIT] Fallback direct grant gagal: ${(err as Error).message}`);
       return 'unavailable';
+    }
+  }
+
+  private mapClientRolesToAppRole(roles: string[]): string {
+    if (roles.includes('super-owner') || roles.includes('SUPER_OWNER')) return 'SUPER_OWNER';
+    if (roles.includes('owner') || roles.includes('OWNER')) return 'OWNER';
+    if (roles.includes('studio-manager') || roles.includes('MANAGER')) return 'MANAGER';
+    if (roles.includes('admin') || roles.includes('ADMIN')) return 'ADMIN';
+    if (roles.includes('finance') || roles.includes('FINANCE')) return 'FINANCE';
+    if (roles.includes('instructor') || roles.includes('INSTRUCTOR')) return 'INSTRUCTOR';
+    return 'CUSTOMER';
+  }
+
+  private decodeJwtPayload(jwt?: string): Record<string, any> | null {
+    if (!jwt) return null;
+    try {
+      const parts = jwt.split('.');
+      if (parts.length < 2 || !parts[1]) return null;
+      return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as Record<string, any>;
+    } catch {
+      return null;
+    }
+  }
+
+  private async resolvePreferredBranchId(hints: string[], role: string): Promise<string | null> {
+    if (role === 'SUPER_OWNER' || role === 'CUSTOMER') return null;
+    if (!this.db.cabang?.findMany) return null;
+
+    const branches = await this.db.cabang.findMany({
+      where: { active: true },
+      select: { id: true, code: true, name: true },
+    });
+    if (branches.length === 0) return null;
+
+    const normalizedHints = hints.map((h) => h.trim().toLowerCase()).filter(Boolean);
+    for (const hint of normalizedHints) {
+      const exact = branches.find(
+        (b) => b.code.trim().toLowerCase() === hint || b.name.trim().toLowerCase() === hint,
+      );
+      if (exact) return exact.id;
+    }
+    for (const hint of normalizedHints) {
+      const fuzzy = branches.find(
+        (b) =>
+          b.name.trim().toLowerCase().includes(hint) ||
+          hint.includes(b.name.trim().toLowerCase()) ||
+          b.code.trim().toLowerCase().includes(hint) ||
+          hint.includes(b.code.trim().toLowerCase()),
+      );
+      if (fuzzy) return fuzzy.id;
+    }
+    return null;
+  }
+
+  /**
+   * JIT Auto-Provisioning saat login password: bila akun belum ada di DB Daily Dose
+   * namun valid di Keycloak dan memiliki role pada client `dailydose`, buat/tautkan otomatis.
+   */
+  async provisionFromKeycloak(
+    identifier: string,
+    plainPassword: string,
+  ): Promise<{ status: 'ok'; user: any } | { status: 'invalid' | 'blocked' | 'unavailable' }> {
+    if (!this.clientSecret || !plainPassword || !identifier.trim()) {
+      return { status: 'unavailable' };
+    }
+
+    try {
+      const resp = await fetch(`${this.baseUrl}/realms/${this.realm}/protocol/openid-connect/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+          grant_type: 'password',
+          username: identifier.trim(),
+          password: plainPassword,
+          scope: 'openid profile email',
+        }).toString(),
+        signal: AbortSignal.timeout(4000),
+      });
+
+      if (!resp.ok) {
+        const errBody = (await resp.json().catch(() => ({}))) as { error?: string };
+        if ((resp.status === 400 || resp.status === 401) && errBody.error === 'invalid_grant') {
+          return { status: 'invalid' };
+        }
+        return { status: 'unavailable' };
+      }
+
+      const tokens = (await resp.json()) as { access_token?: string; id_token?: string };
+      const accessClaims = this.decodeJwtPayload(tokens.access_token);
+      const idClaims = this.decodeJwtPayload(tokens.id_token);
+      const claims = { ...(idClaims ?? {}), ...(accessClaims ?? {}) };
+      const sub = typeof claims.sub === 'string' ? claims.sub : '';
+      if (!sub) return { status: 'unavailable' };
+
+      let clientRoles: string[] = Array.isArray(accessClaims?.resource_access?.[this.clientId]?.roles)
+        ? accessClaims.resource_access[this.clientId].roles.filter((r: unknown): r is string => typeof r === 'string')
+        : [];
+      let email = typeof claims.email === 'string' && claims.email.trim() ? normalizeEmail(claims.email) : null;
+      let username =
+        typeof claims.preferred_username === 'string' && claims.preferred_username.trim()
+          ? claims.preferred_username.trim().toLowerCase()
+          : null;
+      let displayName =
+        typeof claims.name === 'string' && claims.name.trim()
+          ? claims.name.trim()
+          : username || email?.split('@')[0] || 'Pengguna HR Group';
+      let branchHints: string[] = [];
+
+      const serviceToken = await this.getServiceToken();
+      if (serviceToken) {
+        const kcUserRes = await fetch(
+          `${this.baseUrl}/admin/realms/${this.realm}/users/${encodeURIComponent(sub)}`,
+          { headers: { Authorization: `Bearer ${serviceToken}` }, signal: AbortSignal.timeout(4000) },
+        ).catch(() => null);
+
+        if (kcUserRes?.ok) {
+          const kcUser = (await kcUserRes.json()) as {
+            enabled?: boolean;
+            email?: string;
+            username?: string;
+            firstName?: string;
+            lastName?: string;
+            attributes?: Record<string, string[]>;
+          };
+          if (kcUser.enabled === false) {
+            return { status: 'blocked' };
+          }
+          if (!email && kcUser.email?.trim()) email = normalizeEmail(kcUser.email);
+          if (!username && kcUser.username?.trim()) username = kcUser.username.trim().toLowerCase();
+          const fullName = [kcUser.firstName, kcUser.lastName].filter(Boolean).join(' ').trim();
+          if (fullName) displayName = fullName;
+          const attrs = kcUser.attributes ?? {};
+          branchHints = [
+            ...(attrs.primary_unit ?? []),
+            ...(attrs.unit_codes ?? []),
+            ...(attrs.unit_names ?? []),
+            ...(attrs.branch ?? []),
+          ];
+        }
+
+        if (clientRoles.length === 0) {
+          const meta = await this.resolveClientMeta(serviceToken);
+          if (meta) {
+            const roleRes = await fetch(
+              `${this.baseUrl}/admin/realms/${this.realm}/users/${encodeURIComponent(sub)}/role-mappings/clients/${meta.uuid}`,
+              { headers: { Authorization: `Bearer ${serviceToken}` }, signal: AbortSignal.timeout(4000) },
+            ).catch(() => null);
+            if (roleRes?.ok) {
+              const roleList = (await roleRes.json()) as Array<{ name?: string }>;
+              clientRoles = roleList.map((r) => r.name).filter((n): n is string => typeof n === 'string');
+            }
+          }
+        }
+      }
+
+      if (clientRoles.length === 0) {
+        this.logger.warn(`[KeycloakJIT] User ${sub} tidak memiliki role pada client ${this.clientId}; akses ditolak.`);
+        return { status: 'blocked' };
+      }
+
+      const mappedRole = this.mapClientRolesToAppRole(clientRoles);
+      const preferredBranchId = await this.resolvePreferredBranchId(branchHints, mappedRole);
+      const freshHash = await hashPassword(plainPassword);
+
+      // Cari apakah akun sudah ada berdasarkan sub tautan, email, atau username
+      let localUser: any = null;
+      const existingLink = this.db.akunGrupTautan?.findFirst
+        ? await this.db.akunGrupTautan.findFirst({ where: { hrgSub: sub } })
+        : null;
+      if (existingLink && this.db.user?.findUnique) {
+        localUser = await this.db.user.findUnique({ where: { id: existingLink.userId } });
+      }
+      if (!localUser && (email || username) && this.db.user?.findFirst) {
+        const or: Record<string, unknown>[] = [];
+        if (email) or.push({ email });
+        if (username) or.push({ username });
+        localUser = await this.db.user.findFirst({ where: { OR: or } });
+      }
+
+      if (localUser) {
+        if (localUser.status !== 'ACTIVE') {
+          return { status: 'blocked' };
+        }
+        localUser = await this.db.user.update({
+          where: { id: localUser.id },
+          data: {
+            passwordHash: freshHash,
+            ...(!localUser.email && email ? { email } : {}),
+            ...(!localUser.username && username ? { username } : {}),
+            ...(!localUser.preferredBranchId && preferredBranchId ? { preferredBranchId } : {}),
+          },
+        });
+      } else {
+        const emailFree = email && this.db.user?.findFirst
+          ? !(await this.db.user.findFirst({ where: { email }, select: { id: true } }))
+          : Boolean(email);
+        const usernameFree = username && this.db.user?.findFirst
+          ? !(await this.db.user.findFirst({ where: { username }, select: { id: true } }))
+          : Boolean(username);
+
+        localUser = await this.db.user.create({
+          data: {
+            id: newId(),
+            displayName: displayName.slice(0, 128),
+            email: emailFree ? email : null,
+            username: usernameFree ? username : null,
+            role: mappedRole as any,
+            status: 'ACTIVE',
+            preferredBranchId,
+            passwordHash: freshHash,
+          },
+        });
+        this.logger.log(`[KeycloakJIT] Akun ${email || username || localUser.id} (${mappedRole}) dibuat otomatis dari Keycloak.`);
+      }
+
+      if (this.db.akunGrupTautan?.findFirst && this.db.akunGrupTautan?.create) {
+        const linked = await this.db.akunGrupTautan.findFirst({ where: { userId: localUser.id } });
+        if (!linked) {
+          await this.db.akunGrupTautan
+            .create({ data: { id: newId(), hrgSub: sub, userId: localUser.id } })
+            .catch(() => {});
+        }
+      }
+
+      return { status: 'ok', user: localUser };
+    } catch (err) {
+      this.logger.warn(`[KeycloakJIT] Auto-provision Keycloak gagal: ${(err as Error).message}`);
+      return { status: 'unavailable' };
     }
   }
 }

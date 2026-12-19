@@ -221,4 +221,107 @@ describe('KeycloakJitService (DailyDose - HRG_* Service Account)', () => {
     ).resolves.toBe(true);
     expect(assignedRole).toBe('studio-manager');
   });
+
+  it('auto-provisions local Daily Dose staff user from Keycloak direct grant with role and matched branch', async () => {
+    const encode = (data: Record<string, unknown>) => Buffer.from(JSON.stringify(data), 'utf8').toString('base64url');
+    const accessToken = `${encode({ alg: 'RS256' })}.${encode({
+      sub: 'kc-sub-taryuni',
+      email: 'taryuni@hrgroup.local',
+      preferred_username: 'taryuni_untar',
+      name: 'Taryuni Untar',
+      resource_access: {
+        dailydose: { roles: ['admin'] },
+      },
+    })}.sig`;
+
+    const createUserMock = jest.fn().mockImplementation(async ({ data }) => ({ ...data }));
+    const createLinkMock = jest.fn().mockResolvedValue({ id: 'lnk-tar' });
+    const db = {
+      cabang: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'branch-untar', code: 'UNTAR', name: 'Daily Dose Untar Kampus 2' },
+        ]),
+      },
+      akunGrupTautan: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: createLinkMock,
+      },
+      user: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: createUserMock,
+      },
+    } as any;
+
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/realms/hrgroup/protocol/openid-connect/token')) {
+        const params = new URLSearchParams(String(init?.body || ''));
+        if (params.get('grant_type') === 'password') {
+          return jsonRes({ access_token: accessToken });
+        }
+        return jsonRes({ access_token: 'sa-tok', expires_in: 60 });
+      }
+      if (url.endsWith('/admin/realms/hrgroup/users/kc-sub-taryuni')) {
+        return jsonRes({
+          id: 'kc-sub-taryuni',
+          enabled: true,
+          email: 'taryuni@hrgroup.local',
+          username: 'taryuni_untar',
+          firstName: 'Taryuni',
+          lastName: 'Untar',
+          attributes: { unit_codes: ['UNTAR'] },
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as any;
+
+    const svc = new KeycloakJitService(db);
+    const out = await svc.provisionFromKeycloak('taryuni@hrgroup.local', '12345678');
+    expect(out.status).toBe('ok');
+    if (out.status === 'ok') {
+      expect(out.user.email).toBe('taryuni@hrgroup.local');
+      expect(out.user.username).toBe('taryuni_untar');
+      expect(out.user.role).toBe('ADMIN');
+      expect(out.user.preferredBranchId).toBe('branch-untar');
+      expect(out.user.passwordHash).toMatch(/^\$argon2id\$/u);
+    }
+    expect(createLinkMock).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ hrgSub: 'kc-sub-taryuni' }) }),
+    );
+  });
+
+  it('blocks auto-provisioning when Keycloak user has no role on dailydose client', async () => {
+    const encode = (data: Record<string, unknown>) => Buffer.from(JSON.stringify(data), 'utf8').toString('base64url');
+    const accessToken = `${encode({ alg: 'RS256' })}.${encode({
+      sub: 'kc-sub-other',
+      email: 'other@hrgroup.local',
+      resource_access: { limitless: { roles: ['trainer'] } },
+    })}.sig`;
+
+    const db = { user: { create: jest.fn() } } as any;
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/realms/hrgroup/protocol/openid-connect/token')) {
+        const params = new URLSearchParams(String(init?.body || ''));
+        return jsonRes({ access_token: params.get('grant_type') === 'password' ? accessToken : 'sa-tok' });
+      }
+      if (url.endsWith('/admin/realms/hrgroup/users/kc-sub-other')) {
+        return jsonRes({ id: 'kc-sub-other', enabled: true });
+      }
+      if (url.includes('/admin/realms/hrgroup/clients?clientId=dailydose')) {
+        return jsonRes([{ id: 'client-dd-uuid', clientId: 'dailydose' }]);
+      }
+      if (url.endsWith('/roles/member')) {
+        return jsonRes({ id: 'r-m', name: 'member' });
+      }
+      if (url.endsWith('/users/kc-sub-other/role-mappings/clients/client-dd-uuid')) {
+        return jsonRes([]);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as any;
+
+    const svc = new KeycloakJitService(db);
+    await expect(svc.provisionFromKeycloak('other@hrgroup.local', '12345678')).resolves.toEqual({ status: 'blocked' });
+    expect(db.user.create).not.toHaveBeenCalled();
+  });
 });

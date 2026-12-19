@@ -364,6 +364,20 @@ export class IdentityService {
         );
 
     let syncedFromKeycloak = false;
+    if (!user && this.keycloakJit?.provisionFromKeycloak) {
+      const provisioned = await this.keycloakJit.provisionFromKeycloak(rawIdentifier, input.password);
+      if (provisioned.status === 'blocked') {
+        throw new ApiProblem('ACCOUNT_SUSPENDED', HttpStatus.FORBIDDEN, false, [
+          { field: 'email', issue: 'Akses akun Anda untuk aplikasi ini sedang dinonaktifkan oleh administrator.' },
+        ]);
+      }
+      if (provisioned.status === 'ok') {
+        user = provisioned.user;
+        valid = true;
+        syncedFromKeycloak = true;
+      }
+    }
+
     if (user && user.status === 'ACTIVE' && !valid && this.keycloakJit?.verifyDirectGrantAndSync) {
       const kcFallback = await this.keycloakJit.verifyDirectGrantAndSync(
         {

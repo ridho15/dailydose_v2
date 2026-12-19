@@ -856,6 +856,64 @@ describe('identity security foundation', () => {
       ),
     ).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED' });
   });
+
+  it('auto-provisions user from Keycloak when missing in local Daily Dose database', async () => {
+    process.env.AUTH_PASSWORD_ENABLED = 'true';
+    process.env.AUTH_ACCESS_TTL_SECONDS = '900';
+    process.env.AUTH_REFRESH_TTL_SECONDS = '2592000';
+    delete process.env.RATE_LIMIT_DISABLED;
+
+    const provisionedUser = {
+      id: 'usr-taryuni-new',
+      email: 'taryuni@hrgroup.local',
+      username: 'taryuni_untar',
+      displayName: 'Taryuni Untar',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      preferredBranchId: 'branch-untar',
+      passwordHash: '$argon2id$v=19$m=65536,t=3,p=1$salt$hash',
+    };
+    const db = {
+      user: {
+        findUnique: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(provisionedUser),
+      },
+      userSession: {
+        create: jest.fn().mockResolvedValue({ id: 'sess-new' }),
+      },
+      cabang: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'branch-untar', code: 'UNTAR', name: 'Untar', timezone: 'Asia/Jakarta' }]),
+        findUnique: jest.fn().mockResolvedValue({ id: 'branch-untar', code: 'UNTAR', name: 'Untar', timezone: 'Asia/Jakarta', active: true }),
+      },
+    };
+    const keycloakJit = {
+      provisionFromKeycloak: jest.fn().mockResolvedValue({ status: 'ok', user: provisionedUser }),
+      verifyDirectGrantAndSync: jest.fn(),
+      checkAndSyncUser: jest.fn(),
+    };
+
+    const identityService = new IdentityService(
+      db as never,
+      new PolicyService(),
+      new ConfigGatedGoogleProvider(),
+      new RateLimitService({} as never),
+      new (jest.requireActual('./email-provider').ResendPasswordEmailProvider)(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      keycloakJit as never,
+    );
+
+    const session = await identityService.authenticatePassword(
+      { email: 'taryuni@hrgroup.local', password: '12345678', channel: 'WEB' },
+      'corr-auto',
+      '1.2.3.4:TestUA',
+    );
+    expect(session.user.id).toBe('usr-taryuni-new');
+    expect(keycloakJit.provisionFromKeycloak).toHaveBeenCalledWith('taryuni@hrgroup.local', '12345678');
+    expect(keycloakJit.checkAndSyncUser).not.toHaveBeenCalled();
+  });
 });
 
 describe('mobile-only auth paths stay removed', () => {
