@@ -85,6 +85,18 @@ describe('persetujuan pembayaran: bukti, masa berlaku, penolakan', () => {
     await expect(reject(service)).resolves.toBeDefined();
   });
 
+  it('pelunasan DOKU (pelaku sistem:doku) tidak butuh foto bukti; sesi pengguna biasa tetap butuh', async () => {
+    const doku = { sessionId: 'sistem:doku', userId: '', roles: [{ role: 'SUPER_OWNER', branchId: null }] as never, capabilities: ['payment:review', 'payment:decide', 'branch:all'], branchIds: [] };
+    const lunas = setup(purchase({ status: 'PENDING', paymentProof: null }));
+    await expect(lunas.service.decide(doku, id(60), 'APPROVED', { reasonCode: 'PAYMENT_VERIFIED' }, 'doku:INV-1-D1', 'c')).resolves.toBeDefined();
+    expect(lunas.tx.paketPelanggan.create).toHaveBeenCalled();
+    // Sesi login yang (mustahil) meniru sessionId tetapi punya akun pengguna tidak ikut dibebaskan.
+    const palsu = setup(purchase({ status: 'PENDING', paymentProof: null }));
+    await expect(
+      palsu.service.decide({ ...doku, userId: id(201) }, id(60), 'APPROVED', { reasonCode: 'PAYMENT_VERIFIED' }, 'k-12345', 'c'),
+    ).rejects.toMatchObject({ code: 'PAYMENT_PROOF_REQUIRED' });
+  });
+
   it('lewat batas bayar: sah selama ada bukti (termasuk bukti manual staf), ditolak tanpa bukti', async () => {
     const batas = new Date(Date.now() - 3_600_000);
     const sebelum = setup(

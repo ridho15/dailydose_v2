@@ -821,4 +821,18 @@ export const KAMUS_MEMBER_TRANSAKSI: Record<string, EntriKamus> = {
   'Pilih paket member yang ingin diperpanjang terlebih dahulu.': { en: 'Choose the member package to extend first.', zh: '请先选择要延期的会员套餐。' },
   'Penjualan belum dapat dicatat. Periksa koneksi lalu coba lagi.': { en: 'The sale couldn’t be recorded. Check your connection and try again.', zh: '销售未能记录。请检查网络后重试。' },
   'Paket ini khusus untuk kelas instruktur tertentu, dan kelas ini diajar instruktur lain. Pilih paket lain atau kelas instruktur yang tercantum di paket.': { en: 'This package is only for certain instructors’ classes, and this class is taught by another instructor. Choose another package or a class by an instructor listed on the package.', zh: '此配套仅限特定教练的课程，而此课程由其他教练授课。请选择其他配套，或选择配套所列教练的课程。' },
+  // ---------- Pembayaran DOKU ----------
+  "LANGKAH 1, BAYAR LEWAT DOKU": { en: "STEP 1, PAY VIA DOKU", zh: "第 1 步，通过 DOKU 付款" },
+  "QRIS / Virtual Account": { en: "QRIS / Virtual Account", zh: "QRIS / 虚拟账户" },
+  "Pembayaran diterima. Paket Anda sedang diaktifkan, halaman ini akan diperbarui otomatis.": { en: "Payment received. Your package is being activated; this page will update automatically.", zh: "已收到付款。您的配套正在激活，本页面将自动更新。" },
+  "Pembayaran diterima setelah batas waktu pesanan. Studio akan menghubungi Anda untuk aktivasi atau pengembalian dana.": { en: "Payment was received after the order deadline. The studio will contact you about activation or a refund.", zh: "付款在订单截止后才收到。工作室将联系您办理激活或退款。" },
+  "Klik Bayar sekarang. Halaman pembayaran DOKU akan terbuka.": { en: "Click Pay now. The DOKU payment page will open.", zh: "点击“立即付款”，将打开 DOKU 付款页面。" },
+  "Pilih QRIS (scan dengan m-banking atau e-wallet) atau Virtual Account bank Anda.": { en: "Choose QRIS (scan with mobile banking or an e-wallet) or your bank's Virtual Account.", zh: "选择 QRIS（用手机银行或电子钱包扫码）或您银行的虚拟账户。" },
+  "Selesaikan pembayaran. Paket aktif otomatis tanpa perlu unggah bukti.": { en: "Complete the payment. The package activates automatically, no proof upload needed.", zh: "完成付款。配套将自动激活，无需上传凭证。" },
+  "Menyiapkan pembayaran…": { en: "Preparing payment…", zh: "正在准备付款…" },
+  "Menunggu pembayaran. Status diperiksa otomatis setiap beberapa detik.": { en: "Waiting for payment. Status is checked automatically every few seconds.", zh: "等待付款中。系统每隔几秒自动检查状态。" },
+  "Cabang ini belum menerima QRIS atau Virtual Account. Silakan bayar dengan transfer bank.": { en: "This branch does not accept QRIS or Virtual Account yet. Please pay by bank transfer.", zh: "此分店暂不支持 QRIS 或虚拟账户。请使用银行转账付款。" },
+  "Pesanan ini sudah tidak menunggu pembayaran. Muat ulang halaman untuk melihat statusnya.": { en: "This order is no longer awaiting payment. Reload the page to see its status.", zh: "此订单已不再等待付款。请刷新页面查看状态。" },
+  "Batas waktu bayar pesanan ini tinggal kurang dari 5 menit. Buat pesanan baru agar sempat membayar.": { en: "Less than 5 minutes remain to pay this order. Create a new order so you have time to pay.", zh: "此订单的付款时间不足 5 分钟。请创建新订单以便有时间付款。" },
+  "Layanan pembayaran DOKU sedang tidak bisa dihubungi. Coba lagi beberapa saat lagi, atau bayar dengan transfer bank.": { en: "The DOKU payment service can't be reached right now. Try again shortly, or pay by bank transfer.", zh: "暂时无法连接 DOKU 付款服务。请稍后重试，或使用银行转账付款。" },
 };

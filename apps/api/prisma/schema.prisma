@@ -1294,6 +1294,42 @@ model BuktiSidik {
 /// Tanpa relasi Prisma; tabel lama tidak berubah.
 /// Cabang yang mengunci pembatalan kurang dari batas H-12: member dan admin tidak bisa mengajukan batal,
 /// kelas tetap berjalan, dan sesi member yang tidak datang terpotong. Tabel lepas tanpa relasi (Desember 2026).
+/// Akun merchant DOKU per cabang (tiap cabang bisa PT berbeda). Secret Key disimpan terenkripsi
+/// (AES-256-GCM, kunci dari env DOKU_KEY); tanpa relasi agar tabel lama tidak tersentuh.
+model DokuCabang {
+  branchId    String   @id @db.Char(36)
+  clientId    String   @db.VarChar(64)
+  secretSandi String   @db.Text
+  lingkungan  String   @default("SANDBOX") @db.VarChar(16)
+  aktif       Boolean  @default(false)
+  updatedById String?  @db.Char(36)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([clientId])
+  @@map("doku_cabang")
+}
+
+/// Satu sesi pembayaran DOKU Checkout (QRIS/VA) untuk satu pesanan.
+model DokuTransaksi {
+  id            String    @id @db.Char(36)
+  purchaseId    String    @db.Char(36)
+  branchId      String    @db.Char(36)
+  invoiceNumber String    @unique @db.VarChar(64)
+  amountRp      Int
+  status        String    @db.VarChar(24)
+  paymentUrl    String    @db.Text
+  kedaluwarsaAt DateTime
+  channel       String?   @db.VarChar(64)
+  dibayarAt     DateTime?
+  dicekAt       DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([purchaseId])
+  @@map("doku_transaksi")
+}
+
 model KunciBatalCabang {
   branchId    String   @id @db.Char(36)
   aktif       Boolean  @default(true)

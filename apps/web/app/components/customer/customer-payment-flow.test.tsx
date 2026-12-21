@@ -1,6 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { browserDokuClient } from '@/api-clients/doku-client';
+import { ApiError } from '@/lib/api-client';
 import { browserOrderClient, type CustomerOrder } from '@/api-clients/order-client';
 import { AppFeedbackProvider } from '../app-feedback';
 import { CustomerPaymentFlow } from './customer-payment-flow';
@@ -34,6 +36,10 @@ const order: CustomerOrder = {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+beforeEach(() => {
+  vi.spyOn(browserDokuClient, 'statusPesanan').mockResolvedValue({ tersedia: false, transaksi: null });
 });
 
 describe('customer payment proof preview', () => {
@@ -192,15 +198,59 @@ describe('customer payment proof preview', () => {
 
     const user = userEvent.setup();
 
-    // Switch to QRIS tab
-    await user.click(screen.getByRole('tab', { name: /QRIS Instan/ }));
-    expect(screen.getByText('Scan QRIS Instan')).toBeVisible();
-    expect(screen.getByLabelText('Kode QRIS Daily Dose Pilates')).toBeInTheDocument();
-    expect(screen.getByText('Nominal Otomatis Terdeteksi')).toBeVisible();
+    // Cabang tanpa DOKU: tidak ada tab QRIS, tidak ada QR contoh yang bisa membuat member salah bayar.
+    await screen.findByText('Transfer Bank (Manual)');
+    expect(browserDokuClient.statusPesanan).toHaveBeenCalledWith('order-1');
+    expect(screen.queryByRole('tab', { name: /QRIS/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Kode QRIS Daily Dose Pilates')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Konfirmasi via WhatsApp CS/i })).toHaveAttribute(
       'href',
       expect.stringContaining('wa.me'),
     );
+    void user;
+  });
+
+  it('cabang dengan DOKU aktif: tab QRIS / Virtual Account terpilih, Bayar sekarang membuka halaman DOKU', async () => {
+    vi.spyOn(browserDokuClient, 'statusPesanan').mockResolvedValue({ tersedia: true, transaksi: null });
+    const bayar = vi.spyOn(browserDokuClient, 'bayar').mockResolvedValue({
+      status: 'MENUNGGU',
+      paymentUrl: 'https://checkout.example/doku/abc',
+      kedaluwarsaAt: '2026-07-28T01:00:00Z',
+      channel: null,
+      amountRp: 1_730_377,
+    });
+    const assign = vi.fn();
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, assign } });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-07-28T00:10:00Z'));
+    render(
+      <AppFeedbackProvider>
+        <CustomerPaymentFlow order={{ ...order, status: 'AWAITING_PAYMENT', paymentProofId: null, paymentProofStatus: null }} onUpdated={vi.fn()} />
+      </AppFeedbackProvider>,
+    );
+    const tab = await screen.findByRole('tab', { name: /QRIS \/ Virtual Account/ });
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+    // Bayar lewat DOKU tidak meminta unggah bukti transfer.
+    expect(screen.queryByText('LANGKAH 2, UNGGAH BUKTI TRANSFER')).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Bayar sekarang' }));
+    expect(bayar).toHaveBeenCalledWith('order-1');
+    expect(assign).toHaveBeenCalledWith('https://checkout.example/doku/abc');
+    vi.useRealTimers();
+  });
+
+  it('galat DOKU tampil dengan sebab dan jalan keluar', async () => {
+    vi.spyOn(browserDokuClient, 'statusPesanan').mockResolvedValue({ tersedia: true, transaksi: null });
+    vi.spyOn(browserDokuClient, 'bayar').mockRejectedValue(new ApiError('x', 502, undefined, 'DOKU_REQUEST_FAILED'));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-07-28T00:10:00Z'));
+    render(
+      <AppFeedbackProvider>
+        <CustomerPaymentFlow order={{ ...order, status: 'AWAITING_PAYMENT', paymentProofId: null, paymentProofStatus: null }} onUpdated={vi.fn()} />
+      </AppFeedbackProvider>,
+    );
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Bayar sekarang' }));
+    expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent(/DOKU sedang tidak bisa dihubungi/);
+    vi.useRealTimers();
   });
 
   it('renders rejection alert banner and actionable recovery buttons when order is REJECTED', () => {

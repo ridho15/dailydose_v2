@@ -663,7 +663,10 @@ export class PaymentReviewService {
           const decidedAt = new Date();
           // Transfer bank hanya boleh disetujui bila bukti ada; menolak selalu boleh. Bukti yang
           // diunggah staf setelah batas bayar tetap sah: penyetuju memeriksa mutasi rekeningnya.
-          if (decision === 'APPROVED' && purchase.paymentMethod === 'BANK_TRANSFER' && !purchase.paymentProof)
+          // Pelunasan DOKU (VA/QRIS) dibuktikan notifikasi bertanda tangan dari DOKU, bukan foto bukti.
+          // sessionId `sistem:doku` hanya dipakai DokuService; sesi login pengguna tidak pernah berbentuk ini.
+          const lunasGateway = principal.sessionId === 'sistem:doku' && !principal.userId;
+          if (decision === 'APPROVED' && purchase.paymentMethod === 'BANK_TRANSFER' && !purchase.paymentProof && !lunasGateway)
             throw new ApiProblem('PAYMENT_PROOF_REQUIRED', HttpStatus.CONFLICT);
           const nextStatus = decision === 'APPROVED' ? PurchaseStatus.PAID : PurchaseStatus.REJECTED;
 

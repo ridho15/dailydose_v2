@@ -26,6 +26,7 @@ import {
   type CustomerOrder,
   type PaymentProofUploadSession,
 } from '@/api-clients/order-client';
+import { browserDokuClient, pesanGalatDoku, type StatusDokuPesanan } from '@/api-clients/doku-client';
 import { formatPaymentCode, orderReasonLabels, orderStatusLabels } from '@/lib/order-presenters';
 import { Button, ButtonLink } from '../actions';
 import { compressImageIfNeeded } from '@/lib/image-compression';
@@ -62,7 +63,62 @@ export function CustomerPaymentFlow({
   const [proofPreviewLoading, setProofPreviewLoading] = useState(false);
   const [proofPreviewError, setProofPreviewError] = useState('');
   const proofPreviewRef = useRef<HTMLDivElement>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'BANK_TRANSFER' | 'QRIS'>('BANK_TRANSFER');
+  const [paymentMethod, setPaymentMethod] = useState<'BANK_TRANSFER' | 'DOKU'>('BANK_TRANSFER');
+  const [doku, setDoku] = useState<StatusDokuPesanan | null>(null);
+  const [dokuBusy, setDokuBusy] = useState(false);
+  const [dokuError, setDokuError] = useState('');
+  const menungguBayar = ['AWAITING_PAYMENT', 'ACTION_REQUIRED'].includes(order.status);
+
+  // QRIS dan Virtual Account lewat akun DOKU cabang pesanan. Tab hanya muncul bila cabang mengaktifkannya.
+  useEffect(() => {
+    if (!menungguBayar) return;
+    let batal = false;
+    browserDokuClient
+      .statusPesanan(order.id)
+      .then((hasil) => {
+        if (batal) return;
+        setDoku(hasil);
+        if (hasil.tersedia) setPaymentMethod('DOKU');
+      })
+      .catch(() => {
+        if (!batal) setDoku(null);
+      });
+    return () => {
+      batal = true;
+    };
+  }, [order.id, menungguBayar]);
+
+  // Selama sesi DOKU menunggu, cek status tiap 5 detik. Begitu lunas, muat ulang pesanan (paket sudah aktif).
+  const dokuMenunggu = doku?.transaksi?.status === 'MENUNGGU';
+  useEffect(() => {
+    if (!dokuMenunggu) return;
+    const timer = window.setInterval(() => {
+      browserDokuClient
+        .statusPesanan(order.id)
+        .then((hasil) => {
+          setDoku(hasil);
+          if (hasil.transaksi?.status === 'LUNAS') {
+            void browserOrderClient.detail(order.id).then(onUpdated).catch(() => undefined);
+          }
+        })
+        .catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [dokuMenunggu, order.id, onUpdated]);
+
+  const bayarDoku = async () => {
+    setDokuError('');
+    setDokuBusy(true);
+    try {
+      const transaksi = await browserDokuClient.bayar(order.id);
+      setDoku((lama) => ({ tersedia: lama?.tersedia ?? true, transaksi }));
+      if (transaksi.paymentUrl) window.location.assign(transaksi.paymentUrl);
+    } catch (cause) {
+      setDokuError(t(pesanGalatDoku(cause)));
+    } finally {
+      setDokuBusy(false);
+    }
+  };
   const [copiedField, setCopiedField] = useState<'nominal' | 'account' | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -119,10 +175,11 @@ export function CustomerPaymentFlow({
   const canUpload =
     ['AWAITING_PAYMENT', 'ACTION_REQUIRED'].includes(order.status) &&
     remaining > 0 &&
-    (paymentAccountAvailable || paymentMethod === 'QRIS');
+    paymentMethod === 'BANK_TRANSFER' &&
+    paymentAccountAvailable;
   const paymentCode = formatPaymentCode(order.paymentUniqueCode);
   // Pesan WhatsApp untuk CS studio: sengaja tetap bahasa Indonesia. i18n-abaikan
-  const waMessage = `Halo Daily Dose Pilates, saya ingin konfirmasi pembayaran pesanan:\n- Paket: ${order.packageName}\n- No. Pesanan: ${order.id}\n- Nominal: ${formatRupiah(order.payableAmountRp)}\n- Metode: ${paymentMethod === 'QRIS' ? 'QRIS Instan' : 'Transfer Bank'}\nMohon dibantu verifikasi ya. Terima kasih!`;
+  const waMessage = `Halo Daily Dose Pilates, saya ingin konfirmasi pembayaran pesanan:\n- Paket: ${order.packageName}\n- No. Pesanan: ${order.id}\n- Nominal: ${formatRupiah(order.payableAmountRp)}\n- Metode: ${paymentMethod === 'DOKU' ? 'QRIS / Virtual Account' : 'Transfer Bank'}\nMohon dibantu verifikasi ya. Terima kasih!`;
   // Nomor WhatsApp cabang pesanan; bila tidak ada, nomor resmi studio.
   const studio = useStudioPreference();
   const nomorCabang = (studio?.whatsappStudios ?? [])
@@ -377,7 +434,9 @@ export function CustomerPaymentFlow({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ed-line pb-4">
                 <div>
                   <p className="text-[13px] font-bold text-ed-green">
-                    {t('LANGKAH 1, TRANSFER TEPAT SEJUMLAH INI')}
+                    {paymentMethod === 'DOKU'
+                      ? t('LANGKAH 1, BAYAR LEWAT DOKU')
+                      : t('LANGKAH 1, TRANSFER TEPAT SEJUMLAH INI')}
                   </p>
                   <h2
                     id="step-1-title"
@@ -385,7 +444,7 @@ export function CustomerPaymentFlow({
                   >
                     {paymentMethod === 'BANK_TRANSFER'
                       ? t('Transfer Bank (Manual)')
-                      : t('Pembayaran QRIS')}
+                      : t('QRIS / Virtual Account')}
                   </h2>
                 </div>
                 <div
@@ -398,7 +457,7 @@ export function CustomerPaymentFlow({
                     role="tab"
                     aria-selected={paymentMethod === 'BANK_TRANSFER'}
                     onClick={() => setPaymentMethod('BANK_TRANSFER')}
-                    className={`flex items-center gap-1.5 rounded-none px-3 py-2 text-xs font-semibold cursor-pointer transition ${
+                    className={`flex min-h-[44px] items-center gap-1.5 rounded-none px-3 py-2 text-xs font-semibold cursor-pointer transition ${
                       paymentMethod === 'BANK_TRANSFER'
                         ? 'bg-ed-forest text-white'
                         : 'text-ed-ink hover:text-ed-forest'
@@ -407,20 +466,22 @@ export function CustomerPaymentFlow({
                     <Smartphone className="size-4" />
                     <span>{t('Transfer Bank')}</span>
                   </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={paymentMethod === 'QRIS'}
-                    onClick={() => setPaymentMethod('QRIS')}
-                    className={`flex items-center gap-1.5 rounded-none px-3 py-2 text-xs font-semibold cursor-pointer transition ${
-                      paymentMethod === 'QRIS'
-                        ? 'bg-ed-forest text-white'
-                        : 'text-ed-ink hover:text-ed-forest'
-                    }`}
-                  >
-                    <QrCode className="size-4" />
-                    <span>{t('QRIS Instan')}</span>
-                  </button>
+                  {doku?.tersedia && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={paymentMethod === 'DOKU'}
+                      onClick={() => setPaymentMethod('DOKU')}
+                      className={`flex min-h-[44px] items-center gap-1.5 rounded-none px-3 py-2 text-xs font-semibold cursor-pointer transition ${
+                        paymentMethod === 'DOKU'
+                          ? 'bg-ed-forest text-white'
+                          : 'text-ed-ink hover:text-ed-forest'
+                      }`}
+                    >
+                      <QrCode className="size-4" aria-hidden="true" />
+                      <span>{t('QRIS / Virtual Account')}</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -527,75 +588,56 @@ export function CustomerPaymentFlow({
                   )}
                 </div>
               ) : (
-                /* QRIS Mode */
-                <div className="mt-5 space-y-4">
-                  <div className="text-center">
-                    <div className="inline-flex items-center gap-2 rounded-none border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
-                      <span>QRIS</span>
-                      <span className="text-rose-300">·</span>
-                      <span className="font-semibold text-rose-800">
-                        {t('Standar Pembayaran Nasional')}
-                      </span>
-                    </div>
-                    <h3 className="font-serif mt-2 text-xl font-normal tracking-tight text-ed-ink">
-                      {t('Scan QRIS Instan')}
-                    </h3>
-                    <p className="text-xs text-ed-muted">
-                      {/* i18n-abaikan: kode merchant */}
-                      NMID: ID1020038829101 · Daily Dose Pilates {order.branchName}
-                    </p>
+                /* QRIS / Virtual Account lewat DOKU: halaman bayar DOKU, lunas terdeteksi otomatis. */
+                <div className="mt-5 space-y-4" data-testid="doku-pay">
+                  <div className="rounded-none border border-ed-line bg-ed-tint/30 p-4">
+                    <span className="block text-[13px] font-bold text-ed-muted">{t('Nominal Pembayaran')}</span>
+                    <strong className="mt-1 block font-sans text-[30px] font-semibold leading-tight text-ed-ink">
+                      {formatRupiah(doku?.transaksi?.amountRp ?? order.payableAmountRp)}
+                    </strong>
                   </div>
-
-                  <div className="flex flex-col items-center justify-center rounded-none border-2 border-dashed border-ed-line bg-ed-tint/20 p-4 sm:p-5">
-                    <div className="flex flex-col items-center rounded-none border border-ed-line bg-white p-4 shadow-none">
-                      <QrisSvgPattern />
-                      <div className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold text-ed-forest">
-                        <CheckCircle2 className="size-3.5 text-ed-forest" />
-                        <span>{t('Nominal Otomatis Terdeteksi')}</span>
-                      </div>
+                  {doku?.transaksi?.status === 'LUNAS' || doku?.transaksi?.status === 'LUNAS_TERLAMBAT' ? (
+                    <div className="flex items-start gap-2.5 rounded-none border border-emerald-300 bg-emerald-50 p-3.5 text-sm text-emerald-950" role="status">
+                      <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <p className="m-0">
+                        {doku.transaksi.status === 'LUNAS'
+                          ? t('Pembayaran diterima. Paket Anda sedang diaktifkan, halaman ini akan diperbarui otomatis.')
+                          : t('Pembayaran diterima setelah batas waktu pesanan. Studio akan menghubungi Anda untuk aktivasi atau pengembalian dana.')}
+                      </p>
                     </div>
-
-                    <div className="mt-4 flex w-full items-center justify-between rounded-none border border-ed-line bg-white p-3">
-                      <div>
-                        <span className="text-[13px] font-bold text-ed-muted">
-                          {t('Nominal Pembayaran')}
-                        </span>
-                        <strong className="block font-sans text-lg font-semibold text-ed-forest">
-                          {formatRupiah(order.payableAmountRp)}
-                        </strong>
-                      </div>
-                      <button
+                  ) : (
+                    <>
+                      <ol className="m-0 list-decimal space-y-1 pl-5 text-sm text-ed-ink">
+                        <li>{t('Klik Bayar sekarang. Halaman pembayaran DOKU akan terbuka.')}</li>
+                        <li>{t('Pilih QRIS (scan dengan m-banking atau e-wallet) atau Virtual Account bank Anda.')}</li>
+                        <li>{t('Selesaikan pembayaran. Paket aktif otomatis tanpa perlu unggah bukti.')}</li>
+                      </ol>
+                      {dokuError && (
+                        <p className="m-0 text-sm text-red-700" role="alert">
+                          {dokuError}
+                        </p>
+                      )}
+                      <Button
                         type="button"
-                        onClick={() =>
-                          copyToClipboard(
-                            String(order.payableAmountRp),
-                            'nominal',
-                            'Nominal transfer',
-                          )
-                        }
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border border-ed-line px-3 py-2 text-xs font-semibold text-ed-ink hover:bg-ed-tint cursor-pointer"
-                        aria-label={t('Salin nominal')}
+                        size="lg"
+                        className="w-full"
+                        disabled={dokuBusy || remaining <= 0}
+                        onClick={() => void bayarDoku()}
+                        leadingIcon={<QrCode className="size-5" aria-hidden="true" />}
                       >
-                        <Clipboard className="size-3.5" />
-                        <span>{t('Salin')}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 text-xs text-ed-muted">
-                    <p className="font-semibold text-ed-ink">{t('Langkah Pembayaran:')}</p>
-                    <ol className="list-decimal list-inside space-y-1 pl-1">
-                      <li>{t('Buka aplikasi m-Banking atau E-Wallet Anda.')}</li>
-                      <li>
-                        {t('Pilih menu')} <strong>{t('Scan QR / Bayar QRIS')}</strong>.
-                      </li>
-                      <li>{t('Scan kode QR di atas (atau screenshot jika pakai 1 HP).')}</li>
-                      <li>
-                        {t('Pastikan penerima')} <strong>DAILY DOSE PILATES</strong> {t('dan nominal sesuai.')} {/* i18n-abaikan: nama merek */}
-                      </li>
-                      <li>{t('Selesaikan pembayaran & simpan bukti pembayaran.')}</li>
-                    </ol>
-                  </div>
+                        {dokuBusy
+                          ? t('Menyiapkan pembayaran…')
+                          : dokuMenunggu
+                            ? t('Lanjutkan pembayaran')
+                            : t('Bayar sekarang')}
+                      </Button>
+                      {dokuMenunggu && (
+                        <p className="m-0 text-xs text-ed-muted" aria-live="polite">
+                          {t('Menunggu pembayaran. Status diperiksa otomatis setiap beberapa detik.')}
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
             </section>
@@ -1048,75 +1090,3 @@ function proofUnavailableLabel(status: CustomerOrder['paymentProofStatus']) {
     return 'File yang ditolak oleh pemeriksaan keamanan tidak dapat dibuka.';
   return 'Bukti belum dapat dipreview. Coba kembali setelah status pemeriksaan diperbarui.';
 }
-
-
-function QrisSvgPattern() {
-  const { t } = useBahasa();
-  return (
-    <svg
-      width="180"
-      height="180"
-      viewBox="0 0 160 160"
-      className="size-44 select-none"
-      aria-label={t('Kode QRIS Daily Dose Pilates')}
-      role="img"
-    >
-      <rect width="160" height="160" fill="white" />
-      {/* Top Left Finder Pattern */}
-      <rect
-        x="10"
-        y="10"
-        width="38"
-        height="38"
-        fill="none"
-        stroke="#111827"
-        strokeWidth="6"
-        rx="3"
-      />
-      <rect x="20" y="20" width="18" height="18" fill="#111827" rx="2" />
-      {/* Top Right Finder Pattern */}
-      <rect
-        x="112"
-        y="10"
-        width="38"
-        height="38"
-        fill="none"
-        stroke="#111827"
-        strokeWidth="6"
-        rx="3"
-      />
-      <rect x="122" y="20" width="18" height="18" fill="#111827" rx="2" />
-      {/* Bottom Left Finder Pattern */}
-      <rect
-        x="10"
-        y="112"
-        width="38"
-        height="38"
-        fill="none"
-        stroke="#111827"
-        strokeWidth="6"
-        rx="3"
-      />
-      <rect x="20" y="122" width="18" height="18" fill="#111827" rx="2" />
-      {/* Timing lines & Data Modules pattern */}
-      <path
-        d="M56 16h6v6h-6zm14 0h6v6h-6zm14 0h6v6h-6zm0 14h6v6h-6zm-14 14h6v6h-6zm28 0h6v6h-6zM16 56h6v6h-6zm0 14h6v6h-6zm0 14h6v6h-6zm14 0h6v6h-6zm14-14h6v6h-6zm14 0h6v6h-6zm14 0h6v6h-6zm14 0h6v6h-6zm14 0h6v6h-6zm14 0h6v6h-6zm14 0h6v6h-6zm14 0h6v6h-6zM56 70h6v6h-6zm28 0h6v6h-6zm28 0h6v6h-6zm-42 14h6v6h-6zm28 0h6v6h-6zm14 14h6v6h-6zm-42 14h6v6h-6zm14 0h6v6h-6zm28 0h6v6h-6zm14 0h6v6h-6zm-28 14h6v6h-6zm28 0h6v6h-6zm-14 14h6v6h-6zm28 0h6v6h-6zm-42 14h6v6h-6zm14 0h6v6h-6zm28 0h6v6h-6zM70 30h6v6h-6zm28 0h6v6h-6zm-14 26h6v6h-6zm14 28h6v6h-6zm28 14h6v6h-6zm-70 14h6v6h-6zm42 14h6v6h-6z"
-        fill="#111827"
-      />
-      {/* Center QRIS Badge */}
-      <rect x="60" y="66" width="40" height="20" rx="4" fill="#E11D48" />
-      <text
-        x="80"
-        y="80"
-        fill="white"
-        fontSize="10"
-        fontWeight="bold"
-        textAnchor="middle"
-        fontFamily="sans-serif"
-      >
-        QRIS
-      </text>
-    </svg>
-  );
-}
-

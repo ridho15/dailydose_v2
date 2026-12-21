@@ -24,6 +24,7 @@ import { json, raw, urlencoded } from 'express';
 const HRG_VERIFY_PATH = '/api/v1/integrations/hr-group/verify-credentials';
 const HRG_RESET_RATE_LIMIT_PATH = '/api/v1/integrations/hr-group/reset-rate-limit';
 const AGENT_APPROVALS_PATH = '/api/v1/agent/approvals/';
+const DOKU_NOTIFY_PATH = '/api/v1/payments/doku/notify';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, {
@@ -42,6 +43,8 @@ async function bootstrap(): Promise<void> {
   // Credential bridge & rate-limit reset Akun HR Group: tanda tangan HMAC dihitung atas badan mentah.
   app.use(HRG_VERIFY_PATH, raw({ type: () => true, limit: '16kb' }));
   app.use(HRG_RESET_RATE_LIMIT_PATH, raw({ type: () => true, limit: '16kb' }));
+  // Notifikasi DOKU: tanda tangan (Digest) dihitung atas badan mentah persis seperti yang dikirim DOKU.
+  app.use(DOKU_NOTIFY_PATH, raw({ type: () => true, limit: '64kb' }));
   app.use(json({ limit: '10mb' }));
   app.use(urlencoded({ extended: true, limit: '10mb' }));
   app.use((request: Request, response: Response, next: NextFunction) => {
@@ -51,6 +54,8 @@ async function bootstrap(): Promise<void> {
       // Panggilan server-ke-server dari Akun HR Group (tanpa Origin); diamankan HMAC di controllernya.
       request.path !== HRG_VERIFY_PATH &&
       request.path !== HRG_RESET_RATE_LIMIT_PATH &&
+      // Notifikasi pembayaran dari server DOKU (tanpa Origin); diamankan tanda tangan HMAC per cabang.
+      request.path !== DOKU_NOTIFY_PATH &&
       // Agen Lorium (LRMagent) memanggil server-ke-server dengan token Bearer khusus, tanpa cookie.
       !request.path.startsWith(AGENT_APPROVALS_PATH)
     ) {

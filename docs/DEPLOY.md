@@ -806,6 +806,74 @@ CREATE TABLE `kunci_batal_cabang` (
 
 Menyalakan untuk Untar: buka Cabang > Daily Dose Untar, klik "Kunci pembatalan kurang dari 12 jam".
 
+## Pembayaran DOKU (21 Desember 2026)
+
+QRIS dan Virtual Account per cabang lewat DOKU Checkout. Setiap cabang (PT) memakai akun merchant DOKU sendiri, jadi
+uang langsung masuk ke rekening PT cabang itu. Begitu DOKU mengirim notifikasi lunas, paket member aktif otomatis
+tanpa verifikasi admin. Cabang yang belum diisi tetap memakai transfer bank seperti sekarang.
+
+Dua tabel baru tanpa relasi; tabel lama tidak disentuh. Selama tabel atau `DOKU_KEY` belum ada, fitur mati: member
+hanya melihat transfer bank, dan panel DOKU di halaman Cabang menyebutkan apa yang kurang.
+
+```sql
+CREATE TABLE `doku_cabang` (
+    `branchId` CHAR(36) NOT NULL,
+    `clientId` VARCHAR(64) NOT NULL,
+    `secretSandi` TEXT NOT NULL,
+    `lingkungan` VARCHAR(16) NOT NULL DEFAULT 'SANDBOX',
+    `aktif` BOOLEAN NOT NULL DEFAULT false,
+    `updatedById` CHAR(36) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    INDEX `doku_cabang_clientId_idx`(`clientId`),
+    PRIMARY KEY (`branchId`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `doku_transaksi` (
+    `id` CHAR(36) NOT NULL,
+    `purchaseId` CHAR(36) NOT NULL,
+    `branchId` CHAR(36) NOT NULL,
+    `invoiceNumber` VARCHAR(64) NOT NULL,
+    `amountRp` INTEGER NOT NULL,
+    `status` VARCHAR(24) NOT NULL,
+    `paymentUrl` TEXT NOT NULL,
+    `kedaluwarsaAt` DATETIME(3) NOT NULL,
+    `channel` VARCHAR(64) NULL,
+    `dibayarAt` DATETIME(3) NULL,
+    `dicekAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    UNIQUE INDEX `doku_transaksi_invoiceNumber_key`(`invoiceNumber`),
+    INDEX `doku_transaksi_purchaseId_idx`(`purchaseId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+Env API:
+
+- `DOKU_KEY` (wajib, minimal 32 karakter acak, contoh `openssl rand -base64 48`): kunci enkripsi Secret Key DOKU
+  di database. Simpan di secret manager. Kalau kunci ini hilang atau diganti, Secret Key semua cabang harus diisi
+  ulang di halaman Cabang.
+- `DOKU_PAYMENT_METHODS` (opsional): daftar metode dipisah koma. Bawaan: `QRIS,VIRTUAL_ACCOUNT_BCA,
+  VIRTUAL_ACCOUNT_BANK_MANDIRI,VIRTUAL_ACCOUNT_BRI,VIRTUAL_ACCOUNT_BNI,VIRTUAL_ACCOUNT_BANK_PERMATA,VIRTUAL_ACCOUNT_DOKU`.
+  Isi hanya metode yang sudah aktif di akun DOKU, misalnya `QRIS,VIRTUAL_ACCOUNT_BCA`.
+- `DOKU_API_BASE_URL`: **jangan diisi di produksi**. Hanya untuk uji lokal dengan server DOKU tiruan.
+- `PUBLIC_WEB_BASE_URL` harus alamat situs asli: DOKU mengarahkan member kembali ke `/orders/<id>` di alamat ini.
+
+Mengaktifkan satu cabang:
+
+1. Di DOKU Back Office akun PT cabang itu: aktifkan Checkout dengan QRIS dan Virtual Account, lalu isi Notification
+   URL dengan `https://dailydosepilates.com/api/v1/payments/doku/notify`. URL ini sama untuk semua cabang; server
+   mengenali cabang dari Client-Id dan tanda tangan notifikasi.
+2. Login sebagai Super Owner, buka Cabang > nama cabang > "Pembayaran QRIS dan Virtual Account (DOKU)". Isi Client
+   ID dan Secret Key, pilih Sandbox dulu, centang Aktif, simpan.
+3. Coba satu pembelian di Sandbox. Setelah lunas, ubah ke Produksi dengan Client ID dan Secret Key produksi.
+
+Pembayaran yang masuk setelah pesanan kedaluwarsa tidak mengaktifkan paket otomatis. Kejadiannya tercatat di audit
+log ("DOKU lunas setelah batas waktu, perlu ditinjau") supaya Owner bisa mengaktifkan manual atau mengembalikan dana.
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

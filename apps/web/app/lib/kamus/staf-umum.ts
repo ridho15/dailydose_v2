@@ -1708,4 +1708,10 @@ export const KAMUS_STAF_UMUM: Record<string, EntriKamus> = {
   'Aset equipment diubah': { en: 'Equipment asset edited', zh: '器材资产已编辑' },
   'Harga aset equipment diisi': { en: 'Equipment asset price set', zh: '器材资产价格已填写' },
   'Aset equipment dihapus': { en: 'Equipment asset deleted', zh: '器材资产已删除' },
+  'Akun DOKU cabang diubah': { en: 'Branch DOKU account changed', zh: '分店 DOKU 账户已更改' },
+  'Pembayaran DOKU dibuat': { en: 'DOKU payment created', zh: '已创建 DOKU 付款' },
+  'Pembayaran DOKU lunas, paket aktif': { en: 'DOKU payment paid, package active', zh: 'DOKU 付款已完成，配套已激活' },
+  'DOKU lunas setelah batas waktu, perlu ditinjau': { en: 'DOKU paid after the deadline, needs review', zh: 'DOKU 在截止后付款，需要审核' },
+  'Nominal DOKU tidak cocok': { en: 'DOKU amount mismatch', zh: 'DOKU 金额不符' },
+  'Batas percobaan login HR Group direset': { en: 'HR Group login attempt limit reset', zh: 'HR Group 登录尝试次数限制已重置' },
 };

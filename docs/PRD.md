@@ -206,6 +206,17 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     kena batas 12 jam. Tidak dicentang: aturan di atas (member tetap selalu diingat). Penanda disimpan di
     server (awalan `i` pada `tokenFamilyHash`), tanpa kolom atau tabel baru. Login Google/HR Group tidak
     punya kotak ini. Di perangkat bersama, jangan centang "Ingat saya".
+35. Pembayaran DOKU per cabang (21 Desember 2026): tiap cabang (PT) memakai akun merchant DOKU sendiri
+    untuk QRIS dan Virtual Account lewat DOKU Checkout, jadi uang langsung masuk ke rekening PT cabang itu.
+    Hanya Super Owner yang mengisi Client ID dan Secret Key di halaman Cabang; Secret Key disimpan terenkripsi
+    (AES-256-GCM, kunci env `DOKU_KEY`), tidak pernah dikirim balik ke browser atau ditulis ke audit log.
+    Member membayar dari halaman pesanan (tab QRIS / Virtual Account, hanya muncul bila cabang aktif);
+    nominal = nominal pesanan. Paket aktif otomatis lewat jalur verifikasi yang sama dengan admin, begitu
+    notifikasi DOKU bertanda tangan sah (Client-Id menentukan cabang, HMAC atas badan mentah) atau cek status
+    ke DOKU menyatakan SUCCESS. Nominal beda tidak mengaktifkan paket. Pembayaran setelah pesanan kedaluwarsa
+    tidak diaktifkan otomatis, dicatat untuk ditinjau. QRIS contoh (palsu) di halaman pesanan dihapus.
+    Kartu kredit belum. Tabel lepas `doku_cabang` dan `doku_transaksi`; tanpa tabel atau `DOKU_KEY`,
+    hanya transfer bank.
 34. Kunci pembatalan kurang dari 12 jam per cabang (16 Desember 2026, pertama dipakai di Untar): Owner
     atau Super Owner cabang menyalakan sakelar di halaman Cabang. Saat menyala, di bawah batas H-12 tidak
     ada jalan membatalkan: member tidak bisa mengajukan batal (kartu booking menampilkan aturannya), admin

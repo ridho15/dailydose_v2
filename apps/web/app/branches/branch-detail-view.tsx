@@ -25,6 +25,7 @@ import { resolvePublicImageUrl } from '../lib/public-image-url';
 import { PaymentAccountsView } from '../master/payment-accounts-view';
 import { StudioVenueList } from '../master/studio-venue-list';
 import { BranchPublicProfileDrawer } from './branch-public-profile-drawer';
+import { DokuPanel } from './doku-panel';
 import { KunciBatalPanel } from './kunci-batal-panel';
 import { useBranchLifecycle } from './use-branch-lifecycle';
 import { useBahasa, localeIntl } from '../lib/bahasa';
@@ -373,6 +374,10 @@ export function BranchDetailView({ id }: { id: string }) {
         branchId={branch.id}
         canManage={session?.status === 'authenticated' && session.hasCapability('branch:own', 'master:manage')}
       />
+
+      {session?.status === 'authenticated' && session.hasCapability('branch:own') && (
+        <DokuPanel branchId={branch.id} canManage={Boolean(session.session?.roles?.includes('SUPER_OWNER'))} />
+      )}
 
       <Panel className="p-5">
         <StudioVenueList

@@ -5,6 +5,8 @@ import { RingkasanKeuanganController } from './ringkasan-keuangan.controller';
 import { RingkasanKeuanganService } from './ringkasan-keuangan.service';
 import { PenyesuaianBuktiService } from './penyesuaian-bukti.service';
 import { Module } from '@nestjs/common';
+import { DokuController } from './doku.controller';
+import { DokuService } from './doku.service';
 import { DatabaseModule } from '../database/database.module';
 import { FoundationModule } from '../foundation/foundation.module';
 import { IdentityModule } from '../identity/identity.module';
@@ -52,6 +54,7 @@ import { StokMinumanService } from './stok-minuman.service';
 @Module({
   imports: [DatabaseModule, FoundationModule, IdentityModule],
   controllers: [
+    DokuController,
     StokMinumanController,
     PembelianBaruController,
     RefundPaketController,
@@ -65,6 +68,7 @@ import { StokMinumanService } from './stok-minuman.service';
     TargetController,
   ],
   providers: [
+    DokuService,
     StokMinumanService,
     PembelianBaruService,
     RefundPaketService,
