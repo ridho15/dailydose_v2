@@ -69,6 +69,20 @@ export class ReschedulesService {
     @Optional() private readonly notificationWriter?: NotificationWriterService,
   ) {}
 
+  private async nonaktifkanTokenQrLama(tx: Prisma.TransactionClient, bookingId: string) {
+    const checkInToken = (
+      tx as unknown as {
+        checkInToken?: { updateMany?: (args: unknown) => Promise<unknown> };
+      }
+    ).checkInToken;
+    if (typeof checkInToken?.updateMany === 'function') {
+      await checkInToken.updateMany({
+        where: { bookingId, isUsed: false },
+        data: { isUsed: true },
+      });
+    }
+  }
+
   private syntheticPolicy() {
     const booking = this.config.value.booking;
     const reschedule = this.config.value.reschedule;
@@ -419,6 +433,7 @@ export class ReschedulesService {
           where: { id: targetSlot.id },
           data: { bookedCount: terisiTujuan + 1 },
         });
+        await this.nonaktifkanTokenQrLama(tx, booking.id);
 
         const reschedule = await tx.ubahJadwal.create({
           data: {
@@ -662,6 +677,7 @@ export class ReschedulesService {
             where: { id: reschedule.targetSlotId },
             data: { bookedCount: effectiveBooked + 1 },
           });
+          await this.nonaktifkanTokenQrLama(tx, reschedule.bookingId);
         }
 
         const updated = await tx.ubahJadwal.update({

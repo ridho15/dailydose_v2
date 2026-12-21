@@ -914,6 +914,96 @@ describe('identity security foundation', () => {
     expect(keycloakJit.provisionFromKeycloak).toHaveBeenCalledWith('taryuni@hrgroup.local', '12345678');
     expect(keycloakJit.checkAndSyncUser).not.toHaveBeenCalled();
   });
+
+  it('matches all Indonesian phone format variants on login and normalizes phone on registration', async () => {
+    process.env.AUTH_PASSWORD_ENABLED = 'true';
+    process.env.RATE_LIMIT_DISABLED = 'true';
+    const { hashPassword } = await import('./credential-security');
+    const passwordHash = await hashPassword('MemberPass123!');
+    const memberUser = {
+      id: 'usr-member-phone',
+      email: 'member.pik2@contoh.id',
+      phone: '081234567890',
+      displayName: 'Member PIK2',
+      role: 'CUSTOMER',
+      status: 'ACTIVE',
+      preferredBranchId: null,
+      passwordHash,
+    };
+    const findFirst = jest.fn(async ({ where }: { where: { phone?: { in?: string[] } } }) =>
+      where.phone?.in?.includes('081234567890') ? memberUser : null,
+    );
+    const db: Record<string, any> = {
+      user: {
+        findFirst,
+        findUnique: jest.fn().mockResolvedValue(memberUser),
+        create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+          id: data.id,
+          ...data,
+        })),
+      },
+      profilPengguna: { create: jest.fn().mockResolvedValue({}) },
+      userSession: { create: jest.fn().mockResolvedValue({ id: 'sess-phone' }) },
+      cabang: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    db.$transaction = jest.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(db));
+
+    const identityService = new IdentityService(
+      db as never,
+      new PolicyService(),
+      new ConfigGatedGoogleProvider(),
+      new RateLimitService({} as never),
+      new (jest.requireActual('./email-provider').ResendPasswordEmailProvider)(),
+    );
+
+    const s1 = await identityService.authenticatePassword(
+      { email: '+6281234567890', password: 'MemberPass123!', channel: 'WEB' },
+      'corr-p1',
+      '9.9.9.9:TestUA',
+    );
+    expect(s1.user.id).toBe('usr-member-phone');
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        phone: {
+          in: expect.arrayContaining(['+6281234567890', '081234567890', '6281234567890']),
+        },
+      },
+    });
+
+    const s2 = await identityService.authenticatePassword(
+      { email: '6281234567890', password: 'MemberPass123!', channel: 'WEB' },
+      'corr-p2',
+      '9.9.9.9:TestUA',
+    );
+    expect(s2.user.id).toBe('usr-member-phone');
+
+    findFirst.mockResolvedValueOnce(null);
+    await identityService.registerCustomer({
+      displayName: 'Member Baru',
+      phone: '081299988877',
+      email: 'baru@contoh.id',
+      password: 'MemberPass123!',
+      consent: true,
+      selfie: {
+        buffer: Buffer.from('img'),
+        originalName: 'selfie.jpg',
+        claimedMimeType: 'image/jpeg',
+      },
+    });
+    expect(findFirst).toHaveBeenLastCalledWith({
+      where: {
+        OR: [
+          { email: 'baru@contoh.id' },
+          { phone: { in: expect.arrayContaining(['+6281299988877', '081299988877', '6281299988877']) } },
+        ],
+      },
+    });
+    expect(db.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ phone: '+6281299988877' }),
+      }),
+    );
+  });
 });
 
 describe('mobile-only auth paths stay removed', () => {

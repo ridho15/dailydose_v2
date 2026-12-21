@@ -67,6 +67,9 @@ function siapkan({ jamSebelumKelas, terisiTujuan = 2, kapasitas = 8 }: { jamSebe
       })),
       update: jest.fn(async () => ({})),
     },
+    checkInToken: {
+      updateMany: jest.fn(async () => ({ count: 1 })),
+    },
     ubahJadwal: {
       create: jest.fn(async ({ data }: any) => ({
         ...data,
@@ -129,6 +132,11 @@ describe('Ganti jadwal member: otomatis disetujui sebelum H-12', () => {
     );
     // Kedua slot dikunci sebelum kursi dihitung.
     expect(tx.$queryRaw).toHaveBeenCalled();
+    // Token QR lama dinonaktifkan saat jadwal berpindah.
+    expect(tx.checkInToken.updateMany).toHaveBeenCalledWith({
+      where: { bookingId, isUsed: false },
+      data: { isUsed: true },
+    });
   });
 
   it('kurang dari H-12 tetap ditolak dan tidak membuat permintaan apa pun', async () => {

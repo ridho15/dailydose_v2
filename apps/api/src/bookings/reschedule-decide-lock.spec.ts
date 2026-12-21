@@ -66,6 +66,9 @@ function setup(
       findFirst: jest.fn(async () => null),
       update: jest.fn(async () => ({})),
     },
+    checkInToken: {
+      updateMany: jest.fn(async () => ({ count: 1 })),
+    },
   };
   const idempotency = {
     execute: jest.fn(async (_c: unknown, action: (t: typeof tx) => Promise<unknown>) => action(tx)),
@@ -99,6 +102,26 @@ describe('persetujuan ubah jadwal menjaga kuota slot tujuan', () => {
     await service.decide(admin, id(30), 'reject', { reasonCode: 'OUTSIDE_POLICY' }, 'key-2', 'corr-2');
     expect(calls.filter((c) => c.includes('FROM slot_kelas'))).toHaveLength(0);
     expect(calls[0]).toContain('FROM ubah_jadwal');
+  });
+
+  it('menonaktifkan token QR lama saat reschedule disetujui dan membiarkannya bila ditolak', async () => {
+    const approved = setup();
+    await approve(approved.service);
+    expect(approved.tx.checkInToken.updateMany).toHaveBeenCalledWith({
+      where: { bookingId: id(10), isUsed: false },
+      data: { isUsed: true },
+    });
+
+    const rejected = setup();
+    await rejected.service.decide(
+      admin,
+      id(30),
+      'reject',
+      { reasonCode: 'OUTSIDE_POLICY' },
+      'key-reject-qr',
+      'corr-reject-qr',
+    );
+    expect(rejected.tx.checkInToken.updateMany).not.toHaveBeenCalled();
   });
 
   it('menolak bila slot tujuan sudah penuh dan tidak memindahkan booking', async () => {

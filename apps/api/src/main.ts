@@ -30,6 +30,11 @@ async function bootstrap(): Promise<void> {
     bufferLogs: true,
     bodyParser: false,
   });
+  // Percayai 1 hop reverse proxy (Next.js rewrite / Nginx) agar request.ip untuk rate limit menggunakan IP klien.
+  const httpAdapter = app.getHttpAdapter().getInstance() as {
+    set?: (setting: string, value: unknown) => void;
+  };
+  httpAdapter?.set?.('trust proxy', 1);
   app.use(
     '/api/v1/uploads/payment-proofs/:id/content',
     raw({ type: 'application/octet-stream', limit: '12mb' }),

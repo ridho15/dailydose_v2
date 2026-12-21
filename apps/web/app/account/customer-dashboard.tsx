@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronRight, Flame, Repeat } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertBanner } from '../components/app-feedback';
 import { ButtonLink } from '../components/actions';
 import { orderStatusLabels } from '@/lib/order-presenters';
@@ -167,13 +167,57 @@ export function CustomerDashboard({
   }, [muat]);
 
   const activeBranchId = session?.preferredBranch?.id ?? session?.branches?.[0]?.id ?? '';
+  const nowRef = useRef(now);
+  nowRef.current = now;
 
   useEffect(() => {
-    if (!activeBranchId) return;
     let batal = false;
+    const gabung = (utama: PublicPackage[], tambahan: PublicPackage[][]) => {
+      const peta = new Map<string, PublicPackage>();
+      for (const item of utama) peta.set(item.id, item);
+      for (const daftar of tambahan) {
+        for (const item of daftar) if (!peta.has(item.id)) peta.set(item.id, item);
+      }
+      return Array.from(peta.values());
+    };
+    const muatSemuaCabang = async (
+      branches: readonly { id: string }[],
+      utama: PublicPackage[],
+      dilewatiId?: string,
+    ) => {
+      const lain = branches.filter((b) => b.id && b.id !== dilewatiId);
+      if (lain.length === 0) return utama;
+      const hasil = await Promise.all(
+        lain.map((b) =>
+          Promise.resolve()
+            .then(() => packageCatalogClient.list(b.id))
+            .then((r) => (Array.isArray(r?.items) ? r.items : []))
+            .catch(() => [] as PublicPackage[]),
+        ),
+      );
+      return gabung(utama, hasil);
+    };
+
     Promise.resolve()
-      .then(() => packageCatalogClient.list(activeBranchId))
-      .then((r) => !batal && setKatalog(Array.isArray(r?.items) ? r.items : []))
+      .then(async () => {
+        if (activeBranchId) {
+          const r = await packageCatalogClient.list(activeBranchId);
+          const utama = Array.isArray(r?.items) ? r.items : [];
+          if (
+            pilihPromoHot(utama, nowRef.current).length > 0 ||
+            !Array.isArray(r?.branches) ||
+            r.branches.length === 0
+          ) {
+            return utama;
+          }
+          return muatSemuaCabang(r.branches, utama, activeBranchId);
+        }
+        const meta = await packageCatalogClient.list();
+        const branches = Array.isArray(meta?.branches) ? meta.branches : [];
+        const itemsAwal = Array.isArray(meta?.items) ? meta.items : [];
+        return muatSemuaCabang(branches, itemsAwal);
+      })
+      .then((items) => !batal && setKatalog(items))
       .catch(() => !batal && setKatalog([]));
     return () => {
       batal = true;

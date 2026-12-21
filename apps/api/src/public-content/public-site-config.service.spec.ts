@@ -116,4 +116,46 @@ describe('PublicSiteConfigService', () => {
     delete byKey.HOME_HERO_CAROUSEL;
     await expect(service.get()).resolves.toMatchObject({ heroCarousel: null, faq: null });
   });
+
+  it('falls back to published id-ID hero carousel when en-US is not yet published', async () => {
+    const heroId = {
+      autoplay: true,
+      intervalMs: 6000,
+      slides: [{ id: 'promo-pik2', title: 'Promo PIK2 Spesial' }],
+    };
+    const heroEn = {
+      autoplay: true,
+      intervalMs: 6000,
+      slides: [{ id: 'promo-en', title: 'Special Promo' }],
+    };
+    let enPublished: unknown = null;
+    const db = {
+      cabang: { findMany: jest.fn().mockResolvedValue([]) },
+      jenisKelas: { findMany: jest.fn().mockResolvedValue([]) },
+      publicContent: {
+        findFirst: jest.fn(async ({ where }: { where: { contentKey: string; locale: string } }) => {
+          if (where.contentKey === 'HOME_HERO_CAROUSEL' && where.locale === 'en-US') {
+            return enPublished ? { payload: enPublished } : null;
+          }
+          if (where.contentKey === 'HOME_HERO_CAROUSEL' && where.locale === 'id-ID') {
+            return { payload: heroId };
+          }
+          return null;
+        }),
+      },
+    };
+    const config = {
+      value: {
+        publicSupportWhatsappE164: null,
+        bookingCancellation: { enabled: false },
+        reschedule: { enabled: false },
+        mobileFeatures: {},
+      },
+    };
+    const service = new PublicSiteConfigService(db as never, config as never);
+
+    await expect(service.get()).resolves.toMatchObject({ heroCarousel: heroId });
+    enPublished = heroEn;
+    await expect(service.get()).resolves.toMatchObject({ heroCarousel: heroEn });
+  });
 });

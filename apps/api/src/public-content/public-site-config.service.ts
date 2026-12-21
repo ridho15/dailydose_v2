@@ -114,11 +114,12 @@ export class PublicSiteConfigService {
         orderBy: { version: 'desc' },
         select: { payload: true },
       });
-    const [publishedHero, publishedFaq] = await Promise.all([
-      // Beranda berbahasa Inggris: slider hero id-ID lama tidak lagi ditampilkan.
+    const [publishedHeroEn, publishedHeroId, publishedFaq] = await Promise.all([
       published(HERO_CONTENT_KEY, HERO_LOCALE),
+      published(HERO_CONTENT_KEY, 'id-ID'),
       published(FAQ_CONTENT_KEY, FAQ_LOCALE),
     ]);
+    const publishedHero = publishedHeroEn ?? publishedHeroId;
 
     return {
       branches,

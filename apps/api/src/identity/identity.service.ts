@@ -3,7 +3,15 @@ import { TABEL_PREFERENSI_BAHASA, bahasaValid } from '../bahasa/bahasa';
 import { nomorWajib, perluLengkapiNomor } from './nomor-wajib';
 import { catatPersetujuan, sudahSetujuVersiIni, VERSI_SYARAT, wajibSetuju } from './persetujuan-syarat';
 import { HttpStatus, Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { phoneVariants } from './hr-group';
 import { KeycloakJitService } from './keycloak-jit.service';
+
+function normalizeIndonesianPhone(raw: string): string {
+  const compact = raw.replace(/[\s().-]/gu, '');
+  if (compact.startsWith('0')) return `+62${compact.slice(1)}`;
+  if (compact.startsWith('62')) return `+${compact}`;
+  return compact;
+}
 export type SessionChannel = 'WEB' | 'MOBILE' | string;
 import { PrismaService } from '../database/prisma.service';
 import { alasanPenolakanSelfie, statusSelfie } from './verifikasi-selfie';
@@ -304,11 +312,8 @@ export class IdentityService {
 
     if (isPhone) {
       const cleanPhone = rawIdentifier.replace(/[\s().-]/g, '');
-      const e164 = cleanPhone.startsWith('0')
-        ? `+62${cleanPhone.slice(1)}`
-        : cleanPhone.startsWith('62')
-          ? `+${cleanPhone}`
-          : cleanPhone;
+      const e164 = normalizeIndonesianPhone(cleanPhone);
+      const variants = [...new Set([...phoneVariants(e164), cleanPhone, rawIdentifier])];
       subjectHash = digest(e164);
       this.rateLimit.recordSubjectOrigin?.(subjectHash, originHash);
       await Promise.all([
@@ -318,11 +323,7 @@ export class IdentityService {
       user = this.db.user.findFirst
         ? await this.db.user.findFirst({
             where: {
-              OR: [
-                { phone: e164 },
-                { phone: cleanPhone },
-                { phone: rawIdentifier },
-              ],
+              phone: { in: variants },
             },
           })
         : await this.db.user.findUnique({ where: { email: rawIdentifier } });
@@ -886,7 +887,8 @@ export class IdentityService {
   ) {
     const displayName = input.displayName?.trim();
     const email = input.email ? normalizeEmail(input.email) : '';
-    const phone = input.phone ? input.phone.replace(/[\s().-]/gu, '') : '';
+    const cleanPhone = input.phone ? input.phone.replace(/[\s().-]/gu, '') : '';
+    const phone = cleanPhone ? normalizeIndonesianPhone(cleanPhone) : '';
     if (!displayName || !email || !input.password || !phone) {
       throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
     }
@@ -905,10 +907,11 @@ export class IdentityService {
       ]);
     }
 
-    // Pre-check for duplicate email or phone (Zero-crash defensive check)
+    // Pre-check for duplicate email or phone across Indonesian format variants (Zero-crash defensive check)
+    const duplicatePhones = [...new Set([...phoneVariants(phone), cleanPhone])];
     const existingUser = await this.db.user.findFirst({
       where: {
-        OR: [{ email }, { phone }],
+        OR: [{ email }, { phone: { in: duplicatePhones } }],
       },
     });
     if (existingUser) {

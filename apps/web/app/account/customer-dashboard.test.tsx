@@ -668,4 +668,72 @@ describe('Beranda: paket berakhir yang masih bersisa sesi', () => {
     expect(kartu).toHaveTextContent('Aktifkan lagi');
     expect(kartu).toHaveAttribute('href', '/checkout?package=ext&branch=branch-gg&target=cp-lama');
   });
+
+  it('memuat promo cabang aktif (termasuk PIK2) saat preferredBranch dan branches sesi member kosong', async () => {
+    session.identityVerificationStatus = 'APPROVED';
+    delete (session as Record<string, unknown>).preferredBranch;
+    delete (session as Record<string, unknown>).branches;
+    stubDashboard({
+      upcomingBookings: [],
+      packages: [],
+      actionableOrders: [],
+    });
+
+    const listMock = vi.fn(async (branchId?: string) => {
+      if (!branchId) {
+        return {
+          branches: [
+            { id: 'branch-gg', code: 'DD-GG', name: 'Daily Dose Green Garden', timezone: 'Asia/Jakarta' },
+            { id: 'branch-pik2', code: 'DD-PIK2', name: 'Daily Dose PIK2', timezone: 'Asia/Jakarta' },
+          ],
+          items: [],
+        };
+      }
+      if (branchId === 'branch-pik2') {
+        return {
+          branches: [],
+          items: [
+            {
+              id: 'pkg-pik2-promo',
+              name: 'Starter Pack PIK2',
+              branchId: 'branch-pik2',
+              classType: { id: 'c', name: 'Reformer' },
+              effectiveUntil: null,
+              promotion: {
+                id: 'pr-pik2',
+                name: 'Promo Pembukaan PIK2',
+                label: 'Diskon 30% PIK2',
+                discountType: 'PERCENTAGE',
+                discountValue: 30,
+                discountRp: 450_000,
+                promotionalPriceRp: 1_050_000,
+                activeFrom: '2026-10-01T00:00:00Z',
+                activeUntil: '2026-12-31T00:00:00Z',
+                version: 1,
+              },
+            },
+          ],
+        };
+      }
+      return { branches: [], items: [] };
+    });
+
+    render(
+      <AppFeedbackProvider>
+        <CustomerDashboard
+          now={new Date('2026-12-20T03:00:00Z').getTime()}
+          muatQr={() => Promise.resolve('dd-pass:v1:x')}
+          bookingClient={{ list: vi.fn().mockResolvedValue({ items: [] }) } as never}
+          packageCatalogClient={{ list: listMock } as never}
+          classCatalogClient={{ list: vi.fn().mockResolvedValue({ branches: [], items: [], range: { from: '', until: '' } }) }}
+        />
+      </AppFeedbackProvider>,
+    );
+
+    const promoBagian = await screen.findByRole('region', { name: 'Promo yang sedang berlaku' });
+    expect(within(promoBagian).getByText('Starter Pack PIK2')).toBeVisible();
+    expect(within(promoBagian).getByText('Diskon 30% PIK2')).toBeVisible();
+    expect(listMock).toHaveBeenCalledWith();
+    expect(listMock).toHaveBeenCalledWith('branch-pik2');
+  });
 });
