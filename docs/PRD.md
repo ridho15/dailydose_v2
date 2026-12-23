@@ -206,6 +206,15 @@ Aturan kerahasiaan per peran ada di [Rules.md](./Rules.md#2-kerahasiaan-data-keu
     kena batas 12 jam. Tidak dicentang: aturan di atas (member tetap selalu diingat). Penanda disimpan di
     server (awalan `i` pada `tokenFamilyHash`), tanpa kolom atau tabel baru. Login Google/HR Group tidak
     punya kotak ini. Di perangkat bersama, jangan centang "Ingat saya".
+36. Persetujuan pembatalan kelas (23 Desember 2026): staf yang tidak berwenang memutus (Admin) hanya bisa
+    langsung membatalkan kelas berpeserta 0 atau 1 (disetujui otomatis). Kelas dengan 2 peserta atau lebih,
+    penuh atau belum, menjadi pengajuan (HTTP 202, tabel lepas `pengajuan_batal_kelas`): kelas tetap berjalan,
+    peserta belum dikabari, dan Manager cabang, Owner pemilik cabang, serta Super Owner menerima notifikasi
+    "Pembatalan kelas menunggu persetujuan" di kotak "Perlu tindakan" (`?tindakan=batal-kelas`). Penyetuju
+    (kapabilitas `booking:late-cancel:decide`) membatalkan kelas berpeserta langsung dan memutus pengajuan:
+    Setujui menjalankan pembatalan yang sama (booking dilepas, WhatsApp ke peserta dan instruktur), Tolak
+    membiarkan kelas berjalan; pengaju dikabari. Satu pengajuan menunggu per kelas; keputusan diklaim atomik.
+    Tanpa tabel, aturan lama berlaku (semua staf `class-slot:manage` membatalkan langsung).
 35. Pembayaran DOKU per cabang (21 Desember 2026): tiap cabang (PT) memakai akun merchant DOKU sendiri
     untuk QRIS dan Virtual Account lewat DOKU Checkout, jadi uang langsung masuk ke rekening PT cabang itu.
     Hanya Super Owner yang mengisi Client ID dan Secret Key di halaman Cabang; Secret Key disimpan terenkripsi

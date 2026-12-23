@@ -874,6 +874,41 @@ Mengaktifkan satu cabang:
 Pembayaran yang masuk setelah pesanan kedaluwarsa tidak mengaktifkan paket otomatis. Kejadiannya tercatat di audit
 log ("DOKU lunas setelah batas waktu, perlu ditinjau") supaya Owner bisa mengaktifkan manual atau mengembalikan dana.
 
+## Persetujuan pembatalan kelas (23 Desember 2026)
+
+Admin yang membatalkan kelas dengan 2 peserta atau lebih tidak lagi langsung membatalkan: pembatalannya menjadi
+pengajuan yang disetujui atau ditolak Manager cabang, Owner pemilik cabang, atau Super Owner dari kotak "Perlu
+tindakan" di Beranda. Kelas dengan 0 atau 1 peserta tetap langsung batal. Manager, Owner, dan Super Owner sendiri
+tetap membatalkan langsung.
+
+Satu tabel baru tanpa relasi; tabel lama tidak disentuh. Selama tabel belum dibuat, aturan lama berlaku (Admin
+membatalkan langsung) dan tidak ada yang rusak.
+
+```sql
+CREATE TABLE `pengajuan_batal_kelas` (
+    `id` CHAR(36) NOT NULL,
+    `slotId` CHAR(36) NOT NULL,
+    `branchId` CHAR(36) NOT NULL,
+    `requestedById` CHAR(36) NOT NULL,
+    `reasonCode` VARCHAR(40) NOT NULL,
+    `note` TEXT NULL,
+    `bookedCount` INTEGER NOT NULL,
+    `capacity` INTEGER NOT NULL,
+    `status` VARCHAR(16) NOT NULL DEFAULT 'MENUNGGU',
+    `decidedById` CHAR(36) NULL,
+    `decidedAt` DATETIME(3) NULL,
+    `decisionNote` TEXT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    INDEX `pengajuan_batal_kelas_slotId_status_idx`(`slotId`, `status`),
+    INDEX `pengajuan_batal_kelas_branchId_status_idx`(`branchId`, `status`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+Cek setelah dibuat: `SHOW CREATE TABLE pengajuan_batal_kelas;` Tidak ada env baru.
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

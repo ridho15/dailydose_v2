@@ -76,6 +76,7 @@ function setup(items: ItemTindakan[], tampilan: 'daftar' | 'ringkas' = 'daftar')
     decideReschedule: vi.fn().mockResolvedValue({}),
   };
   const ledgerClient = { decideAdjustment: vi.fn().mockResolvedValue({}) };
+  const classClient = { putuskanPengajuanBatal: vi.fn().mockResolvedValue({ id: 'k-1', status: 'DISETUJUI' }) };
   render(
     <AppFeedbackProvider>
       <ActionInbox
@@ -85,11 +86,12 @@ function setup(items: ItemTindakan[], tampilan: 'daftar' | 'ringkas' = 'daftar')
         purchaseClient={purchaseClient as never}
         bookingClient={bookingClient as never}
         ledgerClient={ledgerClient as never}
+        classClient={classClient as never}
         tampilan={tampilan}
       />
     </AppFeedbackProvider>,
   );
-  return { queueClient, purchaseClient, bookingClient, ledgerClient };
+  return { queueClient, purchaseClient, bookingClient, ledgerClient, classClient };
 }
 
 describe('ActionInbox', () => {
@@ -264,6 +266,53 @@ describe('ActionInbox', () => {
     );
     expect(await screen.findByText(/Sebagian daftar belum dapat dimuat/)).toBeVisible();
     expect(screen.queryByText('Tidak ada yang perlu Anda putuskan saat ini.')).toBeNull();
+  });
+});
+
+describe('ActionInbox: pengajuan pembatalan kelas', () => {
+  const batal = item({
+    id: 'k-1',
+    jenis: 'BATAL_KELAS',
+    nama: 'Reformer',
+    rincian: 'Reformer',
+    kelas: { nama: 'Reformer', mulai: '2026-11-23T02:00:00.000Z' },
+    peserta: 4,
+    kapasitas: 6,
+    pencatat: 'Admin Untar',
+    alasan: 'INSTRUCTOR_UNAVAILABLE',
+  });
+
+  it('menampilkan peserta dan pengaju, Setujui mengirim keputusan ke endpoint kelas', async () => {
+    const user = userEvent.setup();
+    const c = setup([batal]);
+    expect(await screen.findByText('Pembatalan kelas menunggu persetujuan (1)')).toBeVisible();
+    expect(screen.getByText(/4 dari 6 peserta/)).toBeVisible();
+    expect(screen.getByText(/diajukan Admin Untar/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Setujui' }));
+    expect(screen.getByText('Alasan: Instruktur tidak tersedia')).toBeVisible();
+    const dialog = await screen.findByRole('dialog', { name: 'Setujui pembatalan Reformer?' });
+    expect(within(dialog).getByText(/booking semua peserta dilepas/)).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Setujui' }));
+    await waitFor(() => expect(c.classClient.putuskanPengajuanBatal).toHaveBeenCalledWith('k-1', 'approve'));
+    expect(c.bookingClient.putuskanPembatalan).not.toHaveBeenCalled();
+  });
+
+  it('Tolak: kelas tetap berjalan', async () => {
+    const user = userEvent.setup();
+    const c = setup([batal]);
+    await user.click(await screen.findByRole('button', { name: 'Tolak' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tolak pembatalan Reformer?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Tolak' }));
+    await waitFor(() => expect(c.classClient.putuskanPengajuanBatal).toHaveBeenCalledWith('k-1', 'reject'));
+  });
+
+  it('sudah diputus penyetuju lain: pesan jelas, bukan galat umum', async () => {
+    const user = userEvent.setup();
+    const c = setup([batal]);
+    c.classClient.putuskanPengajuanBatal.mockRejectedValueOnce({ status: 409, data: { error: { code: 'REQUEST_ALREADY_DECIDED' } } });
+    await user.click(await screen.findByRole('button', { name: 'Setujui' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Setujui' }));
+    expect(await screen.findByText('Pengajuan ini sudah diputus oleh penyetuju lain. Muat ulang daftar.')).toBeVisible();
   });
 });
 

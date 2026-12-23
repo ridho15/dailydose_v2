@@ -1714,4 +1714,57 @@ export const KAMUS_STAF_UMUM: Record<string, EntriKamus> = {
   'DOKU lunas setelah batas waktu, perlu ditinjau': { en: 'DOKU paid after the deadline, needs review', zh: 'DOKU 在截止后付款，需要审核' },
   'Nominal DOKU tidak cocok': { en: 'DOKU amount mismatch', zh: 'DOKU 金额不符' },
   'Batas percobaan login HR Group direset': { en: 'HR Group login attempt limit reset', zh: 'HR Group 登录尝试次数限制已重置' },
+  'Pembatalan kelas diajukan': { en: 'Class cancellation requested', zh: '已申请取消课程' },
+  'Pengajuan pembatalan kelas ditolak': { en: 'Class cancellation request rejected', zh: '课程取消申请被拒绝' },
+  'Pembatalan kelas menunggu persetujuan': { en: 'Class cancellations awaiting approval', zh: '待审批的课程取消' },
+  'Batal kelas': { en: 'Class cancel', zh: '取消课程' },
+  '{n} dari {kapasitas} peserta': { en: '{n} of {kapasitas} participants', zh: '{kapasitas} 人中 {n} 人' },
+  '{rincian}. Kelas dibatalkan, booking semua peserta dilepas, dan peserta serta instruktur dikabari lewat WhatsApp.': {
+    en: '{rincian}. The class is cancelled, all bookings are released, and participants and the instructor are notified via WhatsApp.',
+    zh: '{rincian}。课程将取消，所有预约释放，并通过 WhatsApp 通知学员和教练。',
+  },
+  'Kelas dibatalkan, peserta dikabari': { en: 'Class cancelled, participants notified', zh: '课程已取消，已通知学员' },
+  'Tolak pembatalan {kelas}?': { en: 'Reject cancelling {kelas}?', zh: '拒绝取消 {kelas}？' },
+  'Kelas tetap berjalan dan booking peserta tidak berubah. Pengaju diberi tahu.': {
+    en: 'The class goes ahead and bookings stay as they are. The requester is notified.',
+    zh: '课程照常进行，学员预约不变。将通知申请人。',
+  },
+  'Pembatalan kelas ditolak, kelas tetap berjalan': { en: 'Class cancellation rejected, the class goes ahead', zh: '课程取消被拒绝，课程照常进行' },
+  'Ajukan pembatalan kelas?': { en: 'Request class cancellation?', zh: '申请取消课程？' },
+  'Ajukan pembatalan': { en: 'Request cancellation', zh: '申请取消' },
+  'Kelas ini punya {n} peserta, jadi pembatalannya perlu persetujuan Manager, Owner, atau Super Owner. Sampai disetujui, kelas tetap berjalan dan peserta belum dikabari.': {
+    en: 'This class has {n} participants, so cancelling it needs approval from a Manager, Owner, or Super Owner. Until approved, the class goes ahead and participants are not notified.',
+    zh: '本课程有 {n} 名学员，取消需经经理、业主或超级业主批准。批准前课程照常进行，暂不通知学员。',
+  },
+  'Pembatalan diajukan. Kelas tetap berjalan sampai disetujui Manager, Owner, atau Super Owner.': {
+    en: 'Cancellation requested. The class goes ahead until a Manager, Owner, or Super Owner approves.',
+    zh: '已申请取消。经理、业主或超级业主批准前课程照常进行。',
+  },
+  'Pembatalan {kelas} {jam} diajukan. Kelas tetap berjalan sampai disetujui Manager, Owner, atau Super Owner.': {
+    en: 'Cancellation of {kelas} {jam} requested. The class goes ahead until a Manager, Owner, or Super Owner approves.',
+    zh: '已申请取消 {kelas} {jam}。经理、业主或超级业主批准前课程照常进行。',
+  },
+  'Kelas ini punya {n} peserta, jadi pembatalannya diajukan dulu ke Manager, Owner, atau Super Owner. Sampai disetujui, kelas tetap berjalan.': {
+    en: 'This class has {n} participants, so the cancellation is first sent to a Manager, Owner, or Super Owner. Until approved, the class goes ahead.',
+    zh: '本课程有 {n} 名学员，取消申请将先提交给经理、业主或超级业主。批准前课程照常进行。',
+  },
+  'Pembatalan kelas ini sudah diajukan dan masih menunggu persetujuan Manager, Owner, atau Super Owner.': {
+    en: 'Cancellation of this class has already been requested and is awaiting approval from a Manager, Owner, or Super Owner.',
+    zh: '本课程已申请取消，正在等待经理、业主或超级业主批准。',
+  },
+  'Pengajuan ini sudah diputus oleh penyetuju lain. Muat ulang daftar.': {
+    en: 'Another approver has already decided this request. Reload the list.',
+    zh: '其他审批人已处理此申请。请重新加载列表。',
+  },
+  'Kelas sudah selesai atau sudah dibatalkan sejak diajukan, jadi pengajuan tidak bisa disetujui. Tolak pengajuannya.': {
+    en: 'The class has finished or was already cancelled since the request, so it cannot be approved. Reject the request.',
+    zh: '自申请以来课程已结束或已取消，无法批准。请拒绝该申请。',
+  },
+  'Persetujuan pembatalan kelas belum aktif di server. Minta admin teknis menjalankan SQL pengajuan_batal_kelas di DEPLOY.md.': {
+    en: 'Class cancellation approval is not active on the server yet. Ask technical admin to run the pengajuan_batal_kelas SQL in DEPLOY.md.',
+    zh: '服务器尚未启用课程取消审批。请技术管理员运行 DEPLOY.md 中的 pengajuan_batal_kelas SQL。',
+  },
+  'Menyetujui pembatalan kelas…': { en: 'Approving class cancellation…', zh: '正在批准取消课程…' },
+  'Menolak pembatalan kelas…': { en: 'Rejecting class cancellation…', zh: '正在拒绝取消课程…' },
+  'Setujui pembatalan {kelas}?': { en: 'Approve cancelling {kelas}?', zh: '批准取消 {kelas}？' },
 };

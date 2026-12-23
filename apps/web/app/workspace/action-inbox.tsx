@@ -25,6 +25,11 @@ import {
   ledgerFailure,
   type LedgerClient,
 } from '@/api-clients/ledger-client';
+import {
+  browserClassSlotClient,
+  classSlotFailure,
+  type ClassSlotClient,
+} from '@/api-clients/class-slot-client';
 import { Button } from '../components/actions';
 import { Modal, useOptionalAppFeedback } from '../components/app-feedback';
 import { Textarea } from '../components/forms';
@@ -32,6 +37,7 @@ import { useDelayedAction } from '../lib/use-delayed-action';
 import { Feedback, Skeleton } from '../ui';
 import { TransferProofViewer, type KeputusanTransfer } from './transfer-proof-viewer';
 import { bahasaAktif, localeIntl, tr, useBahasa } from '../lib/bahasa';
+import { cancellationLabels, type CancellationReason } from '../classes/class-slot-presenters';
 
 const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
 
@@ -41,6 +47,7 @@ export const JUDUL_JENIS: Record<JenisTindakan, string> = {
   PEMBATALAN: 'Pembatalan kurang dari 12 jam',
   RESCHEDULE: 'Permohonan ubah jadwal',
   PENYESUAIAN: 'Penyesuaian sesi',
+  BATAL_KELAS: 'Pembatalan kelas menunggu persetujuan',
 };
 
 /** Label pendek untuk ubin ringkas di beranda Owner. */
@@ -50,6 +57,7 @@ export const LABEL_UBIN: Record<JenisTindakan, string> = {
   PEMBATALAN: 'Batal < 12 jam',
   RESCHEDULE: 'Ganti jadwal',
   PENYESUAIAN: 'Penyesuaian sesi',
+  BATAL_KELAS: 'Batal kelas',
 };
 
 /** Nilai `?tindakan=` dari tautan notifikasi. */
@@ -59,6 +67,7 @@ const PARAM_JENIS: Record<string, JenisTindakan> = {
   pembatalan: 'PEMBATALAN',
   reschedule: 'RESCHEDULE',
   penyesuaian: 'PENYESUAIAN',
+  'batal-kelas': 'BATAL_KELAS',
 };
 
 type Alasan = { kode: string; label: string; perluCatatan?: boolean };
@@ -100,6 +109,15 @@ function waktuKelas(iso: string) {
   }).format(new Date(iso));
 }
 
+/** Alasan untuk dibaca orang: pengajuan batal kelas dikirim server sebagai kode (`KODE` atau `KODE: catatan`). */
+function alasanItem(item: ItemTindakan): string | null {
+  if (!item.alasan || item.jenis !== 'BATAL_KELAS') return item.alasan ?? null;
+  const [kode, ...sisa] = item.alasan.split(': ');
+  const label = cancellationLabels[kode as CancellationReason];
+  if (!label) return item.alasan;
+  return sisa.length ? `${tr(label)}: ${sisa.join(': ')}` : tr(label);
+}
+
 function rincianItem(item: ItemTindakan): string {
   const bagian: string[] = [];
   if (item.jenis === 'RESCHEDULE' && item.kelas && item.kelasTujuan)
@@ -110,12 +128,16 @@ function rincianItem(item: ItemTindakan): string {
         tujuan: waktuKelas(item.kelasTujuan.mulai),
       }),
     );
+  // Pengajuan batal kelas: nama kelas sudah jadi judul kartu, cukup waktunya.
+  else if (item.kelas && item.jenis === 'BATAL_KELAS') bagian.push(waktuKelas(item.kelas.mulai));
   else if (item.kelas) bagian.push(`${item.kelas.nama} ${waktuKelas(item.kelas.mulai)}`);
   else bagian.push(item.rincian);
   if (item.nilaiRp != null) bagian.push(rp(item.nilaiRp));
   if (item.jenis === 'PENYESUAIAN' && item.sesi != null)
     bagian.push(tr('{n} sesi', { n: `${item.sesi > 0 ? '+' : ''}${item.sesi}` }));
   if (item.jenis === 'PEMBATALAN' && item.sesi) bagian.push(tr('{n} sesi kembali bila disetujui', { n: item.sesi }));
+  if (item.jenis === 'BATAL_KELAS' && item.peserta != null)
+    bagian.push(tr('{n} dari {kapasitas} peserta', { n: item.peserta, kapasitas: item.kapasitas ?? '-' }));
   if (item.branchName) bagian.push(item.branchName);
   return bagian.join(' · ');
 }
@@ -135,6 +157,8 @@ function pesanSetujui(item: ItemTindakan): string {
       return `${tr('Booking {nama} dibatalkan dan kursinya terbuka.', { nama: item.nama })} ${
         item.sesi ? tr('{n} sesi kembali ke paket.', { n: item.sesi }) : tr('Sesi member tetap utuh.')
       } ${tr('Alasan: {alasan}', { alasan: item.alasan ?? '-' })}`;
+    case 'BATAL_KELAS':
+      return `${item.nama} · ${tr('{rincian}. Kelas dibatalkan, booking semua peserta dilepas, dan peserta serta instruktur dikabari lewat WhatsApp.', { rincian: rincianItem(item) })} ${tr('Alasan: {alasan}', { alasan: alasanItem(item) ?? '-' })}`;
     default:
       return `${item.nama} · ${rincianItem(item)}. ${tr('Alasan: {alasan}', { alasan: item.alasan ?? '-' })}`;
   }
@@ -151,6 +175,7 @@ export function ActionInbox({
   purchaseClient = browserPurchaseReviewClient,
   bookingClient = browserBookingClient,
   ledgerClient = browserLedgerClient,
+  classClient = browserClassSlotClient,
   now = Date.now(),
   emptyMessage,
   tampilan = 'daftar',
@@ -160,6 +185,7 @@ export function ActionInbox({
   purchaseClient?: PurchaseReviewClient;
   bookingClient?: BookingClient;
   ledgerClient?: LedgerClient;
+  classClient?: ClassSlotClient;
   now?: number;
   emptyMessage?: string;
   /**
@@ -251,7 +277,9 @@ export function ActionInbox({
           ? purchaseFailure(cause)
           : item.jenis === 'PENYESUAIAN'
             ? await ledgerFailure(cause)
-            : await bookingFailure(cause),
+            : item.jenis === 'BATAL_KELAS'
+              ? classSlotFailure(cause)
+              : await bookingFailure(cause),
       );
       void muat();
     } finally {
@@ -271,8 +299,11 @@ export function ActionInbox({
     const yakin =
       langsung ||
       (await feedback.confirm({
-        tone: item.jenis === 'PEMBATALAN' ? 'danger' : 'warning',
-        title: t('Setujui {jenis}?', { jenis: t(JUDUL_JENIS[item.jenis]).toLowerCase() }),
+        tone: item.jenis === 'PEMBATALAN' || item.jenis === 'BATAL_KELAS' ? 'danger' : 'warning',
+        title:
+          item.jenis === 'BATAL_KELAS'
+            ? t('Setujui pembatalan {kelas}?', { kelas: item.nama })
+            : t('Setujui {jenis}?', { jenis: t(JUDUL_JENIS[item.jenis]).toLowerCase() }),
         message: pesan[item.jenis],
         confirmLabel: t('Setujui'),
       }));
@@ -301,6 +332,12 @@ export function ActionInbox({
         item,
         () => bookingClient.putuskanPembatalan!(item.id, 'approve', item.version),
         t('Pembatalan disetujui'),
+      );
+    else if (item.jenis === 'BATAL_KELAS')
+      await jalankan(
+        item,
+        () => classClient.putuskanPengajuanBatal!(item.id, 'approve'),
+        t('Kelas dibatalkan, peserta dikabari'),
       );
     else
       await jalankan(
@@ -333,6 +370,21 @@ export function ActionInbox({
           item,
           () => bookingClient.putuskanPembatalan!(item.id, 'reject', item.version),
           t('Pembatalan ditolak, booking tetap terjadwal'),
+        );
+      return;
+    }
+    if (item.jenis === 'BATAL_KELAS') {
+      const yakin = langsung || await feedback.confirm({
+        tone: 'warning',
+        title: t('Tolak pembatalan {kelas}?', { kelas: item.nama }),
+        message: t('Kelas tetap berjalan dan booking peserta tidak berubah. Pengaju diberi tahu.'),
+        confirmLabel: t('Tolak'),
+      });
+      if (yakin)
+        await jalankan(
+          item,
+          () => classClient.putuskanPengajuanBatal!(item.id, 'reject'),
+          t('Pembatalan kelas ditolak, kelas tetap berjalan'),
         );
       return;
     }
@@ -587,7 +639,7 @@ export function ActionInbox({
                     <p className="m-0 text-[17px] font-semibold text-dd-ink">{item.nama}</p>
                     <p className="m-0 mt-0.5 text-[15px] text-dd-muted">{rincianItem(item)}</p>
                     {item.alasan && item.jenis !== 'RESCHEDULE' && (
-                      <p className="m-0 mt-0.5 text-[15px] text-dd-ink">{t('Alasan: {alasan}', { alasan: item.alasan })}</p>
+                      <p className="m-0 mt-0.5 text-[15px] text-dd-ink">{t('Alasan: {alasan}', { alasan: alasanItem(item) ?? '-' })}</p>
                     )}
                     {item.jenis === 'PEMBATALAN' && item.alasan?.startsWith('[IZIN MEDIS]') && !item.buktiUrl && (
                       <p className="m-0 text-[15px] font-semibold text-dd-danger">
@@ -704,7 +756,7 @@ export function ActionInbox({
             <p className="m-0 text-[19px] font-semibold text-dd-ink">{itemPeriksa.nama}</p>
             <p className="m-0 text-[15px] text-dd-muted">{rincianItem(itemPeriksa)}</p>
             {itemPeriksa.alasan && itemPeriksa.jenis !== 'RESCHEDULE' && (
-              <p className="m-0 text-[15px] text-dd-ink">{t('Alasan: {alasan}', { alasan: itemPeriksa.alasan })}</p>
+              <p className="m-0 text-[15px] text-dd-ink">{t('Alasan: {alasan}', { alasan: alasanItem(itemPeriksa) ?? '-' })}</p>
             )}
             {itemPeriksa.jenis === 'PEMBATALAN' && itemPeriksa.alasan?.startsWith('[IZIN MEDIS]') && !itemPeriksa.buktiUrl && (
               <p className="m-0 text-[15px] font-semibold text-dd-danger">

@@ -1296,6 +1296,29 @@ model BuktiSidik {
 /// kelas tetap berjalan, dan sesi member yang tidak datang terpotong. Tabel lepas tanpa relasi (Desember 2026).
 /// Akun merchant DOKU per cabang (tiap cabang bisa PT berbeda). Secret Key disimpan terenkripsi
 /// (AES-256-GCM, kunci dari env DOKU_KEY); tanpa relasi agar tabel lama tidak tersentuh.
+/// Pengajuan pembatalan kelas oleh staf tanpa wewenang memutus (Admin) saat peserta 2 orang atau lebih.
+/// Diputus Manager/Owner cabang atau Super Owner. Tabel lepas tanpa relasi (dibuat lewat SQL di docs/DEPLOY.md).
+model PengajuanBatalKelas {
+  id            String    @id @db.Char(36)
+  slotId        String    @db.Char(36)
+  branchId      String    @db.Char(36)
+  requestedById String    @db.Char(36)
+  reasonCode    String    @db.VarChar(40)
+  note          String?   @db.Text
+  bookedCount   Int
+  capacity      Int
+  status        String    @default("MENUNGGU") @db.VarChar(16)
+  decidedById   String?   @db.Char(36)
+  decidedAt     DateTime?
+  decisionNote  String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([slotId, status])
+  @@index([branchId, status])
+  @@map("pengajuan_batal_kelas")
+}
+
 model DokuCabang {
   branchId    String   @id @db.Char(36)
   clientId    String   @db.VarChar(64)

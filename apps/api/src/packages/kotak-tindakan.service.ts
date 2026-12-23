@@ -11,6 +11,7 @@ import { tutupUbahJadwalUsang } from '../bookings/tutup-ubah-jadwal-usang';
 import { tutupPembatalanUsang } from '../bookings/tutup-pembatalan-usang';
 import { alamatBuktiPengajuan } from '../bookings/bukti-pengajuan';
 import { PRIVATE_FILE_STORAGE, type PrivateFileStorage } from '../identity/private-file-storage';
+import { bacaOpsional } from '../foundation/tabel-opsional';
 
 /**
  * Kotak masuk "Perlu tindakan": satu daftar keputusan yang menunggu, per peran.
@@ -26,7 +27,8 @@ export type JenisTindakan =
   | 'PENJUALAN_LANGSUNG'
   | 'RESCHEDULE'
   | 'PEMBATALAN'
-  | 'PENYESUAIAN';
+  | 'PENYESUAIAN'
+  | 'BATAL_KELAS';
 
 export const SEMUA_JENIS: readonly JenisTindakan[] = [
   'TRANSFER',
@@ -34,6 +36,7 @@ export const SEMUA_JENIS: readonly JenisTindakan[] = [
   'PEMBATALAN',
   'RESCHEDULE',
   'PENYESUAIAN',
+  'BATAL_KELAS',
 ];
 
 /** Kapabilitas yang boleh memutus tiap jenis (cukup salah satu). */
@@ -43,6 +46,8 @@ export const IZIN_PUTUS: Record<JenisTindakan, readonly string[]> = {
   RESCHEDULE: ['reschedule:decide'],
   PEMBATALAN: ['booking:late-cancel:decide', 'ledger:adjust:decide'],
   PENYESUAIAN: ['ledger:adjust:decide'],
+  // Manager cabang, Owner pemilik cabang, Super Owner (sama dengan penyetuju pembatalan < 12 jam).
+  BATAL_KELAS: ['booking:late-cancel:decide'],
 };
 
 /** Metode yang uangnya diterima langsung di meja; disetujui Manager/Super Owner (PRD 5.12). */
@@ -76,6 +81,9 @@ export interface ItemTindakan {
   buktiAda?: boolean;
   /** Pembatalan < 12 jam: alamat bukti pendukung bila dilampirkan. */
   buktiUrl?: string | null;
+  /** Pengajuan batal kelas: peserta terdaftar dan kapasitas saat diajukan. */
+  peserta?: number;
+  kapasitas?: number;
 }
 
 export interface KotakTindakan {
@@ -396,6 +404,8 @@ export class KotakTindakanService {
       };
     }
 
+    if (jenis === 'BATAL_KELAS') return this.muatBatalKelas(cabang, kursor, limit, halaman);
+
     // PEMBATALAN dan PENYESUAIAN memakai tabel session_adjust_request yang sama.
     const pembatalan = jenis === 'PEMBATALAN';
     if (pembatalan) await tutupPembatalanUsang(this.db);
@@ -475,6 +485,62 @@ export class KotakTindakanService {
           pencatat: r.requestedBy?.displayName ?? null,
           kelas: slot ? { nama: slot.classType?.name ?? 'Kelas', mulai: slot.startAt.toISOString() } : null,
           ...(pembatalan ? { buktiUrl: bukti[i] ?? null } : {}),
+        };
+      }),
+    };
+  }
+
+  /** Pengajuan pembatalan kelas oleh Admin (tabel lepas `pengajuan_batal_kelas`; tanpa tabel: kosong). */
+  private async muatBatalKelas(
+    cabang: { in: string[] } | { notIn: string[] } | undefined,
+    kursor: { masukPada: Date; id: string } | null,
+    limit: number,
+    halaman: <T extends { id: string }>(rows: T[], waktu: (r: T) => Date) => { dipakai: T[]; nextCursor: string | null },
+  ): Promise<{ jumlah: number; items: ItemTindakan[]; nextCursor: string | null }> {
+    const where = { status: 'MENUNGGU', ...(cabang ? { branchId: cabang } : {}) };
+    const [jumlah, rows] = await bacaOpsional(
+      'pengajuan_batal_kelas',
+      () =>
+        Promise.all([
+          this.db.pengajuanBatalKelas.count({ where }),
+          this.db.pengajuanBatalKelas.findMany({
+            where: { AND: [where, setelah('createdAt', kursor)] },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            take: limit + 1,
+          }),
+        ]),
+      [0, []] as [number, Awaited<ReturnType<PrismaService['pengajuanBatalKelas']['findMany']>>],
+    );
+    const { dipakai, nextCursor } = halaman(rows, (r) => r.createdAt);
+    if (!dipakai.length) return { jumlah, nextCursor, items: [] };
+    const [slot, pengaju] = await Promise.all([
+      this.db.slotKelas.findMany({
+        where: { id: { in: dipakai.map((r) => r.slotId) } },
+        select: { id: true, startAt: true, classType: { select: { name: true } }, branch: { select: { name: true } } },
+      }),
+      this.namaPengguna(dipakai.map((r) => r.requestedById)),
+    ]);
+    const slotDari = new Map(slot.map((s) => [s.id, s]));
+    return {
+      jumlah,
+      nextCursor,
+      items: dipakai.map((r) => {
+        const s = slotDari.get(r.slotId);
+        const kelas = s?.classType?.name ?? 'Kelas';
+        return {
+          id: r.id,
+          jenis: 'BATAL_KELAS' as const,
+          version: 0,
+          masukPada: r.createdAt.toISOString(),
+          branchId: r.branchId,
+          branchName: s?.branch?.name ?? null,
+          nama: kelas,
+          rincian: kelas,
+          alasan: r.note ? `${r.reasonCode}: ${r.note}` : r.reasonCode,
+          pencatat: pengaju.get(r.requestedById) ?? null,
+          kelas: s ? { nama: kelas, mulai: s.startAt.toISOString() } : null,
+          peserta: r.bookedCount,
+          kapasitas: r.capacity,
         };
       }),
     };

@@ -157,6 +157,18 @@ export class ClassSlotController {
     );
   }
 
+  /** Manager/Owner cabang atau Super Owner: setujui (`approve`) atau tolak (`reject`) pengajuan pembatalan kelas. */
+  @Post('cancellation-requests/:requestId/:decision')
+  @HttpCode(200)
+  putuskanPengajuanBatal(
+    @Req() req: AuthenticatedRequest,
+    @Param('requestId') requestId: string,
+    @Param('decision') decision: string,
+    @Body() body: { note?: string },
+  ) {
+    return this.slots.putuskanPengajuanBatal(req.principal, requestId, decision, body ?? {}, req.correlationId ?? 'unknown');
+  }
+
   /** Super Owner: selesaikan kelas yang sudah lewat sejak tanggal tertentu (penyelesaian mundur). */
   @Post('selesaikan-lampau')
   @HttpCode(200)

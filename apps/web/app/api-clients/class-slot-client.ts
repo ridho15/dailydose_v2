@@ -19,7 +19,17 @@ export type ClassSlotCancellationReason =
   | 'OTHER_REVIEW_REQUIRED'
   | string;
 
+/** Pembatalan oleh staf tanpa wewenang memutus saat peserta 2 orang atau lebih: menunggu Manager/Owner/Super Owner. */
+export interface PengajuanBatalKelas {
+  id: string;
+  status: 'MENUNGGU';
+  bookedCount: number;
+  capacity: number;
+}
+
 export interface ClassSlot {
+  /** Ada bila pembatalan belum berlaku dan menjadi pengajuan (respons 202). */
+  pengajuanBatal?: PengajuanBatalKelas;
   id: string;
   branchId: string;
   classTypeId: string;
@@ -149,6 +159,12 @@ export interface ClassSlotClient {
     /** Wajib bila alasannya "lainnya" (OTHER_REVIEW_REQUIRED). */
     note?: string,
   ): Promise<ClassSlot>;
+  /** Manager/Owner cabang atau Super Owner memutus pengajuan pembatalan kelas. */
+  putuskanPengajuanBatal?(
+    requestId: string,
+    keputusan: 'approve' | 'reject',
+    note?: string,
+  ): Promise<{ id: string; status: 'DISETUJUI' | 'DITOLAK' }>;
   completionControl(id: string): Promise<{
     classSlotId: string;
     expectedVersion: number;
@@ -522,6 +538,17 @@ export const browserClassSlotClient: ClassSlotClient = {
     }));
   },
 
+  putuskanPengajuanBatal(requestId, keputusan, note) {
+    return apiFetch<{ id: string; status: 'DISETUJUI' | 'DITOLAK' }>(
+      `/class-slots/cancellation-requests/${encodeURIComponent(requestId)}/${keputusan}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(note?.trim() ? { note: note.trim() } : {}),
+        label: keputusan === 'approve' ? 'Menyetujui pembatalan kelas…' : 'Menolak pembatalan kelas…',
+      },
+    );
+  },
+
   completionControl(id) {
     return apiFetch<{
       classSlotId: string;
@@ -616,6 +643,13 @@ export function classSlotFailure(error: unknown) {
     INSTRUCTOR_REQUIRED: 'Tetapkan instruktur terlebih dahulu sebelum mempublikasikan kelas.',
     VALIDATION_ERROR: 'Tanggal, waktu, atau pilihan kelas belum valid. Periksa kembali form isian.',
     CHECK_IN_TOO_EARLY: 'Presensi baru dapat dicatat mulai 30 menit sebelum kelas dimulai.',
+    CLASS_CANCEL_ALREADY_REQUESTED:
+      'Pembatalan kelas ini sudah diajukan dan masih menunggu persetujuan Manager, Owner, atau Super Owner.',
+    REQUEST_ALREADY_DECIDED: 'Pengajuan ini sudah diputus oleh penyetuju lain. Muat ulang daftar.',
+    CLASS_SLOT_NOT_CANCELLABLE:
+      'Kelas sudah selesai atau sudah dibatalkan sejak diajukan, jadi pengajuan tidak bisa disetujui. Tolak pengajuannya.',
+    FEATURE_UNAVAILABLE:
+      'Persetujuan pembatalan kelas belum aktif di server. Minta admin teknis menjalankan SQL pengajuan_batal_kelas di DEPLOY.md.',
   };
   // Bentrok jadwal: sebutkan kelas yang menghalangi (bisa di cabang lain) agar staf tahu harus mengubah apa.
   const bentrok =

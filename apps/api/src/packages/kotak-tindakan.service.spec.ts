@@ -36,6 +36,7 @@ function setup() {
   const db = {
     pembelian,
     ubahJadwal: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
+    pengajuanBatalKelas: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
     sessionAdjustRequest: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
     user: { findMany: jest.fn(async () => []) },
   };

@@ -195,21 +195,26 @@ export function CheckInDeskView({
     const setuju = await feedback.confirm({
       tone: 'danger',
       title: t('Batalkan {kelas} {jam}?', { kelas: kelas.namaKelas, jam: jam(kelas.startAt, tz) }),
-      message: t('{n} peserta mendapatkan sesinya kembali utuh. Kelas tidak bisa diaktifkan lagi dari layar ini.', { n: kelas.terdaftar }),
+      message:
+        kelas.terdaftar >= 2 && !session?.session?.capabilities?.includes('booking:late-cancel:decide')
+          ? t('Kelas ini punya {n} peserta, jadi pembatalannya diajukan dulu ke Manager, Owner, atau Super Owner. Sampai disetujui, kelas tetap berjalan.', { n: kelas.terdaftar })
+          : t('{n} peserta mendapatkan sesinya kembali utuh. Kelas tidak bisa diaktifkan lagi dari layar ini.', { n: kelas.terdaftar }),
       confirmLabel: t('Batalkan kelas'),
     });
     if (!setuju) return;
     setBusyId(kelas.id);
     setMessage('');
     try {
-      await classClient.cancel(
+      const hasil = await classClient.cancel(
         kelas.id,
         'OTHER_REVIEW_REQUIRED',
         kelas.version,
         `Di bawah kuota minimum saat check-in: ${kelas.hadir} hadir dari minimum ${kelas.kuota.minimum}.`,
       );
       setMessage(
-        t('{kelas} {jam} dibatalkan dan sesi peserta dikembalikan.', { kelas: kelas.namaKelas, jam: jam(kelas.startAt, tz) }),
+        hasil.pengajuanBatal
+          ? t('Pembatalan {kelas} {jam} diajukan. Kelas tetap berjalan sampai disetujui Manager, Owner, atau Super Owner.', { kelas: kelas.namaKelas, jam: jam(kelas.startAt, tz) })
+          : t('{kelas} {jam} dibatalkan dan sesi peserta dikembalikan.', { kelas: kelas.namaKelas, jam: jam(kelas.startAt, tz) }),
       );
       await muat();
     } catch (error) {

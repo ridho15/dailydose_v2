@@ -112,6 +112,8 @@ export function ClassSlotView({
   const createModeRef = useRef<'draf' | 'terbit'>('terbit');
   const canCreateSlot = Boolean((branch || (globalMode && branches.length > 0)) && canManage);
   const isSuperOwner = Boolean(sessionContext?.session?.roles?.includes('SUPER_OWNER'));
+  // Manager/Owner/Super Owner membatalkan kelas berpeserta langsung; staf lain mengajukan (server yang memutus).
+  const bolehBatalLangsung = capabilities.includes('booking:late-cancel:decide');
   const [reference, setReference] = useState(new Date());
   const [slots, setSlots] = useState<ClassSlot[]>([]);
   const [classTypes, setClassTypes] = useState<ClassTypeOption[]>([]);
@@ -221,7 +223,10 @@ export function ClassSlotView({
     };
   };
   /** Menjalankan aksi kelas; hasilnya `true` bila tersimpan, supaya panel hanya ditutup saat berhasil. */
-  const run = async (action: () => Promise<ClassSlot>, success: string): Promise<boolean> => {
+  const run = async (
+    action: () => Promise<ClassSlot>,
+    success: string | ((updated: ClassSlot) => string),
+  ): Promise<boolean> => {
     setBusy(true);
     setFailure(undefined);
     try {
@@ -233,7 +238,7 @@ export function ClassSlotView({
           : [updated, ...current];
       });
       if (panel?.kind === 'detail') setPanel({ kind: 'detail', slot: updated });
-      setMessage(success);
+      setMessage(typeof success === 'function' ? success(updated) : success);
       return true;
     } catch (error) {
       const msg = classSlotFailure(error);
@@ -1134,19 +1139,24 @@ export function ClassSlotView({
                 );
             }}
             onCancel={async (reason, note) => {
+              const perluPersetujuan = !bolehBatalLangsung && panel.slot.bookedCount >= 2;
               const accepted = await feedback.confirm({
-                tone: 'danger',
-                title: t('Batalkan kelas?'),
-                message:
-                  panel.slot.bookedCount > 0
+                tone: perluPersetujuan ? 'warning' : 'danger',
+                title: perluPersetujuan ? t('Ajukan pembatalan kelas?') : t('Batalkan kelas?'),
+                message: perluPersetujuan
+                  ? t('Kelas ini punya {n} peserta, jadi pembatalannya perlu persetujuan Manager, Owner, atau Super Owner. Sampai disetujui, kelas tetap berjalan dan peserta belum dikabari.', { n: panel.slot.bookedCount })
+                  : panel.slot.bookedCount > 0
                     ? t('Kelas memiliki {n} peserta aktif. Kuota sesi peserta akan dipulihkan dan notifikasi WhatsApp otomatis dikirim ke peserta & instruktur.', { n: panel.slot.bookedCount })
                     : t('Reservasi aktif akan dilepaskan dan tindakan dicatat dalam audit.'),
-                confirmLabel: t('Batalkan kelas'),
+                confirmLabel: perluPersetujuan ? t('Ajukan pembatalan') : t('Batalkan kelas'),
               });
               if (accepted)
                 await run(
                   () => client.cancel(panel.slot.id, reason, panel.slot.version, note || undefined),
-                  t('Kelas berhasil dibatalkan.'),
+                  (hasil) =>
+                    hasil.pengajuanBatal
+                      ? t('Pembatalan diajukan. Kelas tetap berjalan sampai disetujui Manager, Owner, atau Super Owner.')
+                      : t('Kelas berhasil dibatalkan.'),
                 );
             }}
             onComplete={async (reason, catatInstruktur) => {

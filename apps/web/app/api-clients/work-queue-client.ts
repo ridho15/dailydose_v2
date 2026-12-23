@@ -27,7 +27,8 @@ export type JenisTindakan =
   | 'PENJUALAN_LANGSUNG'
   | 'RESCHEDULE'
   | 'PEMBATALAN'
-  | 'PENYESUAIAN';
+  | 'PENYESUAIAN'
+  | 'BATAL_KELAS';
 
 export interface ItemTindakan {
   id: string;
@@ -48,6 +49,9 @@ export interface ItemTindakan {
   buktiAda?: boolean;
   /** Pembatalan < 12 jam: bukti pendukung bila dilampirkan. */
   buktiUrl?: string | null;
+  /** Pengajuan batal kelas: peserta terdaftar dan kapasitas saat diajukan. */
+  peserta?: number;
+  kapasitas?: number;
 }
 
 export interface KotakTindakan {

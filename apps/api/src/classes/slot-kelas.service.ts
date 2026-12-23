@@ -1,5 +1,6 @@
 import { HITUNG_TERISI, terisi } from './terisi';
-import { bacaOpsional } from '../foundation/tabel-opsional';
+import { bacaOpsional, tabelOpsionalAda } from '../foundation/tabel-opsional';
+import { CAP_PUTUS_PEMBATALAN } from '../bookings/pembatalan-terlambat';
 import { requireReason } from '../foundation/reason';
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { WhatsAppGatewayService } from '../notifications/whatsapp-gateway.service';
@@ -28,6 +29,25 @@ export const CANCELLATION_REASONS = [
 ] as const;
 export type ClassSlotCancellationReason = (typeof CANCELLATION_REASONS)[number];
 type Tx = Prisma.TransactionClient;
+
+/** Peserta minimal yang membuat pembatalan kelas oleh Admin perlu persetujuan Manager/Owner/Super Owner. */
+export const MIN_PESERTA_PERLU_PERSETUJUAN = 2;
+/** Notifikasi pengajuan membuka kotak masuk "Perlu tindakan" di beranda staf. */
+export const HREF_KOTAK_BATAL_KELAS = '/workspace?tindakan=batal-kelas';
+
+type PayloadPembatalan = {
+  slotId: string;
+  branchId: string;
+  className: string;
+  branchName: string;
+  timezone: string;
+  startAt?: Date;
+  instructorPhone?: string | null;
+  instructorName?: string | null;
+  instructorUserId?: string | null;
+  note?: string;
+  attendees: Array<{ phone?: string | null; name: string; bookingId: string; userId?: string | null }>;
+};
 
 /** Status yang masih boleh menjalani tiap tindakan staf; selalu dipasangkan dengan klaim versi. */
 const STATUS_ALLOWED: Record<
@@ -1002,6 +1022,11 @@ export class ClassSlotService {
     );
   }
 
+  /** Manager/Owner cabang atau Super Owner: boleh membatalkan kelas berpeserta langsung dan memutus pengajuan. */
+  private penyetujuBatal(principal: SessionPrincipal, branchId: string) {
+    return this.policy.hasCapability(principal, CAP_PUTUS_PEMBATALAN, branchId);
+  }
+
   async cancel(
     principal: SessionPrincipal,
     id: string,
@@ -1020,105 +1045,70 @@ export class ClassSlotService {
     const note =
       input.reasonCode === 'OTHER_REVIEW_REQUIRED' ? requireReason(input.note, 'note') : input.note?.trim() || undefined;
 
-    let notificationPayload: {
-      slotId: string;
-      branchId: string;
-      className: string;
-      branchName: string;
-      timezone: string;
-      startAt?: Date;
-      instructorPhone?: string | null;
-      instructorName?: string | null;
-      instructorUserId?: string | null;
-      attendees: Array<{ phone?: string | null; name: string; bookingId: string; userId?: string | null }>;
-    } | null = null;
+    let notificationPayload: PayloadPembatalan | null = null;
+    let pengajuanBaru: string | null = null;
+    let status: number = HttpStatus.OK;
 
     const result = await this.execute(
       principal,
       `class-slot:cancel:${id}`,
       key,
       input,
-      HttpStatus.OK,
+      () => status,
       async (tx) => {
-        const slot = await tx.slotKelas.findUnique({
-          where: { id },
-          include: {
-            bookings: {
-              where: { status: 'BOOKED' },
-              include: { user: true },
-            },
-            classType: true,
-            branch: true,
-            instructor: true,
-          },
-        });
-        if (!slot) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+        const slot = await this.muatSlotUntukBatal(tx, id);
         this.scope(principal, slot.branchId, 'class-slot:manage');
         // Kelas selesai/batal tidak boleh "dibatalkan" lagi: riwayat kehadiran dan ledger harus utuh.
         this.assertClaimable(slot, expectedVersion, STATUS_ALLOWED.cancel);
 
-        notificationPayload = {
-          slotId: slot.id,
-          branchId: slot.branchId,
-          className: (slot as any).classType?.name || 'Pilates',
-          branchName: (slot as any).branch?.name || 'Daily Dose',
-          timezone: (slot as any).branch?.timezone || 'Asia/Jakarta',
-          startAt: slot.startAt,
-          instructorPhone: (slot as any).instructor?.phone,
-          instructorName: (slot as any).instructor?.displayName,
-          instructorUserId: slot.instructorId,
-          attendees: ((slot as any).bookings || []).map((b: any) => ({
-            bookingId: b.id,
-            userId: b.userId ?? b.user?.id ?? null,
-            phone: b.user?.phone,
-            name: b.user?.displayName || 'Member',
-          })),
-        };
-
-        await this.claim(tx, id, expectedVersion, STATUS_ALLOWED.cancel, {
-          status: ClassSlotStatus.CANCELLED,
-          cancellationReason: input.reasonCode,
-          bookedCount: 0,
-        });
-        await this.auditSlot(
-          tx, principal, _correlationId, 'class_slot.cancelled', slot,
-          { status: slot.status, bookedCount: slot.bookings.length },
-          { status: ClassSlotStatus.CANCELLED, releasedBookings: slot.bookings.length },
-          note ? `${input.reasonCode}: ${note}` : input.reasonCode,
-        );
-
-        // Refund all booked members
-        for (const booking of slot.bookings) {
-          await tx.pemesananKelas.update({
-            where: { id: booking.id },
-            data: { status: 'CANCELLED', cancellationReason: input.reasonCode, cancelledAt: new Date() },
+        // Kelas dengan 2 peserta atau lebih hanya dibatalkan Manager/Owner/Super Owner. Admin mengajukan;
+        // kelas berpeserta 0 atau 1 tetap langsung batal (disetujui otomatis).
+        const peserta = slot.bookings.length;
+        if (
+          peserta >= MIN_PESERTA_PERLU_PERSETUJUAN &&
+          !this.penyetujuBatal(principal, slot.branchId) &&
+          (await tabelOpsionalAda(tx, 'pengajuan_batal_kelas'))
+        ) {
+          const menunggu = await tx.pengajuanBatalKelas.findFirst({
+            where: { slotId: slot.id, status: 'MENUNGGU' },
+            select: { id: true },
           });
-
-          // Rule #1: Sesi tidak dipotong saat booking, kuota virtual dipulihkan otomatis saat booking CANCELLED.
-          // Audit integritas saldo paket:
-          if (booking.customerPackageId) {
-            const customerPkg = await tx.paketPelanggan.findUnique({
-              where: { id: booking.customerPackageId },
-            });
-            if (customerPkg) {
-              await tx.sessionLedger.create({
-                data: {
-                  customerPackageId: booking.customerPackageId,
-                  type: SessionMutationType.REFUND_AUTOCANCEL,
-                  amount: 0, // Saldo tidak terpotong di muka pada Rule #1, dicatat untuk audit trail
-                  balanceAfter: customerPkg.remainingSessions,
-                  referenceId: booking.id,
-                  notes: `Manual cancel kelas slot: ${input.reasonCode}`,
-                },
-              });
-            }
-          }
+          if (menunggu) throw new ApiProblem('CLASS_CANCEL_ALREADY_REQUESTED', HttpStatus.CONFLICT);
+          const pengajuan = await tx.pengajuanBatalKelas.create({
+            data: {
+              id: newId(),
+              slotId: slot.id,
+              branchId: slot.branchId,
+              requestedById: principal.userId,
+              reasonCode: input.reasonCode,
+              note: note ?? null,
+              bookedCount: peserta,
+              capacity: slot.capacity,
+            },
+          });
+          await this.auditSlot(
+            tx, principal, _correlationId, 'class_slot.cancel_requested', slot,
+            { status: slot.status, bookedCount: peserta },
+            { pengajuanId: pengajuan.id, bookedCount: peserta, capacity: slot.capacity },
+            note ? `${input.reasonCode}: ${note}` : input.reasonCode,
+          );
+          pengajuanBaru = pengajuan.id;
+          status = HttpStatus.ACCEPTED;
+          return {
+            ...(await this.viewOf(tx, id)),
+            pengajuanBatal: { id: pengajuan.id, status: 'MENUNGGU', bookedCount: peserta, capacity: slot.capacity },
+          };
         }
 
+        notificationPayload = await this.jalankanPembatalan(
+          tx, principal, _correlationId, slot, expectedVersion, input.reasonCode, note,
+          peserta <= 1 && !this.penyetujuBatal(principal, slot.branchId) ? 'OTOMATIS' : 'LANGSUNG',
+        );
         return this.viewOf(tx, id);
       },
     );
 
+    if (pengajuanBaru && !result.replay) await this.kabariPenyetujuBatal(pengajuanBaru);
     if (this.whatsapp && notificationPayload) {
       await this.dispatchCancellationBroadcast(notificationPayload, input.reasonCode, note).catch((err) => {
         this.logger.warn(`Gagal kirim notifikasi pembatalan manual WA: ${err?.message || err}`);
@@ -1126,6 +1116,246 @@ export class ClassSlotService {
     }
 
     return result;
+  }
+
+  /**
+   * Putuskan pengajuan pembatalan kelas. Disetujui: kelas dibatalkan dengan alasan dari pengajuan, peserta
+   * dikabari seperti pembatalan biasa. Ditolak: kelas tetap berjalan. Pengaju dikabari keputusannya.
+   */
+  async putuskanPengajuanBatal(
+    principal: SessionPrincipal,
+    pengajuanId: string,
+    keputusan: string,
+    input: { note?: string },
+    correlationId: string,
+  ) {
+    if (!UUID.test(pengajuanId)) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+    if (keputusan !== 'approve' && keputusan !== 'reject')
+      throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'decision', issue: 'INVALID' },
+      ]);
+    if (!(await tabelOpsionalAda(this.db, 'pengajuan_batal_kelas')))
+      throw new ApiProblem('FEATURE_UNAVAILABLE', HttpStatus.SERVICE_UNAVAILABLE);
+    const catatan = typeof input?.note === 'string' ? input.note.trim().slice(0, 500) || null : null;
+    const setuju = keputusan === 'approve';
+
+    let payload: PayloadPembatalan | null = null;
+    const hasil = await this.db.$transaction(async (tx) => {
+      const pengajuan = await tx.pengajuanBatalKelas.findUnique({ where: { id: pengajuanId } });
+      if (!pengajuan) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+      if (!this.penyetujuBatal(principal, pengajuan.branchId))
+        throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
+      // Klaim atomik: dua penyetuju yang menekan bersamaan tidak memproses dua kali.
+      const klaim = await tx.pengajuanBatalKelas.updateMany({
+        where: { id: pengajuanId, status: 'MENUNGGU' },
+        data: {
+          status: setuju ? 'DISETUJUI' : 'DITOLAK',
+          decidedById: principal.userId,
+          decidedAt: new Date(),
+          decisionNote: catatan,
+        },
+      });
+      if (klaim.count === 0) throw new ApiProblem('REQUEST_ALREADY_DECIDED', HttpStatus.CONFLICT);
+
+      const slot = await this.muatSlotUntukBatal(tx, pengajuan.slotId);
+      if (setuju) {
+        // Kelas sudah selesai atau batal sejak diajukan: pengajuan tidak bisa dijalankan lagi.
+        if (!STATUS_ALLOWED.cancel.includes(slot.status))
+          throw new ApiProblem('CLASS_SLOT_NOT_CANCELLABLE', HttpStatus.CONFLICT);
+        payload = await this.jalankanPembatalan(
+          tx, principal, correlationId, slot, slot.version,
+          pengajuan.reasonCode as ClassSlotCancellationReason, pengajuan.note ?? undefined, 'DISETUJUI',
+          pengajuan.id,
+        );
+      } else {
+        await this.auditSlot(
+          tx, principal, correlationId, 'class_slot.cancel_request_rejected', slot,
+          { pengajuanId: pengajuan.id, status: 'MENUNGGU' },
+          { pengajuanId: pengajuan.id, status: 'DITOLAK' },
+          catatan,
+        );
+      }
+      await this.kabariPengajuBatal(tx, pengajuan, slot, setuju, catatan);
+      return { id: pengajuan.id, status: setuju ? 'DISETUJUI' : 'DITOLAK', slot: await this.viewOf(tx, slot.id) };
+    });
+
+    if (this.whatsapp && payload) {
+      const p = payload as PayloadPembatalan;
+      const alasan = (hasil.slot.cancellationReasonCode ?? 'OTHER_REVIEW_REQUIRED') as ClassSlotCancellationReason;
+      await this.dispatchCancellationBroadcast(p, alasan, p.note).catch((err) => {
+        this.logger.warn(`Gagal kirim notifikasi pembatalan WA: ${err?.message || err}`);
+      });
+    }
+    return hasil;
+  }
+
+  private async muatSlotUntukBatal(tx: Tx, id: string) {
+    const slot = await tx.slotKelas.findUnique({
+      where: { id },
+      include: {
+        bookings: { where: { status: 'BOOKED' }, include: { user: true } },
+        classType: true,
+        branch: true,
+        instructor: true,
+      },
+    });
+    if (!slot) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+    return slot;
+  }
+
+  /** Inti pembatalan kelas: status batal, booking dilepas, jejak saldo, audit. Dipakai batal langsung dan persetujuan. */
+  private async jalankanPembatalan(
+    tx: Tx,
+    principal: SessionPrincipal,
+    correlationId: string,
+    slot: Awaited<ReturnType<ClassSlotService['muatSlotUntukBatal']>>,
+    expectedVersion: number,
+    reasonCode: ClassSlotCancellationReason,
+    note: string | undefined,
+    jalur: 'LANGSUNG' | 'OTOMATIS' | 'DISETUJUI',
+    pengajuanId?: string,
+  ): Promise<PayloadPembatalan> {
+    const payload: PayloadPembatalan = {
+      slotId: slot.id,
+      branchId: slot.branchId,
+      className: slot.classType?.name || 'Pilates',
+      branchName: slot.branch?.name || 'Daily Dose',
+      timezone: slot.branch?.timezone || 'Asia/Jakarta',
+      startAt: slot.startAt,
+      instructorPhone: slot.instructor?.phone,
+      instructorName: slot.instructor?.displayName,
+      instructorUserId: slot.instructorId,
+      note,
+      attendees: slot.bookings.map((b) => ({
+        bookingId: b.id,
+        userId: b.userId ?? b.user?.id ?? null,
+        phone: b.user?.phone,
+        name: b.user?.displayName || 'Member',
+      })),
+    };
+
+    await this.claim(tx, slot.id, expectedVersion, STATUS_ALLOWED.cancel, {
+      status: ClassSlotStatus.CANCELLED,
+      cancellationReason: reasonCode,
+      bookedCount: 0,
+    });
+    await this.auditSlot(
+      tx, principal, correlationId, 'class_slot.cancelled', slot,
+      { status: slot.status, bookedCount: slot.bookings.length },
+      {
+        status: ClassSlotStatus.CANCELLED,
+        releasedBookings: slot.bookings.length,
+        persetujuan: jalur,
+        ...(pengajuanId ? { pengajuanId } : {}),
+      },
+      note ? `${reasonCode}: ${note}` : reasonCode,
+    );
+
+    for (const booking of slot.bookings) {
+      await tx.pemesananKelas.update({
+        where: { id: booking.id },
+        data: { status: 'CANCELLED', cancellationReason: reasonCode, cancelledAt: new Date() },
+      });
+
+      // Rule #1: Sesi tidak dipotong saat booking, kuota virtual dipulihkan otomatis saat booking CANCELLED.
+      // Audit integritas saldo paket:
+      if (booking.customerPackageId) {
+        const customerPkg = await tx.paketPelanggan.findUnique({
+          where: { id: booking.customerPackageId },
+        });
+        if (customerPkg) {
+          await tx.sessionLedger.create({
+            data: {
+              customerPackageId: booking.customerPackageId,
+              type: SessionMutationType.REFUND_AUTOCANCEL,
+              amount: 0, // Saldo tidak terpotong di muka pada Rule #1, dicatat untuk audit trail
+              balanceAfter: customerPkg.remainingSessions,
+              referenceId: booking.id,
+              notes: `Manual cancel kelas slot: ${reasonCode}`,
+            },
+          });
+        }
+      }
+    }
+    return payload;
+  }
+
+  /** Notifikasi "Perlu keputusan" ke Manager cabang, Owner pemilik cabang, dan Super Owner. Pelengkap: gagal tidak membatalkan pengajuan. */
+  private async kabariPenyetujuBatal(pengajuanId: string) {
+    if (!this.notificationWriter) return;
+    try {
+      const pengajuan = await this.db.pengajuanBatalKelas.findUnique({ where: { id: pengajuanId } });
+      if (!pengajuan) return;
+      const slot = await this.db.slotKelas.findUnique({
+        where: { id: pengajuan.slotId },
+        select: { startAt: true, classType: { select: { name: true } }, branch: { select: { name: true, timezone: true } } },
+      });
+      const penerima = await this.db.user.findMany({
+        where: {
+          status: 'ACTIVE',
+          OR: [
+            { role: 'MANAGER', preferredBranchId: pengajuan.branchId },
+            { role: 'OWNER', ownedBranches: { some: { branchId: pengajuan.branchId } } },
+            { role: { in: ['SUPER_OWNER', 'SUPERADMIN'] } },
+          ],
+        },
+        select: { id: true },
+      });
+      const waktu = slot
+        ? tanggalServer(slot.startAt, { dateStyle: 'medium', timeStyle: 'short', timeZone: slot.branch?.timezone || 'Asia/Jakarta' })
+        : '';
+      for (const user of penerima) {
+        if (user.id === pengajuan.requestedById) continue;
+        await this.notificationWriter
+          .writeForUser(this.db as unknown as Tx, {
+            userId: user.id,
+            branchId: pengajuan.branchId,
+            eventKey: `class_cancel.requested:${pengajuan.id}`,
+            category: 'APPROVAL',
+            tone: 'WARNING',
+            title: teks('Pembatalan kelas menunggu persetujuan'),
+            message: teks('Kelas {kelas} di {cabang} pada {waktu} ({peserta} peserta) diajukan untuk dibatalkan.', {
+              kelas: slot?.classType?.name ?? 'Pilates',
+              cabang: slot?.branch?.name ?? 'Daily Dose',
+              waktu,
+              peserta: pengajuan.bookedCount,
+            }),
+            href: HREF_KOTAK_BATAL_KELAS,
+          })
+          .catch(() => {});
+      }
+    } catch (err) {
+      this.logger.warn(`Gagal mengirim notifikasi pengajuan batal kelas: ${(err as Error)?.message || err}`);
+    }
+  }
+
+  private async kabariPengajuBatal(
+    tx: Tx,
+    pengajuan: { id: string; requestedById: string; branchId: string },
+    slot: { startAt: Date; classType?: { name: string } | null; branch?: { timezone: string } | null },
+    setuju: boolean,
+    catatan: string | null,
+  ) {
+    if (!this.notificationWriter) return;
+    const waktu = tanggalServer(slot.startAt, { dateStyle: 'medium', timeStyle: 'short', timeZone: slot.branch?.timezone || 'Asia/Jakarta' });
+    await this.notificationWriter
+      .writeForUser(tx, {
+        userId: pengajuan.requestedById,
+        branchId: pengajuan.branchId,
+        eventKey: `class_cancel.decided:${pengajuan.id}`,
+        category: 'APPROVAL',
+        tone: setuju ? 'INFO' : 'WARNING',
+        title: setuju ? teks('Pembatalan kelas disetujui') : teks('Pembatalan kelas ditolak'),
+        message: setuju
+          ? teks('Kelas {kelas} pada {waktu} sudah dibatalkan dan peserta dikabari.', { kelas: slot.classType?.name ?? 'Pilates', waktu })
+          : teks('Kelas {kelas} pada {waktu} tetap berjalan. Catatan: {catatan}', {
+              kelas: slot.classType?.name ?? 'Pilates',
+              waktu,
+              catatan: catatan ?? '-',
+            }),
+        href: '/workspace/classes',
+      })
+      .catch(() => {});
   }
 
   private async dispatchCancellationBroadcast(
@@ -1536,7 +1766,7 @@ export class ClassSlotService {
     scope: string,
     key: string,
     payload: unknown,
-    status: number,
+    status: number | (() => number),
     action: (tx: Tx) => Promise<object>,
   ) {
     return this.idempotency
@@ -1550,7 +1780,10 @@ export class ClassSlotService {
         },
         async (tx) => {
           const body = await action(tx);
-          return { status, body: body as unknown as Prisma.InputJsonValue };
+          return {
+            status: typeof status === 'function' ? status() : status,
+            body: body as unknown as Prisma.InputJsonValue,
+          };
         },
       )
       .then((res) => ({ status: res.status, body: res.body as any, replay: res.replay }));

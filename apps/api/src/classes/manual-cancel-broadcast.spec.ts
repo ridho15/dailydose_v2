@@ -6,11 +6,12 @@ const slotId = '00000000-0000-4000-8000-000000000010';
 const instructorId = '00000000-0000-4000-8000-000000000050';
 const classTypeId = '00000000-0000-4000-8000-000000000060';
 const key = '1234567890123456';
+// Manager: kelas berpeserta 2 orang langsung batal (Admin harus mengajukan, lihat pengajuan-batal-kelas.spec.ts).
 const principal = {
   sessionId: 'session',
   userId: '00000000-0000-4000-8000-000000000001',
-  roles: [{ role: 'ADMIN' as const, branchId }],
-  capabilities: ['class-slot:read', 'class-slot:manage'],
+  roles: [{ role: 'MANAGER' as const, branchId }],
+  capabilities: ['class-slot:read', 'class-slot:manage', 'booking:late-cancel:decide'],
   branchIds: [branchId],
 };
 

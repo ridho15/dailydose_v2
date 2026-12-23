@@ -15,6 +15,8 @@ const auditActionLabels: Record<string, string> = {
   'operations.reminders_dispatched': 'Batch pengingat WhatsApp dikirim',
   'class_slot.created': 'Jadwal kelas dibuat',
   'class_slot.cancelled': 'Jadwal kelas dibatalkan',
+  'class_slot.cancel_requested': 'Pembatalan kelas diajukan',
+  'class_slot.cancel_request_rejected': 'Pengajuan pembatalan kelas ditolak',
   FINANCE_CORRECTION_APPROVED: 'Koreksi keuangan disetujui',
   FINANCE_CORRECTION_REJECTED: 'Koreksi keuangan ditolak',
   FINANCE_EXPORT: 'Ekspor data keuangan',

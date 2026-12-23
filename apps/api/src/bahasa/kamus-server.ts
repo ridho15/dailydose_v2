@@ -461,4 +461,20 @@ export const KAMUS_SERVER: Record<string, { en: string; zh: string }> = {
     en: "New member report",
     zh: "新的会员举报",
   },
+  // Pengajuan pembatalan kelas
+  'Pembatalan kelas menunggu persetujuan': { en: 'Class cancellation awaiting approval', zh: '课程取消待审批' },
+  'Kelas {kelas} di {cabang} pada {waktu} ({peserta} peserta) diajukan untuk dibatalkan.': {
+    en: 'Cancellation requested for {kelas} at {cabang} on {waktu} ({peserta} participants).',
+    zh: '已申请取消 {cabang} 于 {waktu} 的 {kelas} 课程（{peserta} 名学员）。',
+  },
+  'Pembatalan kelas disetujui': { en: 'Class cancellation approved', zh: '课程取消已批准' },
+  'Pembatalan kelas ditolak': { en: 'Class cancellation rejected', zh: '课程取消被拒绝' },
+  'Kelas {kelas} pada {waktu} sudah dibatalkan dan peserta dikabari.': {
+    en: '{kelas} on {waktu} has been cancelled and participants have been notified.',
+    zh: '{waktu} 的 {kelas} 课程已取消，并已通知学员。',
+  },
+  'Kelas {kelas} pada {waktu} tetap berjalan. Catatan: {catatan}': {
+    en: '{kelas} on {waktu} will go ahead. Note: {catatan}',
+    zh: '{waktu} 的 {kelas} 课程照常进行。备注：{catatan}',
+  },
 };
