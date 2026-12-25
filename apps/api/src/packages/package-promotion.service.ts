@@ -212,7 +212,14 @@ export class PackagePromotionService {
       paketPerpanjanganIds(this.db, [packageId]),
       typeof this.db.auditLog?.findMany === 'function'
         ? this.db.auditLog.findMany({
-            where: { objectType: 'Package', objectId: packageId },
+            where: {
+              objectType: 'Package',
+              objectId: packageId,
+              // Paket multi-cabang: jejak dari cabang lain (alasan, pelaku) hanya untuk yang boleh semua cabang.
+              ...(principal.capabilities.includes('branch:all')
+                ? {}
+                : { OR: [{ branchId: null }, { branchId: { in: principal.branchIds } }] }),
+            },
             orderBy: { createdAt: 'desc' },
             take: 20,
             select: { id: true, action: true, createdAt: true, reason: true, detail: true, correlationId: true },

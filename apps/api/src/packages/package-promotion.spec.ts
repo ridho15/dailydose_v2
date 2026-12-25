@@ -129,6 +129,20 @@ describe('package promotions: access and reading', () => {
     expect(detail.promotions).toHaveLength(1);
   });
 
+  it('log aktivitas paket hanya memuat cabang sendiri dan entri tingkat paket, kecuali akses semua cabang', async () => {
+    const { service, db } = setup();
+    const findMany = jest.fn().mockResolvedValue([]);
+    (db as any).auditLog = { findMany };
+    await service.packageDetail({ ...reader, branchIds: ['gg'] }, packageId);
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      objectType: 'Package',
+      objectId: packageId,
+      OR: [{ branchId: null }, { branchId: { in: ['gg'] } }],
+    });
+    await service.packageDetail({ ...reader, capabilities: [...reader.capabilities, 'branch:all'] }, packageId);
+    expect(findMany.mock.calls[1][0].where.OR).toBeUndefined();
+  });
+
   it('reports scheduled and expired windows instead of LIVE', async () => {
     const future = setup(promoRow({ activeFrom: new Date(NOW + DAY), activeUntil: new Date(NOW + 3 * DAY) }));
     expect((await future.service.list(reader, packageId)).items[0]).toMatchObject({ effectiveState: 'SCHEDULED' });

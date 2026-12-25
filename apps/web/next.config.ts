@@ -1,4 +1,50 @@
 import type { NextConfig } from 'next';
+
+const dev = process.env.NODE_ENV !== 'production';
+
+/** Origin penyimpanan foto publik (sama dengan yang dipakai app/lib/public-image-url.ts). */
+function originPenyimpanan(): string[] {
+  const nilai = [
+    process.env.NEXT_PUBLIC_OBJECT_STORAGE_URL,
+    process.env.NEXT_PUBLIC_OBJECT_STORAGE_ENDPOINT,
+    process.env.OBJECT_STORAGE_ENDPOINT,
+  ];
+  return nilai.flatMap((url) => {
+    try {
+      return url ? [new URL(url).origin] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * Semua skrip, API, dan font berasal dari origin sendiri; login Google/HR Group dan DOKU memakai pindah
+ * halaman, bukan skrip pihak ketiga. Skrip inline tetap diizinkan karena Next.js menyisipkannya tanpa nonce;
+ * skrip dari domain lain, plugin, <base>, dan form ke situs lain tetap diblokir.
+ */
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+  "style-src 'self' 'unsafe-inline'",
+  [
+    "img-src 'self' data: blob:",
+    'https://storage.dailydosepilates.com https://v2.dailydosepilates.com https://dailydosepilates.com',
+    'https://*.tile.openstreetmap.org',
+    ...new Set(originPenyimpanan()),
+  ].join(' '),
+  "font-src 'self' data:",
+  `connect-src 'self'${dev ? ' ws: http://127.0.0.1:* http://localhost:*' : ''}`,
+  "media-src 'self' blob:",
+  "frame-src 'self' blob:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+  ...(dev ? [] : ['upgrade-insecure-requests']),
+].join('; ');
+
 const config: NextConfig = {
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
@@ -25,7 +71,7 @@ const config: NextConfig = {
       },
       // Hanya saat development: di produksi pola ini membuat /_next/image bisa dipakai siapa saja untuk
       // mengirim permintaan ke port mana pun di server sendiri (SSRF).
-      ...(process.env.NODE_ENV === 'production'
+      ...(!dev
         ? []
         : [
             { protocol: 'http' as const, hostname: 'localhost' },
@@ -64,7 +110,7 @@ const config: NextConfig = {
         source: '/:path*',
         headers: [
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'Content-Security-Policy', value: csp },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],

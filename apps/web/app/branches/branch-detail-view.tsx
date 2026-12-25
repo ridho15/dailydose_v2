@@ -97,7 +97,7 @@ export function BranchDetailView({ id }: { id: string }) {
   const heroImageUrl = heroImageKey ? resolvePublicImageUrl(heroImageKey) : null;
 
   return (
-    <section className="grid gap-5" aria-labelledby="branch-title">
+    <section className="grid grid-cols-1 gap-5" aria-labelledby="branch-title">
       <ButtonLink
         href="/workspace/branches"
         variant="ghost"
