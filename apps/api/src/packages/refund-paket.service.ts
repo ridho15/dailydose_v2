@@ -134,7 +134,12 @@ export class RefundPaketService {
     await this.storage.put({ key: kunci, content: bukti.buffer });
     try {
       return await this.db.$transaction(async (tx: Tx) => {
-        await tx.$queryRaw`SELECT id FROM paket_pelanggan WHERE id = ${customerPackageId} FOR UPDATE`;
+        // Urutan kunci sama dengan void (koreksi pembelian): paket lalu pembelian. Keduanya dikunci sebelum
+        // pembacaan biasa, jadi refund dan void yang bersamaan tidak sama-sama lolos dengan sisa sesi basi.
+        const [terkunci] = await tx.$queryRaw<{ purchaseId: string | null }[]>`
+          SELECT purchaseId FROM paket_pelanggan WHERE id = ${customerPackageId} FOR UPDATE`;
+        if (terkunci?.purchaseId)
+          await tx.$queryRaw`SELECT id FROM pembelian WHERE id = ${terkunci.purchaseId} FOR UPDATE`;
         const k = await this.keadaan(tx, customerPackageId);
         if (!k.branchId) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
         this.bolehDiCabang(principal, k.branchId);

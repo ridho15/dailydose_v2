@@ -11,6 +11,8 @@ import { hashPassword } from './credential-security';
 import type { ApplicationRole } from './role-capabilities';
 import { buildPhoneSearchVariants } from './manajemen-pelanggan.service';
 import { canonicalRole } from './role-aliases';
+import { KeycloakJitService } from './keycloak-jit.service';
+import { relatedCustomerIds } from './customer-visibility';
 
 /** Halaman staf yang memakai pemilih user: penugasan, master, hak akses, audit. */
 /** Peran staf cabang yang boleh dilihat peran tanpa `user:admin` (tanpa Super Owner dan pelanggan). */
@@ -61,6 +63,7 @@ export class UserAdministrationService {
     private readonly policy: PolicyService,
     private readonly rateLimit: RateLimitService,
     @Optional() private readonly idempotency?: IdempotencyService,
+    @Optional() private readonly keycloakJit?: KeycloakJitService,
   ) {}
 
   private readonly logger = new Logger(UserAdministrationService.name);
@@ -580,6 +583,7 @@ export class UserAdministrationService {
     const roleName = input.roles?.[0] || input.roleAssignments?.[0]?.role || 'ADMIN';
     const role: Role = toDbRole(roleName);
     const branchId = input.branchIds?.[0] || input.roleAssignments?.[0]?.branchId || null;
+    this.wajibCabangUntukPeran(roleName, branchId);
 
     let phone = input.phoneE164 || input.phone;
     if (phone) {
@@ -630,6 +634,18 @@ export class UserAdministrationService {
     return { id: user.id, status: 'CREATED', user: this.userView(user) };
   }
 
+  /**
+   * Peran terikat cabang (Admin, Manager, Owner, Instruktur) tanpa cabang akan terbaca "semua cabang" oleh
+   * PolicyService. Tolak di sini supaya salah isi form tidak diam-diam membuat akun lintas cabang.
+   */
+  private wajibCabangUntukPeran(roleName: string, branchId: string | null) {
+    const scope = this.policy.roleCatalog().find(({ role }) => role === canonicalRole(roleName))?.scope;
+    if (scope === 'BRANCH' && !branchId)
+      throw new ApiProblem('BRANCH_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, false, [
+        { field: 'roles.0.branchId', issue: 'BRANCH_REQUIRED' },
+      ]);
+  }
+
   async resetPasswordDirect(
     principal: SessionPrincipal,
     targetId: string,
@@ -645,9 +661,16 @@ export class UserAdministrationService {
       throw new ApiProblem('VALIDATION_ERROR', HttpStatus.UNPROCESSABLE_ENTITY);
     }
 
-    const user = await this.db.user.findUnique({ where: { id: targetId } });
+    const user = await this.db.user.findUnique({
+      where: { id: targetId },
+      include: { _count: { select: { bookings: true, purchases: true } } },
+    });
     if (!user) throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
     if (!adminPenuh && user.role !== 'CUSTOMER') throw new ApiProblem('NOT_FOUND', HttpStatus.NOT_FOUND);
+    // Admin/Manager cabang hanya member yang berkaitan dengan cabangnya (aturan yang sama dengan kontak member
+    // yang tidak disamarkan): member cabang lain tidak bisa dikunci atau diambil alih dari cabang ini.
+    if (!adminPenuh && !(await relatedCustomerIds(this.db, principal, [user])).has(user.id))
+      throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
     if (user.status !== 'ACTIVE') throw new ApiProblem('CUSTOMER_NOT_ACTIVE', HttpStatus.CONFLICT);
 
     const passwordHash = await hashPassword(newPassword.trim());
@@ -662,6 +685,7 @@ export class UserAdministrationService {
         data: { revokedAt: new Date(), revocationReason: 'ADMIN_PASSWORD_RESET' },
       });
     });
+    await this.keycloakJit?.samakanSandiTertaut?.(targetId, newPassword.trim());
 
     await this.recordAudit({
       action: 'security.user_password_reset',
@@ -685,11 +709,14 @@ export class UserAdministrationService {
     _idempotencyKey?: string,
   ) {
     this.policy.requireCapability(principal.capabilities, 'user:admin');
+    // Peran sendiri tidak bisa diubah sendiri (mencegah menaikkan diri lewat izin tambahan).
+    if (targetId === principal.userId) throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);
     // Mengubah peran wajib beralasan (K4).
     const reason = requireReason(input.reason);
     const roleName = input.roles[0]?.role || 'ADMIN';
     const role: Role = toDbRole(roleName);
     const branchId = input.roles[0]?.branchId || null;
+    this.wajibCabangUntukPeran(roleName, branchId);
 
     const updated = await this.db.user.update({
       where: { id: targetId },

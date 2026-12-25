@@ -33,7 +33,7 @@ function siapkan({ jamSebelumKelas, terisiTujuan = 2, kapasitas = 8 }: { jamSebe
   const mulaiAsal = new Date(Date.now() + jamSebelumKelas * JAM);
   const mulaiTujuan = new Date(Date.now() + 72 * JAM);
   const tx = {
-    $queryRaw: jest.fn(async () => []),
+    $queryRaw: jest.fn(async () => [{ classSlotId: sourceSlotId }]),
     pemesananKelas: {
       findUnique: jest.fn(async () => ({
         id: bookingId,
@@ -132,6 +132,8 @@ describe('Ganti jadwal member: otomatis disetujui sebelum H-12', () => {
     );
     // Kedua slot dikunci sebelum kursi dihitung.
     expect(tx.$queryRaw).toHaveBeenCalled();
+    // Kunci booking dan slot diambil sebelum pembacaan biasa pertama, supaya hitungan kursi tidak basi.
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.pemesananKelas.findUnique.mock.invocationCallOrder[0]!);
     // Token QR lama dinonaktifkan saat jadwal berpindah.
     expect(tx.checkInToken.updateMany).toHaveBeenCalledWith({
       where: { bookingId, isUsed: false },

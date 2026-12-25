@@ -613,7 +613,8 @@ export class DashboardService {
     principal: SessionPrincipal,
     query: { branchId?: string; from?: string; until?: string },
   ) {
-    const nonOperationalRoles = new Set(['INSTRUCTOR', 'CUSTOMER']);
+    // Petugas check-in hanya memegang meja check-in; dashboard memuat angka penjualan cabang.
+    const nonOperationalRoles = new Set(['INSTRUCTOR', 'CUSTOMER', 'CHECKIN_STAFF']);
     const lacksOperationalRole = principal.roles.every(({ role }) => nonOperationalRoles.has(role));
     if (lacksOperationalRole && !principal.capabilities.includes('dashboard:read')) {
       throw new ApiProblem('FORBIDDEN', HttpStatus.FORBIDDEN);

@@ -682,6 +682,7 @@ export class IdentityService {
       data: { passwordHash },
     });
 
+    await this.keycloakJit?.samakanSandiTertaut?.(user.id, nextPassword);
     await this.revokeAll(user.id, 'PASSWORD_CHANGED', principal.sessionId);
     await this.securityEvent('auth.password_changed', user.id, _correlationId, { otherSessionsRevoked: true });
     return { status: 'CHANGED' as const };
@@ -739,10 +740,12 @@ export class IdentityService {
 
     const passwordHash = await hashPassword(password);
     await this.db.$transaction(async (tx) => {
-      await tx.passwordActionToken.update({
-        where: { id: action.id },
+      // Klaim atomik: token yang sama dikirim dua kali bersamaan hanya berlaku sekali.
+      const klaim = await tx.passwordActionToken.updateMany({
+        where: { id: action.id, consumedAt: null },
         data: { consumedAt: new Date() },
       });
+      if (klaim.count !== 1) throw new ApiProblem('CHALLENGE_EXPIRED', HttpStatus.GONE);
       await tx.user.update({
         where: { id: action.userId! },
         data: { passwordHash },
@@ -752,6 +755,7 @@ export class IdentityService {
         data: { revokedAt: new Date(), revocationReason: 'PASSWORD_RESET' },
       });
     });
+    await this.keycloakJit?.samakanSandiTertaut?.(action.userId, password);
     await this.securityEvent('auth.password_reset_completed', action.userId, _correlationId, { allSessionsRevoked: true });
 
     return { status: 'CHANGED' as const };

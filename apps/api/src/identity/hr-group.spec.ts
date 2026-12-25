@@ -344,6 +344,17 @@ describe('HrGroupService.resolveUser (mapping per contract)', () => {
     const service = new HrGroupService(db as never, {} as never, new RateLimitService({} as never), { catat: jest.fn() } as never, policy as never);
     await service.resolveUser(claims({ email: 'admin@example.com', email_verified: true, roles: ['branch:all', 'report:read'] }), 'c');
     expect(policy.setUserOverrides).toHaveBeenCalledWith(STAFF_ID, ['report:read']);
+    // Izin administrasi akun dan pengambilalihan sesi tidak pernah diterima dari HR Group.
+    policy.setUserOverrides.mockClear();
+    await service.resolveUser(
+      claims({
+        email: 'admin@example.com',
+        email_verified: true,
+        roles: ['user:admin', 'role-permission:manage', 'customer:impersonate', 'customer:credential:initialize', 'session:revoke', 'report:read'],
+      }),
+      'c',
+    );
+    expect(policy.setUserOverrides).toHaveBeenCalledWith(STAFF_ID, ['report:read']);
   });
 
   it('keeps login working when the link table does not exist yet', async () => {

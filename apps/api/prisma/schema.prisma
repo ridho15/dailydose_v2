@@ -1812,3 +1812,18 @@ model AsetPeralatan {
   @@index([dihapusPada, createdAt])
   @@map("aset_peralatan")
 }
+
+/// Kunci idempotensi (Idempotency-Key) yang tahan restart dan berlaku lintas instans API. Baris ditulis di
+/// transaksi yang sama dengan aksinya, jadi ketukan ganda menunggu yang pertama lalu menerima balasan yang sama.
+model KunciIdempotensi {
+  id             String   @id @db.Char(64)
+  requestHash    String   @db.Char(64)
+  status         String   @db.VarChar(16)
+  responseStatus Int?
+  responseBody   String?  @db.LongText
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("kunci_idempotensi")
+}

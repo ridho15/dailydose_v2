@@ -5,7 +5,7 @@ import { requireReason } from '../foundation/reason';
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { WhatsAppGatewayService } from '../notifications/whatsapp-gateway.service';
 import { NotificationWriterService } from '../notifications/notification-writer.service';
-import { ClassSlotStatus, Prisma, SessionMutationType } from '@prisma/client';
+import { ClassSlotStatus, type CustomerPackageStatus, Prisma, SessionMutationType } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
 import { RuntimeConfigService } from '../configuration/runtime-config.service';
@@ -1568,9 +1568,17 @@ export class ClassSlotService {
           });
 
           if (!existingLedger && booking.customerPackageId) {
-            const customerPackage = await tx.paketPelanggan.findUnique({
-              where: { id: booking.customerPackageId },
-            });
+            // Pembacaan terkunci selalu melihat versi terbaru (snapshot transaksi ini sudah dibuat lebih awal),
+            // jadi dua kelas yang diselesaikan bersamaan dari paket yang sama tidak sama-sama membaca sisa basi
+            // dan mencatat saldo ledger serta status paket yang salah.
+            const [terkini] =
+              typeof tx.$queryRaw === 'function'
+                ? await tx.$queryRaw<{ id: string; remainingSessions: number; status: CustomerPackageStatus }[]>`
+                    SELECT id, remainingSessions, status FROM paket_pelanggan WHERE id = ${booking.customerPackageId} FOR UPDATE`
+                : [];
+            const customerPackage = terkini
+              ? { ...terkini, remainingSessions: Number(terkini.remainingSessions) }
+              : await tx.paketPelanggan.findUnique({ where: { id: booking.customerPackageId } });
 
             if (customerPackage) {
               const remainingAfter = Math.max(0, customerPackage.remainingSessions - 1);

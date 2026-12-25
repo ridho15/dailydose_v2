@@ -47,21 +47,21 @@ describe('DashboardService', () => {
     const customer = principal({ roles: [{ role: 'CUSTOMER', branchId: null }] });
 
     db.profilPengguna.findUnique.mockResolvedValueOnce(null);
-    expect((await service.customerOverview(customer)).verification.status).toBe('ACTION_REQUIRED');
+    expect((await service.customerOverview(customer, { ttlMs: 0 })).verification.status).toBe('ACTION_REQUIRED');
 
     // KTP tanpa selfie tidak lagi dianggap "menunggu": tidak ada antrean persetujuan selfie.
     db.profilPengguna.findUnique.mockResolvedValueOnce({ userId: 'user-1', ktpUrl: 'ktp.jpg', notes: null });
-    expect((await service.customerOverview(customer)).verification.status).toBe('ACTION_REQUIRED');
+    expect((await service.customerOverview(customer, { ttlMs: 0 })).verification.status).toBe('ACTION_REQUIRED');
 
     db.profilPengguna.findUnique.mockResolvedValueOnce({ userId: 'user-1', selfieUrl: 'selfie.jpg', notes: null });
-    expect((await service.customerOverview(customer)).verification.status).toBe('APPROVED');
+    expect((await service.customerOverview(customer, { ttlMs: 0 })).verification.status).toBe('APPROVED');
 
     db.profilPengguna.findUnique.mockResolvedValueOnce({
       userId: 'user-1',
       selfieUrl: null,
       notes: 'KYC_REJECTED: FOTO_BURAM',
     });
-    const ditolak = await service.customerOverview(customer);
+    const ditolak = await service.customerOverview(customer, { ttlMs: 0 });
     expect(ditolak.verification).toMatchObject({ status: 'REJECTED', rejectionReason: 'FOTO_BURAM' });
   });
 
@@ -123,6 +123,16 @@ describe('DashboardService', () => {
           roles: [{ role: 'INSTRUCTOR', branchId: 'branch-1' }],
           capabilities: ['class:assigned:read', 'attendance:self', 'class-slot:read'],
         }),
+        {},
+      ),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+  });
+
+  it('rejects check-in desk-only sessions (dashboard shows branch sales)', async () => {
+    const service = new DashboardService(database() as never);
+    await expect(
+      service.overview(
+        principal({ roles: [{ role: 'CHECKIN_STAFF', branchId: 'branch-1' }], capabilities: ['attendance:desk'] }),
         {},
       ),
     ).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });

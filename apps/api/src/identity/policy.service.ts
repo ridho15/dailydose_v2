@@ -119,7 +119,14 @@ export class PolicyService {
   }
 
   private staticAccess(roles: readonly EffectiveRole[]): EffectiveAccess {
-    const grants = roles.flatMap(({ role, branchId }) => {
+    // Member tidak punya cakupan cabang staf. Izinnya (`package:read`, `ledger:read`, ...) hanya untuk data
+    // miliknya sendiri dan dicek per pemilik, jadi tidak pernah menjadi grant cabang: tanpa ini member yang
+    // mengganti cabang pilihannya ikut lolos pengecekan laporan staf cabang itu (atau semua cabang bila kosong).
+    const memberCaps = roles.flatMap(({ role, branchId }) =>
+      NON_STAFF_ROLES.has(role) ? [...izinPeran(role, branchId)] : [],
+    );
+    const staffRoles = roles.filter(({ role }) => !NON_STAFF_ROLES.has(role));
+    const grants = staffRoles.flatMap(({ role, branchId }) => {
       const caps = [...izinPeran(role, branchId)];
       if (branchId === null && isStaffRole(role)) {
         caps.push('branch:all');
@@ -132,8 +139,8 @@ export class PolicyService {
       }));
     });
     return {
-      capabilities: [...new Set(grants.map(({ capability }) => capability))].sort(),
-      branchIds: this.branches(roles),
+      capabilities: [...new Set([...memberCaps, ...grants.map(({ capability }) => capability)])].sort(),
+      branchIds: this.branches(staffRoles),
       roleCodes: [...new Set(roles.map(({ role }) => role))].sort(),
       grants,
       denials: [],

@@ -61,7 +61,7 @@ describe('riwayat audit akun staf', () => {
 
   it('mencatat perubahan peran, nonaktif, dan aktif kembali', async () => {
     const { service, created } = setup();
-    await service.updateUserRoles(principal, 'target-1', { roles: [{ role: 'MANAGER', branchId: null }], reason: 'Promosi jabatan' }, 'corr-2');
+    await service.updateUserRoles(principal, 'target-1', { roles: [{ role: 'MANAGER', branchId: 'gg' }], reason: 'Promosi jabatan' }, 'corr-2');
     await service.deactivate(principal, 'target-1', 'cuti', undefined, 'corr-3');
     await service.reactivate(principal, 'target-1', 'kembali', undefined, 'corr-4');
     expect(created.map((entry) => entry.action)).toEqual([
@@ -159,5 +159,12 @@ describe('cakupan dan bentuk jejak audit', () => {
       objectId: 'branch-a',
       afterMasked: { before: { name: 'Lama' }, after: { name: 'Baru' } },
     });
+  });
+
+  it('peran terikat cabang tanpa cabang ditolak, supaya tidak diam-diam menjadi semua cabang', async () => {
+    const { service } = setup();
+    await expect(
+      service.updateUserRoles(principal, 'target-1', { roles: [{ role: 'MANAGER', branchId: null }], reason: 'Promosi jabatan' }, 'c'),
+    ).rejects.toMatchObject({ code: 'BRANCH_REQUIRED' });
   });
 });

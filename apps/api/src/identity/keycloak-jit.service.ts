@@ -359,13 +359,14 @@ export class KeycloakJitService {
       }
 
       if (keycloakUserId) {
-        if (plainPassword) {
-          await fetch(`${this.baseUrl}/admin/realms/${this.realm}/users/${keycloakUserId}/reset-password`, {
-            method: 'PUT',
-            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ type: 'password', value: plainPassword, temporary: false }),
-            signal: AbortSignal.timeout(4000),
-          });
+        // Akun HR Group yang sudah ada tetapi belum tertaut: email/username Daily Dose belum tentu milik orang
+        // yang sama (pendaftaran tidak memverifikasi email). Tautkan hanya bila orang ini membuktikan
+        // kepemilikan dengan kata sandi HR Group-nya sendiri; kata sandi HR Group tidak pernah ditimpa.
+        if (!plainPassword || (await this.triggerDirectGrantSession(resolvedUsername, plainPassword)) !== 'ok') {
+          this.logger.warn(
+            `[KeycloakJIT] User ${user.id} cocok dengan akun HR Group yang belum tertaut; tidak ditautkan tanpa bukti kata sandi HR Group.`,
+          );
+          return 'deferred';
         }
       } else {
         const parts = (user.displayName || 'Member').trim().split(/\s+/u);
@@ -381,7 +382,8 @@ export class KeycloakJitService {
             firstName,
             lastName: lastName || undefined,
             enabled: true,
-            emailVerified: true,
+            // Email Daily Dose tidak diverifikasi saat pendaftaran; jangan klaim terverifikasi ke aplikasi lain.
+            emailVerified: false,
             ...(plainPassword
               ? { credentials: [{ type: 'password', value: plainPassword, temporary: false }] }
               : {}),
@@ -452,6 +454,34 @@ export class KeycloakJitService {
     }
   }
 
+  /**
+   * Setelah kata sandi Daily Dose diganti (ganti sendiri, lupa sandi, atau reset oleh admin): samakan di HR Group.
+   * Bila gagal, tautan diputus supaya kata sandi lama yang masih tersimpan di HR Group tidak bisa membuka akun
+   * ini lewat fallback login. Tautan terbentuk lagi saat orang itu login HR Group atau memakai sandi yang sama.
+   */
+  async samakanSandiTertaut(userId: string, plainPassword: string): Promise<void> {
+    if (!this.clientSecret) return;
+    try {
+      const link = await this.db.akunGrupTautan.findFirst({ where: { userId } });
+      if (!link) return;
+      const token = await this.getServiceToken();
+      const res = token
+        ? await fetch(`${this.baseUrl}/admin/realms/${this.realm}/users/${encodeURIComponent(link.hrgSub)}/reset-password`, {
+            method: 'PUT',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'password', value: plainPassword, temporary: false }),
+            signal: AbortSignal.timeout(4000),
+          }).catch(() => null)
+        : null;
+      if (res?.ok) return;
+      await this.db.akunGrupTautan.deleteMany({ where: { userId } });
+      this.logger.warn(`[KeycloakJIT] Sandi HR Group user ${userId} gagal disamakan; tautan diputus.`);
+    } catch (err) {
+      this.logger.warn(`[KeycloakJIT] Gagal menyamakan sandi HR Group user ${userId}: ${(err as Error).message}`);
+      await this.db.akunGrupTautan.deleteMany({ where: { userId } }).catch(() => undefined);
+    }
+  }
+
   async revokeLocalSessions(hrgSub: string | null, all: boolean): Promise<number> {
     if (all) {
       const res = await this.db.userSession.updateMany({
@@ -491,11 +521,12 @@ export class KeycloakJitService {
         where: { userId: user.id },
       });
 
+      // Hanya akun yang sudah tertaut, dan hanya terhadap identitas HR Group tautannya. Mencoba username/email
+      // lokal ke Keycloak bisa mengenai orang lain dengan username sama dan menyerahkan akun lokal kepadanya.
+      if (!existingLink) return 'unavailable';
       const candidates = new Set<string>();
-      if (user.username?.trim()) candidates.add(user.username.trim().toLowerCase());
-      if (user.email?.trim()) candidates.add(user.email.trim().toLowerCase());
 
-      if (existingLink) {
+      {
         const token = await this.getServiceToken();
         if (token) {
           const access = await this.checkKeycloakAccess(token, existingLink.hrgSub);
@@ -536,16 +567,6 @@ export class KeycloakJitService {
     }
   }
 
-  private mapClientRolesToAppRole(roles: string[]): string {
-    if (roles.includes('super-owner') || roles.includes('SUPER_OWNER')) return 'SUPER_OWNER';
-    if (roles.includes('owner') || roles.includes('OWNER')) return 'OWNER';
-    if (roles.includes('studio-manager') || roles.includes('MANAGER')) return 'MANAGER';
-    if (roles.includes('admin') || roles.includes('ADMIN')) return 'ADMIN';
-    if (roles.includes('finance') || roles.includes('FINANCE')) return 'FINANCE';
-    if (roles.includes('instructor') || roles.includes('INSTRUCTOR')) return 'INSTRUCTOR';
-    return 'CUSTOMER';
-  }
-
   private decodeJwtPayload(jwt?: string): Record<string, any> | null {
     if (!jwt) return null;
     try {
@@ -555,36 +576,6 @@ export class KeycloakJitService {
     } catch {
       return null;
     }
-  }
-
-  private async resolvePreferredBranchId(hints: string[], role: string): Promise<string | null> {
-    if (role === 'SUPER_OWNER' || role === 'CUSTOMER') return null;
-    if (!this.db.cabang?.findMany) return null;
-
-    const branches = await this.db.cabang.findMany({
-      where: { active: true },
-      select: { id: true, code: true, name: true },
-    });
-    if (branches.length === 0) return null;
-
-    const normalizedHints = hints.map((h) => h.trim().toLowerCase()).filter(Boolean);
-    for (const hint of normalizedHints) {
-      const exact = branches.find(
-        (b) => b.code.trim().toLowerCase() === hint || b.name.trim().toLowerCase() === hint,
-      );
-      if (exact) return exact.id;
-    }
-    for (const hint of normalizedHints) {
-      const fuzzy = branches.find(
-        (b) =>
-          b.name.trim().toLowerCase().includes(hint) ||
-          hint.includes(b.name.trim().toLowerCase()) ||
-          b.code.trim().toLowerCase().includes(hint) ||
-          hint.includes(b.code.trim().toLowerCase()),
-      );
-      if (fuzzy) return fuzzy.id;
-    }
-    return null;
   }
 
   /**
@@ -641,7 +632,6 @@ export class KeycloakJitService {
         typeof claims.name === 'string' && claims.name.trim()
           ? claims.name.trim()
           : username || email?.split('@')[0] || 'Pengguna HR Group';
-      let branchHints: string[] = [];
 
       const serviceToken = await this.getServiceToken();
       if (serviceToken) {
@@ -666,13 +656,6 @@ export class KeycloakJitService {
           if (!username && kcUser.username?.trim()) username = kcUser.username.trim().toLowerCase();
           const fullName = [kcUser.firstName, kcUser.lastName].filter(Boolean).join(' ').trim();
           if (fullName) displayName = fullName;
-          const attrs = kcUser.attributes ?? {};
-          branchHints = [
-            ...(attrs.primary_unit ?? []),
-            ...(attrs.unit_codes ?? []),
-            ...(attrs.unit_names ?? []),
-            ...(attrs.branch ?? []),
-          ];
         }
 
         if (clientRoles.length === 0) {
@@ -695,8 +678,7 @@ export class KeycloakJitService {
         return { status: 'blocked' };
       }
 
-      const mappedRole = this.mapClientRolesToAppRole(clientRoles);
-      const preferredBranchId = await this.resolvePreferredBranchId(branchHints, mappedRole);
+      const emailTerverifikasi = claims.email_verified === true;
       const freshHash = await hashPassword(plainPassword);
 
       // Cari apakah akun sudah ada berdasarkan sub tautan, email, atau username
@@ -708,10 +690,16 @@ export class KeycloakJitService {
         localUser = await this.db.user.findUnique({ where: { id: existingLink.userId } });
       }
       if (!localUser && (email || username) && this.db.user?.findFirst) {
+        // Akun lokal dengan email/username sama tetapi belum tertaut tidak diambil alih: bisa milik orang lain
+        // (email HR Group belum tentu terverifikasi, username bisa kebetulan sama). Penautan lewat login HR Group.
         const or: Record<string, unknown>[] = [];
         if (email) or.push({ email });
         if (username) or.push({ username });
-        localUser = await this.db.user.findFirst({ where: { OR: or } });
+        const bentrok = await this.db.user.findFirst({ where: { OR: or }, select: { id: true } });
+        if (bentrok) {
+          this.logger.warn(`[KeycloakJIT] Akun HR Group ${sub} cocok dengan akun lokal yang belum tertaut; tidak diambil alih.`);
+          return { status: 'invalid' };
+        }
       }
 
       if (localUser) {
@@ -722,13 +710,12 @@ export class KeycloakJitService {
           where: { id: localUser.id },
           data: {
             passwordHash: freshHash,
-            ...(!localUser.email && email ? { email } : {}),
+            ...(!localUser.email && email && emailTerverifikasi ? { email } : {}),
             ...(!localUser.username && username ? { username } : {}),
-            ...(!localUser.preferredBranchId && preferredBranchId ? { preferredBranchId } : {}),
           },
         });
       } else {
-        const emailFree = email && this.db.user?.findFirst
+        const emailFree = email && emailTerverifikasi && this.db.user?.findFirst
           ? !(await this.db.user.findFirst({ where: { email }, select: { id: true } }))
           : Boolean(email);
         const usernameFree = username && this.db.user?.findFirst
@@ -741,13 +728,15 @@ export class KeycloakJitService {
             displayName: displayName.slice(0, 128),
             email: emailFree ? email : null,
             username: usernameFree ? username : null,
-            role: mappedRole as any,
+            // Peran dan cabang staf hanya diatur di Daily Dose (menu Pengguna), sama dengan login HR Group:
+            // akun yang dibuat otomatis selalu member.
+            role: 'CUSTOMER' as any,
             status: 'ACTIVE',
-            preferredBranchId,
+            preferredBranchId: null,
             passwordHash: freshHash,
           },
         });
-        this.logger.log(`[KeycloakJIT] Akun ${email || username || localUser.id} (${mappedRole}) dibuat otomatis dari Keycloak.`);
+        this.logger.log(`[KeycloakJIT] Akun ${email || username || localUser.id} (CUSTOMER) dibuat otomatis dari Keycloak.`);
       }
 
       if (this.db.akunGrupTautan?.findFirst && this.db.akunGrupTautan?.create) {

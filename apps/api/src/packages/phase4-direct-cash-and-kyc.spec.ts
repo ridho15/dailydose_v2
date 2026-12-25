@@ -95,7 +95,7 @@ describe('Fase 4: Otorisasi Pembayaran Kasir Tunai/EDC & Delegasi KYC Cabang', (
       await service.decide(managerPrincipal, 'order-cash-1', 'APPROVED', { expectedVersion: 1 }, 'key-idemp-2', 'corr-2');
       expect(tx.pembelian.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'order-cash-1' },
+          where: { id: 'order-cash-1', status: { in: ['PENDING', 'WAITING_VERIFICATION'] } },
           data: expect.objectContaining({ status: 'PAID', verifiedById: staffManagerId }),
         }),
       );

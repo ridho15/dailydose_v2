@@ -358,6 +358,19 @@ export class ReschedulesService {
         leaseMs: 30_000,
       },
       async (tx) => {
+        // Semua kunci diambil SEBELUM pembacaan biasa pertama (sama dengan `decide`): di MySQL REPEATABLE READ
+        // snapshot dibuat saat pembacaan biasa pertama, jadi membaca dulu baru mengunci membuat hitungan kursi
+        // basi dan dua member bisa sama-sama mengisi kursi terakhir. Booking ikut dikunci agar dua pengajuan
+        // untuk booking yang sama tidak sama-sama memindahkannya. Urut id agar tidak deadlock.
+        let slotTerkunci: string | null = null;
+        if (typeof tx.$queryRaw === 'function') {
+          const [kunci] = await tx.$queryRaw<{ classSlotId: string }[]>`
+            SELECT \`classSlotId\` FROM \`pemesanan_kelas\` WHERE \`id\` = ${input.bookingId} FOR UPDATE`;
+          if (!kunci) throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+          slotTerkunci = kunci.classSlotId;
+          const [lockA, lockB] = [kunci.classSlotId, input.targetClassSlotId].sort();
+          await tx.$queryRaw`SELECT id FROM slot_kelas WHERE id IN (${lockA}, ${lockB}) ORDER BY id FOR UPDATE`;
+        }
         const booking = await tx.pemesananKelas.findUnique({
           where: { id: input.bookingId },
           include: {
@@ -368,6 +381,8 @@ export class ReschedulesService {
         });
         if (!booking || booking.userId !== principal.userId || booking.status !== 'BOOKED')
           throw new ApiProblem('RESOURCE_NOT_FOUND', HttpStatus.NOT_FOUND);
+        if (slotTerkunci && booking.classSlotId !== slotTerkunci)
+          throw new ApiProblem('STALE_VERSION', HttpStatus.CONFLICT);
 
         const now = new Date();
         if (!isRescheduleEntitled(booking.classSlot.startAt, now, policy.cutoffHours))
@@ -408,10 +423,7 @@ export class ReschedulesService {
 
         // Keputusan pemilik 22 November 2026: pengajuan member yang masuk sebelum batas H-12 langsung
         // disetujui bila kelas tujuan masih ada tempat. Pengajuan setelah batas sudah ditolak di atas.
-        // Kunci kedua slot (urut id) sebelum menghitung kursi agar dua member tidak mengisi kursi terakhir.
-        const [lockA, lockB] = [booking.classSlotId, targetSlot.id].sort();
-        if (typeof tx.$queryRaw === 'function')
-          await tx.$queryRaw`SELECT id FROM slot_kelas WHERE id IN (${lockA}, ${lockB}) ORDER BY id FOR UPDATE`;
+        // Kedua slot sudah terkunci di awal transaksi, jadi hitungan di bawah melihat kursi terbaru.
         const terisiTujuan =
           typeof tx.pemesananKelas.count === 'function'
             ? await tx.pemesananKelas.count({

@@ -63,6 +63,19 @@ type LocalUser = { id: string; role: string; status: string };
 
 const E164 = /^\+[1-9]\d{7,14}$/u;
 
+/**
+ * Izin yang tidak pernah diterima dari client role HR Group: semua cabang, administrasi akun dan peran, serta
+ * pengambilalihan sesi/kredensial. Izin semacam ini hanya dari peran yang diatur di Daily Dose.
+ */
+const IZIN_TIDAK_DARI_HR_GROUP = new Set([
+  'branch:all',
+  'user:admin',
+  'role-permission:manage',
+  'customer:impersonate',
+  'customer:credential:initialize',
+  'session:revoke',
+]);
+
 @Injectable()
 export class HrGroupService {
   private readonly logger = new Logger(HrGroupService.name);
@@ -294,7 +307,7 @@ export class HrGroupService {
     // Izin tambahan dari client role HR Group berlaku tanpa cabang; `branch:all` tidak pernah diteruskan
     // agar akses tetap terbatas pada cabang yang di-assign di Daily Dose.
     if (claims.roles && this.policy) {
-      const customCaps = claims.roles.filter((r) => r.includes(':') && r !== 'branch:all');
+      const customCaps = claims.roles.filter((r) => r.includes(':') && !IZIN_TIDAK_DARI_HR_GROUP.has(r));
       this.policy.setUserOverrides(user.id, customCaps);
     }
 

@@ -331,6 +331,10 @@ export class BookingsService {
         leaseMs: 30_000,
       },
       async (tx) => {
+        // Kunci baris booking sebelum pembacaan apa pun: pembatalan kedua yang datang bersamaan menunggu di
+        // sini lalu membaca status CANCELLED, bukan snapshot lama yang masih BOOKED.
+        if (typeof tx.$queryRaw === 'function')
+          await tx.$queryRaw`SELECT id FROM pemesanan_kelas WHERE id = ${bookingId} FOR UPDATE`;
         const booking = await tx.pemesananKelas.findUnique({
           where: { id: bookingId },
           include: {
@@ -367,23 +371,30 @@ export class BookingsService {
         const reason = customerFlow
           ? (input.reason ?? input.reasonCode ?? 'CANCELLED_BY_USER')
           : `Dibatalkan staf: ${staffReason}`;
-        const updated = await tx.pemesananKelas.update({
-          where: { id: booking.id },
-          data: {
-            status: 'CANCELLED',
-            cancelledAt: now,
-            cancellationReason: reason,
-            cancelledById: principal.userId,
-          },
-          include: {
-            classSlot: {
-              include: { branch: true, classType: true, instructor: true, studio: true },
+        // Filter status di sini hanya pengaman tambahan; perlindungan utamanya kunci FOR UPDATE di awal.
+        const updated = await tx.pemesananKelas
+          .update({
+            where: { id: booking.id, status: 'BOOKED' },
+            data: {
+              status: 'CANCELLED',
+              cancelledAt: now,
+              cancellationReason: reason,
+              cancelledById: principal.userId,
             },
-            customerPackage: { include: { package: true } },
-            user: true,
-            attendance: true,
-          },
-        });
+            include: {
+              classSlot: {
+                include: { branch: true, classType: true, instructor: true, studio: true },
+              },
+              customerPackage: { include: { package: true } },
+              user: true,
+              attendance: true,
+            },
+          })
+          .catch((error: unknown) => {
+            if ((error as { code?: string })?.code === 'P2025')
+              throw new ApiProblem('INVALID_STATE_TRANSITION', HttpStatus.CONFLICT);
+            throw error;
+          });
 
         // Kurangi bookedCount di slot kelas O(1)
         await tx.slotKelas.update({

@@ -23,14 +23,14 @@ const config: NextConfig = {
         protocol: 'https',
         hostname: 'dailydosepilates.com',
       },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-      },
-      {
-        protocol: 'http',
-        hostname: '127.0.0.1',
-      },
+      // Hanya saat development: di produksi pola ini membuat /_next/image bisa dipakai siapa saja untuk
+      // mengirim permintaan ke port mana pun di server sendiri (SSRF).
+      ...(process.env.NODE_ENV === 'production'
+        ? []
+        : [
+            { protocol: 'http' as const, hostname: 'localhost' },
+            { protocol: 'http' as const, hostname: '127.0.0.1' },
+          ]),
     ],
   },
   devIndicators: false,
@@ -58,6 +58,17 @@ const config: NextConfig = {
   },
   async headers() {
     return [
+      {
+        // Halaman tidak boleh dibingkai situs lain (clickjacking). Bingkai dari origin sendiri tetap boleh:
+        // pratinjau bukti transfer PDF memakai iframe.
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
       {
         source: '/check-in-pass',
         headers: [

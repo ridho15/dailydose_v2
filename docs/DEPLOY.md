@@ -909,6 +909,44 @@ CREATE TABLE `pengajuan_batal_kelas` (
 
 Cek setelah dibuat: `SHOW CREATE TABLE pengajuan_batal_kelas;` Tidak ada env baru.
 
+## Perbaikan audit keamanan (25 Desember 2026)
+
+Kunci idempotensi (pencegah ketukan ganda dan kirim ulang) sekarang disimpan di database, bukan hanya di memori
+proses. Dua permintaan dengan kunci yang sama (dua kali klik, jaringan mengirim ulang, atau dua proses API) hanya
+dijalankan sekali, dan jawabannya tetap bisa diputar ulang setelah API di-restart.
+
+Satu tabel baru tanpa relasi; tabel lama tidak disentuh. Selama tabel belum dibuat, perilaku lama berlaku
+(kunci hanya di memori) dan tidak ada yang rusak. Baris lama dibersihkan otomatis sedikit demi sedikit.
+
+```sql
+CREATE TABLE `kunci_idempotensi` (
+    `id` CHAR(64) NOT NULL,
+    `requestHash` CHAR(64) NOT NULL,
+    `status` VARCHAR(16) NOT NULL,
+    `responseStatus` INTEGER NULL,
+    `responseBody` LONGTEXT NULL,
+    `expiresAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `kunci_idempotensi_expiresAt_idx`(`expiresAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+Cek setelah dibuat: `SHOW CREATE TABLE kunci_idempotensi;` Tidak ada env baru.
+
+Perubahan perilaku yang perlu diketahui tim:
+
+- Akun yang dibuat otomatis lewat login HR Group selalu menjadi member. Peran staf dan cabang diatur di menu
+  Pengguna Daily Dose, tidak lagi diambil dari HR Group.
+- Akun Daily Dose yang sudah ada tidak lagi ditautkan otomatis ke akun HR Group dengan email yang sama, kecuali
+  password yang dimasukkan memang password akun HR Group itu.
+- Ganti atau reset password Daily Dose ikut mengganti password akun HR Group yang tertaut. Bila HR Group gagal
+  diperbarui, tautannya dilepas supaya password lama tidak bisa dipakai lagi lewat HR Group.
+- Peran staf per cabang (Admin, Manager, dan lainnya) wajib memilih cabang saat dibuat atau diubah
+  (`BRANCH_REQUIRED`). Staf tidak bisa mengubah peran akunnya sendiri.
+- Petugas check-in tidak bisa membuka Dashboard; daftar pesanan promo hanya menampilkan cabang yang boleh dilihat.
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

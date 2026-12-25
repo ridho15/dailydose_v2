@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
-import { filterStatusSelfie, statusSelfie } from './verifikasi-selfie';
+import { filterStatusSelfie, gabungCatatanStaf, statusSelfie } from './verifikasi-selfie';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../foundation/audit.service';
@@ -634,6 +634,13 @@ export class CustomerManagementService {
       });
 
       if (input.profile) {
+        const catatan =
+          input.profile.notes !== undefined
+            ? gabungCatatanStaf(
+                (await tx.profilPengguna.findUnique({ where: { userId: id }, select: { notes: true } }))?.notes,
+                input.profile.notes,
+              )
+            : undefined;
         await tx.profilPengguna.upsert({
           where: { userId: id },
           create: {
@@ -646,7 +653,7 @@ export class CustomerManagementService {
             birthDate: input.profile.birthDate ? new Date(input.profile.birthDate) : null,
             emergencyContactName: input.profile.emergencyContactName ?? null,
             emergencyContactPhone: input.profile.emergencyContactPhone ?? null,
-            notes: input.profile.notes ?? null,
+            notes: catatan ?? null,
           },
           update: {
             fullName: displayName,
@@ -667,7 +674,7 @@ export class CustomerManagementService {
               input.profile.emergencyContactPhone !== undefined
                 ? input.profile.emergencyContactPhone
                 : undefined,
-            notes: input.profile.notes !== undefined ? input.profile.notes : undefined,
+            notes: catatan,
           },
         });
       }

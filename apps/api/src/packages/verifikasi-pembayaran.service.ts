@@ -632,6 +632,10 @@ export class PaymentReviewService {
           leaseMs: 30_000,
         },
         async (tx) => {
+          // Kunci baris pembelian sebelum pembacaan apa pun: setuju dan tolak yang datang bersamaan
+          // diproses bergiliran, dan yang kedua membaca status terbaru (sudah diputus), bukan snapshot lama.
+          if (typeof (tx as any).$queryRaw === 'function')
+            await (tx as any).$queryRaw`SELECT id FROM pembelian WHERE id = ${id} FOR UPDATE`;
           const purchase = await tx.pembelian.findUnique({
             where: { id },
             include: { paymentProof: true, package: true, branch: true },
@@ -678,17 +682,26 @@ export class PaymentReviewService {
               ? await terapkanPerpanjangan(tx, purchase.id, decidedAt, { adaBukti: Boolean(purchase.paymentProof) })
               : null;
 
-          const updated = await tx.pembelian.update({
-            where: { id },
-            data: {
-              status: nextStatus,
-              paidAt: decision === 'APPROVED' ? decidedAt : undefined,
-              verifiedAt: decidedAt,
-              // Persetujuan otomatis sistem tidak punya akun pengguna.
-              verifiedById: principal.userId || null,
-              rejectionReason: decision === 'REJECTED' ? (input.note || input.reasonCode || 'REJECTED') : null,
-            },
-          });
+          // Klaim atomik: status dicek ulang terhadap baris terbaru saat update. Tanpa ini, setuju dan tolak
+          // (atau pelunasan DOKU dan kedaluwarsa) yang bersamaan sama-sama lolos cek status di atas dan yang
+          // terakhir menimpa: pembayaran ditolak tetapi paket aktif dan kuota voucher sudah dikembalikan.
+          const updated = await tx.pembelian
+            .update({
+              where: { id, status: { in: [PurchaseStatus.PENDING, PurchaseStatus.WAITING_VERIFICATION] } },
+              data: {
+                status: nextStatus,
+                paidAt: decision === 'APPROVED' ? decidedAt : undefined,
+                verifiedAt: decidedAt,
+                // Persetujuan otomatis sistem tidak punya akun pengguna.
+                verifiedById: principal.userId || null,
+                rejectionReason: decision === 'REJECTED' ? (input.note || input.reasonCode || 'REJECTED') : null,
+              },
+            })
+            .catch((error: unknown) => {
+              if ((error as { code?: string })?.code === 'P2025')
+                throw new ApiProblem('PURCHASE_ALREADY_DECIDED', HttpStatus.CONFLICT);
+              throw error;
+            });
           // Modal paket dibekukan saat lunas dengan tarif yang berlaku hari ini (aturan laba November 2026).
           if (decision === 'APPROVED') await catatModalPaket(tx as never, purchase.id);
 

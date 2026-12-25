@@ -6,6 +6,7 @@ import { AuditService } from '../foundation/audit.service';
 import type { SessionPrincipal } from '../identity/identity.service';
 import { ApiProblem, ENTITY_ID_REGEX } from '../identity/security';
 import { MEMEGANG_SESI } from './sesi-terpesan';
+import { tabelOpsionalAda } from '../foundation/tabel-opsional';
 import { perpanjanganPembelian, tarikPerpanjangan } from './perpanjangan-masa-aktif';
 
 /**
@@ -125,10 +126,18 @@ export class KoreksiPembelianService {
     const now = new Date();
 
     return this.db.$transaction(async (tx: Tx) => {
-      // Kunci baris pembelian supaya dua koreksi bersamaan tidak saling menimpa.
+      // Kunci paket lalu pembelian (urutan sama dengan refund) sebelum pembacaan biasa, supaya dua koreksi,
+      // atau koreksi dan refund, yang bersamaan tidak saling menimpa dengan sisa sesi basi.
+      await tx.$queryRaw`SELECT id FROM paket_pelanggan WHERE purchaseId = ${purchaseId} FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM pembelian WHERE id = ${purchaseId} FOR UPDATE`;
       const { purchase, pkg, sesiTerpakai, bookingAktif } = await this.keadaan(tx, purchaseId);
       if (purchase.status !== 'PAID') throw new ApiProblem('PURCHASE_NOT_PAID', HttpStatus.CONFLICT);
+      // Paket yang sudah di-refund (uangnya sudah keluar) tidak di-void lagi: omzetnya akan terhapus dua kali.
+      const sudahRefund =
+        typeof tx.refundPaket?.findFirst === 'function' && (await tabelOpsionalAda(this.db, 'refund_paket'))
+          ? await tx.refundPaket.findFirst({ where: { purchaseId }, select: { id: true } })
+          : null;
+      if (sudahRefund) throw new ApiProblem('PURCHASE_REFUNDED', HttpStatus.CONFLICT);
       if (bookingAktif.length && !input.batalkanBooking)
         throw new ApiProblem('PURCHASE_HAS_ACTIVE_BOOKINGS', HttpStatus.CONFLICT);
       // Sesi yang sudah dipakai tidak bisa "dikembalikan" ke omzet: pilihannya void sebagian

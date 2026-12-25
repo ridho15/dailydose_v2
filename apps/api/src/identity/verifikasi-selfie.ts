@@ -49,3 +49,17 @@ export function filterStatusSelfie(
   if (status === 'PENDING') return { id: { in: [] } };
   return { OR: [{ profile: null }, { profile: { selfieUrl: null } }] };
 }
+
+/**
+ * Catatan profil yang diubah staf lewat edit profil. Keputusan KYC hanya ditulis alur verifikasi identitas
+ * (dengan jejak audit), jadi penanda yang sudah ada dibawa dari catatan lama dan token keputusan di teks staf
+ * dinetralkan. Pola SQL `LIKE '%KYC_APPROVED%'` memakai `_` sebagai karakter apa saja dan tidak peka huruf
+ * besar-kecil, maka "KYC" + satu karakter apa pun + keputusan ikut dibuang.
+ */
+export function gabungCatatanStaf(lama: string | null | undefined, baru: string | null): string | null {
+  const penanda = (lama ?? '').match(/KYC_(?:APPROVED|REJECTED): [^|]*?\(ref: [^)]*\)/gu) ?? [];
+  const bersih = (baru ?? '').replace(/KYC.(APPROVED|REJECTED)/giu, '$1').trim();
+  const hasil = [bersih, ...penanda].filter(Boolean).join(' | ');
+  return hasil || null;
+}
+

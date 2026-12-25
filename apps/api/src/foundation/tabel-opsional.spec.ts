@@ -48,3 +48,24 @@ describe('bacaOpsional (tabel tambahan belum dibuat di server)', () => {
     expect(queryMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('tabelOpsionalAda: permintaan bersamaan', () => {
+  it('permintaan bersamaan saat server baru menyala menunggu satu pengecekan yang sama', async () => {
+    let lepas: (rows: unknown) => void = () => undefined;
+    const $queryRawUnsafe = jest.fn(() => new Promise((resolve) => (lepas = resolve)));
+    const db = { $queryRawUnsafe };
+    const pertama = tabelOpsionalAda(db, 'tabel_uji_bersamaan');
+    const kedua = tabelOpsionalAda(db, 'tabel_uji_bersamaan');
+    lepas([{ ada: 1 }]);
+    await expect(Promise.all([pertama, kedua])).resolves.toEqual([true, true]);
+    expect($queryRawUnsafe).toHaveBeenCalledTimes(1);
+  });
+
+  it('tabel yang belum ada dicek ulang setelah jeda, bukan tiap permintaan', async () => {
+    const $queryRawUnsafe = jest.fn(async () => []);
+    const db = { $queryRawUnsafe };
+    await expect(tabelOpsionalAda(db, 'tabel_uji_kosong')).resolves.toBe(false);
+    await expect(tabelOpsionalAda(db, 'tabel_uji_kosong')).resolves.toBe(false);
+    expect($queryRawUnsafe).toHaveBeenCalledTimes(1);
+  });
+});

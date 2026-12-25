@@ -465,8 +465,10 @@ export class PackagePromotionService {
     this.requireRead(principal);
     await this.promotionOrThrow(id);
     const take = Math.min(Math.max(Number(limit) || PAGE_SIZE, 1), 100);
+    // Owner/Admin cabang hanya melihat pembeli di cabangnya; promo paket multi-cabang tidak membuka cabang lain.
+    const semuaCabang = principal.capabilities.includes('branch:all');
     const rows = await this.db.pembelian.findMany({
-      where: { promotionId: id },
+      where: { promotionId: id, ...(semuaCabang ? {} : { branchId: { in: principal.branchIds } }) },
       include: {
         user: { select: { displayName: true } },
         branch: { select: { id: true, name: true } },

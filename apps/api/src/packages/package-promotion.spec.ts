@@ -278,7 +278,7 @@ describe('package promotions: orders', () => {
         branch: { id: id(1), name: 'Green Garden' },
       },
     ]);
-    const result = await service.orders(reader, promoId);
+    const result = await service.orders({ ...reader, capabilities: [...reader.capabilities, 'branch:all'] }, promoId);
     expect(result.items[0]).toMatchObject({
       packagePromotionDiscountRpSnapshot: 100_000,
       promotionalPriceRpSnapshot: 900_000,
@@ -287,6 +287,13 @@ describe('package promotions: orders', () => {
       user: { displayName: 'Maya' },
     });
     expect(db.pembelian.findMany.mock.calls[0]![0].where).toEqual({ promotionId: promoId });
+  });
+
+  it('Owner cabang hanya melihat pembeli promo di cabangnya', async () => {
+    const { service, db } = setup();
+    db.pembelian.findMany.mockResolvedValue([]);
+    await service.orders({ ...reader, branchIds: [id(1)] }, promoId);
+    expect(db.pembelian.findMany.mock.calls[0]![0].where).toEqual({ promotionId: promoId, branchId: { in: [id(1)] } });
   });
 });
 

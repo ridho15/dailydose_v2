@@ -120,6 +120,35 @@ describe('persetujuan pembayaran: bukti, masa berlaku, penolakan', () => {
     await expect(approve(service)).rejects.toMatchObject({ code: 'PURCHASE_ALREADY_DECIDED', status: 409 });
   });
 
+  it('setuju dan tolak bersamaan: yang kalah (baris sudah diputus, P2025) menjadi 409 tanpa membuat paket', async () => {
+    const { service, tx } = setup();
+    tx.pembelian.update.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('not found', { code: 'P2025', clientVersion: 'x' }),
+    );
+    await expect(approve(service)).rejects.toMatchObject({ code: 'PURCHASE_ALREADY_DECIDED', status: 409 });
+    expect(tx.pembelian.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ status: { in: ['PENDING', 'WAITING_VERIFICATION'] } }) }),
+    );
+    expect(tx.paketPelanggan.create).not.toHaveBeenCalled();
+  });
+
+  it('keputusan mengunci baris pembelian dengan FOR UPDATE sebelum membaca statusnya', async () => {
+    const urutan: string[] = [];
+    const { service, tx } = setup(purchase(), {
+      $queryRaw: jest.fn(async () => {
+        urutan.push('kunci');
+        return [];
+      }),
+    });
+    tx.pembelian.findUnique.mockImplementation(async () => {
+      urutan.push('baca');
+      return purchase();
+    });
+    await reject(service);
+    expect(urutan.slice(0, 2)).toEqual(['kunci', 'baca']);
+    expect((tx.$queryRaw.mock.calls[0][0] as string[]).join('?')).toMatch(/FROM pembelian WHERE id = \? FOR UPDATE/);
+  });
+
   it('menolak penjualan meja membatalkan booking BOOKED, mengurangi slot, dan melepas voucher', async () => {
     const { service, tx } = setup(purchase({ voucherId: id(50) }));
     tx.paketPelanggan.findUnique.mockResolvedValue({ id: id(70) });

@@ -222,13 +222,14 @@ describe('KeycloakJitService (DailyDose - HRG_* Service Account)', () => {
     expect(assignedRole).toBe('studio-manager');
   });
 
-  it('auto-provisions local Daily Dose staff user from Keycloak direct grant with role and matched branch', async () => {
+  it('auto-provisions a member account (never staff) from Keycloak direct grant; role and branch stay in Daily Dose', async () => {
     const encode = (data: Record<string, unknown>) => Buffer.from(JSON.stringify(data), 'utf8').toString('base64url');
     const accessToken = `${encode({ alg: 'RS256' })}.${encode({
       sub: 'kc-sub-taryuni',
       email: 'taryuni@hrgroup.local',
       preferred_username: 'taryuni_untar',
       name: 'Taryuni Untar',
+      email_verified: true,
       resource_access: {
         dailydose: { roles: ['admin'] },
       },
@@ -281,8 +282,8 @@ describe('KeycloakJitService (DailyDose - HRG_* Service Account)', () => {
     if (out.status === 'ok') {
       expect(out.user.email).toBe('taryuni@hrgroup.local');
       expect(out.user.username).toBe('taryuni_untar');
-      expect(out.user.role).toBe('ADMIN');
-      expect(out.user.preferredBranchId).toBe('branch-untar');
+      expect(out.user.role).toBe('CUSTOMER');
+      expect(out.user.preferredBranchId).toBeNull();
       expect(out.user.passwordHash).toMatch(/^\$argon2id\$/u);
     }
     expect(createLinkMock).toHaveBeenCalledWith(
