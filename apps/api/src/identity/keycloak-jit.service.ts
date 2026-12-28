@@ -715,9 +715,10 @@ export class KeycloakJitService {
           },
         });
       } else {
-        const emailFree = email && emailTerverifikasi && this.db.user?.findFirst
-          ? !(await this.db.user.findFirst({ where: { email }, select: { id: true } }))
-          : Boolean(email);
+        const emailFree =
+          Boolean(email) && emailTerverifikasi && this.db.user?.findFirst
+            ? !(await this.db.user.findFirst({ where: { email }, select: { id: true } }))
+            : Boolean(email && emailTerverifikasi);
         const usernameFree = username && this.db.user?.findFirst
           ? !(await this.db.user.findFirst({ where: { username }, select: { id: true } }))
           : Boolean(username);

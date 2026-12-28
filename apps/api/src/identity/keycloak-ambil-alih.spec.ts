@@ -136,6 +136,76 @@ describe('KeycloakJitService: tidak ada ambil alih akun', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('provisionFromKeycloak tidak menyimpan email yang belum terverifikasi saat membuat akun baru', async () => {
+    const token = `${encode({ alg: 'RS256' })}.${encode({
+      sub: 'kc-unverified',
+      email: 'palsu@hrgroup.local',
+      email_verified: false,
+      preferred_username: 'user_unverified',
+      resource_access: { dailydose: { roles: ['member'] } },
+    })}.sig`;
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/protocol/openid-connect/token')) {
+        const gt = new URLSearchParams(String(init?.body || '')).get('grant_type');
+        return json({ access_token: gt === 'password' ? token : 'sa', expires_in: 60 });
+      }
+      return json({ id: 'kc-unverified', enabled: true, emailVerified: false });
+    }) as never;
+    const create = jest.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: 'usr-baru-unv',
+      ...data,
+    }));
+    const svc = new KeycloakJitService({
+      akunGrupTautan: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({}) },
+      user: { findFirst: jest.fn().mockResolvedValue(null), findUnique: jest.fn(), update: jest.fn(), create },
+    } as never);
+
+    const out = await svc.provisionFromKeycloak('user_unverified', 'SandiValid1!');
+
+    expect(out.status).toBe('ok');
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ email: null, username: 'user_unverified', role: 'CUSTOMER' }),
+      }),
+    );
+  });
+
+  it('provisionFromKeycloak menyimpan email yang sudah terverifikasi bila belum dipakai akun lain', async () => {
+    const token = `${encode({ alg: 'RS256' })}.${encode({
+      sub: 'kc-verified',
+      email: 'sah@hrgroup.local',
+      email_verified: true,
+      preferred_username: 'user_verified',
+      resource_access: { dailydose: { roles: ['member'] } },
+    })}.sig`;
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/protocol/openid-connect/token')) {
+        const gt = new URLSearchParams(String(init?.body || '')).get('grant_type');
+        return json({ access_token: gt === 'password' ? token : 'sa', expires_in: 60 });
+      }
+      return json({ id: 'kc-verified', enabled: true, emailVerified: true });
+    }) as never;
+    const create = jest.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: 'usr-baru-ver',
+      ...data,
+    }));
+    const svc = new KeycloakJitService({
+      akunGrupTautan: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({}) },
+      user: { findFirst: jest.fn().mockResolvedValue(null), findUnique: jest.fn(), update: jest.fn(), create },
+    } as never);
+
+    const out = await svc.provisionFromKeycloak('user_verified', 'SandiValid1!');
+
+    expect(out.status).toBe('ok');
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ email: 'sah@hrgroup.local', username: 'user_verified', role: 'CUSTOMER' }),
+      }),
+    );
+  });
+
   it('sandi baru gagal dikirim ke HR Group: tautan diputus agar sandi lama tidak berlaku', async () => {
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

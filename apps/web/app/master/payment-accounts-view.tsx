@@ -189,7 +189,7 @@ export function PaymentAccountsView({
 
   return (
     <section
-      className="rounded-dd-lg border border-dd-line bg-dd-surface p-6"
+      className="min-w-0 rounded-dd-lg border border-dd-line bg-dd-surface p-6"
       aria-labelledby="payment-account-title"
     >
       {/* Header Panel */}
@@ -266,16 +266,16 @@ export function PaymentAccountsView({
           <p className="mt-1 text-xs text-dd-muted">{t('Tidak ditemukan rekening dengan kata kunci “{kata}”.', { kata: searchTerm })}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-dd-line text-[13px] text-dd-muted">
               <tr>
                 <th className="w-12 pb-3 pt-2 font-semibold pr-4">{t('No')}</th>
-                <th className="min-w-[14rem] pb-3 pt-2 font-semibold pr-6">{t('Bank & No. Rekening')}</th>
-                <th className="min-w-[14rem] pb-3 pt-2 font-semibold pr-6">{t('Nama Pemilik')}</th>
-                <th className="min-w-[8rem] pb-3 pt-2 font-semibold pr-6">{t('Batas Pembayaran')}</th>
-                <th className="w-28 pb-3 pt-2 font-semibold pr-6">{t('Status')}</th>
-                <th className="w-64 pb-3 pt-2 text-right font-semibold">
+                <th className="min-w-[12rem] pb-3 pt-2 font-semibold pr-4">{t('Bank & No. Rekening')}</th>
+                <th className="min-w-[12rem] pb-3 pt-2 font-semibold pr-4">{t('Nama Pemilik')}</th>
+                <th className="min-w-[7rem] pb-3 pt-2 font-semibold pr-4">{t('Batas Pembayaran')}</th>
+                <th className="w-24 pb-3 pt-2 font-semibold pr-4">{t('Status')}</th>
+                <th className="min-w-[12rem] pb-3 pt-2 text-right font-semibold">
                   <span className="sr-only">{t('Aksi')}</span>
                 </th>
               </tr>
@@ -284,21 +284,21 @@ export function PaymentAccountsView({
               {filteredItems.map((item, idx) => (
                 <tr key={item.id} className="hover:bg-dd-surface-muted/50">
                   <td className="py-3.5 pr-4 text-xs text-dd-muted">{idx + 1}</td>
-                  <td className="py-3.5 pr-6">
+                  <td className="py-3.5 pr-4">
                     <div className="font-medium text-dd-ink">{item.bankName}</div>
                     <div className="font-mono text-xs text-dd-muted">
                       {item.maskedAccountNumber}
                     </div>
                   </td>
-                  <td className="py-3.5 pr-6 text-sm text-dd-ink">{item.accountHolderName}</td>
-                  <td className="py-3.5 pr-6 text-xs text-dd-muted">{t('{n} jam', { n: item.paymentWindowHours })}</td>
-                  <td className="py-3.5 pr-6">
+                  <td className="py-3.5 pr-4 text-sm text-dd-ink">{item.accountHolderName}</td>
+                  <td className="py-3.5 pr-4 text-xs text-dd-muted">{t('{n} jam', { n: item.paymentWindowHours })}</td>
+                  <td className="py-3.5 pr-4">
                     <StatusBadge tone={item.active ? 'success' : 'neutral'}>
                       {item.active ? t('Aktif') : t('Nonaktif')}
                     </StatusBadge>
                   </td>
                   <td className="py-3.5 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <Button
                         type="button"
                         variant="ghost"

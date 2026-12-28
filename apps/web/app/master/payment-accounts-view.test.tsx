@@ -443,4 +443,29 @@ describe('PaymentAccountsView - Tahap 4: Standarisasi Tab Rekening Pembayaran', 
     await screen.findAllByText('Bank Central Asia');
     expect(screen.queryByRole('button', { name: /Hapus rekening/ })).toBeNull();
   });
+
+  it('menahan tabel panjang dengan min-w-0, relative overflow-x-auto, dan aksi flex-wrap', async () => {
+    global.fetch = vi.fn().mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        items: [
+          {
+            ...sampleAccounts[0],
+            accountHolderName: 'PT DAILY DOSE PILATES ORANGE GROVES PIK 2 INDONESIA',
+          },
+        ],
+      }),
+    })) as never;
+    renderComponent();
+
+    const nonaktifBtn = await screen.findByRole('button', { name: 'Nonaktifkan' });
+    const card = screen.getByText('Rekening Pembayaran').closest('section');
+    expect(card).toHaveClass('min-w-0');
+
+    const scrollWrap = card?.querySelector('.overflow-x-auto');
+    expect(scrollWrap).not.toBeNull();
+    expect(scrollWrap).toHaveClass('relative');
+    expect(nonaktifBtn.parentElement).toHaveClass('flex-wrap');
+  });
 });
