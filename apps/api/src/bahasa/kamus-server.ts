@@ -105,6 +105,14 @@ export const KAMUS_SERVER: Record<string, { en: string; zh: string }> = {
   },
 
   // Bukti pembayaran
+  "Uang masuk terdeteksi": {
+    en: "Incoming payment detected",
+    zh: "检测到入账",
+  },
+  "Uang masuk untuk pesanan #{pesanan} sudah tercatat di rekening cabang. Silakan konfirmasi.": {
+    en: "Incoming payment for order #{pesanan} has been recorded in the branch account. Please confirm.",
+    zh: "订单 #{pesanan} 的款项已记入分店账户。请确认。",
+  },
   "Bukti Pembayaran Baru": {
     en: "New Payment Proof",
     zh: "新的付款凭证",

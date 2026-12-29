@@ -7,6 +7,8 @@ import { PenyesuaianBuktiService } from './penyesuaian-bukti.service';
 import { Module } from '@nestjs/common';
 import { DokuController } from './doku.controller';
 import { DokuService } from './doku.service';
+import { NotifikasiBankController } from './notifikasi-bank.controller';
+import { NotifikasiBankService } from './notifikasi-bank.service';
 import { DatabaseModule } from '../database/database.module';
 import { FoundationModule } from '../foundation/foundation.module';
 import { IdentityModule } from '../identity/identity.module';
@@ -55,6 +57,7 @@ import { StokMinumanService } from './stok-minuman.service';
   imports: [DatabaseModule, FoundationModule, IdentityModule],
   controllers: [
     DokuController,
+    NotifikasiBankController,
     StokMinumanController,
     PembelianBaruController,
     RefundPaketController,
@@ -69,6 +72,7 @@ import { StokMinumanService } from './stok-minuman.service';
   ],
   providers: [
     DokuService,
+    NotifikasiBankService,
     StokMinumanService,
     PembelianBaruService,
     RefundPaketService,

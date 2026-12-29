@@ -3,6 +3,7 @@ import { Prisma, PurchaseStatus, SessionMutationType } from '@prisma/client';
 import { readFile, stat } from 'node:fs/promises';
 import { PrismaService } from '../database/prisma.service';
 import { IdempotencyService } from '../foundation/idempotency.service';
+import { tabelOpsionalAda } from '../foundation/tabel-opsional';
 import type { SessionPrincipal } from '../identity/identity.service';
 import { ApiProblem } from '../identity/security';
 import { PackageAccessService } from './package-access.service';
@@ -670,7 +671,13 @@ export class PaymentReviewService {
           // Pelunasan DOKU (VA/QRIS) dibuktikan notifikasi bertanda tangan dari DOKU, bukan foto bukti.
           // sessionId `sistem:doku` hanya dipakai DokuService; sesi login pengguna tidak pernah berbentuk ini.
           const lunasGateway = principal.sessionId === 'sistem:doku' && !principal.userId;
-          if (decision === 'APPROVED' && purchase.paymentMethod === 'BANK_TRANSFER' && !purchase.paymentProof && !lunasGateway)
+          // Uang masuk yang terbaca HP bank cabang dan sudah dipasangkan ke pesanan ini juga bukti yang sah.
+          const perluBukti = decision === 'APPROVED' && purchase.paymentMethod === 'BANK_TRANSFER' && !purchase.paymentProof && !lunasGateway;
+          const uangMasukBank =
+            perluBukti &&
+            (await tabelOpsionalAda(this.db, 'notifikasi_bank')) &&
+            Boolean(await tx.notifikasiBank?.findFirst({ where: { purchaseId: id, status: 'cocok' }, select: { id: true } }));
+          if (perluBukti && !uangMasukBank)
             throw new ApiProblem('PAYMENT_PROOF_REQUIRED', HttpStatus.CONFLICT);
           const nextStatus = decision === 'APPROVED' ? PurchaseStatus.PAID : PurchaseStatus.REJECTED;
 

@@ -1,0 +1,59 @@
+plugins {
+    id "com.android.application"
+}
+
+// Aplikasi khusus HP bank Daily Dose: hanya membuka halaman /hp-bank dan meneruskan notifikasi bank.
+// applicationId sendiri, tidak memakai ulang milik usaha lain.
+def appUrl = (project.findProperty("appUrl") ?: "https://dailydosepilates.com").toString()
+
+// Kunci rilis hanya ada di VPS (/root/android-keystore/dailydose/), disalin ke keystore/ saat build lalu dihapus.
+def keystoreProps = new Properties()
+def keystoreFile = rootProject.file("keystore/keystore.properties")
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
+
+android {
+    namespace "com.dailydosepilates.bank"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.dailydosepilates.bank"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+        buildConfigField "String", "APP_URL", "\"${appUrl}\""
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreProps["storeFile"]) {
+                storeFile rootProject.file("keystore/" + keystoreProps["storeFile"])
+                storePassword keystoreProps["storePassword"]
+                keyAlias keystoreProps["keyAlias"]
+                keyPassword keystoreProps["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystoreProps["storeFile"] ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation platform("org.jetbrains.kotlin:kotlin-bom:1.8.22")
+    implementation "androidx.appcompat:appcompat:1.7.0"
+    implementation "androidx.activity:activity:1.9.3"
+}

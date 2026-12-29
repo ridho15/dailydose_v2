@@ -18,6 +18,7 @@ import { KAMUS_STAF_BERANDA } from './kamus/staf-beranda';
 import { KAMUS_STAF_KEUANGAN } from './kamus/staf-keuangan';
 import { KAMUS_STAF_MASTER } from './kamus/staf-master';
 import { KAMUS_STAF_KEUANGAN_LAIN } from './kamus/staf-keuangan-lain';
+import { KAMUS_STAF_BANK } from './kamus/staf-bank';
 
 /** Per berkas, untuk pemeriksaan konsistensi di tes. */
 export const KAMUS_PER_AREA: Record<string, Record<string, EntriKamus>> = {
@@ -31,6 +32,7 @@ export const KAMUS_PER_AREA: Record<string, Record<string, EntriKamus>> = {
   staf_keuangan: KAMUS_STAF_KEUANGAN,
   staf_master: KAMUS_STAF_MASTER,
   staf_keuangan_lain: KAMUS_STAF_KEUANGAN_LAIN,
+  staf_bank: KAMUS_STAF_BANK,
 };
 
 export const KAMUS: Record<string, EntriKamus> = {
@@ -44,4 +46,5 @@ export const KAMUS: Record<string, EntriKamus> = {
   ...KAMUS_STAF_KEUANGAN,
   ...KAMUS_STAF_MASTER,
   ...KAMUS_STAF_KEUANGAN_LAIN,
+  ...KAMUS_STAF_BANK,
 };

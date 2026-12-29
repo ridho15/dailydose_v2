@@ -25,6 +25,7 @@ const HRG_VERIFY_PATH = '/api/v1/integrations/hr-group/verify-credentials';
 const HRG_RESET_RATE_LIMIT_PATH = '/api/v1/integrations/hr-group/reset-rate-limit';
 const AGENT_APPROVALS_PATH = '/api/v1/agent/approvals/';
 const DOKU_NOTIFY_PATH = '/api/v1/payments/doku/notify';
+const BANK_NOTIFY_PATH = '/api/v1/bank-notifications/ingest';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, {
@@ -56,6 +57,8 @@ async function bootstrap(): Promise<void> {
       request.path !== HRG_RESET_RATE_LIMIT_PATH &&
       // Notifikasi pembayaran dari server DOKU (tanpa Origin); diamankan tanda tangan HMAC per cabang.
       request.path !== DOKU_NOTIFY_PATH &&
+      // Aplikasi Android HP bank (tanpa Origin); diamankan token per HP yang bisa dicabut Owner.
+      request.path !== BANK_NOTIFY_PATH &&
       // Agen Lorium (LRMagent) memanggil server-ke-server dengan token Bearer khusus, tanpa cookie.
       !request.path.startsWith(AGENT_APPROVALS_PATH)
     ) {

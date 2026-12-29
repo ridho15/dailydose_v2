@@ -1827,3 +1827,44 @@ model KunciIdempotensi {
   @@index([expiresAt])
   @@map("kunci_idempotensi")
 }
+
+/// HP Android khusus yang meneruskan notifikasi uang masuk aplikasi bank satu cabang. Token disimpan sebagai hash.
+model HpBank {
+  id              String    @id @db.Char(36)
+  branchId        String    @db.Char(36)
+  nama            String    @db.VarChar(80)
+  tokenHash       String    @unique @db.Char(64)
+  dibuatOlehId    String?   @db.Char(36)
+  dibuatOlehNama  String?   @db.VarChar(128)
+  terakhirAktifAt DateTime?
+  dicabutAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([branchId])
+  @@map("hp_bank")
+}
+
+/// Notifikasi uang masuk yang jelas dari HP bank. Teks asli dihapus setelah 90 hari; nominal dan pasangannya tetap.
+model NotifikasiBank {
+  id             String    @id @db.Char(36)
+  hpId           String    @db.Char(36)
+  branchId       String    @db.Char(36)
+  paket          String    @db.VarChar(200)
+  judul          String?   @db.VarChar(300)
+  teks           String?   @db.Text
+  diterimaAt     DateTime
+  nominalRp      Int
+  pengirim       String?   @db.VarChar(80)
+  kunciGanda     String    @unique @db.Char(64)
+  /// cocok | perlu_dicek | bukan_penjualan
+  status         String    @default("perlu_dicek") @db.VarChar(16)
+  purchaseId     String?   @db.Char(36)
+  kandidat       Json?
+  dicocokkanOleh String?   @db.VarChar(128)
+  dicocokkanAt   DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([branchId, status, diterimaAt])
+  @@index([purchaseId])
+  @@map("notifikasi_bank")
+}

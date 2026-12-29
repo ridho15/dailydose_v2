@@ -97,6 +97,15 @@ describe('persetujuan pembayaran: bukti, masa berlaku, penolakan', () => {
     ).rejects.toMatchObject({ code: 'PAYMENT_PROOF_REQUIRED' });
   });
 
+  it('uang masuk yang terbaca HP bank dan dipasangkan ke pesanan ini menggantikan foto bukti', async () => {
+    const cari = jest.fn(async ({ where }: any) => (where.purchaseId === id(60) && where.status === 'cocok' ? { id: id(90) } : null));
+    const ada = setup(purchase({ status: 'PENDING', paymentProof: null }), { notifikasiBank: { findFirst: cari } });
+    await expect(approve(ada.service)).resolves.toBeDefined();
+    expect(ada.tx.paketPelanggan.create).toHaveBeenCalled();
+    const tidakAda = setup(purchase({ status: 'PENDING', paymentProof: null }), { notifikasiBank: { findFirst: jest.fn(async () => null) } });
+    await expect(approve(tidakAda.service)).rejects.toMatchObject({ code: 'PAYMENT_PROOF_REQUIRED' });
+  });
+
   it('lewat batas bayar: sah selama ada bukti (termasuk bukti manual staf), ditolak tanpa bukti', async () => {
     const batas = new Date(Date.now() - 3_600_000);
     const sebelum = setup(

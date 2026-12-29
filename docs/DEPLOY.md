@@ -947,6 +947,86 @@ Perubahan perilaku yang perlu diketahui tim:
   (`BRANCH_REQUIRED`). Staf tidak bisa mengubah peran akunnya sendiri.
 - Petugas check-in tidak bisa membuka Dashboard; daftar pesanan promo hanya menampilkan cabang yang boleh dilihat.
 
+## HP Notifikasi Bank (29 Desember 2026)
+
+HP Android khusus di tiap cabang meneruskan notifikasi uang masuk myBCA atau BCA mobile ke Daily Dose. Server mencocokkannya dengan pesanan transfer atau QRIS cabang itu yang totalnya sama persis (termasuk kode unik), dibuat 48 jam sebelum sampai 2 jam sesudah uang masuk. Manager atau Super Owner lalu mengonfirmasi di menu **Uang Masuk Bank** tanpa foto bukti. Admin dan Owner cabang ikut melihat daftarnya; Owner cabang juga bisa memasangkan manual dan menandai "Bukan penjualan". Pesanan yang dibayar lewat DOKU tidak ikut dicocokkan.
+
+Dua tabel baru tanpa relasi; tabel lama tidak disentuh. Sebelum tabel dibuat, menu Uang Masuk Bank menampilkan pesan bahwa fitur belum siap, dan HP bank ditolak (401).
+
+```sql
+CREATE TABLE `hp_bank` (
+    `id` CHAR(36) NOT NULL,
+    `branchId` CHAR(36) NOT NULL,
+    `nama` VARCHAR(80) NOT NULL,
+    `tokenHash` CHAR(64) NOT NULL,
+    `dibuatOlehId` CHAR(36) NULL,
+    `dibuatOlehNama` VARCHAR(128) NULL,
+    `terakhirAktifAt` DATETIME(3) NULL,
+    `dicabutAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `hp_bank_tokenHash_key`(`tokenHash`),
+    INDEX `hp_bank_branchId_idx`(`branchId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE TABLE `notifikasi_bank` (
+    `id` CHAR(36) NOT NULL,
+    `hpId` CHAR(36) NOT NULL,
+    `branchId` CHAR(36) NOT NULL,
+    `paket` VARCHAR(200) NOT NULL,
+    `judul` VARCHAR(300) NULL,
+    `teks` TEXT NULL,
+    `diterimaAt` DATETIME(3) NOT NULL,
+    `nominalRp` INTEGER NOT NULL,
+    `pengirim` VARCHAR(80) NULL,
+    `kunciGanda` CHAR(64) NOT NULL,
+    `status` VARCHAR(16) NOT NULL DEFAULT 'perlu_dicek',
+    `purchaseId` CHAR(36) NULL,
+    `kandidat` JSON NULL,
+    `dicocokkanOleh` VARCHAR(128) NULL,
+    `dicocokkanAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `notifikasi_bank_kunciGanda_key`(`kunciGanda`),
+    INDEX `notifikasi_bank_branchId_status_diterimaAt_idx`(`branchId`, `status`, `diterimaAt`),
+    INDEX `notifikasi_bank_purchaseId_idx`(`purchaseId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+Yang disimpan: nominal, jam, nama pengirim seperti tertulis di notifikasi (sudah tersamar oleh bank), dan teks notifikasi. Teks dihapus otomatis setelah 90 hari; nominal, jam, dan pesanan pasangannya tetap. OTP, PIN, kata sandi, uang keluar, dan teks tanpa nominal tidak pernah disimpan. Token HP hanya disimpan sebagai hash SHA-256.
+
+Proxy di depan API harus meneruskan `POST /api/v1/bank-notifications/ingest` tanpa syarat header Origin (HP tidak mengirimnya). API sudah mengecualikan alamat ini dari cek Origin; autentikasinya memakai token per HP.
+
+### Kunci tanda tangan APK (sekali, sengaja, di VPS)
+
+Kunci rilis hanya disimpan di VPS. Workflow **HP Bank · Build APK Android (di VPS)** tidak pernah membuat kunci; tanpa kunci build berhenti. Buat sekali sebagai root di VPS, simpan kata sandinya di pengelola sandi pemilik, dan jangan pernah menyalin folder ini ke repo atau chat:
+
+```bash
+install -d -m 700 /root/android-keystore/dailydose
+cd /root/android-keystore/dailydose
+docker run --rm -it -v "$PWD:/k" -w /k eclipse-temurin:17-jdk keytool -genkeypair -v -keystore hp-bank.jks -alias hpbank -keyalg RSA -keysize 4096 -validity 10000
+printf 'storeFile=hp-bank.jks\nkeyAlias=hpbank\nstorePassword=ISI_SENDIRI\nkeyPassword=ISI_SENDIRI\n' > keystore.properties
+nano keystore.properties
+chmod 600 hp-bank.jks keystore.properties
+```
+
+Ganti `ISI_SENDIRI` dengan kata sandi yang diketik saat `keytool`. Kunci ini harus tetap sama selamanya: APK yang ditandatangani kunci lain tidak bisa dipasang sebagai update. Workflow menolak APK bila tanda tangannya beda dari APK terakhir yang terbit (catatan sidik jari ada di `published.sha` di folder yang sama), kecuali `ganti_kunci` dicentang dengan sengaja.
+
+Workflow memakai secret `SERVER_HOST`, `SERVER_USER`, `SERVER_PORT`, `SERVER_SSH_KEY` yang sama dengan deploy. `SERVER_USER` harus bisa membaca `/root/android-keystore/dailydose` dan menjalankan Docker.
+
+### Memasang di HP bank cabang
+
+1. Unduh APK dari artifact workflow, pasang di HP Android khusus cabang (izinkan pemasangan dari sumber ini).
+2. Di HP itu, login myBCA atau BCA mobile rekening cabang, dan pastikan notifikasi "Catatan Finansial" menyala.
+3. Buka Daily Dose HP Bank, masuk sebagai Owner cabang atau Super Owner, pilih cabang, klik **Hubungkan HP ini**, lalu klik **Keluar**.
+4. Klik **Buka izin notifikasi** dan nyalakan Daily Dose HP Bank. Android 13 ke atas: bila saklar abu-abu, klik saklar sampai muncul "App was denied access", lalu **Saklar abu-abu? Buka info aplikasi**, titik tiga, **Allow restricted settings**, dan ulangi.
+5. Xiaomi, Oppo, Vivo: Autostart menyala, Battery saver **No restrictions**, **Pause app activity if unused** mati.
+6. Uji dengan satu transfer kecil ke rekening cabang ke pesanan uji, lalu cek di menu Uang Masuk Bank.
+
+Owner bisa mencabut HP kapan saja di Uang Masuk Bank, tab HP bank.
+
 ## Akun HR Group (SSO)
 
 Tombol "Masuk dengan Akun HR Group" di halaman masuk dan credential bridge untuk migrasi member lama. Kontraknya

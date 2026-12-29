@@ -19,6 +19,8 @@ export function isPublicExperiencePath(pathname: string) {
       '/help',
       '/terms',
       '/privacy',
+      // Dibuka aplikasi Android HP bank; menghubungkan HP tetap butuh sesi Owner/Super Owner di API.
+      '/hp-bank',
     ].includes(pathname) ||
     publicRoutePrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   );

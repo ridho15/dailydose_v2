@@ -1,0 +1,91 @@
+name: HP Bank · Build APK Android (di VPS)
+# Dijalankan manual. APK dibangun di VPS dengan kunci rilis yang hanya ada di sana
+# (/root/android-keystore/dailydose/). Kunci dan kata sandinya tidak pernah keluar dari VPS atau tercetak di log.
+# Workflow ini tidak pernah membuat kunci baru: bila kunci tidak ada, build berhenti.
+on:
+  workflow_dispatch:
+    inputs:
+      ganti_kunci:
+        description: "Sengaja ganti kunci (APK tidak bisa jadi update; HP bank harus copot aplikasi lama sekali)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: android-hp-bank-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kirim sumber android/ ke VPS
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT || 22 }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SERVER_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          ssh-keyscan -p "$SERVER_PORT" "$SERVER_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          tar -czf android-src.tgz android
+          scp -q -i ~/.ssh/deploy -P "$SERVER_PORT" android-src.tgz "$SERVER_USER@$SERVER_HOST:/tmp/dailydose-android-src.tgz"
+      - name: Build dan cek tanda tangan di VPS
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT || 22 }}
+          GANTI_KUNCI: ${{ inputs.ganti_kunci }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" "GANTI_KUNCI=$GANTI_KUNCI bash -s" <<'REMOTE'
+          set -euo pipefail
+          keys=/root/android-keystore/dailydose
+          if [ ! -r "$keys/keystore.properties" ] || ! grep -q '^storeFile=' "$keys/keystore.properties"; then
+            echo "Kunci rilis tidak ada atau tidak terbaca di $keys."
+            echo "Buat kunci sekali secara sengaja di VPS (lihat docs/DEPLOY.md bagian HP Notifikasi Bank), lalu jalankan ulang."
+            exit 1
+          fi
+          work=$(mktemp -d /root/apk-build-dailydose.XXXXXX)
+          trap 'rm -rf "$work"; rm -f /tmp/dailydose-android-src.tgz' EXIT
+          tar -xzf /tmp/dailydose-android-src.tgz -C "$work"
+          mkdir -p "$work/android/keystore"
+          cp -a "$keys/." "$work/android/keystore/"
+          set +e
+          docker run --rm -v "$work/android:/project" -v /root/.gradle-apk-cache:/root/.gradle -w /project ghcr.io/cirruslabs/android-sdk:35 bash -c '
+            chmod +x gradlew && ./gradlew --no-daemon -q assembleRelease || exit 1
+            bt=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+            ${bt}apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -m1 "SHA-256" | sed "s/.*: //" > new.sha
+            true' 2>&1 | grep -v -i "password" | tail -30
+          build_status=${PIPESTATUS[0]}
+          set -e
+          rm -rf "$work/android/keystore"
+          [ "$build_status" = 0 ] || { echo "Build gagal (kode $build_status)."; exit 1; }
+          apk="$work/android/app/build/outputs/apk/release/app-release.apk"
+          [ -f "$apk" ] || { echo "APK tidak terbentuk."; exit 1; }
+          new="$(cat "$work/android/new.sha" 2>/dev/null || true)"
+          old="$(cat "$keys/published.sha" 2>/dev/null || true)"
+          echo "Sertifikat APK baru : ${new:-tidak terbaca}"
+          echo "Sertifikat APK lama : ${old:-belum pernah terbit}"
+          [ -n "$new" ] || { echo "Tanda tangan APK baru tidak terbaca."; exit 1; }
+          if [ -n "$old" ] && [ "$new" != "$old" ]; then
+            if [ "$GANTI_KUNCI" = "true" ]; then echo "Tanda tangan beda dan memang disengaja: HP bank perlu copot aplikasi lama sekali."
+            else echo "TANDA TANGAN BEDA: APK ini tidak bisa dipasang sebagai update. Dihentikan."; exit 1; fi
+          fi
+          printf '%s\n' "$new" > "$keys/published.sha" && chmod 600 "$keys/published.sha"
+          cp "$apk" /tmp/dailydose-hp-bank.apk
+          ls -l /tmp/dailydose-hp-bank.apk | awk '{print "Ukuran:", $5, "byte"}'
+          REMOTE
+          scp -q -i ~/.ssh/deploy -P "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST:/tmp/dailydose-hp-bank.apk" ./dailydose-hp-bank.apk
+          ssh -i ~/.ssh/deploy -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" "rm -f /tmp/dailydose-hp-bank.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dailydose-hp-bank-apk
+          path: dailydose-hp-bank.apk
+          retention-days: 14

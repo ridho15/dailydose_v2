@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Daily Dose HP Bank</string>
+    <string name="offline_title">Tidak bisa terhubung</string>
+    <string name="offline_body">Periksa koneksi internet, lalu coba lagi. Notifikasi bank tetap disimpan di HP dan dikirim saat internet kembali.</string>
+    <string name="retry">Coba lagi</string>
+    <string name="open_access_manual">Buka Setelan, Notifikasi, Akses notifikasi, lalu izinkan Daily Dose HP Bank.</string>
+    <string name="open_info_manual">Buka Setelan, Aplikasi, Daily Dose HP Bank.</string>
+</resources>
