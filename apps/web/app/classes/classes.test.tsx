@@ -464,7 +464,11 @@ describe('ClassSlotView', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Batalkan kelas ini' }));
     await user.click(screen.getByRole('button', { name: 'Batalkan kelas' }));
-    expect(client.cancel).toHaveBeenCalledWith('slot-1', 'INSTRUCTOR_UNAVAILABLE', 0, undefined);
+    if (slot.endAt.getTime() <= Date.now()) {
+      expect(client.cancel).toHaveBeenCalledWith('slot-1', 'INSTRUCTOR_UNAVAILABLE', 0, undefined, { notifyParticipants: false });
+    } else {
+      expect(client.cancel).toHaveBeenCalledWith('slot-1', 'INSTRUCTOR_UNAVAILABLE', 0, undefined);
+    }
     expect(await screen.findByText('Kelas berhasil dibatalkan.')).toBeVisible();
   });
 
@@ -489,7 +493,11 @@ describe('ClassSlotView', () => {
     const konfirmasi = await screen.findByRole('dialog', { name: 'Ajukan pembatalan kelas?' });
     expect(within(konfirmasi).getByText(/perlu persetujuan Manager, Owner, atau Super Owner/)).toBeVisible();
     await user.click(within(konfirmasi).getByRole('button', { name: 'Ajukan pembatalan' }));
-    expect(client.cancel).toHaveBeenCalledWith('slot-1', 'INSTRUCTOR_UNAVAILABLE', 0, undefined);
+    if (slot.endAt.getTime() <= Date.now()) {
+      expect(client.cancel).toHaveBeenCalledWith('slot-1', 'INSTRUCTOR_UNAVAILABLE', 0, undefined, { notifyParticipants: false });
+    } else {
+      expect(client.cancel).toHaveBeenCalledWith('slot-1', 'INSTRUCTOR_UNAVAILABLE', 0, undefined);
+    }
     expect(
       await screen.findByText('Pembatalan diajukan. Kelas tetap berjalan sampai disetujui Manager, Owner, atau Super Owner.'),
     ).toBeVisible();
@@ -542,7 +550,11 @@ describe('ClassSlotView', () => {
     expect(cancel).toBeEnabled();
     await user.click(cancel);
     await user.click(screen.getByRole('button', { name: 'Batalkan kelas' }));
-    expect(client.cancel).toHaveBeenCalledWith('slot-1', 'OTHER_REVIEW_REQUIRED', 0, 'Pipa bocor');
+    if (slot.endAt.getTime() <= Date.now()) {
+      expect(client.cancel).toHaveBeenCalledWith('slot-1', 'OTHER_REVIEW_REQUIRED', 0, 'Pipa bocor', { notifyParticipants: false });
+    } else {
+      expect(client.cancel).toHaveBeenCalledWith('slot-1', 'OTHER_REVIEW_REQUIRED', 0, 'Pipa bocor');
+    }
   });
 });
 

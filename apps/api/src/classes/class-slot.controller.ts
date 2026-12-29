@@ -148,7 +148,14 @@ export class ClassSlotController {
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Headers('idempotency-key') key: string,
-    @Body() body: { reasonCode: ClassSlotCancellationReason; expectedVersion: number },
+    @Body()
+    body: {
+      reasonCode: ClassSlotCancellationReason;
+      expectedVersion: number;
+      note?: string;
+      notifyParticipants?: boolean;
+      overridePaidPayroll?: boolean;
+    },
     @Res({ passthrough: true }) res: Response,
   ) {
     return this.respond(
