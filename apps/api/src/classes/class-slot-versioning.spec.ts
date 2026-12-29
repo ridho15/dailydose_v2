@@ -473,3 +473,263 @@ describe('class slot optimistic locking', () => {
     });
   });
 });
+
+describe('SUPER_OWNER membatalkan jadwal kelas yang sudah lewat', () => {
+  const pastStart = new Date(Date.now() - 26 * 3_600_000);
+  const pastEnd = new Date(Date.now() - 25 * 3_600_000);
+
+  function buildPast(
+    initial: Row,
+    opts: {
+      ledgerRows?: Array<{ referenceId: string; type: string; amount: number }>;
+      packages?: Record<string, { id: string; remainingSessions: number; usedSessions: number; status: string; validUntil: Date | null }>;
+      paidPayroll?: boolean;
+      withWhatsapp?: boolean;
+      withAudit?: boolean;
+    } = {},
+  ) {
+    const current = { ...initial };
+    const packages = opts.packages ?? {};
+    const ledger = [...(opts.ledgerRows ?? [])];
+    const whatsapp = opts.withWhatsapp ? { sendMessage: jest.fn(async () => ({})) } : undefined;
+    const audit = opts.withAudit ? { catat: jest.fn(async () => ({})) } : undefined;
+    const tx = {
+      $queryRaw: jest.fn(async (_strings: TemplateStringsArray, id: string) => {
+        const pkg = packages[id];
+        return pkg ? [{ ...pkg }] : [];
+      }),
+      slotKelas: {
+        findUnique: jest.fn(async () => current),
+        findFirst: jest.fn(async () => null),
+        updateMany: jest.fn(async ({ data }: { data: Row }) => {
+          Object.assign(current, { status: data.status, cancellationReason: data.cancellationReason, bookedCount: data.bookedCount, version: Number(current.version) + 1 });
+          return { count: 1 };
+        }),
+        findUniqueOrThrow: jest.fn(async () => ({ ...current })),
+      },
+      pemesananKelas: { update: jest.fn(async () => ({})) },
+      sessionLedger: {
+        findFirst: jest.fn(async ({ where }: { where: { referenceId?: string; type?: string; amount?: { gt?: number } } }) => {
+          return (
+            ledger.find(
+              (r) =>
+                r.referenceId === where.referenceId &&
+                r.type === where.type &&
+                (where.amount?.gt === undefined || r.amount > where.amount.gt),
+            ) ?? null
+          );
+        }),
+        create: jest.fn(async ({ data }: { data: { referenceId: string; type: string; amount: number; balanceAfter: number; notes: string; customerPackageId: string } }) => {
+          ledger.push(data);
+          return data;
+        }),
+      },
+      paketPelanggan: {
+        findUnique: jest.fn(async ({ where }: { where: { id: string } }) => packages[where.id] ?? null),
+        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, any> }) => {
+          const pkg = packages[where.id];
+          if (!pkg) return null;
+          if (data.remainingSessions?.increment) pkg.remainingSessions += data.remainingSessions.increment;
+          if (data.usedSessions?.set !== undefined) pkg.usedSessions = data.usedSessions.set;
+          if (data.status) pkg.status = data.status;
+          return { ...pkg };
+        }),
+      },
+      pembayaranHonor: {
+        findUnique: jest.fn(async () => (opts.paidPayroll ? { id: 'ph-1', instructorId, periode: '2026-12' } : null)),
+      },
+      checkInToken: { updateMany: jest.fn(async () => ({ count: 0 })) },
+    };
+    const execute = jest.fn(async (_options: unknown, action: (t: unknown) => Promise<object>) => ({
+      ...(await action(tx)),
+      replay: false,
+    }));
+    const db = { ...tx };
+    const service = new ClassSlotService(
+      db as never,
+      new PolicyService(),
+      { execute } as never,
+      { value: {} } as never,
+      audit as never,
+      whatsapp as never,
+    );
+    return { service, tx, packages, ledger, whatsapp, audit, current };
+  }
+
+  it('SUPER_OWNER membatalkan kelas COMPLETED: pulihkan +1 sesi hanya untuk booking terpotong (non-V1, belum refund), DEPLETED -> ACTIVE, WA default OFF', async () => {
+    const { service, tx, packages, ledger, whatsapp, audit } = buildPast(
+      slotRow({
+        status: 'COMPLETED',
+        startAt: pastStart,
+        endAt: pastEnd,
+        branch: { name: 'PIK2', timezone: 'Asia/Jakarta' },
+        classType: { name: 'Reformer' },
+        instructor: { displayName: 'Coach', phone: '+628111111111' },
+        bookings: [
+          { id: 'b-attend', status: 'ATTENDED', bookingNumber: 'BK-1', customerPackageId: 'p1', user: { id: 'u1', displayName: 'Ayu', phone: '+628120000001' } },
+          { id: 'b-noshow', status: 'NO_SHOW', bookingNumber: 'BK-2', customerPackageId: 'p2', user: { id: 'u2', displayName: 'Budi', phone: '+628120000002' } },
+          { id: 'b-v1', status: 'ATTENDED', bookingNumber: 'BKG-V1-001', customerPackageId: 'p3', user: { id: 'u3', displayName: 'V1', phone: null } },
+          { id: 'b-already-refunded', status: 'ATTENDED', bookingNumber: 'BK-4', customerPackageId: 'p4', user: { id: 'u4', displayName: 'Rina', phone: null } },
+        ],
+      }),
+      {
+        ledgerRows: [
+          { referenceId: 'b-attend', type: 'ATTEND', amount: -1 },
+          { referenceId: 'b-noshow', type: 'ATTEND', amount: -1 },
+          { referenceId: 'b-already-refunded', type: 'ATTEND', amount: -1 },
+          { referenceId: 'b-already-refunded', type: 'REFUND_AUTOCANCEL', amount: 1 },
+        ],
+        packages: {
+          p1: { id: 'p1', remainingSessions: 0, usedSessions: 8, status: 'DEPLETED', validUntil: new Date(Date.now() + 7 * 86_400_000) },
+          p2: { id: 'p2', remainingSessions: 3, usedSessions: 5, status: 'ACTIVE', validUntil: new Date(Date.now() + 7 * 86_400_000) },
+          p3: { id: 'p3', remainingSessions: 2, usedSessions: 6, status: 'ACTIVE', validUntil: new Date(Date.now() + 7 * 86_400_000) },
+          p4: { id: 'p4', remainingSessions: 1, usedSessions: 7, status: 'ACTIVE', validUntil: new Date(Date.now() + 7 * 86_400_000) },
+        },
+        withWhatsapp: true,
+        withAudit: true,
+      },
+    );
+
+    const res = await service.cancel(
+      superOwner,
+      slotId,
+      { reasonCode: 'INSTRUCTOR_UNAVAILABLE', note: 'Kelas salah input setelah selesai', expectedVersion: 4 },
+      key,
+      'corr-1',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('CANCELLED');
+    expect(res.body.sessionsRestored).toBe(2);
+    expect(packages.p1).toMatchObject({ remainingSessions: 1, usedSessions: 7, status: 'ACTIVE' });
+    expect(packages.p2).toMatchObject({ remainingSessions: 4, usedSessions: 4, status: 'ACTIVE' });
+    expect(packages.p3).toMatchObject({ remainingSessions: 2, usedSessions: 6 }); // V1 tidak dipulihkan
+    expect(packages.p4).toMatchObject({ remainingSessions: 1, usedSessions: 7 }); // tidak double-refund
+    expect(tx.pemesananKelas.update).toHaveBeenCalledTimes(4);
+    expect(ledger.filter((l) => l.type === 'REFUND_AUTOCANCEL' && l.amount === 1 && l.referenceId !== 'b-already-refunded')).toHaveLength(2);
+    expect(whatsapp!.sendMessage).not.toHaveBeenCalled();
+    expect(audit!.catat).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: 'class_slot.override_cancelled_by_super_owner',
+        afterMasked: expect.objectContaining({ sessionsRestored: 2, notifyParticipants: false }),
+      }),
+    );
+  });
+
+  it('SUPER_OWNER membatalkan kelas COMPLETED mewajibkan note minimal 3 karakter', async () => {
+    const { service, tx } = buildPast(slotRow({ status: 'COMPLETED', startAt: pastStart, endAt: pastEnd, bookings: [] }));
+    await expect(
+      service.cancel(superOwner, slotId, { reasonCode: 'INSTRUCTOR_UNAVAILABLE', expectedVersion: 4 }, key, 'c'),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', status: 422 });
+    await expect(
+      service.cancel(superOwner, slotId, { reasonCode: 'INSTRUCTOR_UNAVAILABLE', note: 'ab', expectedVersion: 4 }, key, 'c'),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', status: 422 });
+    expect(tx.slotKelas.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('SUPER_OWNER membatalkan kelas COMPLETED dengan honor sudah dibayar: ditolak default, diizinkan dengan overridePaidPayroll + audit', async () => {
+    const slot = slotRow({
+      status: 'COMPLETED',
+      startAt: pastStart,
+      endAt: pastEnd,
+      branch: { name: 'PIK2', timezone: 'Asia/Jakarta' },
+      bookings: [],
+    });
+    const blocked = buildPast(slot, { paidPayroll: true, withAudit: true });
+    await expect(
+      blocked.service.cancel(
+        superOwner,
+        slotId,
+        { reasonCode: 'OTHER_REVIEW_REQUIRED', note: 'Salah input kelas', expectedVersion: 4 },
+        key,
+        'c',
+      ),
+    ).rejects.toMatchObject({ code: 'CLASS_CANCEL_PAYROLL_ALREADY_PAID', status: 409 });
+    expect(blocked.tx.slotKelas.updateMany).not.toHaveBeenCalled();
+
+    const allowed = buildPast(slot, { paidPayroll: true, withAudit: true });
+    const res = await allowed.service.cancel(
+      superOwner,
+      slotId,
+      {
+        reasonCode: 'OTHER_REVIEW_REQUIRED',
+        note: 'Salah input kelas dan sudah koordinasi finance',
+        expectedVersion: 4,
+        overridePaidPayroll: true,
+      },
+      key,
+      'c',
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.payrollAlreadyPaid).toBe(true);
+    expect(allowed.audit!.catat).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        action: 'class_slot.override_cancelled_by_super_owner',
+        afterMasked: expect.objectContaining({ payrollAlreadyPaid: true, overridePaidPayroll: true }),
+      }),
+    );
+  });
+
+  it('SUPER_OWNER dapat mengaktifkan notifyParticipants: true untuk mengirim WA pada kelas lewat, sementara CANCELLED tetap ditolak', async () => {
+    const { service, whatsapp } = buildPast(
+      slotRow({
+        status: 'COMPLETED',
+        startAt: pastStart,
+        endAt: pastEnd,
+        branch: { name: 'PIK2', timezone: 'Asia/Jakarta' },
+        classType: { name: 'Reformer' },
+        instructor: { displayName: 'Coach', phone: '+628111111111' },
+        bookings: [{ id: 'b1', status: 'ATTENDED', bookingNumber: 'BK-1', customerPackageId: null, user: { id: 'u1', displayName: 'Ayu', phone: '+628120000001' } }],
+      }),
+      { withWhatsapp: true },
+    );
+    await service.cancel(
+      superOwner,
+      slotId,
+      { reasonCode: 'SAFETY_ISSUE', note: 'Beritahu peserta', expectedVersion: 4, notifyParticipants: true },
+      key,
+      'c',
+    );
+    expect(whatsapp!.sendMessage).toHaveBeenCalledTimes(2); // 1 member + 1 instruktur
+
+    const alreadyCancelled = buildPast(slotRow({ status: 'CANCELLED', startAt: pastStart, endAt: pastEnd, bookings: [] }));
+    await expect(
+      alreadyCancelled.service.cancel(
+        superOwner,
+        slotId,
+        { reasonCode: 'SAFETY_ISSUE', note: 'Coba lagi', expectedVersion: 4 },
+        key,
+        'c',
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE_TRANSITION', status: 409 });
+  });
+
+  it('SUPER_OWNER membatalkan kelas PUBLISHED lewat dengan booking BOOKED dan ATTENDED ikut dilepas tanpa memulihkan sesi yang belum terpotong', async () => {
+    const { service, tx, ledger } = buildPast(
+      slotRow({
+        status: 'PUBLISHED',
+        startAt: pastStart,
+        endAt: pastEnd,
+        bookings: [
+          { id: 'b-booked', status: 'BOOKED', bookingNumber: 'BK-1', customerPackageId: 'p1', user: { id: 'u1', displayName: 'Ayu', phone: null } },
+          { id: 'b-att', status: 'ATTENDED', bookingNumber: 'BK-2', customerPackageId: 'p2', user: { id: 'u2', displayName: 'Budi', phone: null } },
+        ],
+      }),
+      {
+        packages: {
+          p1: { id: 'p1', remainingSessions: 5, usedSessions: 3, status: 'ACTIVE', validUntil: null },
+          p2: { id: 'p2', remainingSessions: 5, usedSessions: 3, status: 'ACTIVE', validUntil: null },
+        },
+      },
+    );
+    const res = await service.cancel(superOwner, slotId, { reasonCode: 'STUDIO_UNAVAILABLE', expectedVersion: 4 }, key, 'c');
+    expect(res.body.sessionsRestored).toBe(0);
+    expect(tx.pemesananKelas.update).toHaveBeenCalledTimes(2);
+    expect(tx.paketPelanggan.update).not.toHaveBeenCalled();
+    expect(ledger.filter((l) => l.type === 'REFUND_AUTOCANCEL' && l.amount === 0)).toHaveLength(2);
+    const findArgs = tx.slotKelas.findUnique.mock.calls[0] as unknown as [{ include: { bookings: { where: { status: { in: string[] } } } } }];
+    expect(findArgs[0].include.bookings.where.status.in).toEqual(expect.arrayContaining(['BOOKED', 'ATTENDED']));
+  });
+});

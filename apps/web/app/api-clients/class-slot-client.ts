@@ -47,6 +47,9 @@ export interface ClassSlot {
   cancellationReasonCode?: ClassSlotCancellationReason | null;
   version: number;
   idempotentReplay?: boolean;
+  sessionsRestored?: number;
+  payrollAlreadyPaid?: boolean;
+  payrollPeriod?: string;
   /** Presensi instruktur yang sudah tercatat (QR atau verifikasi manual); null bila belum. */
   instructorAttendance?: { checkedInAt: Date | string; method: string } | null;
 }
@@ -156,8 +159,12 @@ export interface ClassSlotClient {
       | 'SAFETY_ISSUE'
       | 'OTHER_REVIEW_REQUIRED',
     expectedVersion: number,
-    /** Wajib bila alasannya "lainnya" (OTHER_REVIEW_REQUIRED). */
+    /** Wajib bila alasannya "lainnya" (OTHER_REVIEW_REQUIRED) atau pembatalan kelas selesai. */
     note?: string,
+    options?: {
+      notifyParticipants?: boolean;
+      overridePaidPayroll?: boolean;
+    },
   ): Promise<ClassSlot>;
   /** Manager/Owner cabang atau Super Owner memutus pengajuan pembatalan kelas. */
   putuskanPengajuanBatal?(
@@ -204,6 +211,7 @@ export interface RiwayatKelasItem {
   startAt: string;
   endAt: string;
   status: ClassSlotStatus;
+  version?: number;
   capacity: number;
   attendedCount: number;
   noShowCount: number;
@@ -524,12 +532,22 @@ export const browserClassSlotClient: ClassSlotClient = {
     }));
   },
 
-  cancel(id, reasonCode, expectedVersion, note) {
+  cancel(id, reasonCode, expectedVersion, note, options) {
     return apiFetch<ClassSlot>(`/class-slots/${encodeURIComponent(id)}/cancel`, {
       method: 'POST',
       idempotent: true,
       headers: { 'idempotency-key': key() },
-      body: JSON.stringify({ reasonCode, expectedVersion, ...(note?.trim() ? { note: note.trim() } : {}) }),
+      body: JSON.stringify({
+        reasonCode,
+        expectedVersion,
+        ...(note?.trim() ? { note: note.trim() } : {}),
+        ...(options?.notifyParticipants !== undefined
+          ? { notifyParticipants: options.notifyParticipants }
+          : {}),
+        ...(options?.overridePaidPayroll !== undefined
+          ? { overridePaidPayroll: options.overridePaidPayroll }
+          : {}),
+      }),
       label: 'Membatalkan kelas…',
     }).then((slot) => ({
       ...slot,
@@ -648,6 +666,8 @@ export function classSlotFailure(error: unknown) {
     REQUEST_ALREADY_DECIDED: 'Pengajuan ini sudah diputus oleh penyetuju lain. Muat ulang daftar.',
     CLASS_SLOT_NOT_CANCELLABLE:
       'Kelas sudah selesai atau sudah dibatalkan sejak diajukan, jadi pengajuan tidak bisa disetujui. Tolak pengajuannya.',
+    CLASS_CANCEL_PAYROLL_ALREADY_PAID:
+      'Honor instruktur untuk bulan kelas ini sudah tercatat dibayar. Pembatalan ditolak agar payroll tidak berubah diam-diam; centang opsi tetap batalkan jika Anda sudah berkoordinasi dengan tim keuangan dan ingin mencatatnya di audit.',
     FEATURE_UNAVAILABLE:
       'Persetujuan pembatalan kelas belum aktif di server. Minta admin teknis menjalankan SQL pengajuan_batal_kelas di DEPLOY.md.',
   };

@@ -237,4 +237,111 @@ describe('Super Admin Class Schedule Edit Override', () => {
     expect(onUpdate).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('form', { name: 'Edit draft kelas' })).toBeInTheDocument();
   });
+
+  it('allows Super Admin to cancel a COMPLETED class with required note, WA default OFF, and paid payroll override option', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <AppFeedbackProvider>
+        <DetailPanel
+          slot={completedSlot}
+          instructorName="Lucia"
+          classTypes={classTypes}
+          instructors={instructors}
+          canManage={true}
+          canComplete={false}
+          canManageAttendance={false}
+          canReadBookings={true}
+          isSuperOwner={true}
+          busy={false}
+          onAssign={vi.fn()}
+          onUpdate={vi.fn()}
+          onPublish={vi.fn()}
+          onCancel={onCancel}
+          onComplete={vi.fn()}
+        />
+      </AppFeedbackProvider>,
+    );
+
+    expect(screen.getByText('Batalkan kelas (Super Admin)')).toBeInTheDocument();
+    const waCheckbox = screen.getByRole('checkbox', { name: /Kirim notifikasi WhatsApp/i });
+    const payrollCheckbox = screen.getByRole('checkbox', { name: /Tetap batalkan jika honor instruktur bulan ini sudah dibayar/i });
+    expect(waCheckbox).not.toBeChecked();
+    expect(payrollCheckbox).not.toBeChecked();
+
+    const submitBtn = screen.getByRole('button', { name: 'Batalkan kelas ini' });
+    expect(submitBtn).toBeDisabled();
+
+    await user.selectOptions(screen.getByLabelText('Alasan pembatalan'), 'INSTRUCTOR_UNAVAILABLE');
+    expect(submitBtn).toBeDisabled(); // note still empty
+
+    await user.type(screen.getByLabelText(/Jelaskan alasan pembatalan/i), 'Salah input jadwal kemarin');
+    expect(submitBtn).toBeEnabled();
+
+    await user.click(submitBtn);
+    expect(onCancel).toHaveBeenCalledWith(
+      'INSTRUCTOR_UNAVAILABLE',
+      'Salah input jadwal kemarin',
+      { notifyParticipants: false },
+    );
+  });
+
+  it('hides cancel section on COMPLETED class for non-Super Admin staff', () => {
+    render(
+      <AppFeedbackProvider>
+        <DetailPanel
+          slot={completedSlot}
+          instructorName="Lucia"
+          classTypes={classTypes}
+          instructors={instructors}
+          canManage={true}
+          canComplete={false}
+          canManageAttendance={false}
+          canReadBookings={true}
+          isSuperOwner={false}
+          busy={false}
+          onAssign={vi.fn()}
+          onUpdate={vi.fn()}
+          onPublish={vi.fn()}
+          onCancel={vi.fn()}
+          onComplete={vi.fn()}
+        />
+      </AppFeedbackProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Batalkan kelas ini' })).not.toBeInTheDocument();
+  });
+
+  it('defaults WA notification checkbox to unchecked on past PUBLISHED/CONFIRMED classes', () => {
+    const pastConfirmed: ClassSlot = {
+      ...confirmedSlotWithBookings,
+      id: 'slot-past-confirmed',
+      startAt: new Date(now.getTime() - 4 * 3600 * 1000),
+      endAt: new Date(now.getTime() - 3 * 3600 * 1000),
+    };
+    render(
+      <AppFeedbackProvider>
+        <DetailPanel
+          slot={pastConfirmed}
+          instructorName="Lucia"
+          classTypes={classTypes}
+          instructors={instructors}
+          canManage={true}
+          canComplete={false}
+          canManageAttendance={false}
+          canReadBookings={true}
+          isSuperOwner={true}
+          busy={false}
+          onAssign={vi.fn()}
+          onUpdate={vi.fn()}
+          onPublish={vi.fn()}
+          onCancel={vi.fn()}
+          onComplete={vi.fn()}
+        />
+      </AppFeedbackProvider>,
+    );
+
+    expect(screen.getByRole('checkbox', { name: /Kirim notifikasi WhatsApp/i })).not.toBeChecked();
+  });
 });

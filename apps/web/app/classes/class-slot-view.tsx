@@ -1138,25 +1138,46 @@ export function ClassSlotView({
                   t('Kelas berhasil dipublikasikan.'),
                 );
             }}
-            onCancel={async (reason, note) => {
-              const perluPersetujuan = !bolehBatalLangsung && panel.slot.bookedCount >= 2;
+            onCancel={async (reason, note, options) => {
+              const isCompletedSlot = panel.slot.status === 'COMPLETED';
+              const isPastSlot = new Date(panel.slot.endAt).getTime() <= Date.now();
+              const perluPersetujuan = !isCompletedSlot && !bolehBatalLangsung && panel.slot.bookedCount >= 2;
               const accepted = await feedback.confirm({
                 tone: perluPersetujuan ? 'warning' : 'danger',
-                title: perluPersetujuan ? t('Ajukan pembatalan kelas?') : t('Batalkan kelas?'),
+                title: perluPersetujuan
+                  ? t('Ajukan pembatalan kelas?')
+                  : isCompletedSlot
+                    ? t('Batalkan kelas yang sudah selesai?')
+                    : t('Batalkan kelas?'),
                 message: perluPersetujuan
                   ? t('Kelas ini punya {n} peserta, jadi pembatalannya perlu persetujuan Manager, Owner, atau Super Owner. Sampai disetujui, kelas tetap berjalan dan peserta belum dikabari.', { n: panel.slot.bookedCount })
-                  : panel.slot.bookedCount > 0
-                    ? t('Kelas memiliki {n} peserta aktif. Kuota sesi peserta akan dipulihkan dan notifikasi WhatsApp otomatis dikirim ke peserta & instruktur.', { n: panel.slot.bookedCount })
-                    : t('Reservasi aktif akan dilepaskan dan tindakan dicatat dalam audit.'),
+                  : isCompletedSlot
+                    ? options?.overridePaidPayroll
+                      ? t('Kelas akan dibatalkan, sesi yang sudah terpotong akan dipulihkan otomatis, dan kelas keluar dari hitungan honor. Karena override honor sudah dibayar aktif, tindakan ini akan dicatat sebagai peringatan audit.')
+                      : t('Kelas akan dibatalkan, sesi yang sudah terpotong (non-V1, belum pernah dikembalikan) akan dipulihkan otomatis, dan kelas keluar dari hitungan honor instruktur. Notifikasi WhatsApp: {wa}.', { wa: options?.notifyParticipants ? t('dikirim') : t('tidak dikirim') })
+                    : panel.slot.bookedCount > 0
+                      ? isPastSlot && !options?.notifyParticipants
+                        ? t('Kelas yang sudah lewat memiliki {n} peserta aktif. Kuota sesi yang ditahan akan dilepaskan dan notifikasi WhatsApp tidak dikirim.', { n: panel.slot.bookedCount })
+                        : t('Kelas memiliki {n} peserta aktif. Kuota sesi peserta akan dipulihkan dan notifikasi WhatsApp otomatis dikirim ke peserta & instruktur.', { n: panel.slot.bookedCount })
+                      : t('Reservasi aktif akan dilepaskan dan tindakan dicatat dalam audit.'),
                 confirmLabel: perluPersetujuan ? t('Ajukan pembatalan') : t('Batalkan kelas'),
               });
               if (accepted)
                 await run(
-                  () => client.cancel(panel.slot.id, reason, panel.slot.version, note || undefined),
+                  () =>
+                    client.cancel(
+                      panel.slot.id,
+                      reason,
+                      panel.slot.version,
+                      note || undefined,
+                      options,
+                    ),
                   (hasil) =>
                     hasil.pengajuanBatal
                       ? t('Pembatalan diajukan. Kelas tetap berjalan sampai disetujui Manager, Owner, atau Super Owner.')
-                      : t('Kelas berhasil dibatalkan.'),
+                      : (hasil.sessionsRestored ?? 0) > 0
+                        ? t('Kelas berhasil dibatalkan. {n} sesi paket peserta telah dipulihkan.', { n: hasil.sessionsRestored! })
+                        : t('Kelas berhasil dibatalkan.'),
                 );
             }}
             onComplete={async (reason, catatInstruktur) => {

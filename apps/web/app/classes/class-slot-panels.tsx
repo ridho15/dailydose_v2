@@ -370,7 +370,11 @@ export function DetailPanel({
     reason?: string;
   }): Promise<boolean | void>;
   onPublish(): Promise<void>;
-  onCancel(reason: CancellationReason, note?: string): Promise<void>;
+  onCancel(
+    reason: CancellationReason,
+    note?: string,
+    options?: { notifyParticipants?: boolean; overridePaidPayroll?: boolean },
+  ): Promise<void>;
   /** `catatInstruktur`: sekaligus verifikasi manual presensi instruktur sebelum kelas diselesaikan. */
   onComplete(reason: string, catatInstruktur?: boolean): Promise<void>;
 }) {
@@ -378,9 +382,12 @@ export function DetailPanel({
   const feedback = useAppFeedback();
   const sessionContext = useSessionContext();
   const isSuperOwner = isSuperOwnerProp ?? Boolean(sessionContext?.session?.roles?.includes('SUPER_OWNER'));
+  const isPastSlot = new Date(slot.endAt).getTime() <= Date.now();
   const [instructorId, setInstructorId] = useState(slot.instructorUserId ?? '');
   const [reason, setReason] = useState<CancellationReason | ''>('');
   const [cancelNote, setCancelNote] = useState('');
+  const [notifyParticipants, setNotifyParticipants] = useState(!isPastSlot);
+  const [overridePaidPayroll, setOverridePaidPayroll] = useState(false);
   const [completionReason, setCompletionReason] = useState('');
   const [attendanceNote, setAttendanceNote] = useState('');
   const [catatInstruktur, setCatatInstruktur] = useState(true);
@@ -388,6 +395,10 @@ export function DetailPanel({
   const [issuing, setIssuing] = useState(false);
   const [issues, setIssues] = useState<CheckInIssue[]>([]);
   const [issueFailure, setIssueFailure] = useState('');
+  useEffect(() => {
+    setNotifyParticipants(new Date(slot.endAt).getTime() > Date.now());
+    setOverridePaidPayroll(false);
+  }, [slot.id, slot.endAt]);
   const details = slot as ClassSlot & SlotDetails;
   const isDraft = slot.status === 'DRAFT';
   const isPublished = slot.status === 'PUBLISHED';
@@ -851,54 +862,88 @@ export function DetailPanel({
         bookingClient={bookingClient}
       />
 
-      {/* Kelas terkonfirmasi juga bisa dibatalkan (API mengizinkan), misalnya jadwal lama yang diganti. */}
-      {(isDraft || isPublished || isConfirmed) && canManage && (
-        <DetailSection
-          id="class-cancel-title"
-          tone="danger"
-          title={t('Batalkan kelas')}
-          description={
-            slot.bookedCount > 0
-              ? t('Kelas ini punya {n} peserta aktif. Reservasi sesi mereka dilepas, notifikasi otomatis dikirim via WhatsApp ke seluruh peserta & instruktur, dan pembatalan dicatat dalam audit. Tindakan ini tidak dapat diurungkan.', { n: slot.bookedCount })
-              : t('Belum ada peserta aktif. Pembatalan dicatat dalam audit dan tidak dapat diurungkan.')
-          }
-        >
-          <SelectInput
-            label={t('Alasan pembatalan')}
-            value={reason}
-            onChange={(event) => setReason(event.target.value as CancellationReason | '')}
+      {/* Kelas terkonfirmasi juga bisa dibatalkan (API mengizinkan). Kelas yang sudah selesai hanya dapat dibatalkan Super Admin. */}
+      {(isDraft || isPublished || isConfirmed || (isSuperOwner && slot.status === 'COMPLETED')) && canManage && (() => {
+        const isCompletedSlot = slot.status === 'COMPLETED';
+        const noteRequired = reason === 'OTHER_REVIEW_REQUIRED' || isCompletedSlot;
+        return (
+          <DetailSection
+            id="class-cancel-title"
+            tone="danger"
+            title={isCompletedSlot ? t('Batalkan kelas (Super Admin)') : t('Batalkan kelas')}
+            description={
+              isCompletedSlot
+                ? t('Kelas ini sudah selesai. Pembatalan oleh Super Admin akan mengubah status menjadi Dibatalkan, memulihkan 1 sesi paket bagi peserta yang sesinya sudah terpotong (non-V1, belum pernah dikembalikan), dan mengeluarkannya dari hitungan honor instruktur. Tindakan ini dicatat permanen dalam audit.')
+                : slot.bookedCount > 0
+                  ? isPastSlot
+                    ? t('Kelas ini sudah lewat dan punya {n} peserta aktif. Reservasi sesi mereka dilepas (kuota yang masih ditahan dikembalikan). Notifikasi WhatsApp tidak dikirim otomatis kecuali Anda mencentang opsi di bawah.', { n: slot.bookedCount })
+                    : t('Kelas ini punya {n} peserta aktif. Reservasi sesi mereka dilepas, notifikasi otomatis dikirim via WhatsApp ke seluruh peserta & instruktur, dan pembatalan dicatat dalam audit. Tindakan ini tidak dapat diurungkan.', { n: slot.bookedCount })
+                  : t('Belum ada peserta aktif. Pembatalan dicatat dalam audit dan tidak dapat diurungkan.')
+            }
           >
-            <option value="">{t('Pilih alasan')}</option>
-            {Object.entries(cancellationLabels).map(([value, label]) => (
-              <option value={value} key={value}>
-                {t(label)}
-              </option>
-            ))}
-          </SelectInput>
-          {reason === 'OTHER_REVIEW_REQUIRED' && (
-            <Textarea
-              label={t('Jelaskan alasan pembatalan')}
-              value={cancelNote}
-              maxLength={500}
-              required
-              placeholder={t('Minimal 3 karakter')}
-              onChange={(event) => setCancelNote(event.target.value)}
-            />
-          )}
-          <div>
-            <Button
-              variant="danger"
-              className="w-full sm:w-auto"
-              disabled={busy || !reason || (reason === 'OTHER_REVIEW_REQUIRED' && cancelNote.trim().length < 3)}
-              onClick={() => {
-                if (reason) void onCancel(reason, reason === 'OTHER_REVIEW_REQUIRED' ? cancelNote.trim() : undefined);
-              }}
+            <SelectInput
+              label={t('Alasan pembatalan')}
+              value={reason}
+              onChange={(event) => setReason(event.target.value as CancellationReason | '')}
             >
-              {t('Batalkan kelas ini')}
-            </Button>
-          </div>
-        </DetailSection>
-      )}
+              <option value="">{t('Pilih alasan')}</option>
+              {Object.entries(cancellationLabels).map(([value, label]) => (
+                <option value={value} key={value}>
+                  {t(label)}
+                </option>
+              ))}
+            </SelectInput>
+            {noteRequired && (
+              <Textarea
+                label={t('Jelaskan alasan pembatalan')}
+                value={cancelNote}
+                maxLength={500}
+                required
+                placeholder={t('Minimal 3 karakter')}
+                onChange={(event) => setCancelNote(event.target.value)}
+              />
+            )}
+            {isPastSlot && (
+              <CheckboxInput
+                label={t('Kirim notifikasi WhatsApp ke peserta & instruktur')}
+                description={t('Default tidak dikirim untuk kelas yang sudah lewat agar peserta tidak menerima pesan mendadak.')}
+                checked={notifyParticipants}
+                onChange={(event) => setNotifyParticipants(event.target.checked)}
+              />
+            )}
+            {isCompletedSlot && isSuperOwner && (
+              <CheckboxInput
+                label={t('Tetap batalkan jika honor instruktur bulan ini sudah dibayar')}
+                description={t('Secara bawaan pembatalan ditolak jika honor bulan kelas sudah ditransfer. Aktifkan hanya setelah berkoordinasi dengan tim keuangan; override ini dicatat dalam audit.')}
+                checked={overridePaidPayroll}
+                onChange={(event) => setOverridePaidPayroll(event.target.checked)}
+              />
+            )}
+            <div>
+              <Button
+                variant="danger"
+                className="w-full sm:w-auto"
+                disabled={busy || !reason || (noteRequired && cancelNote.trim().length < 3)}
+                onClick={() => {
+                  if (!reason) return;
+                  void onCancel(
+                    reason,
+                    noteRequired ? cancelNote.trim() : undefined,
+                    isPastSlot || isCompletedSlot
+                      ? {
+                          notifyParticipants: isPastSlot ? notifyParticipants : true,
+                          ...(isCompletedSlot && overridePaidPayroll ? { overridePaidPayroll: true } : {}),
+                        }
+                      : undefined,
+                  );
+                }}
+              >
+                {t('Batalkan kelas ini')}
+              </Button>
+            </div>
+          </DetailSection>
+        );
+      })()}
 
       {canManage && onDuplicate && (
         <DetailSection
